@@ -17,6 +17,11 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) model.capture(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        model.refresh()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

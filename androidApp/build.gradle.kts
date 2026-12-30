@@ -16,6 +16,8 @@ android {
     }
     buildFeatures { compose = true }
 }
+ksp { arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.path) }
+
 dependencies {
     implementation(libs.room.runtime)
     implementation(libs.sqlite.bundled)

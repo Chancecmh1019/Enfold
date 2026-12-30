@@ -22,9 +22,8 @@
     <string name="restored">Restored to Inbox.</string>
     <string name="deleted">Capture permanently deleted.</string>
     <string name="exported">Backup exported.</string>
-    <string name="imported">Backup imported.</string>
     <string name="operation_error">The operation could not finish. Check access and available storage, then try again.</string>
-    <string name="import_error">Could not import. The backup may be invalid, too large, or contain existing captures.</string>
+    <string name="import_error">Could not import. Check that the file is a valid Enfold backup.</string>
     <string name="delete_forever">Delete forever</string>
     <string name="confirm_delete">This capture cannot be restored after deletion.</string>
     <string name="kind_text">Text</string>
@@ -46,4 +45,7 @@
     <string name="page_number">%1$d / %2$d</string>
     <string name="save_original">Save original file</string>
     <string name="original_saved">Original file saved.</string>
+    <string name="imported_counts">Imported: %1$d. Skipped (already present): %2$d.</string>
+    <string name="import_no_space">Not enough free space to import this backup.</string>
+    <string name="tile_capture_text">Enfold: Add text</string>
 </resources>

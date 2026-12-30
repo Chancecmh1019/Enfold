@@ -44,9 +44,7 @@ internal fun EnfoldScreen(model: CaptureModel) {
         val state by model.state.collectAsState()
         var selected by rememberSaveable { mutableStateOf<String?>(null) }
         var adding by rememberSaveable { mutableStateOf(false) }
-        var writing by rememberSaveable { mutableStateOf(false) }
         var confirming by rememberSaveable { mutableStateOf(false) }
-        var draft by rememberSaveable { mutableStateOf("") }
         val selectedRow = state.rows.firstOrNull { it.id == selected && it.trashed == state.trash }
         val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) {
             if (it.isNotEmpty()) model.files(it, "photo")
@@ -72,6 +70,10 @@ internal fun EnfoldScreen(model: CaptureModel) {
                 Text(stringResource(if (selectedRow != null) R.string.detail else if (state.trash) R.string.trash else R.string.app_name),
                     style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(vertical = 12.dp))
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                state.importResult?.let {
+                    Text(stringResource(R.string.imported_counts, it.imported, it.skipped),
+                        Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.primary)
+                }
                 state.status?.let {
                     Text(stringResource(it), Modifier.padding(vertical = 8.dp),
                         color = if (state.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
@@ -114,20 +116,27 @@ internal fun EnfoldScreen(model: CaptureModel) {
         if (adding) {
             AlertDialog(onDismissRequest = { adding = false }, title = { Text(stringResource(R.string.capture)) },
                 text = { Column {
-                    TextButton(onClick = { adding = false; writing = true }) { Text(stringResource(R.string.add_text)) }
+                    TextButton(onClick = { adding = false; model.openDraft() }) { Text(stringResource(R.string.add_text)) }
                     TextButton(onClick = { adding = false; photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) {
                         Text(stringResource(R.string.choose_photo))
                     }
                     TextButton(onClick = { adding = false; files.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.choose_file)) }
                 } }, confirmButton = { TextButton(onClick = { adding = false }) { Text(stringResource(R.string.cancel)) } })
         }
-        if (writing) {
-            AlertDialog(onDismissRequest = { writing = false }, title = { Text(stringResource(R.string.add_text)) },
-                text = { OutlinedTextField(draft, { if (it.length <= MAX_TEXT) draft = it },
-                    label = { Text(stringResource(R.string.text_or_link)) }, minLines = 3) },
-                confirmButton = { Button(enabled = draft.isNotBlank() && !state.busy,
-                    onClick = { model.add(draft); writing = false; draft = "" }) { Text(stringResource(R.string.save)) } },
-                dismissButton = { TextButton(onClick = { writing = false }) { Text(stringResource(R.string.cancel)) } })
+        if (state.writing) {
+            AlertDialog(onDismissRequest = model::closeDraft, title = { Text(stringResource(R.string.add_text)) },
+                text = {
+                    OutlinedTextField(state.draft, model::changeDraft, enabled = !state.busy,
+                        label = { Text(stringResource(R.string.text_or_link)) }, minLines = 3, maxLines = 10,
+                        isError = state.error, supportingText = {
+                            if (state.error) state.status?.let { Text(stringResource(it)) }
+                        })
+                },
+                confirmButton = { Button(enabled = state.draft.isNotBlank() && !state.busy,
+                    onClick = model::saveDraft) { Text(stringResource(R.string.save)) } },
+                dismissButton = { TextButton(enabled = !state.busy, onClick = model::closeDraft) {
+                    Text(stringResource(R.string.cancel))
+                } })
         }
         if (confirming && selectedRow != null) {
             AlertDialog(onDismissRequest = { confirming = false },

@@ -23,7 +23,24 @@ class CaptureStoreTest {
         override suspend fun list(trashed: Boolean) = rows.values.filter { it.trashed == trashed }
         override suspend fun match(trashed: Boolean, gram: String) =
             list(trashed).filter { gram in index[it.id].orEmpty() }
-        override suspend fun all() = rows.values.toList()
+        override suspend fun count() = rows.size.toLong()
+        override suspend fun pageAfter(id: String) =
+            rows.values.asSequence().filter { it.id > id }.sortedBy(Capture::id).take(32).toList()
+        override suspend fun assetHashes() = rows.values.mapNotNull(Capture::asset).distinct()
+        override suspend fun exists(id: String) = id in rows
+        override suspend fun <T> atomically(work: suspend () -> T): T {
+            val previousRows = rows.toMap()
+            val previousIndex = index.toMap()
+            try {
+                return work()
+            } catch (failure: Throwable) {
+                rows.clear()
+                rows.putAll(previousRows)
+                index.clear()
+                index.putAll(previousIndex)
+                throw failure
+            }
+        }
         override suspend fun insert(rows: List<Capture>) {
             require(rows.none { it.id in this.rows })
             rows.forEach {
@@ -74,7 +91,7 @@ class CaptureStoreTest {
         assertTrue(File(root, "staging").listFiles().orEmpty().isEmpty())
     }
 
-    @Test fun backupRoundTripRejectsOverwriting() = runBlocking {
+    @Test fun backupRoundTripSkipsDuplicateIdsWithoutOverwriting() = runBlocking {
         val (_, original, source) = fixture()
         val (_, restored, dest) = fixture()
         source.capture(listOf(file(), file(), textInput("https://example.org", "entry")))
@@ -82,12 +99,18 @@ class CaptureStoreTest {
         val output = ByteArrayOutputStream()
         source.export(output)
         val bytes = output.toByteArray()
-        dest.import(ByteArrayInputStream(bytes))
-        assertEquals(original.rows, restored.rows)
-        val asset = restored.rows.values.first().asset!!
+        val originalRow = original.rows.values.first()
+        val existing = originalRow.copy(title = "Local edit wins", note = "Keep this note")
+        // Give the destination one conflicting ID but no files from the backup.
+        restored.insert(listOf(existing.copy(kind = "text", text = "Keep this original", asset = null)))
+        val local = restored.rows.getValue(existing.id)
+        val expected = original.rows + (local.id to local)
+        assertEquals(ImportResult(2, 1), dest.import(ByteArrayInputStream(bytes)))
+        assertEquals(expected, restored.rows)
+        val asset = originalRow.asset!!
         assertEquals("original bytes", dest.asset(asset).readText())
-        assertTrue(runCatching { dest.import(ByteArrayInputStream(bytes)) }.isFailure)
-        assertEquals(original.rows, restored.rows)
+        assertEquals(ImportResult(0, 3), dest.import(ByteArrayInputStream(bytes)))
+        assertEquals(expected, restored.rows)
 
         val (_, rejected, fresh) = fixture()
         fun modified(traversal: Boolean): ByteArray {
@@ -108,6 +131,57 @@ class CaptureStoreTest {
         assertTrue(runCatching { fresh.import(modified(traversal = false).inputStream()) }.isFailure)
         assertTrue(runCatching { fresh.import(modified(traversal = true).inputStream()) }.isFailure)
         assertTrue(rejected.rows.isEmpty())
+    }
+
+    @Test fun backupStreamsPastOldLimits() = runBlocking {
+        verifyBackupBeyondLegacyCaps(maxRows = 3, maxRecordBytes = 256, maxArchiveBytes = 512)
+    }
+
+    private suspend fun verifyBackupBeyondLegacyCaps(maxRows: Int, maxRecordBytes: Int, maxArchiveBytes: Int) {
+        val (_, original, source) = fixture()
+        val (_, restored, dest) = fixture()
+        val text = "Backup streaming ".repeat(18)
+        source.capture(List(36) { textInput("$it: $text", "entry") } +
+            file("payload".repeat(200)))
+        val output = ByteArrayOutputStream()
+        source.export(output)
+        val bytes = output.toByteArray()
+        val expandedSizes = linkedMapOf<String, Int>()
+        ZipInputStream(bytes.inputStream()).use { input ->
+            while (true) {
+                val entry = input.nextEntry ?: break
+                expandedSizes[entry.name] = input.readBytes().size
+                input.closeEntry()
+            }
+        }
+        assertTrue(original.rows.size > maxRows)
+        assertTrue(expandedSizes.getValue("records.jsonl") > maxRecordBytes)
+        assertTrue(expandedSizes.values.sum() > maxArchiveBytes)
+        assertEquals(ImportResult(original.rows.size.toLong(), 0), dest.import(bytes.inputStream()))
+        assertEquals(original.rows, restored.rows)
+        val asset = original.rows.values.last().asset!!
+        assertArrayEquals(source.asset(asset).readBytes(), dest.asset(asset).readBytes())
+    }
+
+    @Test fun oversizedSharedAndPastedTextBecomesUtf8Attachment() = runBlocking {
+        val (_, records, store) = fixture()
+        val inline = "臺".repeat(MAX_TEXT)
+        val oversized = inline + "灣\n📝"
+        store.capture(listOf(textInput(inline, "entry"), textInput(oversized, "share"), textInput(oversized, "entry")))
+        val (short, shared, pasted) = records.rows.values.toList()
+        assertEquals(inline, short.text)
+        assertNull(short.asset)
+        for (row in listOf(shared, pasted)) {
+            assertEquals("file", row.kind)
+            assertEquals("text/plain", row.mime)
+            assertTrue(row.name!!.endsWith(".txt"))
+            assertNull(row.text)
+            assertArrayEquals(oversized.toByteArray(Charsets.UTF_8), store.asset(row.asset!!).readBytes())
+        }
+        assertEquals("share", shared.source)
+        assertEquals("entry", pasted.source)
+        assertEquals(shared.asset, pasted.asset)
+        assertNotEquals(shared.id, pasted.id)
     }
 
     @Test fun chineseSearchUsesBigramsAndSingleCharacterFallback() = runBlocking {

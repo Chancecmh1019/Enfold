@@ -3,6 +3,8 @@ package com.enfold.studio
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.BufferedReader
+import java.io.InputStreamReader
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
@@ -11,89 +13,105 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 internal object Archive {
-    private const val MAX_ROWS = 10_000
-    private const val MAX_RECORD_BYTES = 16L * 1024 * 1024
-    private const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
+    // A valid record fits even if every UTF-16 unit is JSON-escaped.
+    // This bounds a malformed line, not the number of records in the archive.
+    private const val MAX_LINE = 6 * (2 * MAX_TEXT + 1024) + 4096
+    private const val MAX_MANIFEST_BYTES = 4096L
     private const val MANIFEST = "manifest.json"
     private const val RECORDS = "records.jsonl"
 
-    fun write(out: OutputStream, rows: List<Capture>, asset: (String) -> File) {
-        val hashes = rows.mapNotNull(Capture::asset).toSortedSet()
-        require(rows.size <= MAX_ROWS && hashes.size <= MAX_ROWS)
-        val encoded = ByteArrayOutputStream()
-        rows.forEach { row ->
-            val line = (row.encode().toString() + "\n").toByteArray()
-            require(encoded.size().toLong() + line.size <= MAX_RECORD_BYTES)
-            encoded.write(line)
-        }
-        val total = hashes.sumOf {
-            val f = asset(it)
-            require(f.isFile && f.length() <= MAX_ASSET)
-            f.length()
-        }
-        require(total + encoded.size() + 256 <= MAX_ARCHIVE_BYTES)
-        ZipOutputStream(out).use { zip ->
-            zip.entry(MANIFEST) {
-                write(JSONObject().put("schemaVersion", 1).put("recordCount", rows.size).toString().toByteArray())
-            }
-            zip.entry(RECORDS) { encoded.writeTo(this) }
-            hashes.forEach { hash ->
-                zip.entry("assets/$hash") {
-                    asset(hash).inputStream().use { transfer(it, this, MAX_ASSET) }
+    suspend fun write(
+        out: OutputStream, count: Long, page: suspend (String) -> List<Capture>, asset: (String) -> File,
+    ) {
+        val hashes = linkedSetOf<String>()
+        ZipOutputStream(out.buffered()).use { zip ->
+            zip.putNextEntry(ZipEntry(MANIFEST))
+            zip.write(JSONObject().put("schemaVersion", 1).put("recordCount", count).toString().toByteArray())
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry(RECORDS))
+            var cursor = ""
+            while (true) {
+                val rows = page(cursor)
+                if (rows.isEmpty()) break
+                for (row in rows) {
+                    zip.write(row.encode().toString().toByteArray(Charsets.UTF_8))
+                    zip.write('\n'.code)
+                    row.asset?.let { hashes.add(it) }
                 }
+                cursor = rows.last().id
+            }
+            zip.closeEntry()
+            for (hash in hashes) {
+                zip.putNextEntry(ZipEntry("assets/$hash"))
+                asset(hash).inputStream().use { transfer(it, zip, MAX_ASSET) }
+                zip.closeEntry()
             }
         }
     }
 
-    fun read(input: InputStream, stage: (String, InputStream, Long) -> Long): List<Capture> {
+    suspend fun read(
+        input: InputStream, spool: OutputStream, stage: (String, InputStream, Long) -> Unit,
+    ) {
         val seen = mutableSetOf<String>()
         val hashes = mutableSetOf<String>()
-        var remaining = MAX_ARCHIVE_BYTES
+        val required = mutableSetOf<String>()
+        val ids = mutableSetOf<String>()
         var manifest: JSONObject? = null
-        var rows: List<Capture>? = null
-        ZipInputStream(input).use { zip ->
+        ZipInputStream(input.buffered()).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 val name = entry.name
-                require(!entry.isDirectory && seen.size < MAX_ROWS + 2 && seen.add(name))
+                require(!entry.isDirectory && seen.add(name)) { "Invalid or repeated ZIP entry" }
                 when (name) {
-                    MANIFEST, RECORDS -> {
+                    MANIFEST -> {
                         val buffer = ByteArrayOutputStream()
-                        remaining -= transfer(zip, buffer, minOf(remaining, if (name == MANIFEST) 4096 else MAX_RECORD_BYTES))
-                        val text = Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(buffer.toByteArray())).toString()
-                        if (name == MANIFEST) manifest = JSONObject(text)
-                        else {
-                            val decoded = mutableListOf<Capture>()
-                            text.lineSequence().filter { it.isNotBlank() }.forEach {
-                                require(decoded.size < MAX_ROWS)
-                                decoded += JSONObject(it).decode()
-                            }
-                            rows = decoded
-                        }
+                        transfer(zip, buffer, MAX_MANIFEST_BYTES)
+                        manifest = JSONObject(Charsets.UTF_8.newDecoder()
+                            .decode(java.nio.ByteBuffer.wrap(buffer.toByteArray())).toString())
+                    }
+                    RECORDS -> forEachRecord(zip) { row ->
+                        require(ids.add(row.id)) { "Repeated record ID within backup" }
+                        row.asset?.let { required.add(it) }
+                        spool.write(row.encode().toString().toByteArray(Charsets.UTF_8))
+                        spool.write('\n'.code)
                     }
                     else -> {
                         require(name.startsWith("assets/"))
                         val hash = name.removePrefix("assets/")
                         require(SHA.matches(hash))
-                        remaining -= stage(hash, zip, minOf(MAX_ASSET, remaining))
+                        require(entry.size <= MAX_ASSET)
+                        stage(hash, zip, entry.size)
                         hashes += hash
                     }
                 }
                 zip.closeEntry()
             }
         }
-        val records = requireNotNull(rows)
         val info = requireNotNull(manifest)
-        require(info.getInt("schemaVersion") == 1 && info.getInt("recordCount") == records.size)
-        require(records.map(Capture::id).toSet().size == records.size)
-        require(records.mapNotNull(Capture::asset).toSet() == hashes)
-        return records
+        require(RECORDS in seen && info.getInt("schemaVersion") == 1 && info.getLong("recordCount") == ids.size.toLong())
+        require(required == hashes) { "Backup contents do not match record references" }
     }
 
-    private inline fun ZipOutputStream.entry(name: String, body: ZipOutputStream.() -> Unit) {
-        putNextEntry(ZipEntry(name))
-        body()
-        closeEntry()
+    // The reader is scoped to an entry. Closing it here would close the whole ZIP.
+    suspend fun forEachRecord(input: InputStream, consume: suspend (Capture) -> Unit) {
+        val reader = BufferedReader(InputStreamReader(input, Charsets.UTF_8.newDecoder()))
+        val line = StringBuilder()
+        val buffer = CharArray(8192)
+        while (true) {
+            val read = reader.read(buffer)
+            if (read < 0) break
+            for (i in 0 until read) {
+                val ch = buffer[i]
+                if (ch == '\n') {
+                    if (line.isNotBlank()) consume(JSONObject(line.toString()).decode())
+                    line.setLength(0)
+                } else {
+                    require(line.length < MAX_LINE) { "Backup record exceeds maximum field encoding" }
+                    line.append(ch)
+                }
+            }
+        }
+        if (line.isNotBlank()) consume(JSONObject(line.toString()).decode())
     }
 
     private fun Capture.encode() = JSONObject()

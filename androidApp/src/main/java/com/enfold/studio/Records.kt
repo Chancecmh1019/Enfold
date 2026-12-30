@@ -11,6 +11,7 @@ import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import androidx.room3.withWriteTransaction
 import androidx.room3.Transaction
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.enfold.studio.shared.SearchText
@@ -31,10 +32,22 @@ data class Capture(
         childColumns = ["captureId"], onDelete = ForeignKey.CASCADE)])
 data class SearchGram(val captureId: String, val gram: String)
 
-interface Records {
+interface Records : CaptureQueries {
+    suspend fun <T> atomically(work: suspend () -> T): T
+}
+
+internal class RoomRecords(private val database: CaptureDatabase, private val dao: CaptureDao = database.records()) :
+    Records, CaptureQueries by dao {
+    override suspend fun <T> atomically(work: suspend () -> T): T = database.withWriteTransaction { work() }
+}
+
+interface CaptureQueries {
     suspend fun list(trashed: Boolean): List<Capture>
     suspend fun match(trashed: Boolean, gram: String): List<Capture>
-    suspend fun all(): List<Capture>
+    suspend fun count(): Long
+    suspend fun pageAfter(id: String): List<Capture>
+    suspend fun assetHashes(): List<String>
+    suspend fun exists(id: String): Boolean
     suspend fun insert(rows: List<Capture>)
     suspend fun edit(id: String, title: String, note: String)
     suspend fun trash(id: String, trashed: Boolean)
@@ -42,15 +55,24 @@ interface Records {
 }
 
 @Dao
-abstract class CaptureDao : Records {
+abstract class CaptureDao : CaptureQueries {
     @Query("SELECT * FROM Capture WHERE trashed = :trashed ORDER BY created DESC, id DESC")
     abstract override suspend fun list(trashed: Boolean): List<Capture>
 
     @Query("SELECT Capture.* FROM Capture JOIN SearchGram ON id = captureId WHERE trashed = :trashed AND gram = :gram ORDER BY created DESC, id DESC")
     abstract override suspend fun match(trashed: Boolean, gram: String): List<Capture>
 
-    @Query("SELECT * FROM Capture ORDER BY created, id")
-    abstract override suspend fun all(): List<Capture>
+    @Query("SELECT COUNT(*) FROM Capture")
+    abstract override suspend fun count(): Long
+
+    @Query("SELECT * FROM Capture WHERE id > :id ORDER BY id LIMIT 32")
+    abstract override suspend fun pageAfter(id: String): List<Capture>
+
+    @Query("SELECT DISTINCT asset FROM Capture WHERE asset IS NOT NULL")
+    abstract override suspend fun assetHashes(): List<String>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM Capture WHERE id = :id)")
+    abstract override suspend fun exists(id: String): Boolean
 
     @Insert protected abstract suspend fun insertRows(rows: List<Capture>)
     @Insert protected abstract suspend fun insertGrams(rows: List<SearchGram>)
@@ -85,7 +107,7 @@ abstract class CaptureDao : Records {
 internal fun Capture.grams() =
     fields().flatMap(SearchText::grams).distinct().map { SearchGram(id, it) }
 
-@Database(entities = [Capture::class, SearchGram::class], version = 1, exportSchema = false)
+@Database(entities = [Capture::class, SearchGram::class], version = 1, exportSchema = true)
 abstract class CaptureDatabase : RoomDatabase() {
     abstract fun records(): CaptureDao
 

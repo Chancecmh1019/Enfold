@@ -22,9 +22,8 @@
     <string name="restored">已還原至收件匣。</string>
     <string name="deleted">已永久刪除項目。</string>
     <string name="exported">已匯出備份。</string>
-    <string name="imported">已匯入備份。</string>
     <string name="operation_error">無法完成操作。請確認存取權限與可用空間後再試一次。</string>
-    <string name="import_error">無法匯入。備份可能無效、過大，或含有已存在的擷取項目。</string>
+    <string name="import_error">無法匯入。請確認這是有效的 Enfold 備份。</string>
     <string name="delete_forever">永久刪除</string>
     <string name="confirm_delete">永久刪除後將無法還原此項目。</string>
     <string name="kind_text">文字</string>
@@ -46,4 +45,7 @@
     <string name="page_number">第 %1$d 頁，共 %2$d 頁</string>
     <string name="save_original">儲存原始檔案</string>
     <string name="original_saved">已儲存原始檔案。</string>
+    <string name="imported_counts">已匯入 %1$d 筆，略過 %2$d 筆已存在的項目。</string>
+    <string name="import_no_space">可用空間不足，無法匯入這份備份。</string>
+    <string name="tile_capture_text">Enfold：新增文字</string>
 </resources>

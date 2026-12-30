@@ -23,10 +23,20 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val mutex = Mutex()
     private val _state = MutableStateFlow(InboxState())
     val state = _state.asStateFlow()
+    private var pending = 0
+    private var searchJob: kotlinx.coroutines.Job? = null
 
-    init { action { store.recover() } }
+    init {
+        action { store.recover() }
+        viewModelScope.launch { store.changes.collect { refresh() } }
+    }
 
     fun capture(intent: Intent) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (intent.action == ACTION_TEXT_CAPTURE) {
+            openDraft()
+            return
+        }
         if (intent.action !in listOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) return
         action(R.string.saved) {
             val incoming = intent.sharedUris().map { resolver.fileInput(it, "share", intent.type) }
@@ -39,20 +49,40 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun add(text: String) = action(R.string.saved) { store.capture(listOf(textInput(text, "entry"))) }
+    fun openDraft() {
+        _state.value = _state.value.copy(writing = true, status = null, error = false, importResult = null)
+    }
+
+    fun closeDraft() {
+        if (!_state.value.busy) _state.value = _state.value.copy(writing = false)
+    }
+
+    fun changeDraft(value: String) {
+        if (!_state.value.busy) _state.value = _state.value.copy(draft = value)
+    }
+
+    fun saveDraft() {
+        val draft = _state.value.draft
+        if (_state.value.busy || draft.isBlank()) return
+        action(R.string.saved, onSuccess = {
+            _state.value = _state.value.copy(writing = false, draft = "")
+        }) { store.capture(listOf(textInput(draft, "entry"))) }
+    }
 
     fun files(uris: List<Uri>, source: String) = action(R.string.saved) {
         store.capture(uris.map { resolver.fileInput(it, source) })
     }
 
+    fun refresh() = action(allowBusy = false) {}
+
     fun query(value: String) {
         _state.value = _state.value.copy(query = value)
-        action(allowBusy = false) {}
+        refresh()
     }
 
     fun showTrash(value: Boolean) {
         _state.value = _state.value.copy(trash = value)
-        action(allowBusy = false) {}
+        refresh()
     }
 
     fun edit(id: String, title: String, note: String) = action(R.string.saved) { store.edit(id, title, note) }
@@ -68,28 +98,30 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun export(uri: Uri) = action(R.string.exported) {
-        requireNotNull(resolver.openOutputStream(uri, "w")).use { store.export(it) }
+        requireNotNull(resolver.openOutputStream(uri, "wt")).use { store.export(it) }
     }
 
-    fun import(uri: Uri) = action(R.string.imported, R.string.import_error) {
-        requireNotNull(resolver.openInputStream(uri)).use { store.import(it) }
+    fun import(uri: Uri) {
+        var result: ImportResult? = null
+        action(failure = R.string.import_error, onSuccess = {
+            _state.value = _state.value.copy(importResult = result)
+        }) { result = requireNotNull(resolver.openInputStream(uri)).use { store.import(it) } }
     }
 
-    private var pending = 0
-    private var searchJob: kotlinx.coroutines.Job? = null
     private fun action(
         success: Int? = null, failure: Int = R.string.operation_error, allowBusy: Boolean = true,
-        work: suspend () -> Unit,
+        onSuccess: () -> Unit = {}, work: suspend () -> Unit,
     ) {
         if (allowBusy) {
             pending++
-            _state.value = _state.value.copy(busy = true, status = null, error = false)
+            _state.value = _state.value.copy(busy = true, status = null, error = false, importResult = null)
         } else searchJob?.cancel()
         val job = viewModelScope.launch {
             try {
                 mutex.withLock {
+                    withContext(Dispatchers.IO) { work() }
+                    onSuccess()
                     val (rows, viewedQuery, viewedTrash) = withContext(Dispatchers.IO) {
-                        work()
                         val settings = _state.value
                         Triple(store.list(settings.trash, settings.query), settings.query, settings.trash)
                     }
@@ -101,8 +133,9 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                _state.value = _state.value.copy(status = failure, error = true)
+            } catch (e: Exception) {
+                val message = if (e is InsufficientImportSpace) R.string.import_no_space else failure
+                _state.value = _state.value.copy(status = message, error = true)
             } finally {
                 if (allowBusy) {
                     pending--
@@ -117,13 +150,14 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
 internal data class InboxState(
     val rows: List<Capture> = emptyList(), val query: String = "", val trash: Boolean = false,
     val busy: Boolean = true, val status: Int? = null, val error: Boolean = false,
+    val writing: Boolean = false, val draft: String = "", val importResult: ImportResult? = null,
 )
 
 /** One database and one filesystem transaction lock for every activity in this process. */
 private object CaptureService {
     private var instance: CaptureStore? = null
     @Synchronized fun get(app: Application): CaptureStore = instance ?: CaptureStore(
-        File(app.filesDir, "inbox"), CaptureDatabase.open(app).records(),
+        File(app.filesDir, "inbox"), RoomRecords(CaptureDatabase.open(app)),
     ) { dir ->
         val fd = Os.open(dir.absolutePath, OsConstants.O_RDONLY, 0)
         try { Os.fsync(fd) } finally { Os.close(fd) }

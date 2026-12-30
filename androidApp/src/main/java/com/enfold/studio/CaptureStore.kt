@@ -1,11 +1,14 @@
 package com.enfold.studio
 
 import com.enfold.studio.shared.SearchText
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.IOException
 import java.io.OutputStream
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
@@ -24,10 +27,17 @@ internal data class CaptureInput(
     val open: (() -> InputStream)? = null,
 )
 
+internal data class ImportResult(val imported: Long, val skipped: Long)
+internal class InsufficientImportSpace : IOException("Not enough free space to restore this backup")
+
 internal class CaptureStore(
     private val root: File, private val records: Records, private val syncDirectory: (File) -> Unit,
 ) {
     private val lock = Mutex()
+    private val revision = MutableStateFlow(0L)
+    val changes = revision.asStateFlow()
+    private fun changed() { revision.value++ }
+
     private val assets = File(root, "assets")
     private val staging = File(root, "staging")
 
@@ -50,7 +60,7 @@ internal class CaptureStore(
     }
 
     private suspend fun reclaim() {
-        val used = records.all().mapNotNull(Capture::asset).toHashSet()
+        val used = records.assetHashes().toHashSet()
         assets.listFiles().orEmpty().filter { SHA.matches(it.name) && it.name !in used }
             .forEach { it.delete() }
     }
@@ -60,18 +70,34 @@ internal class CaptureStore(
         return File(assets, hash)
     }
 
-    private fun stage(input: InputStream, max: Long): Pair<File, String> {
+    private fun stage(input: InputStream, max: Long, importing: Boolean = false): Pair<File, String> {
         val tmp = File.createTempFile("pending-", ".part", staging)
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             FileOutputStream(tmp).use { out ->
-                transfer(input, out, max, digest)
+                transfer(input, if (importing) spaceChecked(out) else out, max, digest)
                 out.fd.sync()
             }
             return tmp to digest.digest().hex()
         } catch (e: Throwable) {
             tmp.delete()
             throw e
+        }
+    }
+
+    private fun ensureSpace(bytes: Long) {
+        if (bytes > staging.usableSpace) throw InsufficientImportSpace()
+    }
+
+    private fun spaceChecked(out: OutputStream) = object : OutputStream() {
+        override fun write(b: Int) {
+            ensureSpace(1)
+            out.write(b)
+        }
+
+        override fun write(b: ByteArray, off: Int, len: Int) {
+            ensureSpace(len.toLong())
+            out.write(b, off, len)
         }
     }
 
@@ -86,10 +112,15 @@ internal class CaptureStore(
         dirs()
         val temporary = mutableListOf<File>()
         try {
-            val staged = inputs.map { input ->
-                require(input.kind in KINDS && input.source in SOURCES)
-                require(input.text != null || input.open != null)
-                require((input.text?.length ?: 0) <= MAX_TEXT)
+            val staged = inputs.map { original ->
+                require(original.kind in KINDS && original.source in SOURCES)
+                require((original.text != null) != (original.open != null))
+                val text = original.text
+                val input = if (text != null && text.length > MAX_TEXT) {
+                    CaptureInput("file", original.source, name = "captured-text.txt", mime = "text/plain") {
+                        text.byteInputStream(Charsets.UTF_8)
+                    }
+                } else original
                 val hash = input.open?.invoke()?.use { stream ->
                     val (tmp, sha) = stage(stream, MAX_ASSET)
                     temporary += tmp
@@ -101,6 +132,7 @@ internal class CaptureStore(
                     "", input.text, input.name?.take(255), input.mime?.take(150), hash)
             }
             records.insert(staged)
+            changed()
         } catch (e: Exception) {
             runCatching { reclaim() }
             throw e
@@ -121,12 +153,17 @@ internal class CaptureStore(
     suspend fun edit(id: String, title: String, note: String) = lock.withLock {
         require(title.length <= 255 && note.length <= MAX_TEXT)
         records.edit(id, title, note)
+        changed()
     }
 
-    suspend fun trash(id: String, state: Boolean) = lock.withLock { records.trash(id, state) }
+    suspend fun trash(id: String, state: Boolean) = lock.withLock {
+        records.trash(id, state)
+        changed()
+    }
 
     suspend fun destroy(id: String) = lock.withLock {
         records.delete(id)
+        changed()
         reclaim()
     }
 
@@ -135,35 +172,66 @@ internal class CaptureStore(
     }
 
     suspend fun export(out: OutputStream) = lock.withLock {
-        Archive.write(out, records.all(), ::asset)
+        Archive.write(out, records.count(), records::pageAfter, ::asset)
     }
 
-    suspend fun import(input: InputStream) = lock.withLock {
+    suspend fun import(input: InputStream): ImportResult = lock.withLock {
         dirs()
         val staged = linkedMapOf<String, File>()
+        val spool = File.createTempFile("records-", ".part", staging)
         try {
-            val rows = Archive.read(input) { hash, stream, cap ->
-                val (tmp, actual) = stage(stream, cap)
-                staged[hash] = tmp
-                require(hash == actual) { "Asset checksum mismatch" }
-                tmp.length()
-            }
-            val existing = records.all().map { it.id }.toHashSet()
-            require(rows.none { it.id in existing }) { "Capture identifiers already exist" }
-            staged.forEach { (hash, tmp) ->
-                val current = asset(hash)
-                if (current.exists()) {
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    current.inputStream().use { transfer(it, NullOutput, MAX_ASSET, digest) }
-                    require(digest.digest().hex() == hash) { "Existing asset checksum mismatch" }
+            spool.outputStream().use { output ->
+                val checked = spaceChecked(output).buffered()
+                Archive.read(input, checked) { hash, stream, declared ->
+                    if (declared >= 0) ensureSpace(declared)
+                    val (tmp, actual) = stage(stream, MAX_ASSET, importing = true)
+                    staged[hash] = tmp
+                    require(hash == actual) { "Asset checksum mismatch" }
                 }
-                publish(tmp, hash)
+                checked.flush()
             }
-            records.insert(rows)
+
+            var imported = 0L
+            var skipped = 0L
+            // Publish only the assets used by accepted rows. A failed DB write rolls back
+            // all inserted rows; filesystem cleanup reclaims newly unreferenced assets.
+            records.atomically {
+                val batch = ArrayList<Capture>(32)
+                val published = hashSetOf<String>()
+                spool.inputStream().use { rows ->
+                    Archive.forEachRecord(rows) { row ->
+                        if (records.exists(row.id)) {
+                            skipped++
+                        } else {
+                            val hash = row.asset
+                            if (hash != null && published.add(hash)) {
+                                val tmp = staged.getValue(hash)
+                                val current = asset(hash)
+                                if (current.exists()) {
+                                    val digest = MessageDigest.getInstance("SHA-256")
+                                    current.inputStream().use { transfer(it, NullOutput, MAX_ASSET, digest) }
+                                    require(digest.digest().hex() == hash) { "Existing asset checksum mismatch" }
+                                }
+                                publish(tmp, hash)
+                            }
+                            batch += row
+                            imported++
+                            if (batch.size == 32) {
+                                records.insert(batch)
+                                batch.clear()
+                            }
+                        }
+                    }
+                }
+                if (batch.isNotEmpty()) records.insert(batch)
+            }
+            if (imported > 0) changed()
+            ImportResult(imported, skipped)
         } catch (e: Exception) {
             runCatching { reclaim() }
             throw e
         } finally {
+            spool.delete()
             staged.values.forEach { it.delete() }
         }
     }

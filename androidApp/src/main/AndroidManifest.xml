@@ -24,5 +24,14 @@
                 <data android:mimeType="application/pdf"/>
             </intent-filter>
         </activity>
+        <service android:name=".TextCaptureTile"
+            android:exported="true"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:icon="@drawable/ic_capture_tile"
+            android:label="@string/tile_capture_text">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
     </application>
 </manifest>

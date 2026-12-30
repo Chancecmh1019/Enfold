@@ -26,8 +26,9 @@ and dynamic colors on supported devices.
 - Trash retains the record and its asset reference. Restore is reversible;
   permanent deletion only reclaims assets that no remaining capture needs.
 - Backups use a versioned ZIP manifest, JSON Lines records and original assets.
-  Bound decompressed sizes and entry counts, reject unsafe entry names, verify
-  hashes before committing, and reject collisions rather than overwrite data.
+  Bound individual asset and record sizes, reject unsafe entry names, and
+  verify hashes before committing. Skip pre-existing record IDs and count them
+  separately. Never overwrite local captures.
 - Verify interrupted save, export/import, Traditional Chinese search, and
   deletion of shared assets. Build a debug APK, run lint, and check 16 KB
   alignment. Run a device smoke pass only when a working device is available.
@@ -50,10 +51,16 @@ and dynamic colors on supported devices.
   document picker.
 - The archive accepts exactly one `manifest.json`, one `records.jsonl`, and
   `assets/<sha256>` entries that are referenced by the records. V1 includes
-  trashed records. ZIP backups are not encrypted. Import rejects an existing record ID rather than merging it.
-  Expanded data is capped at 512 MiB overall, 64 MiB per asset, 16 MiB for
-  records, and 10,000 records. These limits apply to export as well; an oversized
-  collection cannot be exported as a single M1 archive.
+  trashed records. ZIP backups are not encrypted. Export and import do not cap
+  the size of a collection or the number of captures. Export queries pages and
+  writes JSONL line by line; import validates and stages records on disk, then
+  inserts batches in one database transaction. Import checks free space while
+  staging, still enforces the capture limit of 64 MiB per asset, and rejects
+  duplicate entries, duplicate IDs within the ZIP, and checksum mismatches.
+- Text beyond 32,768 UTF-16 units is captured as a UTF-8 .txt file from either
+  the share sheet or the text dialog; ordinary text remains indexed inline.
+  The text dialog retains its draft until the save commits. The Quick Settings
+  tile opens the same dialog and requires device unlock when locked.
 - The JVM tests exercise actual filesystem operations and ZIP bytes, with a
   substitute database interface. They do not establish Android share grants,
   Room/SQLite behavior on a device, or device-specific dynamic colors.

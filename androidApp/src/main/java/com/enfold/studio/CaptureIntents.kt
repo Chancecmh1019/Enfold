@@ -9,7 +9,7 @@ import java.io.FileNotFoundException
 
 internal fun textInput(text: String, source: String): CaptureInput {
     require(text.isNotBlank())
-    val url = runCatching { java.net.URI(text.trim()) }.getOrNull()
+    val url = if (text.length <= MAX_TEXT) runCatching { java.net.URI(text.trim()) }.getOrNull() else null
     val online = url?.scheme?.lowercase() in setOf("http", "https") && url?.host != null
     return CaptureInput(if (online) "url" else "text", source, text = text)
 }
