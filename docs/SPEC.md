@@ -50,10 +50,13 @@ and dynamic colors on supported devices.
   document picker.
 - The archive accepts exactly one `manifest.json`, one `records.jsonl`, and
   `assets/<sha256>` entries that are referenced by the records. V1 includes
-  trashed records. Import rejects an existing record ID rather than merging it.
+  trashed records. ZIP backups are not encrypted. Import rejects an existing record ID rather than merging it.
   Expanded data is capped at 512 MiB overall, 64 MiB per asset, 16 MiB for
   records, and 10,000 records. These limits apply to export as well; an oversized
   collection cannot be exported as a single M1 archive.
 - The JVM tests exercise actual filesystem operations and ZIP bytes, with a
   substitute database interface. They do not establish Android share grants,
   Room/SQLite behavior on a device, or device-specific dynamic colors.
+
+Android cloud backup and device transfer are excluded by policy. The v1 ZIP is
+the supported manual backup format.
