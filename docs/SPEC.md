@@ -1,0 +1,42 @@
+# Enfold M1
+
+Enfold is an offline-first personal inbox. Capture preserves the original before
+any future enrichment. This milestone has only an Android application and an
+Android-targeted Kotlin Multiplatform library. It does not add network access,
+accounts, OCR, AI, audio, synchronization, or other platforms.
+
+The app uses package `com.enfold.studio`, version 0.0.1 (1), minimum SDK 26,
+target SDK 36, and compile SDK 37.1. The English and Taiwanese Traditional
+Chinese UI must have the same controls and states, including system dark mode
+and dynamic colors on supported devices.
+
+## Acceptance contract
+
+- Share text, URLs, images and PDF documents through Android SEND and
+  SEND_MULTIPLE; use the same capture operation for in-app text, photo and file
+  pickers. Consume incoming content URI grants immediately.
+- Stream assets into temporary files, hash with SHA-256, flush buffers, then
+  atomically move to content-addressed private storage before committing a
+  database transaction. Confirm only after commit. Preserve independent records
+  for duplicate assets. Clean abandoned temporary files on app startup.
+- Show an inbox sorted newest first. Display capture type, source, timestamp
+  and original content. Titles and notes are edits, not changes to originals.
+- Index title, note, text and filename with Unicode bigrams. Verify exact
+  substring matches after index lookup and provide a one-character fallback.
+- Trash retains the record and its asset reference. Restore is reversible;
+  permanent deletion only reclaims assets that no remaining capture needs.
+- Backups use a versioned ZIP manifest, JSON Lines records and original assets.
+  Bound decompressed sizes and entry counts, reject unsafe entry names, verify
+  hashes before committing, and reject collisions rather than overwrite data.
+- Verify interrupted save, export/import, Traditional Chinese search, and
+  deletion of shared assets. Build a debug APK, run lint, and check 16 KB
+  alignment. Run a device smoke pass only when a working device is available.
+
+## Official build references
+
+- [Compose Multiplatform 1.13](https://kotlinlang.org/docs/multiplatform/whats-new-compose-113.html)
+- [Kotlin 2.4.20](https://kotlinlang.org/docs/whatsnew2420.html)
+- [Kotlin compatibility](https://kotlinlang.org/docs/multiplatform-compatibility-guide.html)
+- [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
+- [Room 3](https://developer.android.com/jetpack/androidx/releases/room3)
+- [16 KB APK compatibility](https://developer.android.com/guide/practices/page-sizes)
