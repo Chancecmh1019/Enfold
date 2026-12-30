@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -8,7 +9,6 @@ import android.service.quicksettings.TileService
 internal const val ACTION_TEXT_CAPTURE = "com.enfold.studio.action.TEXT_CAPTURE"
 
 class TextCaptureTile : TileService() {
-    @Suppress("DEPRECATION")
     override fun onClick() {
         super.onClick()
         val open = Runnable {
@@ -19,9 +19,17 @@ class TextCaptureTile : TileService() {
                 startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent,
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             } else {
-                startActivityAndCollapse(intent)
+                launchBeforeAndroid14(intent)
             }
         }
         if (isLocked) unlockAndRun(open) else open.run()
+    }
+
+    // The PendingIntent overload does not exist on API 26–33.
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun launchBeforeAndroid14(intent: Intent) {
+        check(Build.VERSION.SDK_INT < 34)
+        startActivityAndCollapse(intent)
     }
 }
