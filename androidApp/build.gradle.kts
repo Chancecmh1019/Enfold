@@ -1,4 +1,5 @@
 plugins {
+    alias(libs.plugins.ksp)
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
@@ -16,6 +17,12 @@ android {
     buildFeatures { compose = true }
 }
 dependencies {
+    implementation(libs.room.runtime)
+    implementation(libs.sqlite.bundled)
+    implementation(libs.coroutines)
+    ksp(libs.room.compiler)
+    testImplementation(libs.junit)
+    testImplementation(libs.test.json)
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.material3)

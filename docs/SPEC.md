@@ -40,3 +40,20 @@ and dynamic colors on supported devices.
 - [Android KMP library plugin](https://developer.android.com/kotlin/multiplatform/plugin)
 - [Room 3](https://developer.android.com/jetpack/androidx/releases/room3)
 - [16 KB APK compatibility](https://developer.android.com/guide/practices/page-sizes)
+
+## Storage and archive format
+
+- Capture rows are independent UUIDs. Assets are stored under a lower-case SHA-256
+  filename in app-private storage. The capture source describes the intake
+  channel (share sheet, manual entry, photo picker, or file picker), not a
+  purported sender identity. Backup and original-file output use the system
+  document picker.
+- The archive accepts exactly one `manifest.json`, one `records.jsonl`, and
+  `assets/<sha256>` entries that are referenced by the records. V1 includes
+  trashed records. Import rejects an existing record ID rather than merging it.
+  Expanded data is capped at 512 MiB overall, 64 MiB per asset, 16 MiB for
+  records, and 10,000 records. These limits apply to export as well; an oversized
+  collection cannot be exported as a single M1 archive.
+- The JVM tests exercise actual filesystem operations and ZIP bytes, with a
+  substitute database interface. They do not establish Android share grants,
+  Room/SQLite behavior on a device, or device-specific dynamic colors.

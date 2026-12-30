@@ -1,15 +1,25 @@
 package com.enfold.studio
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import com.enfold.studio.shared.PRODUCT_NAME
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 
 class MainActivity : ComponentActivity() {
+    private val model: CaptureModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { Text(PRODUCT_NAME) } }
+        enableEdgeToEdge()
+        setContent { EnfoldScreen(model) }
+        if (savedInstanceState == null) model.capture(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        model.capture(intent)
     }
 }

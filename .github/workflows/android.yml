@@ -20,9 +20,9 @@ jobs:
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-37.1' 'build-tools;36.0.0'
       - name: Build debug APK
-        run: ./gradlew --no-daemon :androidApp:assembleDebug
+        run: ./gradlew --no-daemon :androidApp:assembleDebug :androidApp:testDebugUnitTest :androidApp:lintDebug
       - name: Check APK alignment
-        run: "${ANDROID_HOME}/build-tools/36.0.0/zipalign -c -P 16 -v 4 androidApp/build/outputs/apk/debug/androidApp-debug.apk"
+        run: bash scripts/check-apk.sh androidApp/build/outputs/apk/debug/androidApp-debug.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Enfold-0.0.1-debug
