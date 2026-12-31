@@ -1,6 +1,8 @@
 package com.enfold.studio
 
 import com.enfold.studio.shared.SearchText
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -17,6 +19,7 @@ import java.util.UUID
 
 internal const val MAX_ASSET = 64L * 1024 * 1024
 internal const val MAX_TEXT = 32_768
+internal const val MAX_OCR = 131_072
 internal val SHA = Regex("[0-9a-f]{64}")
 internal val KINDS = setOf("text", "url", "image", "pdf", "file")
 internal val SOURCES = setOf("share", "entry", "photo", "file")
@@ -128,8 +131,10 @@ internal class CaptureStore(
                     sha
                 }
                 Capture(UUID.randomUUID().toString(), input.kind, input.source, System.currentTimeMillis(),
-                    input.name?.take(255) ?: input.text.orEmpty().lineSequence().first().take(120),
-                    "", input.text, input.name?.take(255), input.mime?.take(150), hash)
+                    text?.lineSequence()?.first()?.take(120)?.ifBlank { null } ?: input.name?.take(255).orEmpty(),
+                    "", input.text, input.name?.take(255), input.mime?.take(150), hash).let { row ->
+                    if (row.canRecognize()) row.queuedForOcr() else row
+                }
             }
             records.insert(staged)
             changed()
@@ -143,11 +148,34 @@ internal class CaptureStore(
 
     suspend fun list(trash: Boolean, query: String): List<Capture> = lock.withLock {
         val q = SearchText.normalize(query.trim())
-        val candidates = SearchText.grams(q).firstOrNull()
-            ?.let { records.match(trash, it) } ?: records.list(trash)
-        if (q.isEmpty()) candidates else candidates.filter { row ->
-            row.fields().any { q in SearchText.normalize(it) }
+        if (q.isEmpty()) return@withLock records.list(trash)
+        val gram = SearchText.grams(q).firstOrNull()
+        val candidates = gram?.let { records.match(trash, it) } ?: records.list(trash)
+        val textAttachments = if (gram == null) emptyList() else records.textAttachments(trash)
+        (candidates + textAttachments).distinctBy(Capture::id).filter { row ->
+            row.fields().any { q in SearchText.normalize(it) } ||
+                (row.isTextAttachment() && row.asset?.let { asset(it).containsText(q) } == true)
+        }.sortedWith(compareByDescending<Capture> { it.created }.thenByDescending { it.id })
+    }
+
+    private suspend fun File.containsText(query: String): Boolean = try {
+        val context = currentCoroutineContext()
+        bufferedReader().use { reader ->
+            val buffer = CharArray(8192)
+            var tail = ""
+            var found = false
+            while (!found) {
+                context.ensureActive()
+                val length = reader.read(buffer)
+                if (length < 0) break
+                val chunk = tail + String(buffer, 0, length)
+                found = chunk.contains(query, ignoreCase = true)
+                tail = chunk.takeLast(query.length)
+            }
+            found
         }
+    } catch (_: IOException) {
+        false
     }
 
     suspend fun edit(id: String, title: String, note: String) = lock.withLock {
@@ -165,6 +193,45 @@ internal class CaptureStore(
         records.delete(id)
         changed()
         reclaim()
+    }
+
+    private fun Capture.queuedForOcr() = copy(ocrState = "queued", ocrTicket = UUID.randomUUID().toString())
+
+    suspend fun nextOcr(): Capture? = lock.withLock { records.nextOcr() }
+
+    suspend fun stillQueued(id: String, ticket: String): Boolean = lock.withLock {
+        records.find(id)?.let { !it.trashed && it.ocrTicket == ticket && it.ocrState == "queued" } ?: false
+    }
+
+    suspend fun queueOcr(id: String) = changeOcr(id) {
+        if (it.canRecognize() && !it.trashed && it.ocrState != "queued") it.queuedForOcr() else it
+    }
+
+    suspend fun cancelOcr(id: String) = changeOcr(id) {
+        if (it.ocrState == "queued") it.copy(ocrState = "cancelled", ocrTicket = null) else it
+    }
+
+    suspend fun completeOcr(id: String, ticket: String, text: String?) = changeOcr(id) {
+        if (it.ocrTicket != ticket || it.ocrState != "queued") it
+        else if (text == null) it.copy(ocrState = "failed", ocrTicket = null)
+        else {
+            require(text.length <= MAX_OCR)
+            it.copy(ocrState = "done", ocrText = text, ocrTicket = null)
+        }
+    }
+
+    suspend fun correctOcr(id: String, text: String) = changeOcr(id) {
+        require(text.length <= MAX_OCR)
+        if (it.canRecognize() && !it.trashed) it.copy(ocrCorrection = text) else it
+    }
+
+    private suspend fun changeOcr(id: String, transform: (Capture) -> Capture) = lock.withLock {
+        val old = records.find(id) ?: return@withLock
+        val revised = transform(old)
+        if (old != revised) {
+            records.updateOcr(revised)
+            changed()
+        }
     }
 
     suspend fun saveOriginal(out: OutputStream, hash: String) = lock.withLock {

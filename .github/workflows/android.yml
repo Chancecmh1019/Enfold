@@ -27,7 +27,7 @@ jobs:
         run: ./gradlew --no-daemon :androidApp:assembleDebug :androidApp:testDebugUnitTest :androidApp:lintDebug
       - name: Verify release sources
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        run: ./gradlew --no-daemon :androidApp:testDebugUnitTest :androidApp:lintRelease
+        run: ./gradlew --no-daemon :androidApp:testReleaseUnitTest :androidApp:lintRelease
       - name: Build signed release APK
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         shell: bash
@@ -54,7 +54,13 @@ jobs:
         run: |
           apk=androidApp/build/outputs/apk/release/androidApp-release.apk
           tools="$ANDROID_HOME/build-tools/36.0.0"
-          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          verified=$("$tools/apksigner" verify --verbose --print-certs "$apk")
+          printf '%s\n' "$verified"
+          signer=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$verified")
+          if [[ "$signer" != '31077f1c6556a64a9c8fb70014324252e02cb9b17a9c271f5f7e1a32ee9b3ffa' ]]; then
+            echo "::error::The APK was not signed by the pinned Enfold release certificate."
+            exit 1
+          fi
           badging=$("$tools/aapt" dump badging "$apk")
           if grep -q '^application-debuggable' <<< "$badging"; then
             echo "::error::The release APK is debuggable."

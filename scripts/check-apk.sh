@@ -6,10 +6,16 @@ tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/36.0.0"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 unzip -q "$apk" -d "$work"
+# Android's 16 KB page-size target applies to 64-bit ABIs. ZIP alignment is
+# still checked above for every uncompressed native library, including 32-bit.
 while IFS= read -r -d '' lib; do
+    case "${lib#"$work"/}" in
+        lib/arm64-v8a/*|lib/x86_64/*|lib/riscv64/*) ;;
+        *) continue ;;
+    esac
     readelf -lW "$lib" | python3 -c 'import sys; levels = [int(l.split()[-1], 16) for l in sys.stdin if l.strip().startswith("LOAD ")]; sys.exit(not levels or min(levels) < 16384)'
     printf '16 KB ELF segment alignment verified: %s\n' "${lib#"$work"/}"
 done < <(find "$work" -name '*.so' -print0)
 permissions=$("$tools/aapt" dump permissions "$apk")
 printf '%s\n' "$permissions"
-if grep -q "android.permission.INTERNET" <<< "$permissions"; then exit 1; fi
+if grep -Eq "android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE)" <<< "$permissions"; then exit 1; fi

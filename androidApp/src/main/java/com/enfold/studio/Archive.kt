@@ -15,7 +15,7 @@ import java.util.zip.ZipOutputStream
 internal object Archive {
     // A valid record fits even if every UTF-16 unit is JSON-escaped.
     // This bounds a malformed line, not the number of records in the archive.
-    private const val MAX_LINE = 6 * (2 * MAX_TEXT + 1024) + 4096
+    private const val MAX_LINE = 6 * (2 * MAX_TEXT + 2 * MAX_OCR + 1024) + 4096
     private const val MAX_MANIFEST_BYTES = 4096L
     private const val MANIFEST = "manifest.json"
     private const val RECORDS = "records.jsonl"
@@ -26,7 +26,7 @@ internal object Archive {
         val hashes = linkedSetOf<String>()
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
-            zip.write(JSONObject().put("schemaVersion", 1).put("recordCount", count).toString().toByteArray())
+            zip.write(JSONObject().put("schemaVersion", 2).put("recordCount", count).toString().toByteArray())
             zip.closeEntry()
             zip.putNextEntry(ZipEntry(RECORDS))
             var cursor = ""
@@ -88,7 +88,7 @@ internal object Archive {
             }
         }
         val info = requireNotNull(manifest)
-        require(RECORDS in seen && info.getInt("schemaVersion") == 1 && info.getLong("recordCount") == ids.size.toLong())
+        require(RECORDS in seen && info.getInt("schemaVersion") in 1..2 && info.getLong("recordCount") == ids.size.toLong())
         require(required == hashes) { "Backup contents do not match record references" }
     }
 
@@ -119,6 +119,8 @@ internal object Archive {
         .put("title", title).put("note", note).put("text", text ?: JSONObject.NULL)
         .put("name", name ?: JSONObject.NULL).put("mime", mime ?: JSONObject.NULL)
         .put("asset", asset ?: JSONObject.NULL).put("trashed", trashed)
+        .put("ocrText", ocrText ?: JSONObject.NULL)
+        .put("ocrCorrection", ocrCorrection ?: JSONObject.NULL)
 
     private fun JSONObject.string(key: String, max: Int, nullable: Boolean = false): String? {
         val raw = get(key)
@@ -142,7 +144,13 @@ internal object Archive {
         require((stamp is Int || stamp is Long) && trashed is Boolean)
         val created = (stamp as Number).toLong()
         require(created in 0..253_402_300_799_999L)
+        // Version 1 did not have OCR fields. Work tickets are device-local and never exported.
+        val ocrText = if (has("ocrText")) string("ocrText", MAX_OCR, true) else null
+        val ocrCorrection = if (has("ocrCorrection")) string("ocrCorrection", MAX_OCR, true) else null
+        require((ocrText == null && ocrCorrection == null) || kind in setOf("image", "pdf"))
         return Capture(id, kind, source, created, string("title", 255)!!, string("note", MAX_TEXT)!!,
-            text, string("name", 255, true), string("mime", 150, true), hash, trashed)
+            text, string("name", 255, true), string("mime", 150, true), hash, trashed,
+            ocrText = ocrText, ocrCorrection = ocrCorrection,
+            ocrState = if (ocrText != null) "done" else "idle")
     }
 }

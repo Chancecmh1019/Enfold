@@ -38,10 +38,37 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.sqlite.bundled)
     implementation(libs.coroutines)
+    implementation(libs.mlkit.chinese)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.test.json)
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.material3)
+}
+
+// The migration test calls the same bundled SQLite native engine on the host JVM.
+val migrationSqlite by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+dependencies { add(migrationSqlite.name, libs.sqlite.host) }
+val hostOs = System.getProperty("os.name").lowercase()
+val hostArm = System.getProperty("os.arch") in setOf("aarch64", "arm64")
+val sqliteHost = when {
+    hostOs.startsWith("linux") -> if (hostArm) "linux_arm64" else "linux_x64"
+    hostOs.startsWith("mac") && hostArm -> "osx_arm64"
+    hostOs.startsWith("windows") && !hostArm -> "windows_x64"
+    else -> null
+}
+val sqliteNatives = layout.buildDirectory.dir("migration-test-natives")
+val unpackSqliteHost by tasks.registering(Sync::class) {
+    from({ migrationSqlite.map { zipTree(it) } })
+    include("natives/$sqliteHost/*")
+    into(sqliteNatives)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(unpackSqliteHost)
+    systemProperty("java.library.path", sqliteNatives.get().dir("natives/$sqliteHost").asFile.absolutePath)
+    systemProperty("enfold.schemas", layout.projectDirectory.dir("schemas").asFile.absolutePath)
 }

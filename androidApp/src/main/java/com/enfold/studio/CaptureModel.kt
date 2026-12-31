@@ -18,10 +18,14 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal class CaptureModel(app: Application) : AndroidViewModel(app) {
+    private companion object { val draftLock = Any() }
     private val resolver = app.contentResolver
     private val store = CaptureService.get(app)
     private val mutex = Mutex()
-    private val _state = MutableStateFlow(InboxState())
+    private val draftFile = android.util.AtomicFile(File(app.filesDir, "text-capture.draft"))
+    private val _state = MutableStateFlow(InboxState(draft = runCatching {
+        draftFile.openRead().bufferedReader().use { it.readText() }
+    }.getOrDefault("")))
     val state = _state.asStateFlow()
     private var pending = 0
     private var searchJob: kotlinx.coroutines.Job? = null
@@ -58,7 +62,13 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun changeDraft(value: String) {
-        if (!_state.value.busy) _state.value = _state.value.copy(draft = value)
+        if (_state.value.busy) return
+        _state.value = _state.value.copy(draft = value)
+        try {
+            persistDraft(value)
+        } catch (_: java.io.IOException) {
+            _state.value = _state.value.copy(status = R.string.operation_error, error = true)
+        }
     }
 
     fun saveDraft() {
@@ -66,7 +76,21 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         if (_state.value.busy || draft.isBlank()) return
         action(R.string.saved, onSuccess = {
             _state.value = _state.value.copy(writing = false, draft = "")
-        }) { store.capture(listOf(textInput(draft, "entry"))) }
+        }) {
+            store.capture(listOf(textInput(draft, "entry")))
+            persistDraft("")
+        }
+    }
+
+    private fun persistDraft(value: String) = synchronized(draftLock) {
+        val output = draftFile.startWrite()
+        try {
+            output.write(value.toByteArray(Charsets.UTF_8))
+            draftFile.finishWrite(output)
+        } catch (error: Throwable) {
+            draftFile.failWrite(output)
+            throw error
+        }
     }
 
     fun files(uris: List<Uri>, source: String) = action(R.string.saved) {
@@ -89,6 +113,9 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun trash(id: String) = action(R.string.moved_to_trash) { store.trash(id, true) }
     fun restore(id: String) = action(R.string.restored) { store.trash(id, false) }
     fun delete(id: String) = action(R.string.deleted) { store.destroy(id) }
+    fun queueOcr(id: String) = action { store.queueOcr(id) }
+    fun cancelOcr(id: String) = action { store.cancelOcr(id) }
+    fun correctOcr(id: String, text: String) = action(R.string.saved) { store.correctOcr(id, text) }
     fun asset(hash: String): File = store.asset(hash)
 
     fun saveOriginal(uri: Uri, hash: String) = action(R.string.original_saved) {
@@ -161,5 +188,5 @@ private object CaptureService {
     ) { dir ->
         val fd = Os.open(dir.absolutePath, OsConstants.O_RDONLY, 0)
         try { Os.fsync(fd) } finally { Os.close(fd) }
-    }.also { instance = it }
+    }.also { instance = it; OfflineOcr(it).start() }
 }

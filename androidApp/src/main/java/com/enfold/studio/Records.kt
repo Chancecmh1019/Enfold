@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import android.content.Context
+import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Database
 import androidx.room3.Entity
@@ -12,6 +13,8 @@ import androidx.room3.Query
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.room3.withWriteTransaction
+import androidx.room3.migration.Migration
+import androidx.sqlite.execSQL
 import androidx.room3.Transaction
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.enfold.studio.shared.SearchText
@@ -23,8 +26,14 @@ data class Capture(
     val kind: String, val source: String, val created: Long,
     val title: String, val note: String, val text: String?, val name: String?,
     val mime: String?, val asset: String?, val trashed: Boolean = false,
+    val ocrText: String? = null, val ocrCorrection: String? = null,
+    @ColumnInfo(defaultValue = "'idle'") val ocrState: String = "idle",
+    val ocrTicket: String? = null,
 ) {
-    fun fields() = listOfNotNull(title, note, text, name)
+    fun isTextAttachment() = kind == "file" && mime == "text/plain" && name == "captured-text.txt"
+    fun canRecognize() = kind == "image" || kind == "pdf"
+    fun searchableOcr() = ocrCorrection ?: ocrText
+    fun fields() = listOfNotNull(title, note, text, name, searchableOcr())
 }
 
 @Entity(primaryKeys = ["captureId", "gram"], indices = [Index("gram")],
@@ -44,6 +53,11 @@ internal class RoomRecords(private val database: CaptureDatabase, private val da
 interface CaptureQueries {
     suspend fun list(trashed: Boolean): List<Capture>
     suspend fun match(trashed: Boolean, gram: String): List<Capture>
+    suspend fun textAttachments(trashed: Boolean): List<Capture> = list(trashed).filter { it.isTextAttachment() }
+    suspend fun find(id: String): Capture? = list(false).firstOrNull { it.id == id }
+        ?: list(true).firstOrNull { it.id == id }
+    suspend fun nextOcr(): Capture? = list(false).lastOrNull { it.ocrState == "queued" }
+    suspend fun updateOcr(row: Capture)
     suspend fun count(): Long
     suspend fun pageAfter(id: String): List<Capture>
     suspend fun assetHashes(): List<String>
@@ -61,6 +75,9 @@ abstract class CaptureDao : CaptureQueries {
 
     @Query("SELECT Capture.* FROM Capture JOIN SearchGram ON id = captureId WHERE trashed = :trashed AND gram = :gram ORDER BY created DESC, id DESC")
     abstract override suspend fun match(trashed: Boolean, gram: String): List<Capture>
+
+    @Query("SELECT * FROM Capture WHERE trashed = :trashed AND kind = 'file' AND mime = 'text/plain' AND name = 'captured-text.txt'")
+    abstract override suspend fun textAttachments(trashed: Boolean): List<Capture>
 
     @Query("SELECT COUNT(*) FROM Capture")
     abstract override suspend fun count(): Long
@@ -81,7 +98,20 @@ abstract class CaptureDao : CaptureQueries {
     @Query("UPDATE Capture SET title = :title, note = :note WHERE id = :id")
     protected abstract suspend fun updateText(id: String, title: String, note: String)
     @Query("SELECT * FROM Capture WHERE id = :id")
-    protected abstract suspend fun find(id: String): Capture?
+    abstract override suspend fun find(id: String): Capture?
+
+    @Query("SELECT * FROM Capture WHERE ocrState = 'queued' AND trashed = 0 ORDER BY created, id LIMIT 1")
+    abstract override suspend fun nextOcr(): Capture?
+
+    @Query("UPDATE Capture SET ocrText = :text, ocrCorrection = :correction, ocrState = :state, ocrTicket = :ticket WHERE id = :id")
+    protected abstract suspend fun writeOcr(id: String, text: String?, correction: String?, state: String, ticket: String?)
+
+    @Transaction
+    override suspend fun updateOcr(row: Capture) {
+        writeOcr(row.id, row.ocrText, row.ocrCorrection, row.ocrState, row.ocrTicket)
+        removeGrams(row.id)
+        insertGrams(row.grams())
+    }
 
     @Transaction
     override suspend fun insert(rows: List<Capture>) {
@@ -107,7 +137,14 @@ abstract class CaptureDao : CaptureQueries {
 internal fun Capture.grams() =
     fields().flatMap(SearchText::grams).distinct().map { SearchGram(id, it) }
 
-@Database(entities = [Capture::class, SearchGram::class], version = 1, exportSchema = true)
+internal val MIGRATION_1_2 = Migration(1, 2) { connection ->
+    connection.execSQL("ALTER TABLE Capture ADD COLUMN ocrText TEXT")
+    connection.execSQL("ALTER TABLE Capture ADD COLUMN ocrCorrection TEXT")
+    connection.execSQL("ALTER TABLE Capture ADD COLUMN ocrState TEXT NOT NULL DEFAULT 'idle'")
+    connection.execSQL("ALTER TABLE Capture ADD COLUMN ocrTicket TEXT")
+}
+
+@Database(entities = [Capture::class, SearchGram::class], version = 2, exportSchema = true)
 abstract class CaptureDatabase : RoomDatabase() {
     abstract fun records(): CaptureDao
 
@@ -115,6 +152,7 @@ abstract class CaptureDatabase : RoomDatabase() {
         fun open(context: Context): CaptureDatabase =
             Room.databaseBuilder<CaptureDatabase>(context, context.getDatabasePath("enfold.db").absolutePath)
                 .setDriver(BundledSQLiteDriver())
+                .addMigrations(MIGRATION_1_2)
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
     }

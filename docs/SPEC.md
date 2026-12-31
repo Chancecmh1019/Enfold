@@ -67,3 +67,24 @@ and dynamic colors on supported devices.
 
 Android cloud backup and device transfer are excluded by policy. The v1 ZIP is
 the supported manual backup format.
+
+## M2: offline text recognition and release signing
+
+- The app version remains `0.0.1` (code `1`). Main and manual runs on main publish a
+  non-debuggable APK signed by the owner-provided PKCS#12 release key. Pull requests
+  and local builds never require signing credentials.
+- Oversized text shares and drafts retain the full UTF-8 original in a readable,
+  searchable attachment. Text drafts are stored in a private atomic file rather than
+  a size-limited activity state bundle.
+- The model is the bundled ML Kit Chinese recognizer, which also recognizes Latin
+  script. Images and PDFs are processed after the capture commits. PDFs are rendered
+  a page at a time. Enfold requests neither Internet nor network-state access.
+- Queued OCR work resides in the database. Reopening the app after process death
+  retries pending files from the beginning; Enfold does not claim execution while
+  its process is absent. Cancellation stops the job between recognitions and
+  invalidates any late result. Failures preserve the original.
+- Machine-recognized text and user corrections are separate. Search uses the
+  corrected text when present. Re-running updates only the machine text.
+- Room migrates schema 1 to 2 without dropping captures or their index. Backup
+  version 2 includes extracted text and corrections; version 1 backups can still be
+  imported. Local job state is not imported, and duplicates are never overwritten.

@@ -48,4 +48,16 @@
     <string name="imported_counts">已匯入 %1$d 筆，略過 %2$d 筆已存在的項目。</string>
     <string name="import_no_space">可用空間不足，無法匯入這份備份。</string>
     <string name="tile_capture_text">Enfold：新增文字</string>
+    <string name="ocr_heading">辨識文字</string>
+    <string name="ocr_pending">正在離線辨識文字…</string>
+    <string name="ocr_cancelled">已取消辨識</string>
+    <string name="ocr_failed">無法辨識文字，原始檔案仍已儲存。</string>
+    <string name="ocr_empty">未辨識到文字</string>
+    <string name="ocr_corrected">目前顯示您修正的文字</string>
+    <string name="ocr_completed">辨識完成</string>
+    <string name="ocr_idle">尚未執行辨識。</string>
+    <string name="ocr_cancel">取消辨識</string>
+    <string name="ocr_run">辨識文字</string>
+    <string name="ocr_retry">重新辨識</string>
+    <string name="ocr_edit">修正辨識文字</string>
 </resources>

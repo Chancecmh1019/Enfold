@@ -18,6 +18,10 @@ class CaptureStoreTest {
     @get:Rule val temporary = TemporaryFolder()
 
     private class MemoryRecords : Records {
+        override suspend fun updateOcr(row: Capture) {
+            rows[row.id] = row
+            index[row.id] = row.grams().map(SearchGram::gram).toSet()
+        }
         val rows = linkedMapOf<String, Capture>()
         val index = mutableMapOf<String, Set<String>>()
         override suspend fun list(trashed: Boolean) = rows.values.filter { it.trashed == trashed }
@@ -213,5 +217,66 @@ class CaptureStoreTest {
         store.trash(second.id, true)
         store.destroy(second.id)
         assertFalse(asset.exists())
+    }
+
+    @Test fun importsVersionOneBackupWithoutOcrFields() = runBlocking {
+        val (_, records, dest) = fixture()
+        val id = "63738e37-932e-4f1c-b4c2-d330b5aa752f"
+        val zip = ByteArrayOutputStream()
+        ZipOutputStream(zip).use { out ->
+            out.putNextEntry(ZipEntry("manifest.json"))
+            out.write("""{"schemaVersion":1,"recordCount":1}""".toByteArray())
+            out.closeEntry()
+            out.putNextEntry(ZipEntry("records.jsonl"))
+            out.write("""{"id":"$id","kind":"text","source":"entry","created":1,"title":"小記","note":"","text":"原始內容","name":null,"mime":null,"asset":null,"trashed":false}""".toByteArray())
+            out.closeEntry()
+        }
+        assertEquals(ImportResult(1, 0), dest.import(zip.toByteArray().inputStream()))
+        assertEquals("原始內容", records.rows.getValue(id).text)
+        assertNull(records.rows.getValue(id).searchableOcr())
+    }
+
+    @Test fun recognizedTextIsSearchableAfterBackupRoundTrip() = runBlocking {
+        val (_, input, source) = fixture()
+        val (_, output, destination) = fixture()
+        source.capture(listOf(CaptureInput("image", "photo", name = "original.png", mime = "image/png") {
+            "fixture".byteInputStream()
+        }))
+        val row = input.rows.values.single()
+        source.completeOcr(row.id, checkNotNull(row.ocrTicket), "港邊的船 Dock")
+        assertEquals(row.id, source.list(false, "港邊").single().id)
+        assertEquals(row.id, source.list(false, "dock").single().id)
+        source.correctOcr(row.id, "港邊的漁船")
+        val bytes = ByteArrayOutputStream()
+        source.export(bytes)
+        assertEquals(ImportResult(1, 0), destination.import(bytes.toByteArray().inputStream()))
+        assertEquals("港邊的船 Dock", output.rows.getValue(row.id).ocrText)
+        assertEquals("港邊的漁船", output.rows.getValue(row.id).ocrCorrection)
+        assertTrue(destination.list(false, "Dock").isEmpty())
+        assertEquals(row.id, destination.list(false, "船").single().id)
+        assertEquals("fixture", destination.asset(checkNotNull(row.asset)).readText())
+    }
+
+    @Test fun retryDoesNotOverwriteCorrectionsOrAcceptStaleJobs() = runBlocking {
+        val (_, rows, store) = fixture()
+        store.capture(listOf(CaptureInput("pdf", "file", name = "original.pdf", mime = "application/pdf") {
+            "fixture".byteInputStream()
+        }))
+        val initial = rows.rows.values.single()
+        val first = checkNotNull(initial.ocrTicket)
+        store.cancelOcr(initial.id)
+        store.queueOcr(initial.id)
+        val row = rows.rows.getValue(initial.id)
+        val second = checkNotNull(row.ocrTicket)
+        assertNotEquals(first, second)
+        store.correctOcr(row.id, "人工校正")
+        store.completeOcr(row.id, first, "舊的文字")
+        assertEquals(second, rows.rows.getValue(row.id).ocrTicket)
+        store.completeOcr(row.id, second, "辨識原文")
+        val final = rows.rows.getValue(row.id)
+        assertEquals("人工校正", final.ocrCorrection)
+        assertEquals("辨識原文", final.ocrText)
+        assertEquals(final.id, store.list(false, "校正").single().id)
+        assertTrue(store.list(false, "原文").isEmpty())
     }
 }

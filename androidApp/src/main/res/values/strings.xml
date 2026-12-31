@@ -48,4 +48,16 @@
     <string name="imported_counts">Imported: %1$d. Skipped (already present): %2$d.</string>
     <string name="import_no_space">Not enough free space to import this backup.</string>
     <string name="tile_capture_text">Enfold: Add text</string>
+    <string name="ocr_heading">Recognized text</string>
+    <string name="ocr_pending">Recognizing text offline…</string>
+    <string name="ocr_cancelled">Recognition cancelled</string>
+    <string name="ocr_failed">Could not recognize text. The original is still saved.</string>
+    <string name="ocr_empty">No text found</string>
+    <string name="ocr_corrected">Your correction is shown</string>
+    <string name="ocr_completed">Recognition complete</string>
+    <string name="ocr_idle">No recognition has been run.</string>
+    <string name="ocr_cancel">Cancel recognition</string>
+    <string name="ocr_run">Recognize text</string>
+    <string name="ocr_retry">Run recognition again</string>
+    <string name="ocr_edit">Correct recognized text</string>
 </resources>

@@ -187,10 +187,12 @@ private fun Detail(row: Capture, model: CaptureModel, busy: Boolean, back: () ->
         row.name?.let { Text(it) }
         row.asset?.let { hash ->
             if (row.kind == "image" || row.kind == "pdf") Attachment(model.asset(hash), row.kind, row.name)
+            if (row.isTextAttachment()) TextAttachment(model.asset(hash))
             TextButton(enabled = !busy, onClick = { saveOriginal.launch(row.name ?: "attachment") }) {
                 Text(stringResource(R.string.save_original))
             }
         }
+        if (row.canRecognize()) OcrPanel(row, model, busy)
         OutlinedTextField(title, { if (it.length <= 255) title = it }, label = { Text(stringResource(R.string.title)) },
             modifier = Modifier.fillMaxWidth())
         OutlinedTextField(note, { if (it.length <= MAX_TEXT) note = it }, label = { Text(stringResource(R.string.note)) },
@@ -254,5 +256,94 @@ private fun Attachment(file: File, kind: String, description: String?) {
         TextButton(enabled = page > 0, onClick = { page-- }) { Text(stringResource(R.string.previous_page)) }
         Text(stringResource(R.string.page_number, page + 1, result.pages), Modifier.padding(top = 12.dp))
         TextButton(enabled = page + 1 < result.pages, onClick = { page++ }) { Text(stringResource(R.string.next_page)) }
+    }
+}
+
+
+@Composable
+private fun TextAttachment(file: File) {
+    val chunkSize = 8192
+    var offset by rememberSaveable(file.name) { mutableIntStateOf(0) }
+    val result by produceState<Result<Pair<String, Boolean>>?>(null, file, offset) {
+        value = null
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                file.bufferedReader().use { reader ->
+                    check(reader.skip(offset.toLong()) == offset.toLong())
+                    val text = CharArray(chunkSize)
+                    var length = 0
+                    while (length < text.size) {
+                        val read = reader.read(text, length, text.size - length)
+                        if (read < 0) break
+                        length += read
+                    }
+                    val next = reader.read()
+                    val start = if (offset > 0 && length > 0 && text[0].isLowSurrogate()) 1 else 0
+                    val suffix = if (length > start && text[length - 1].isHighSurrogate() &&
+                        next >= 0 && next.toChar().isLowSurrogate()) next.toChar().toString() else ""
+                    (String(text, start, length - start) + suffix) to (next != -1)
+                }
+            }
+        }
+    }
+    val page = result?.getOrNull()
+    when {
+        result == null -> CircularProgressIndicator(Modifier.size(28.dp))
+        page == null -> Text(stringResource(R.string.preview_error))
+        else -> {
+            androidx.compose.foundation.text.selection.SelectionContainer { Text(page.first) }
+            if (offset > 0 || page.second) Row {
+                TextButton(enabled = offset > 0, onClick = { offset -= chunkSize }) {
+                    Text(stringResource(R.string.previous_page))
+                }
+                TextButton(enabled = page.second, onClick = { offset += chunkSize }) {
+                    Text(stringResource(R.string.next_page))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OcrPanel(row: Capture, model: CaptureModel, busy: Boolean) {
+    var editing by remember(row.id) { mutableStateOf(false) }
+    var correction by remember(row.id) { mutableStateOf("") }
+    Text(stringResource(R.string.ocr_heading), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(when (row.ocrState) {
+        "queued" -> R.string.ocr_pending
+        "cancelled" -> R.string.ocr_cancelled
+        "failed" -> R.string.ocr_failed
+        "done" -> if (row.searchableOcr().isNullOrEmpty()) R.string.ocr_empty else if (row.ocrCorrection != null)
+            R.string.ocr_corrected else R.string.ocr_completed
+        else -> R.string.ocr_idle
+    }))
+    if (editing) {
+        OutlinedTextField(correction, { if (it.length <= MAX_OCR) correction = it },
+            modifier = Modifier.fillMaxWidth(), minLines = 3, label = { Text(stringResource(R.string.ocr_edit)) })
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = !busy, onClick = { model.correctOcr(row.id, correction); editing = false }) {
+                Text(stringResource(R.string.save))
+            }
+            TextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) }
+        }
+    } else {
+        row.searchableOcr()?.takeIf(String::isNotEmpty)?.let { text ->
+            androidx.compose.foundation.text.selection.SelectionContainer { Text(text) }
+        }
+        if (!row.trashed) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (row.ocrState == "queued") {
+                TextButton(enabled = !busy, onClick = { model.cancelOcr(row.id) }) {
+                    Text(stringResource(R.string.ocr_cancel))
+                }
+            } else {
+                TextButton(enabled = !busy, onClick = { model.queueOcr(row.id) }) {
+                    Text(stringResource(if (row.ocrState == "idle") R.string.ocr_run else R.string.ocr_retry))
+                }
+            }
+            TextButton(enabled = !busy, onClick = {
+                correction = row.searchableOcr().orEmpty()
+                editing = true
+            }) { Text(stringResource(R.string.ocr_edit)) }
+        }
     }
 }
