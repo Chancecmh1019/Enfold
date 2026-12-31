@@ -14,6 +14,22 @@ android {
         versionName = "0.0.1"
         versionCode = 1
     }
+    val releaseStore = providers.environmentVariable("ENFOLD_RELEASE_STORE_FILE")
+    val releasePassword = providers.environmentVariable("ENFOLD_KEYSTORE_PASSWORD")
+    if (releaseStore.isPresent) {
+        val signing = signingConfigs.create("enfoldRelease") {
+            storeFile = file(releaseStore.get())
+            storeType = "PKCS12"
+            storePassword = releasePassword.get()
+            keyAlias = "enfold"
+            keyPassword = releasePassword.get()
+        }
+        buildTypes.named("release") { signingConfig = signing }
+    }
+    buildTypes.named("release") {
+        isDebuggable = false
+        isMinifyEnabled = false
+    }
     buildFeatures { compose = true }
 }
 ksp { arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.path) }

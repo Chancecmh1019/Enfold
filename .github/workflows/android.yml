@@ -22,12 +22,49 @@ jobs:
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$sdkmanager"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
-      - name: Build debug APK
+      - name: Build and verify development variant
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
         run: ./gradlew --no-daemon :androidApp:assembleDebug :androidApp:testDebugUnitTest :androidApp:lintDebug
-      - name: Check APK alignment
-        run: bash scripts/check-apk.sh androidApp/build/outputs/apk/debug/androidApp-debug.apk
+      - name: Verify release sources
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: ./gradlew --no-daemon :androidApp:testReleaseUnitTest :androidApp:lintRelease
+      - name: Build signed release APK
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        shell: bash
+        env:
+          ENFOLD_KEYSTORE_B64: ${{ secrets.ENFOLD_KEYSTORE_B64 }}
+          ENFOLD_KEYSTORE_PASSWORD: ${{ secrets.ENFOLD_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$ENFOLD_KEYSTORE_B64" || -z "$ENFOLD_KEYSTORE_PASSWORD" ]]; then
+            echo "::error::Release signing requires ENFOLD_KEYSTORE_B64 and ENFOLD_KEYSTORE_PASSWORD."
+            exit 1
+          fi
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/enfold-signing.XXXXXXXX.p12")
+          trap 'rm -f -- "$key"' EXIT
+          if ! printf '%s' "$ENFOLD_KEYSTORE_B64" | base64 --decode > "$key"; then
+            echo "::error::The release keystore secret is not valid base64."
+            exit 1
+          fi
+          unset ENFOLD_KEYSTORE_B64
+          ENFOLD_RELEASE_STORE_FILE="$key" ./gradlew --no-daemon :androidApp:assembleRelease
+      - name: Verify release APK signature, permissions and alignment
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: |
+          apk=androidApp/build/outputs/apk/release/androidApp-release.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          badging=$("$tools/aapt" dump badging "$apk")
+          if grep -q '^application-debuggable' <<< "$badging"; then
+            echo "::error::The release APK is debuggable."
+            exit 1
+          fi
+          stat --printf='Release APK size: %s bytes\n' "$apk"
+          bash scripts/check-apk.sh "$apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
-          name: Enfold-0.0.1-debug
-          path: androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          name: Enfold-0.0.1-release
+          path: androidApp/build/outputs/apk/release/androidApp-release.apk
           if-no-files-found: error
