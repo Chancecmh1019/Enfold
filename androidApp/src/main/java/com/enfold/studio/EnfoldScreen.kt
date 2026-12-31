@@ -6,11 +6,17 @@ import android.content.ClipboardManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.staggeredgrid.*
+import androidx.compose.ui.text.style.TextOverflow
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -54,15 +60,18 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Destination(val label: Int) {
-    Inbox(R.string.inbox),
-    Trash(R.string.trash),
-    Settings(R.string.settings),
+private enum class Destination(val label: Int, val icon: Int) {
+    Inbox(R.string.inbox, R.drawable.ic_nav_inbox),
+    Collections(R.string.collections, R.drawable.ic_nav_collections),
+    Trash(R.string.trash, R.drawable.ic_nav_trash),
+    Settings(R.string.settings, R.drawable.ic_nav_settings),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
+internal fun EnfoldScreen(
+    model: CaptureModel, fold: FoldingFeature?, onTakePhoto: () -> Unit, onShare: (Capture) -> Unit,
+) {
     val context = LocalContext.current
     val preferences = remember(context) { appearancePreferences(context) }
     var dynamic by remember { mutableStateOf(preferences.getBoolean(DYNAMIC_COLOR, false)) }
@@ -72,7 +81,7 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
         val copiedMessage = stringResource(R.string.copied_text)
         val scope = rememberCoroutineScope()
         val statusText = when {
-            state.writing && state.error -> null
+            (state.writing || state.encryptedImport != null) && state.error -> null
             state.status != null -> stringResource(state.status!!)
             state.importResult != null -> state.importResult!!.let { stringResource(R.string.imported_counts, it.imported, it.skipped) }
             state.ocrQueuedCount != null -> stringResource(R.string.ocr_queue_count, state.ocrQueuedCount!!)
@@ -87,6 +96,19 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
         val paneState = rememberSaveableStateHolder()
         val inboxScroll = rememberLazyStaggeredGridState()
         val trashScroll = rememberLazyStaggeredGridState()
+        val timelineScroll = rememberLazyStaggeredGridState()
+        val collectionScroll = rememberLazyStaggeredGridState()
+        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+        val dayStyle = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale) }
+        val zone = ZoneId.systemDefault()
+        var timeline by rememberSaveable { mutableStateOf(false) }
+        var collectionId by rememberSaveable { mutableStateOf<String?>(null) }
+        var collectionCaptureId by rememberSaveable { mutableStateOf<String?>(null) }
+        var collectionDetail by rememberSaveable { mutableStateOf(false) }
+        var collectionEditor by rememberSaveable { mutableStateOf<String?>(null) }
+        var deletingCollection by rememberSaveable { mutableStateOf(false) }
+        var pickingMembers by rememberSaveable { mutableStateOf(false) }
+        var exportEncrypted by remember { mutableStateOf(false) }
         var inboxFilter by rememberSaveable { mutableStateOf(CaptureFilter.All) }
         var trashFilter by rememberSaveable { mutableStateOf(CaptureFilter.All) }
         var destination by rememberSaveable { mutableStateOf(Destination.Inbox) }
@@ -99,13 +121,33 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
         var privacy by rememberSaveable { mutableStateOf(false) }
         var searchFocus by remember { mutableStateOf(false) }
         val inTrash = destination == Destination.Trash
-        val selected = if (inTrash) trashId else inboxId
-        val detailOpen = if (inTrash) trashDetail else inboxDetail
+        val inCollections = destination == Destination.Collections
+        val collection = state.library.collections.firstOrNull { it.id == collectionId }
+        val members = remember(state.library.items, collectionId) {
+            state.library.items.filter { it.collectionId == collectionId }.mapTo(hashSetOf()) { it.captureId }
+        }
+        val selected = when {
+            inTrash -> trashId
+            inCollections -> collectionCaptureId
+            destination == Destination.Inbox -> inboxId
+            else -> null
+        }
+        val detailOpen = when {
+            inTrash -> trashDetail
+            inCollections -> collectionDetail
+            destination == Destination.Inbox -> inboxDetail
+            else -> false
+        }
         val visibleRows = remember(state.rows, state.trash, inTrash) {
             if (state.trash == inTrash) state.rows.filter { it.trashed == inTrash } else emptyList()
         }
         val filter = if (inTrash) trashFilter else inboxFilter
-        val matching = remember(visibleRows, filter) { visibleRows.filter(filter::accepts) }
+        val matching = remember(visibleRows, filter, inCollections, members) {
+            if (inCollections) visibleRows.filter { it.id in members } else visibleRows.filter(filter::accepts)
+        }
+        val grouped = remember(matching, zone, timeline, destination) {
+            if (!timeline || destination != Destination.Inbox) emptyMap() else matching.groupBy { Instant.ofEpochMilli(it.created).atZone(zone).toLocalDate() }
+        }
         var lastSelectedRow by remember(selected, destination) { mutableStateOf<Capture?>(null) }
         val currentRow = visibleRows.firstOrNull { it.id == selected }
         SideEffect { if (currentRow != null) lastSelectedRow = currentRow }
@@ -113,26 +155,40 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
 
         fun closeDetail() {
             selected?.let(model::flushDetailEdit)
-            if (inTrash) trashDetail = false else inboxDetail = false
+            when {
+                inTrash -> trashDetail = false
+                inCollections -> collectionDetail = false
+                else -> inboxDetail = false
+            }
         }
         fun select(id: String) {
             if (id != selected) selected?.let { model.flushDetailEdit(it) }
             if (inTrash) {
                 trashId = id
                 trashDetail = true
+            } else if (inCollections) {
+                collectionCaptureId = id
+                collectionDetail = true
             } else {
                 inboxId = id
                 inboxDetail = true
             }
         }
+        fun closeCollection() {
+            closeDetail()
+            collectionId = null
+            collectionCaptureId = null
+        }
         fun navigate(next: Destination) {
             selected?.let(model::flushDetailEdit)
             confirming = false
+            if (next != destination && (inCollections || next == Destination.Collections)) model.query("")
             destination = next
             if (next != Destination.Settings) model.showTrash(next == Destination.Trash)
         }
         LaunchedEffect(destination) {
             if (destination != Destination.Settings && state.trash != inTrash) model.showTrash(inTrash)
+            if (inCollections && state.query.isNotEmpty()) model.query("")
         }
         val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) {
             if (it.isNotEmpty()) model.files(it, "photo")
@@ -143,14 +199,27 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
         val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
             if (it != null) model.export(it)
         }
+        val encryptedExporter = rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("application/octet-stream"), model::finishEncryptedExport,
+        )
         val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
             if (it != null) model.import(it)
         }
         BackHandler(destination != Destination.Inbox || detailOpen) {
-            if (destination != Destination.Settings && detailOpen) closeDetail() else navigate(Destination.Inbox)
+            when {
+                detailOpen -> closeDetail()
+                inCollections && collection != null -> closeCollection()
+                else -> navigate(Destination.Inbox)
+            }
         }
         val listing: @Composable (Int, Boolean, Boolean) -> Unit = { columns, short, showBrand ->
-            val scrollState = if (inTrash) trashScroll else inboxScroll
+            val groupedMode = destination == Destination.Inbox && timeline
+            val scrollState = when {
+                inTrash -> trashScroll
+                inCollections -> collectionScroll
+                groupedMode -> timelineScroll
+                else -> inboxScroll
+            }
             val requester = remember { FocusRequester() }
             LaunchedEffect(searchFocus, filter) {
                 if (searchFocus) {
@@ -161,7 +230,7 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
                 }
             }
             LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Fixed(columns),
+                columns = StaggeredGridCells.Fixed(if (groupedMode) 1 else columns),
                 state = scrollState,
                 contentPadding = PaddingValues(horizontal = EnfoldDesign.large, vertical = if (short) 4.dp else EnfoldDesign.section),
                 horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
@@ -170,37 +239,100 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
             ) {
                 item("header", span = StaggeredGridItemSpan.FullLine) {
                     Column(verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else EnfoldDesign.medium)) {
-                        if ((showBrand && !short) || inTrash) PaneTitle(if (inTrash) R.string.trash else R.string.app_name, short)
-                        SearchPill(state.query, model::query, Modifier.focusRequester(requester))
-                        WallFilters(filter, filter == CaptureFilter.File || visibleRows.any(CaptureFilter.File::accepts)) {
-                            if (inTrash) trashFilter = it else inboxFilter = it
+                        if (inCollections) {
+                            if (collection == null) {
+                                PaneTitle(R.string.collections, short)
+                                OutlinedButton(onClick = { collectionEditor = "" }, enabled = !state.busy) {
+                                    Text(stringResource(R.string.new_collection))
+                                }
+                            } else {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    WallIconAction(R.drawable.ic_wall_back, R.string.back, ::closeCollection)
+                                    Text(collection.name, Modifier.weight(1f),
+                                        style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedButton(onClick = { pickingMembers = true }, enabled = !state.busy) {
+                                        Text(stringResource(R.string.add_captures))
+                                    }
+                                    TextButton(onClick = { collectionEditor = collection.id }, enabled = !state.busy) {
+                                        Text(stringResource(R.string.rename))
+                                    }
+                                    TextButton(onClick = { deletingCollection = true }, enabled = !state.busy) {
+                                        Text(stringResource(R.string.delete_collection))
+                                    }
+                                }
+                            }
+                        } else {
+                            if ((showBrand && !short) || inTrash) PaneTitle(if (inTrash) R.string.trash else R.string.app_name, short)
+                            SearchPill(state.query, model::query, Modifier.focusRequester(requester))
+                            WallFilters(filter, filter == CaptureFilter.File || visibleRows.any(CaptureFilter.File::accepts)) {
+                                if (inTrash) trashFilter = it else inboxFilter = it
+                            }
+                            if (!inTrash) Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = !timeline, onClick = { timeline = false }, label = { Text(stringResource(R.string.cards)) })
+                                FilterChip(selected = timeline, onClick = { timeline = true }, label = { Text(stringResource(R.string.timeline)) })
+                            }
                         }
                         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
-                if (matching.isEmpty() && !state.busy) {
-                    item("empty", span = StaggeredGridItemSpan.FullLine) {
-                        WallEmpty(
-                            title = when {
-                                filter != CaptureFilter.All && visibleRows.isNotEmpty() -> R.string.wall_no_filter_match
-                                state.query.isNotBlank() -> R.string.no_matches
-                                inTrash -> R.string.empty_trash
-                                else -> R.string.wall_empty_title
-                            },
-                            capture = if (!inTrash && visibleRows.isEmpty() && state.query.isBlank())
-                                ({ adding = true }) else null,
-                        )
+                if (inCollections && collection == null) {
+                    if (state.library.collections.isEmpty() && !state.busy) {
+                        item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections, null) }
                     }
-                }
-                items(matching, key = { it.id }, contentType = { it.kind }) { row ->
-                    CaptureCard(row, model, selectedRow?.id == row.id, onClick = { select(row.id) })
+                    items(state.library.collections, key = { "collection/" + it.id }) { entry ->
+                        Surface(onClick = { collectionId = entry.id; collectionDetail = false; collectionCaptureId = null },
+                            shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                                Icon(painterResource(R.drawable.ic_nav_collections), contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary)
+                                Text(entry.name, style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                    }
+                } else {
+                    if (matching.isEmpty() && !state.busy) {
+                        item("empty", span = StaggeredGridItemSpan.FullLine) {
+                            WallEmpty(
+                                title = when {
+                                    inCollections -> R.string.empty_collection
+                                    filter != CaptureFilter.All && visibleRows.isNotEmpty() -> R.string.wall_no_filter_match
+                                    state.query.isNotBlank() -> R.string.no_matches
+                                    inTrash -> R.string.empty_trash
+                                    else -> R.string.wall_empty_title
+                                },
+                                capture = if (!inTrash && !inCollections && visibleRows.isEmpty() && state.query.isBlank())
+                                    ({ adding = true }) else null,
+                            )
+                        }
+                    }
+                    if (groupedMode) grouped.forEach { (day, rows) ->
+                        item("day/$day", span = StaggeredGridItemSpan.FullLine) {
+                            Text(dayStyle.format(day), style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 4.dp)
+                                    .semantics { heading() })
+                        }
+                        items(rows, key = { it.id }, contentType = { it.kind }) { row ->
+                            CaptureCard(row, model, selectedRow?.id == row.id, onClick = { select(row.id) })
+                        }
+                    } else items(matching, key = { it.id }, contentType = { it.kind }) { row ->
+                        CaptureCard(row, model, selectedRow?.id == row.id, onClick = { select(row.id) })
+                    }
                 }
             }
         }
         val detail: @Composable (Boolean) -> Unit = { short ->
             if (selectedRow != null) {
                 paneState.SaveableStateProvider("detail/$inTrash/${selectedRow.id}") {
-                    Detail(selectedRow, model, state, short, ::closeDetail, { confirming = true }) {
+                    Detail(selectedRow, model, state, short, ::closeDetail, { confirming = true }, onShare,
+                        removeFromCollection = collection?.takeIf { inCollections }?.let { current ->
+                            {
+                                closeDetail()
+                                model.setCollectionItem(current.id, selectedRow.id, false)
+                            }
+                        }) {
                         if (Build.VERSION.SDK_INT < 33) scope.launch {
                             snackbar.showSnackbar(copiedMessage, duration = SnackbarDuration.Short)
                         }
@@ -227,6 +359,9 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { exporter.launch("Enfold-backup.zip") }, enabled = !state.busy) {
                                     Text(stringResource(R.string.export_zip))
+                                }
+                                OutlinedButton(onClick = { exportEncrypted = true }, enabled = !state.busy) {
+                                    Text(stringResource(R.string.export_encrypted))
                                 }
                                 OutlinedButton(onClick = { importer.launch(arrayOf("application/zip", "application/octet-stream")) },
                                     enabled = !state.busy) { Text(stringResource(R.string.import_zip)) }
@@ -260,7 +395,7 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
                 false
             } else when (event.key) {
                 Key.F -> {
-                    if (destination == Destination.Settings) { navigate(Destination.Inbox); inboxDetail = false }
+                    if (destination == Destination.Settings || inCollections) { navigate(Destination.Inbox); inboxDetail = false }
                     else closeDetail()
                     searchFocus = true
                     true
@@ -292,11 +427,67 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
                         AddTile(R.string.capture_file, R.string.capture_file_desc, Modifier.weight(1f)) {
                             adding = false; files.launch(arrayOf("*/*"))
                         }
+                        AddTile(R.string.take_photo, R.string.take_photo_desc, Modifier.weight(1f)) {
+                            adding = false; onTakePhoto()
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                         AddTile(R.string.capture_import, R.string.capture_import_desc, Modifier.weight(1f)) {
                             adding = false; importer.launch(arrayOf("application/zip", "application/octet-stream"))
                         }
+                        Spacer(Modifier.weight(1f))
                     }
                 }
+            }
+        }
+        val editingCollection = collectionEditor
+        if (editingCollection != null) {
+            val editing = state.library.collections.firstOrNull { it.id == editingCollection }
+            val isNew = editingCollection.isEmpty()
+            var name by rememberSaveable(editingCollection) { mutableStateOf(editing?.name.orEmpty()) }
+            ScrollDialog(stringResource(if (isNew) R.string.new_collection else R.string.rename), { collectionEditor = null }) {
+                OutlinedTextField(name, { if (it.length <= MAX_COLLECTION_NAME) name = it },
+                    label = { Text(stringResource(R.string.collection_name)) }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth())
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = name.isNotBlank() && (isNew || editing != null), onClick = {
+                        if (isNew) model.createCollection(name) else model.renameCollection(editingCollection, name)
+                        collectionEditor = null
+                    }) { Text(stringResource(if (isNew) R.string.create else R.string.rename)) }
+                    TextButton(onClick = { collectionEditor = null }) { Text(stringResource(R.string.cancel)) }
+                }
+            }
+        }
+        if (deletingCollection && collection != null) {
+            ScrollDialog(stringResource(R.string.delete_collection), { deletingCollection = false }) {
+                Text(stringResource(R.string.delete_collection_note))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        deletingCollection = false
+                        closeCollection()
+                        model.deleteCollection(collection.id)
+                    }) { Text(stringResource(R.string.delete_collection)) }
+                    TextButton(onClick = { deletingCollection = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            }
+        }
+        if (pickingMembers && collection != null) {
+            CollectionPicker(model, members, state.busy, { pickingMembers = false }) { row, checked ->
+                model.setCollectionItem(collection.id, row.id, checked)
+            }
+        }
+        if (exportEncrypted) {
+            BackupPasswordDialog(exporting = true, busy = state.busy, failure = null,
+                dismiss = { exportEncrypted = false }) { password ->
+                model.prepareEncryptedExport(password)
+                exportEncrypted = false
+                encryptedExporter.launch("Enfold-backup.enfold")
+            }
+        }
+        state.encryptedImport?.let { uri ->
+            BackupPasswordDialog(exporting = false, busy = state.busy,
+                failure = state.status?.takeIf { state.error }, dismiss = model::cancelEncryptedImport) {
+                model.importEncrypted(uri, it)
             }
         }
         if (state.writing) {
@@ -385,7 +576,7 @@ private fun AdaptivePanes(
         val splitPanes = vertical && rail && destination != Destination.Settings &&
             splitStart >= railWidth + 224.dp && width - splitEnd >= 270.dp
 
-        if (splitPanes) {
+        if (splitPanes && hasSelection) {
             Row(Modifier.offset(y = contentTop).height(contentHeight).fillMaxWidth()) {
                 DestinationRail(destination, short, railWidth, navigate, add, addEnabled)
                 Box(Modifier.width(splitStart - railWidth).fillMaxHeight(), contentAlignment = Alignment.TopEnd) {
@@ -420,7 +611,7 @@ private fun AdaptivePanes(
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                                 Box(Modifier.widthIn(max = 700.dp).fillMaxSize()) { settings(short) }
                             }
-                        listDetail -> {
+                        listDetail && hasSelection -> {
                             Row(Modifier.widthIn(max = 1440.dp).fillMaxSize()) {
                                 val detailWidth = (usableWidth * 0.36f).coerceIn(300.dp, 440.dp)
                                 val wallWidth = usableWidth - detailWidth
@@ -435,7 +626,7 @@ private fun AdaptivePanes(
                             Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) { detail(short) }
                         }
                         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                            Box(Modifier.widthIn(max = 880.dp).fillMaxSize()) { listing(gridColumns, short, !useRail) }
+                            Box(Modifier.fillMaxSize()) { listing(gridColumns, short, !useRail) }
                         }
                     }
                 }
@@ -472,9 +663,10 @@ private fun PaneTitle(label: Int, short: Boolean) {
 
 @Composable
 private fun DestinationBar(selected: Destination, navigate: (Destination) -> Unit, add: () -> Unit, enabled: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-        Surface(Modifier.weight(1f), shape = EnfoldDesign.pill,
+    Column(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
+        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        if (selected == Destination.Inbox) AddButton(60.dp, add, enabled)
+        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.pill,
             color = MaterialTheme.colorScheme.surface, shadowElevation = 5.dp) {
             Row(Modifier.selectableGroup().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Destination.entries.forEach { destination ->
@@ -482,7 +674,6 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
                 }
             }
         }
-        if (selected == Destination.Inbox) AddButton(64.dp, add, enabled)
     }
 }
 
@@ -507,8 +698,10 @@ private fun DestinationItem(destination: Destination, selected: Boolean, onClick
     Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
         shape = EnfoldDesign.pill, color = if (selected) scheme.primary else scheme.secondaryContainer,
         contentColor = if (selected) scheme.onPrimary else scheme.onSecondaryContainer) {
-        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(destination.label), style = MaterialTheme.typography.labelMedium,
+        Column(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(destination.label), style = MaterialTheme.typography.labelSmall,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
@@ -539,7 +732,7 @@ private fun AddTile(title: Int, desc: Int, modifier: Modifier, onClick: () -> Un
 }
 
 @Composable
-private fun ScrollDialog(title: String, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun ScrollDialog(title: String, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(12.dp),
@@ -562,6 +755,7 @@ private fun CaptureMetadata(row: Capture) {
     val source = stringResource(when (row.source) {
         "share" -> R.string.source_share
         "photo" -> R.string.choose_photo
+        "camera" -> R.string.source_camera
         "file" -> R.string.choose_file
         else -> R.string.add_text
     })
@@ -574,7 +768,8 @@ private fun CaptureMetadata(row: Capture) {
 @Composable
 private fun Detail(
     row: Capture, model: CaptureModel, state: InboxState, short: Boolean,
-    back: () -> Unit, confirm: () -> Unit, copied: () -> Unit,
+    back: () -> Unit, confirm: () -> Unit, share: (Capture) -> Unit,
+    removeFromCollection: (() -> Unit)?, copied: () -> Unit,
 ) {
     val busy = state.busy
     var title by rememberSaveable(row.id) { mutableStateOf(row.title) }
@@ -604,13 +799,19 @@ private fun Detail(
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
                 horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                WallAction(R.string.back, back)
+                WallIconAction(R.drawable.ic_wall_back, R.string.back, back)
                 Box {
-                    WallAction(R.string.more, { menu = true })
+                    WallIconAction(R.drawable.ic_wall_more, R.string.more, { menu = true })
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.detail_edit_title)) }, onClick = {
                             menu = false; titleEditor = true
                         })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.share_capture)) }, enabled = !busy,
+                            onClick = { menu = false; share(row) })
+                        if (removeFromCollection != null) DropdownMenuItem(
+                            text = { Text(stringResource(R.string.remove_from_collection)) }, enabled = !busy,
+                            onClick = { menu = false; removeFromCollection() },
+                        )
                         if (row.asset != null) DropdownMenuItem(text = { Text(stringResource(R.string.save_original)) },
                             enabled = !busy, onClick = { menu = false; saveOriginal.launch(row.name ?: "attachment") })
                         if (row.trashed) {

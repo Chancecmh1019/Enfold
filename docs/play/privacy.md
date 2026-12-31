@@ -6,10 +6,12 @@ Effective for Enfold version 0.0.1. Enfold is published by the maintainers of
 ## Information Enfold handles
 
 Enfold stores the text, links, images, PDFs, and other files you add. It also
-stores capture titles, notes, dates, search indexes, unfinished drafts, extracted
-text, and your corrections. Enfold uses this information to display, search,
+stores capture titles, notes, dates, manual collection names and membership,
+search indexes, unfinished drafts, extracted text, and your corrections. Enfold uses this information to display, search,
 and organize your captures and to let you move or restore them. A selected file
-or shared item is copied into the app's private storage. Text recognition uses
+or shared item is copied into the app's private storage. When you take a photo,
+Enfold uses the system camera app and does not request camera permission.
+Text recognition uses
 a model included with the app and processes images and PDF pages on the device.
 The app has no account, developer-operated server, ads, or app-operated
 analytics, and does not request Internet access.
@@ -29,19 +31,25 @@ and the [Google Privacy Policy](https://policies.google.com/privacy).
 ## Storage, export, retention, and deletion
 
 Local app data is protected by Android's app sandbox. Enfold does not
-implement its own database or backup encryption. An exported ZIP is **not
-encrypted by Enfold**: it may include original files, retained items in Trash,
-notes, and recognized text and corrections. Export writes to the destination
-you choose, which may include a cloud storage provider. That provider's
+encrypt its live database. A plain ZIP backup is **not encrypted**. Backups can
+include original files, items in Trash, collections, notes and recognized text
+and corrections. To protect a backup with a password, choose the encrypted
+export option. Enfold cannot recover a lost backup password. Export writes to
+the destination you choose, which may include a cloud storage provider. That provider's
 privacy practices apply once you choose it; Enfold does not run a backup
 or synchronization service.
+
+If you explicitly share a capture through Android's share menu, the receiving
+app can read the selected original text or file. Enfold does not include its
+notes or recognized text in that share. The receiving app may keep its own
+copy.
 
 Captures remain on the device until you delete them. Moving a capture to Trash
 keeps it recoverable. To remove it from Enfold, use **Delete forever** in Trash.
 If another capture references the same attachment, Enfold retains that copy
 until the last reference is removed. Clearing app storage or uninstalling
-removes Enfold's local app data. Neither action removes ZIP files you previously
-exported; delete those separately at the storage destination.
+removes Enfold's local app data. Neither action removes backups you previously
+exported or copies kept by other apps; manage those separately.
 
 ## Privacy contact
 

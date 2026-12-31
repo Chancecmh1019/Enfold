@@ -17,13 +17,34 @@ import org.junit.rules.TemporaryFolder
 class CaptureStoreTest {
     @get:Rule val temporary = TemporaryFolder()
 
-    private class MemoryRecords : Records {
+    internal class MemoryRecords : Records {
         override suspend fun updateOcr(row: Capture) {
             rows[row.id] = row
             index[row.id] = row.grams().map(SearchGram::gram).toSet()
         }
         val rows = linkedMapOf<String, Capture>()
         val index = mutableMapOf<String, Set<String>>()
+        private val named = linkedMapOf<String, ManualCollection>()
+        private val membership = linkedSetOf<CollectionItem>()
+        override suspend fun collections() = named.values.toList()
+        override suspend fun collectionItems() = membership.toList()
+        override suspend fun putCollection(collection: ManualCollection) {
+            check(named.putIfAbsent(collection.id, collection) == null)
+        }
+        override suspend fun renameCollection(id: String, name: String) {
+            named.computeIfPresent(id) { _, old -> old.copy(name = name) }
+        }
+        override suspend fun deleteCollection(id: String) {
+            named.remove(id)
+            membership.removeAll { it.collectionId == id }
+        }
+        override suspend fun putCollectionItem(item: CollectionItem) {
+            require(item.captureId in rows && item.collectionId in named)
+            membership.add(item)
+        }
+        override suspend fun removeCollectionItem(collectionId: String, captureId: String) {
+            membership.remove(CollectionItem(collectionId, captureId))
+        }
         override suspend fun list(trashed: Boolean) = rows.values.filter { it.trashed == trashed }
         override suspend fun match(trashed: Boolean, gram: String) =
             list(trashed).filter { gram in index[it.id].orEmpty() }
@@ -35,6 +56,8 @@ class CaptureStoreTest {
         override suspend fun <T> atomically(work: suspend () -> T): T {
             val previousRows = rows.toMap()
             val previousIndex = index.toMap()
+            val previousNamed = named.toMap()
+            val previousMembership = membership.toSet()
             try {
                 return work()
             } catch (failure: Throwable) {
@@ -42,6 +65,10 @@ class CaptureStoreTest {
                 rows.putAll(previousRows)
                 index.clear()
                 index.putAll(previousIndex)
+                named.clear()
+                named.putAll(previousNamed)
+                membership.clear()
+                membership.addAll(previousMembership)
                 throw failure
             }
         }
@@ -61,7 +88,10 @@ class CaptureStoreTest {
             rows[id] = rows.getValue(id).copy(trashed = trashed)
         }
         override suspend fun delete(id: String) {
-            if (rows[id]?.trashed == true) { rows.remove(id); index.remove(id) }
+            if (rows[id]?.trashed == true) {
+                rows.remove(id); index.remove(id)
+                membership.removeAll { it.captureId == id }
+            }
         }
     }
 
@@ -170,7 +200,7 @@ class CaptureStoreTest {
     @Test fun oversizedSharedAndPastedTextBecomesUtf8Attachment() = runBlocking {
         val (_, records, store) = fixture()
         val inline = "臺".repeat(MAX_TEXT)
-        val oversized = inline + "灣\n📝"
+        val oversized = inline + "灣\n𠀀"
         store.capture(listOf(textInput(inline, "entry"), textInput(oversized, "share"), textInput(oversized, "entry")))
         val (short, shared, pasted) = records.rows.values.toList()
         assertEquals(inline, short.text)
@@ -234,6 +264,34 @@ class CaptureStoreTest {
         assertEquals(ImportResult(1, 0), dest.import(zip.toByteArray().inputStream()))
         assertEquals("原始內容", records.rows.getValue(id).text)
         assertNull(records.rows.getValue(id).searchableOcr())
+        assertTrue(dest.library().collections.isEmpty())
+    }
+
+    @Test fun collectionsAndMembershipSurviveBackupWithoutOverwritingExistingIds() = runBlocking {
+        val (_, rows, source) = fixture()
+        val (_, restored, destination) = fixture()
+        source.capture(listOf(textInput("Field note", "entry"), textInput("Keep this", "entry")))
+        val id = rows.rows.values.first().id
+        val collection = source.createCollection("Research")
+        source.renameCollection(collection, "Field work")
+        source.setCollectionItem(collection, id, true)
+        source.createCollection("Empty collection")
+        val zip = ByteArrayOutputStream()
+        source.export(zip)
+        val backup = zip.toByteArray()
+        assertEquals(ImportResult(2, 0), destination.import(backup.inputStream()))
+        assertEquals(source.library(), destination.library())
+        assertEquals(rows.rows, restored.rows)
+
+        destination.renameCollection(collection, "Local name")
+        destination.setCollectionItem(collection, id, false)
+        assertEquals(ImportResult(0, 2), destination.import(backup.inputStream()))
+        assertEquals("Local name", destination.library().collections.first { it.id == collection }.name)
+        assertTrue(destination.library().items.isEmpty())
+
+        source.deleteCollection(collection)
+        assertTrue(source.library().items.isEmpty())
+        assertNotNull(rows.rows[id])
     }
 
     @Test fun recognizedTextIsSearchableAfterBackupRoundTrip() = runBlocking {
@@ -283,7 +341,7 @@ class CaptureStoreTest {
     @Test fun pdfKeepsBoundedPrefixWithoutSplittingASurrogatePair() = runBlocking {
         val bounded = BoundedOcrText(limit = 7)
         assertTrue(bounded.appendPage("一二三四"))
-        assertFalse(bounded.appendPage("🌊尾"))
+        assertFalse(bounded.appendPage("𠀀尾"))
         assertFalse(bounded.appendPage("ignored"))
         val result = bounded.result()
         assertEquals("一二三四\n\n", result.text)

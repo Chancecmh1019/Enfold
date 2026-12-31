@@ -8,19 +8,41 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
-import androidx.core.view.WindowCompat
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val model: CaptureModel by viewModels()
+    private val introPreferences by lazy { appearancePreferences(this) }
+    private var introVisible by mutableStateOf(false)
+    private var pendingPhoto: File? = null
+    private val cameraLauncher = registerForActivityResult(EnfoldTakePhoto()) { saved ->
+        val output = pendingPhoto ?: return@registerForActivityResult
+        pendingPhoto = null
+        revokeCameraOutput(this, output)
+        if (saved) model.cameraPhoto(output)
+        else discardCameraOutput(output)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingPhoto = restoredCameraOutput(this, savedInstanceState?.getString(PENDING_PHOTO))
+        val restoredPhotoName = pendingPhoto?.name
+        lifecycleScope.launch(Dispatchers.IO) { cleanCameraOutputs(this@MainActivity, restoredPhotoName) }
+        introVisible = savedInstanceState?.getBoolean(INTRO_VISIBLE)
+            ?: (!introPreferences.getBoolean(INTRO_SEEN, false) &&
+                (intent.action == Intent.ACTION_MAIN || intent.action == null))
         enableEdgeToEdge()
         setContent {
             val lightBars = !isSystemInDarkTheme()
@@ -36,9 +58,72 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val fold by folds.collectAsState(initial = null)
-            EnfoldScreen(model, fold)
+            EnfoldScreen(model, fold, onTakePhoto = ::takePhoto, onShare = ::share)
+            if (introVisible) {
+                EnfoldTheme(introPreferences.getBoolean(DYNAMIC_COLOR, false)) {
+                    EnfoldIntro {
+                        introVisible = false
+                        introPreferences.edit().putBoolean(INTRO_SEEN, true).apply()
+                    }
+                }
+            }
         }
-        if (savedInstanceState == null) model.capture(intent)
+        if (savedInstanceState == null) dispatchCapture(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(PENDING_PHOTO, pendingPhoto?.name)
+        outState.putBoolean(INTRO_VISIBLE, introVisible)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun takePhoto() {
+        if (pendingPhoto != null) return
+        // The intent receives only this empty output file, never the capture store.
+        val output = try {
+            createCameraOutput(this)
+        } catch (_: java.io.IOException) {
+            model.platformFailure(R.string.camera_save_error)
+            return
+        }
+        pendingPhoto = output
+        try {
+            cameraLauncher.launch(cameraOutputUri(this, output))
+        } catch (_: android.content.ActivityNotFoundException) {
+            pendingPhoto = null
+            discardCameraOutput(output)
+            model.platformFailure(R.string.camera_unavailable)
+        } catch (_: SecurityException) {
+            pendingPhoto = null
+            discardCameraOutput(output)
+            model.platformFailure(R.string.camera_unavailable)
+        }
+    }
+
+    private fun discardCameraOutput(output: File) {
+        lifecycleScope.launch(Dispatchers.IO) { output.delete() }
+    }
+
+    private fun share(capture: Capture) {
+        try {
+            val intent = outboundShareIntent(this, capture, model::asset)
+            startActivity(Intent.createChooser(intent, getString(R.string.share_capture)))
+        } catch (_: Exception) {
+            model.platformFailure(R.string.share_unavailable)
+        }
+    }
+
+    private fun dispatchCapture(incoming: Intent) {
+        if (incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (incoming.action == ACTION_PHOTO_CAPTURE) {
+            introVisible = false
+            takePhoto()
+        } else {
+            if (incoming.action == ACTION_TEXT_CAPTURE || incoming.action == Intent.ACTION_SEND ||
+                incoming.action == Intent.ACTION_SEND_MULTIPLE
+            ) introVisible = false
+            model.capture(incoming)
+        }
     }
 
     override fun onResume() {
@@ -55,6 +140,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        model.capture(intent)
+        dispatchCapture(intent)
+    }
+
+    private companion object {
+        const val PENDING_PHOTO = "pending_camera_photo"
+        const val INTRO_VISIBLE = "intro_visible"
+        const val INTRO_SEEN = "intro_seen"
     }
 }

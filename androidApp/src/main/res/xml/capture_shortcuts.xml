@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_text"
+        android:enabled="true"
+        android:icon="@drawable/ic_capture_tile"
+        android:shortcutShortLabel="@string/shortcut_new_text">
+        <intent android:action="com.enfold.studio.action.TEXT_CAPTURE"
+            android:targetPackage="com.enfold.studio"
+            android:targetClass="com.enfold.studio.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_photo"
+        android:enabled="true"
+        android:icon="@drawable/ic_take_photo"
+        android:shortcutShortLabel="@string/shortcut_new_photo">
+        <intent android:action="com.enfold.studio.action.PHOTO_CAPTURE"
+            android:targetPackage="com.enfold.studio"
+            android:targetClass="com.enfold.studio.MainActivity" />
+    </shortcut>
+</shortcuts>

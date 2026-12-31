@@ -34,7 +34,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           sudo udevadm settle
           test -r /dev/kvm && test -w /dev/kvm
-      - name: Capture the Enfold wall and detail review matrix
+      - name: Capture the Enfold library and setup review matrix
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
@@ -50,6 +50,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Enfold-M2.3-emulator-screenshots
+          name: Enfold-M3-emulator-screenshots
           path: build/emulator-screenshots/
           if-no-files-found: error

@@ -69,6 +69,40 @@ class MigrationTest {
         }
     }
 
+    @Test fun migrationFromVersionThreeKeepsCapturesAndCascadesOnlyMembership() = runBlocking {
+        val file = folder.newFile("enfold-v3.db")
+        BundledSQLiteDriver().open(file.path).use { connection ->
+            connection.execSQL("PRAGMA foreign_keys = ON")
+            installSchema(connection, 3)
+            connection.execSQL("PRAGMA user_version = 3")
+            connection.execSQL("INSERT INTO Capture(id,kind,source,created,title,note,text,trashed) VALUES ('note','text','entry',1,'Original','','text',0)")
+            connection.execSQL("INSERT INTO SearchGram(captureId,gram) VALUES ('note','or')")
+            connection.execSQL("BEGIN")
+            MIGRATION_3_4.migrate(connection)
+            connection.execSQL("PRAGMA user_version = 4")
+            connection.execSQL("COMMIT")
+
+            connection.execSQL("INSERT INTO ManualCollection(id,name) VALUES ('folder','Research')")
+            connection.execSQL("INSERT INTO CollectionItem(collectionId,captureId) VALUES ('folder','note')")
+            connection.execSQL("DELETE FROM ManualCollection WHERE id = 'folder'")
+            connection.prepare("SELECT count(*) FROM CollectionItem").use {
+                assertTrue(it.step())
+                assertEquals(0L, it.getLong(0))
+            }
+            connection.prepare("SELECT title FROM Capture JOIN SearchGram ON Capture.id = SearchGram.captureId WHERE id='note'").use {
+                assertTrue(it.step())
+                assertEquals("Original", it.getText(0))
+            }
+            connection.execSQL("INSERT INTO ManualCollection(id,name) VALUES ('folder','Research')")
+            connection.execSQL("INSERT INTO CollectionItem(collectionId,captureId) VALUES ('folder','note')")
+            connection.execSQL("DELETE FROM Capture WHERE id = 'note'")
+            connection.prepare("SELECT count(*) FROM CollectionItem").use {
+                assertTrue(it.step())
+                assertEquals(0L, it.getLong(0))
+            }
+        }
+    }
+
     private fun installSchema(connection: androidx.sqlite.SQLiteConnection, version: Int) {
         val schema = File(System.getProperty("enfold.schemas"), "com.enfold.studio.CaptureDatabase/$version.json")
         val entities = JSONObject(schema.readText()).getJSONObject("database").getJSONArray("entities")

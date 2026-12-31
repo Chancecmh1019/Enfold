@@ -88,6 +88,30 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         store.capture(uris.map { resolver.fileInput(it, source) })
     }
 
+    fun cameraPhoto(file: File) = action(R.string.saved) {
+        try {
+            require(file.isFile && file.length() in 1..MAX_ASSET)
+            store.capture(listOf(CaptureInput("image", "camera", name = file.name, mime = "image/jpeg", open = file::inputStream)))
+        } finally {
+            file.delete()
+        }
+    }
+
+    fun platformFailure(message: Int) {
+        _state.value = _state.value.copy(status = message, error = true, importResult = null, ocrQueuedCount = null)
+    }
+
+    fun createCollection(name: String) = action {
+        store.createCollection(name)
+    }
+    fun renameCollection(id: String, name: String) = action { store.renameCollection(id, name) }
+    fun deleteCollection(id: String) = action { store.deleteCollection(id) }
+    fun setCollectionItem(collectionId: String, captureId: String, included: Boolean) = action {
+        store.setCollectionItem(collectionId, captureId, included)
+    }
+
+    suspend fun activeCaptures(): List<Capture> = withContext(Dispatchers.IO) { store.list(false, "") }
+
     fun refresh() = action(allowBusy = false) {}
 
     fun query(value: String) {
@@ -156,11 +180,65 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         requireNotNull(resolver.openOutputStream(uri, "wt")).use { store.export(it) }
     }
 
+    private var exportPassword: CharArray? = null
+
+    fun prepareEncryptedExport(password: CharArray) {
+        exportPassword?.fill('\u0000')
+        exportPassword = password
+    }
+
+    fun finishEncryptedExport(uri: Uri?) {
+        val password = exportPassword
+        exportPassword = null
+        if (uri == null) {
+            password?.fill('\u0000')
+            return
+        }
+        if (password == null) {
+            platformFailure(R.string.backup_enter_again)
+            return
+        }
+        action(R.string.exported) {
+            try {
+                requireNotNull(resolver.openOutputStream(uri, "wt")).use {
+                    EncryptedBackup.encrypt(it, password, store::export)
+                }
+            } finally { password.fill('\u0000') }
+        }
+    }
+
     fun import(uri: Uri) {
         var result: ImportResult? = null
+        var encrypted = false
         action(failure = R.string.import_error, onSuccess = {
-            _state.value = _state.value.copy(importResult = result)
-        }) { result = requireNotNull(resolver.openInputStream(uri)).use { store.import(it) } }
+            _state.value = _state.value.copy(importResult = result, encryptedImport = uri.takeIf { encrypted })
+        }) {
+            requireNotNull(resolver.openInputStream(uri)).buffered().use {
+                encrypted = EncryptedBackup.isEncrypted(it)
+                if (!encrypted) result = store.import(it)
+            }
+        }
+    }
+
+    fun cancelEncryptedImport() {
+        _state.value = _state.value.copy(encryptedImport = null)
+    }
+
+    fun importEncrypted(uri: Uri, password: CharArray) {
+        var result: ImportResult? = null
+        action(failure = R.string.import_error, onSuccess = {
+            _state.value = _state.value.copy(importResult = result, encryptedImport = null)
+        }) {
+            try {
+                result = requireNotNull(resolver.openInputStream(uri)).use { store.importEncrypted(it, password) }
+            } finally { password.fill('\u0000') }
+        }
+    }
+
+    override fun onCleared() {
+        exportPassword?.fill('\u0000')
+        exportPassword = null
+        super.onCleared()
     }
 
     private fun action(
@@ -176,20 +254,25 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
                 mutex.withLock {
                     withContext(Dispatchers.IO) { work() }
                     onSuccess()
-                    val (rows, viewedQuery, viewedTrash) = withContext(Dispatchers.IO) {
+                    val (snapshot, viewedQuery, viewedTrash) = withContext(Dispatchers.IO) {
                         val settings = _state.value
-                        Triple(store.list(settings.trash, settings.query), settings.query, settings.trash)
+                        Triple(store.list(settings.trash, settings.query) to store.library(), settings.query, settings.trash)
                     }
                     val latest = _state.value
                     _state.value = latest.copy(
-                        rows = if (latest.query == viewedQuery && latest.trash == viewedTrash) rows else latest.rows,
+                        rows = if (latest.query == viewedQuery && latest.trash == viewedTrash) snapshot.first else latest.rows,
+                        library = snapshot.second,
                         status = success ?: latest.status, error = if (success != null) false else latest.error,
                     )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                val message = if (e is InsufficientImportSpace) R.string.import_no_space else failure
+                val message = when (e) {
+                    is InsufficientImportSpace -> R.string.import_no_space
+                    is EncryptedBackup.AuthenticationException -> R.string.backup_unlock_failed
+                    else -> failure
+                }
                 _state.value = _state.value.copy(status = message, error = true)
             } finally {
                 if (allowBusy) {
@@ -206,7 +289,8 @@ internal data class InboxState(
     val rows: List<Capture> = emptyList(), val query: String = "", val trash: Boolean = false,
     val busy: Boolean = true, val status: Int? = null, val error: Boolean = false,
     val draftWriteFailed: Boolean = false, val writing: Boolean = false, val draft: String = "", val importResult: ImportResult? = null,
-    val ocrQueuedCount: Int? = null,
+    val ocrQueuedCount: Int? = null, val library: CollectionBackup = CollectionBackup(),
+    val encryptedImport: Uri? = null,
 )
 
 /** One database and one filesystem transaction lock for every activity in this process. */

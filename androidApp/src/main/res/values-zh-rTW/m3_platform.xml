@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="take_photo">拍照</string>
+    <string name="share_capture">分享項目</string>
+    <string name="shortcut_new_text">新增文字</string>
+    <string name="shortcut_new_photo">拍攝照片</string>
+    <string name="camera_unavailable">找不到可用的相機應用程式。</string>
+    <string name="camera_save_error">無法準備照片儲存空間。</string>
+    <string name="share_unavailable">無法分享此項目。</string>
+    <string name="intro_title">歡迎使用 Enfold</string>
+    <string name="intro_body">將筆記、照片、連結與檔案集中收好。您可以在此新增，也可以從其他應用程式分享至 Enfold。除非您主動分享或匯出，內容只會保留在這部裝置上。</string>
+    <string name="intro_continue">開始使用</string>
+    <string name="intro_skip">略過</string>
+</resources>

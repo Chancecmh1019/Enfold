@@ -19,10 +19,11 @@ import java.util.UUID
 
 internal const val MAX_ASSET = 64L * 1024 * 1024
 internal const val MAX_TEXT = 32_768
+internal const val MAX_COLLECTION_NAME = 160
 internal const val MAX_OCR = 131_072
 internal val SHA = Regex("[0-9a-f]{64}")
 internal val KINDS = setOf("text", "url", "image", "pdf", "file")
-internal val SOURCES = setOf("share", "entry", "photo", "file")
+internal val SOURCES = setOf("share", "entry", "photo", "camera", "file")
 
 internal data class CaptureInput(
     val kind: String, val source: String, val text: String? = null,
@@ -255,24 +256,72 @@ internal class CaptureStore(
         asset(hash).inputStream().use { transfer(it, out, MAX_ASSET) }
     }
 
-    suspend fun export(out: OutputStream) = lock.withLock {
-        Archive.write(out, records.count(), records::pageAfter, ::asset)
+    suspend fun library(): CollectionBackup = lock.withLock {
+        CollectionBackup(records.collections(), records.collectionItems())
     }
 
-    suspend fun import(input: InputStream): ImportResult = lock.withLock {
+    private fun validatedName(name: String) = name.trim().also {
+        require(it.isNotEmpty() && it.length <= MAX_COLLECTION_NAME)
+    }
+
+    suspend fun createCollection(name: String): String = lock.withLock {
+        val id = UUID.randomUUID().toString()
+        records.putCollection(ManualCollection(id, validatedName(name)))
+        changed()
+        id
+    }
+
+    suspend fun renameCollection(id: String, name: String) = lock.withLock {
+        records.renameCollection(id, validatedName(name))
+        changed()
+    }
+
+    suspend fun deleteCollection(id: String) = lock.withLock {
+        records.deleteCollection(id)
+        changed()
+    }
+
+    suspend fun setCollectionItem(collectionId: String, captureId: String, included: Boolean) = lock.withLock {
+        if (included) {
+            if (records.find(captureId)?.trashed != false) return@withLock
+            records.putCollectionItem(CollectionItem(collectionId, captureId))
+        } else records.removeCollectionItem(collectionId, captureId)
+        changed()
+    }
+
+    suspend fun export(out: OutputStream) = lock.withLock {
+        Archive.write(out, records.count(), records::pageAfter, ::asset,
+            CollectionBackup(records.collections(), records.collectionItems()))
+    }
+
+    suspend fun importEncrypted(input: InputStream, password: CharArray): ImportResult = lock.withLock {
+        dirs()
+        val verified = File.createTempFile("authenticated-", ".part", staging)
+        try {
+            verified.outputStream().use { EncryptedBackup.decrypt(input, spaceChecked(it), password) }
+            verified.inputStream().use { importLocked(it) }
+        } finally {
+            verified.delete()
+        }
+    }
+
+    suspend fun import(input: InputStream): ImportResult = lock.withLock { importLocked(input) }
+
+    private suspend fun importLocked(input: InputStream): ImportResult {
         dirs()
         val staged = linkedMapOf<String, File>()
         val spool = File.createTempFile("records-", ".part", staging)
         try {
-            spool.outputStream().use { output ->
+            val library = spool.outputStream().use { output ->
                 val checked = spaceChecked(output).buffered()
-                Archive.read(input, checked) { hash, stream, declared ->
+                val collectionBackup = Archive.read(input, checked) { hash, stream, declared ->
                     if (declared >= 0) ensureSpace(declared)
                     val (tmp, actual) = stage(stream, MAX_ASSET, importing = true)
                     staged[hash] = tmp
                     require(hash == actual) { "Asset checksum mismatch" }
                 }
                 checked.flush()
+                collectionBackup
             }
 
             var imported = 0L
@@ -308,9 +357,14 @@ internal class CaptureStore(
                     }
                 }
                 if (batch.isNotEmpty()) records.insert(batch)
+                val existingCollections = records.collections().mapTo(hashSetOf()) { it.id }
+                val importedCollections = library.collections.filterNot { it.id in existingCollections }
+                importedCollections.forEach { records.putCollection(it) }
+                val accepted = importedCollections.mapTo(hashSetOf()) { it.id }
+                library.items.filter { it.collectionId in accepted }.forEach { records.putCollectionItem(it) }
             }
-            if (imported > 0) changed()
-            ImportResult(imported, skipped)
+            if (imported > 0 || library.collections.isNotEmpty()) changed()
+            return ImportResult(imported, skipped)
         } catch (e: Exception) {
             runCatching { reclaim() }
             throw e

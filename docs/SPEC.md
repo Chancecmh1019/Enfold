@@ -1,9 +1,9 @@
-# Enfold M1
+# Enfold Android specification
 
 Enfold is an offline-first personal inbox. Capture preserves the original before
-any future enrichment. This milestone has only an Android application and an
-Android-targeted Kotlin Multiplatform library. It does not add network access,
-accounts, OCR, AI, audio, synchronization, or other platforms.
+any future enrichment. The product has only an Android application and an Android-targeted Kotlin
+Multiplatform library. It has no network access, accounts, generative AI,
+audio processing, or synchronization.
 
 The app uses package `com.enfold.studio`, version 0.0.1 (1), minimum SDK 26,
 target SDK 36, and compile SDK 37.1. The English and Taiwanese Traditional
@@ -46,12 +46,12 @@ and dynamic colors on supported devices.
 
 - Capture rows are independent UUIDs. Assets are stored under a lower-case SHA-256
   filename in app-private storage. The capture source describes the intake
-  channel (share sheet, manual entry, photo picker, or file picker), not a
+  channel (share sheet, manual entry, photo picker, system camera, or file picker), not a
   purported sender identity. Backup and original-file output use the system
   document picker.
-- The archive accepts exactly one `manifest.json`, one `records.jsonl`, and
+- The original format accepts exactly one `manifest.json`, one `records.jsonl`, and
   `assets/<sha256>` entries that are referenced by the records. V1 includes
-  trashed records. ZIP backups are not encrypted. Export and import do not cap
+  trashed records. Plain ZIP backups are not encrypted. Export and import do not cap
   the size of a collection or the number of captures. Export queries pages and
   writes JSONL line by line; import validates and stages records on disk, then
   inserts batches in one database transaction. Import checks free space while
@@ -65,8 +65,8 @@ and dynamic colors on supported devices.
   substitute database interface. They do not establish Android share grants,
   Room/SQLite behavior on a device, or device-specific dynamic colors.
 
-Android cloud backup and device transfer are excluded by policy. The v1 ZIP is
-the supported manual backup format.
+Android cloud backup and device transfer are excluded by policy. The supported
+manual formats and backward-compatibility rules are described below.
 
 ## M2: offline text recognition and release signing
 
@@ -119,7 +119,7 @@ the supported manual backup format.
   (840 dp and above) uses a rail and width-bounded list/detail when there
   is room. Keep interactive content clear of separating hinges and use
   reduced-height headers and rail in short landscape windows.
-- Supported destinations are Inbox, Trash and Settings. Settings exposes
+- The M2.2 destinations were Inbox, Trash and Settings. Settings exposes
   ZIP export, ZIP import and the bundled privacy policy. Keep capture
   selection, inbox/trash scroll positions and unsaved detail edits when
   changing layout.
@@ -157,3 +157,41 @@ note, and OCR correction edits use debounced commits to the existing editors. Cl
 copy uses the effective OCR text and does not alter it. Feedback is
 transient; a new status is not permanent page content. Neither the Room
 schema, capture format, nor backup format changes in M2.3.
+
+## M3: capture, collections and portable backups
+
+- **Permanent rule: no emoji in anything the project produces.** This covers
+  chat and reports, interface strings, code and comments, commits, documentation,
+  sample content, fixtures and screenshots. Use vector icons for UI controls.
+  Never remove, replace or normalize emoji in user-saved content; render them
+  with the platform's glyphs when needed.
+- Manual collections contain references to captures. A collection can be
+  renamed or deleted without editing or deleting its captures. Hidden Trashed
+  captures keep their membership until permanent deletion; restoring a capture
+  brings it back to its collections. Inbox Cards and Timeline share the search
+  and type filters; Timeline groups by local calendar date.
+- The system camera receives a narrowly scoped output URI, not access to the
+  library. Enfold requests no camera permission and stores the original through
+  the same capture operation before OCR. Sharing out sends only the selected
+  capture's original text or original file through Android's Sharesheet. Access
+  to a shared file is read-only, and another app can keep what the user shares.
+- Launcher shortcuts open New text and New photo. A first-run introduction is
+  skippable and has no permission prompts. Direct capture entry points do not
+  require finishing the introduction. Expanded unfolded windows use the full
+  available grid area until a detail selection is made.
+- Room migrates 3 to 4 with a collection table and cascading membership foreign
+  keys; no destructive fallback. ZIP schema 3 adds `collections.jsonl` with
+  `id`, `name` and `collection-items.jsonl` with `collectionId`, `captureId`.
+  References must point to records in the ZIP. Import remains compatible with
+  ZIP versions 1 and 2; existing capture and collection IDs are not overwritten.
+  Membership from the archive is applied to newly imported collections.
+- The optional `.enfold` envelope wraps the same ZIP format. Version 1 uses
+  magic `ENFOLDBK`, version byte `1`, a random 16-byte salt, JCA
+  PBKDF2-HMAC-SHA256 (600,000 iterations, 32-byte key), and
+  [Tink AES-256-GCM-HKDF Streaming](https://developers.google.com/tink/streaming-aead/aes_gcm_hkdf_streaming)
+  with 64 KiB ciphertext segments and the outer header as associated data.
+  Decryption authenticates through EOF in private temporary storage before
+  starting import. Restoring can require room for both the temporary ZIP and
+  staged assets. If the password is lost, the archive cannot be recovered.
+  The unencrypted ZIP option remains available. Encryption protects exported
+  backups, not the live database, or captures shared with other apps.

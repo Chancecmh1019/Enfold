@@ -39,6 +39,7 @@ dependencies {
     implementation(libs.sqlite.bundled)
     implementation(libs.coroutines)
     implementation(libs.mlkit.chinese)
+    implementation(libs.tink.android)
     ksp(libs.room.compiler)
     testImplementation(libs.junit)
     testImplementation(libs.test.json)

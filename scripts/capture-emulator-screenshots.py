@@ -23,6 +23,7 @@ IMAGE_TITLE = "臺灣山徑"
 PDF_TITLE = "Field notes.pdf"
 LINK_TITLE = "Field guide"
 TEXT_TITLE = "Trail journal"
+COLLECTION_TITLE = "Weekend field notes"
 ARCHIVE_NAME = "enfold-visual-review-fixture.zip"
 REMOTE_ARCHIVE = f"/sdcard/Download/{ARCHIVE_NAME}"
 REMOTE_XML = "/sdcard/enfold-review-window.xml"
@@ -228,7 +229,7 @@ def write_review_backup(path):
     add("image", IMAGE_TITLE,
         payload=image_payload(((216, 225, 209), (159, 184, 160), (106, 145, 129), (31, 73, 58)), 640, 425, "FOREST TRAIL"),
         name="forest-trail.png", mime="image/png", ocr="FOREST TRAIL",
-        note="大雨過後，沿著步道慢慢走。 Follow the ridge after the rain. 🌿")
+        note="大雨過後，沿著步道慢慢走。 Follow the ridge after the rain.")
     add("image", "Trail gathering",
         payload=image_payload(((244, 226, 189), (219, 187, 131), (166, 130, 92), (91, 60, 43)), 640, 330, "NORTH GATE"),
         name="north-gate.png", mime="image/png", ocr="NORTH GATE")
@@ -260,7 +261,7 @@ def seed_library():
     shell("am", "start", "-W", "-n", ACTIVITY)
     poll("Enfold foreground", where_is_app)
     tap_label("Settings")
-    tap_label("Import ZIP")
+    tap_label("Import backup")
     # DocumentsUI can start in Recents, or restore Downloads from an earlier session.
     def choose_archive():
         tree = snapshot()
@@ -353,8 +354,38 @@ def review(apk, output):
     display(1080, 1920, 420)
     theme(dark=False)
     shell("am", "start", "-W", "-n", ACTIVITY)
-    captures = [capture(output, "01-phone-light-empty", compact, "port", "Inbox", "Settings")]
+    captures = [capture(output, "00-phone-first-run", compact, "port", "Welcome to Enfold", "Skip", "Get started")]
+    tap_label("Skip")
+    captures.append(capture(output, "01-phone-light-empty", compact, "port", "Inbox", "Settings"))
     seed_library()
+
+    # Exercise public library controls with the imported review fixture.
+    tap_label("Timeline")
+    captures.append(capture(output, "20-phone-light-timeline", compact, "port", IMAGE_TITLE, "Timeline"))
+    tap_label("Cards")
+    tap_label("Collections")
+    captures.append(capture(output, "21-phone-light-collections-empty", compact, "port", "New collection"))
+    tap_label("New collection")
+    captures.append(capture(output, "22-phone-light-new-collection", compact, "port", "Collection name", "Create"))
+    tap_label("Collection name")
+    shell("input", "text", COLLECTION_TITLE.replace(" ", "%s"))
+    tap_label("Create")
+    tap_label(COLLECTION_TITLE)
+    tap_label("Add captures")
+    captures.append(capture(output, "23-phone-light-collection-picker", compact, "port", IMAGE_TITLE, "Done"))
+    tap_label(IMAGE_TITLE)
+    tap_label("Done")
+    captures.append(capture(output, "24-phone-light-populated-collection", compact, "port", COLLECTION_TITLE, IMAGE_TITLE))
+    tap_label(IMAGE_TITLE)
+    tap_label("More options")
+    captures.append(capture(output, "27-phone-light-collection-capture-actions", compact, "port", "Remove from collection"))
+    shell("input", "keyevent", "KEYCODE_BACK")
+    tap_label("Back")
+    tap_label("Settings")
+    tap_label("Export encrypted backup")
+    captures.append(capture(output, "25-phone-light-encrypted-backup-dialog", compact, "port", "Backup password", "Confirm password"))
+    shell("input", "keyevent", "KEYCODE_BACK")
+    tap_label("Inbox")
 
     # Use the same local language as the approved design reference.
     shell("cmd", "locale", "set-app-locales", PACKAGE, "--user", "0", "--locales", "zh-TW")
@@ -364,10 +395,13 @@ def review(apk, output):
     wait_labels("收件匣")
     captures.append(capture(output, "02-phone-light-wall", compact, "port", IMAGE_TITLE, "全部"))
     tap_label("收進 Enfold")
-    captures.append(capture(output, "03-phone-light-add-sheet", compact, "port", "相片", "匯入備份"))
+    captures.append(capture(output, "03-phone-light-add-sheet", compact, "port", "相片", "拍照", "匯入備份"))
     shell("input", "keyevent", "KEYCODE_BACK")
     tap_label(IMAGE_TITLE)
     captures.append(capture(output, "04-phone-light-image-detail", compact, "port", "返回", "更多", IMAGE_TITLE))
+    tap_label("更多")
+    captures.append(capture(output, "26-phone-light-capture-actions", compact, "port", "分享項目"))
+    shell("input", "keyevent", "KEYCODE_BACK")
 
     # Preserve the same selection while rotating a phone-shaped window.
     display(1080, 1920, 420, rotation=1)
@@ -421,8 +455,8 @@ def review(apk, output):
             {
                 "sdk": shell("getprop", "ro.build.version.sdk"),
                 "review_matrix": captures,
-                "scope": "Android emulator display overrides; no physical fold, hardware, or API 26 runtime claim.",
-                "fixtures": "Original procedural images, one-page PDF, reserved example.com link, and long-text attachment imported through the public ZIP flow.",
+                "scope": "Android emulator visuals; no physical fold, system camera, launcher shortcut, share target, or API 26 runtime claim.",
+                "fixtures": "Original procedural images, one-page PDF, reserved example.com link, and long-text attachment imported through the public ZIP flow; collection created using the app.",
             },
             ensure_ascii=False, indent=2,
         ) + "\n",

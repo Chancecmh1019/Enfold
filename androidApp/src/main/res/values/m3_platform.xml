@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="take_photo">Take photo</string>
+    <string name="share_capture">Share capture</string>
+    <string name="shortcut_new_text">New text</string>
+    <string name="shortcut_new_photo">New photo</string>
+    <string name="camera_unavailable">No camera app is available.</string>
+    <string name="camera_save_error">Could not prepare the camera output.</string>
+    <string name="share_unavailable">Could not share this capture.</string>
+    <string name="intro_title">Welcome to Enfold</string>
+    <string name="intro_body">Save notes, photos, links and files in one place. Add them here or share them from another app. Enfold keeps your captures on this device unless you share or export them.</string>
+    <string name="intro_continue">Get started</string>
+    <string name="intro_skip">Skip</string>
+</resources>

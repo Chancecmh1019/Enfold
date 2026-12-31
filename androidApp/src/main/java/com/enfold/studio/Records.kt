@@ -43,6 +43,21 @@ data class Capture(
         childColumns = ["captureId"], onDelete = ForeignKey.CASCADE)])
 data class SearchGram(val captureId: String, val gram: String)
 
+@Entity(tableName = "ManualCollection")
+data class ManualCollection(@PrimaryKey val id: String, val name: String)
+
+@Entity(
+    primaryKeys = ["collectionId", "captureId"],
+    indices = [Index("captureId")],
+    foreignKeys = [
+        ForeignKey(entity = ManualCollection::class, parentColumns = ["id"],
+            childColumns = ["collectionId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = Capture::class, parentColumns = ["id"],
+            childColumns = ["captureId"], onDelete = ForeignKey.CASCADE),
+    ],
+)
+data class CollectionItem(val collectionId: String, val captureId: String)
+
 interface Records : CaptureQueries {
     suspend fun <T> atomically(work: suspend () -> T): T
 }
@@ -53,6 +68,13 @@ internal class RoomRecords(private val database: CaptureDatabase, private val da
 }
 
 interface CaptureQueries {
+    suspend fun collections(): List<ManualCollection> = emptyList()
+    suspend fun collectionItems(): List<CollectionItem> = emptyList()
+    suspend fun putCollection(collection: ManualCollection): Unit = error("Collections unavailable")
+    suspend fun renameCollection(id: String, name: String): Unit = error("Collections unavailable")
+    suspend fun deleteCollection(id: String): Unit = error("Collections unavailable")
+    suspend fun putCollectionItem(item: CollectionItem): Unit = error("Collections unavailable")
+    suspend fun removeCollectionItem(collectionId: String, captureId: String): Unit = error("Collections unavailable")
     suspend fun list(trashed: Boolean): List<Capture>
     suspend fun match(trashed: Boolean, gram: String): List<Capture>
     suspend fun textAttachments(trashed: Boolean): List<Capture> = list(trashed).filter { it.isTextAttachment() }
@@ -77,6 +99,26 @@ interface CaptureQueries {
 
 @Dao
 abstract class CaptureDao : CaptureQueries {
+    @Query("SELECT * FROM ManualCollection ORDER BY name COLLATE NOCASE, id")
+    abstract override suspend fun collections(): List<ManualCollection>
+
+    @Query("SELECT * FROM CollectionItem ORDER BY collectionId, captureId")
+    abstract override suspend fun collectionItems(): List<CollectionItem>
+
+    @Insert abstract override suspend fun putCollection(collection: ManualCollection)
+
+    @Query("UPDATE ManualCollection SET name = :name WHERE id = :id")
+    abstract override suspend fun renameCollection(id: String, name: String)
+
+    @Query("DELETE FROM ManualCollection WHERE id = :id")
+    abstract override suspend fun deleteCollection(id: String)
+
+    @Insert(onConflict = androidx.room3.OnConflictStrategy.IGNORE)
+    abstract override suspend fun putCollectionItem(item: CollectionItem)
+
+    @Query("DELETE FROM CollectionItem WHERE collectionId = :collectionId AND captureId = :captureId")
+    abstract override suspend fun removeCollectionItem(collectionId: String, captureId: String)
+
     @Query("SELECT * FROM Capture WHERE trashed = :trashed ORDER BY created DESC, id DESC")
     abstract override suspend fun list(trashed: Boolean): List<Capture>
 
@@ -164,7 +206,13 @@ internal val MIGRATION_2_3 = Migration(2, 3) { connection ->
     connection.execSQL("ALTER TABLE Capture ADD COLUMN ocrPartial INTEGER NOT NULL DEFAULT 0")
 }
 
-@Database(entities = [Capture::class, SearchGram::class], version = 3, exportSchema = true)
+internal val MIGRATION_3_4 = Migration(3, 4) { connection ->
+    connection.execSQL("CREATE TABLE IF NOT EXISTS ManualCollection (id TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY(id))")
+    connection.execSQL("CREATE TABLE IF NOT EXISTS CollectionItem (collectionId TEXT NOT NULL, captureId TEXT NOT NULL, PRIMARY KEY(collectionId, captureId), FOREIGN KEY(collectionId) REFERENCES ManualCollection(id) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(captureId) REFERENCES Capture(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+    connection.execSQL("CREATE INDEX IF NOT EXISTS index_CollectionItem_captureId ON CollectionItem(captureId)")
+}
+
+@Database(entities = [Capture::class, SearchGram::class, ManualCollection::class, CollectionItem::class], version = 4, exportSchema = true)
 abstract class CaptureDatabase : RoomDatabase() {
     abstract fun records(): CaptureDao
 
@@ -172,7 +220,7 @@ abstract class CaptureDatabase : RoomDatabase() {
         fun open(context: Context): CaptureDatabase =
             Room.databaseBuilder<CaptureDatabase>(context, context.getDatabasePath("enfold.db").absolutePath)
                 .setDriver(BundledSQLiteDriver())
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
     }

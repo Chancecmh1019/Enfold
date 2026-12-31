@@ -12,6 +12,11 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
+internal data class CollectionBackup(
+    val collections: List<ManualCollection> = emptyList(),
+    val items: List<CollectionItem> = emptyList(),
+)
+
 internal object Archive {
     // A valid record fits even if every UTF-16 unit is JSON-escaped.
     // This bounds a malformed line, not the number of records in the archive.
@@ -19,14 +24,17 @@ internal object Archive {
     private const val MAX_MANIFEST_BYTES = 4096L
     private const val MANIFEST = "manifest.json"
     private const val RECORDS = "records.jsonl"
+    private const val COLLECTIONS = "collections.jsonl"
+    private const val ITEMS = "collection-items.jsonl"
 
     suspend fun write(
         out: OutputStream, count: Long, page: suspend (String) -> List<Capture>, asset: (String) -> File,
+        library: CollectionBackup = CollectionBackup(),
     ) {
         val hashes = linkedSetOf<String>()
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
-            zip.write(JSONObject().put("schemaVersion", 2).put("recordCount", count).toString().toByteArray())
+            zip.write(JSONObject().put("schemaVersion", 3).put("recordCount", count).toString().toByteArray())
             zip.closeEntry()
             zip.putNextEntry(ZipEntry(RECORDS))
             var cursor = ""
@@ -41,6 +49,14 @@ internal object Archive {
                 cursor = rows.last().id
             }
             zip.closeEntry()
+            zip.putNextEntry(ZipEntry(COLLECTIONS))
+            library.collections.forEach { zip.line(JSONObject().put("id", it.id).put("name", it.name)) }
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry(ITEMS))
+            library.items.forEach {
+                zip.line(JSONObject().put("collectionId", it.collectionId).put("captureId", it.captureId))
+            }
+            zip.closeEntry()
             for (hash in hashes) {
                 zip.putNextEntry(ZipEntry("assets/$hash"))
                 asset(hash).inputStream().use { transfer(it, zip, MAX_ASSET) }
@@ -49,13 +65,20 @@ internal object Archive {
         }
     }
 
+    private fun ZipOutputStream.line(value: JSONObject) {
+        write(value.toString().toByteArray(Charsets.UTF_8))
+        write('\n'.code)
+    }
+
     suspend fun read(
         input: InputStream, spool: OutputStream, stage: (String, InputStream, Long) -> Unit,
-    ) {
+    ): CollectionBackup {
         val seen = mutableSetOf<String>()
         val hashes = mutableSetOf<String>()
         val required = mutableSetOf<String>()
         val ids = mutableSetOf<String>()
+        val collections = linkedMapOf<String, ManualCollection>()
+        val items = linkedSetOf<CollectionItem>()
         var manifest: JSONObject? = null
         ZipInputStream(input.buffered()).use { zip ->
             while (true) {
@@ -75,6 +98,17 @@ internal object Archive {
                         spool.write(row.encode().toString().toByteArray(Charsets.UTF_8))
                         spool.write('\n'.code)
                     }
+                    COLLECTIONS -> forEachJson(zip, 2048) { value ->
+                        val id = value.uuid("id")
+                        val label = requireNotNull(value.string("name", MAX_COLLECTION_NAME))
+                        require(label.isNotBlank() && id !in collections) { "Invalid collection" }
+                        collections[id] = ManualCollection(id, label)
+                    }
+                    ITEMS -> forEachJson(zip, 512) { value ->
+                        require(items.add(CollectionItem(value.uuid("collectionId"), value.uuid("captureId")))) {
+                            "Repeated collection membership"
+                        }
+                    }
                     else -> {
                         require(name.startsWith("assets/"))
                         val hash = name.removePrefix("assets/")
@@ -88,12 +122,21 @@ internal object Archive {
             }
         }
         val info = requireNotNull(manifest)
-        require(RECORDS in seen && info.getInt("schemaVersion") in 1..2 && info.getLong("recordCount") == ids.size.toLong())
+        val version = info.getInt("schemaVersion")
+        require(RECORDS in seen && version in 1..3 && info.getLong("recordCount") == ids.size.toLong())
+        require(if (version == 3) COLLECTIONS in seen && ITEMS in seen else COLLECTIONS !in seen && ITEMS !in seen)
+        require(items.all { it.collectionId in collections && it.captureId in ids }) {
+            "Collection membership refers to an absent record"
+        }
         require(required == hashes) { "Backup contents do not match record references" }
+        return CollectionBackup(collections.values.toList(), items.toList())
     }
 
     // The reader is scoped to an entry. Closing it here would close the whole ZIP.
-    suspend fun forEachRecord(input: InputStream, consume: suspend (Capture) -> Unit) {
+    suspend fun forEachRecord(input: InputStream, consume: suspend (Capture) -> Unit) =
+        forEachJson(input, MAX_LINE) { consume(it.decode()) }
+
+    private suspend fun forEachJson(input: InputStream, maxLine: Int, consume: suspend (JSONObject) -> Unit) {
         val reader = BufferedReader(InputStreamReader(input, Charsets.UTF_8.newDecoder()))
         val line = StringBuilder()
         val buffer = CharArray(8192)
@@ -103,15 +146,15 @@ internal object Archive {
             for (i in 0 until read) {
                 val ch = buffer[i]
                 if (ch == '\n') {
-                    if (line.isNotBlank()) consume(JSONObject(line.toString()).decode())
+                    if (line.isNotBlank()) consume(JSONObject(line.toString()))
                     line.setLength(0)
                 } else {
-                    require(line.length < MAX_LINE) { "Backup record exceeds maximum field encoding" }
+                    require(line.length < maxLine) { "Backup record exceeds maximum field encoding" }
                     line.append(ch)
                 }
             }
         }
-        if (line.isNotBlank()) consume(JSONObject(line.toString()).decode())
+        if (line.isNotBlank()) consume(JSONObject(line.toString()))
     }
 
     private fun Capture.encode() = JSONObject()
@@ -130,9 +173,14 @@ internal object Archive {
         return raw
     }
 
+    private fun JSONObject.uuid(key: String): String {
+        val value = requireNotNull(string(key, 36))
+        require(UUID.fromString(value).toString() == value)
+        return value
+    }
+
     private fun JSONObject.decode(): Capture {
-        val id = string("id", 36)!!
-        require(UUID.fromString(id).toString() == id)
+        val id = uuid("id")
         val kind = string("kind", 8)!!
         val source = string("source", 8)!!
         require(kind in KINDS && source in SOURCES)
