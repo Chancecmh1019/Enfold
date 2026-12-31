@@ -3,6 +3,10 @@
         <item quantity="one">One thing kept today</item>
         <item quantity="other">%d things kept today</item>
     </plurals>
+    <plurals name="editorial_today_large">
+        <item quantity="one">One thing kept\ntoday</item>
+        <item quantity="other">Today you kept\n%d things</item>
+    </plurals>
     <string name="editorial_search">Search</string>
     <string name="editorial_newest">Just kept</string>
     <string name="editorial_recent">A little earlier</string>

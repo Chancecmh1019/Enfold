@@ -63,7 +63,10 @@ internal fun EditorialHome(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         if (collapsed || todayCount == 0) stringResource(R.string.inbox)
-                        else pluralStringResource(R.plurals.editorial_today, todayCount, todayCount),
+                        else pluralStringResource(
+                            if (fontScale >= 1.6f) R.plurals.editorial_today_large else R.plurals.editorial_today,
+                            todayCount, todayCount,
+                        ),
                         modifier = Modifier.weight(1f).semantics { heading() },
                         style = if (collapsed) MaterialTheme.typography.titleLarge
                         else MaterialTheme.typography.displaySmall,

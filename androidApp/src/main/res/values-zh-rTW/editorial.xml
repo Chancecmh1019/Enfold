@@ -2,6 +2,9 @@
     <plurals name="editorial_today">
         <item quantity="other">今天收了 %d 件事</item>
     </plurals>
+    <plurals name="editorial_today_large">
+        <item quantity="other">今天收了\n%d 件事</item>
+    </plurals>
     <string name="editorial_search">搜尋</string>
     <string name="editorial_newest">剛剛收下</string>
     <string name="editorial_recent">稍早</string>
