@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import com.enfold.studio.design.DetailDesign
 import com.enfold.studio.design.Editorial
 import com.enfold.studio.design.EnfoldDesign
@@ -65,7 +66,9 @@ internal fun Detail(
     val media = attachment?.takeIf { row.canRecognize() }
     val seed = if (!row.excluded && media != null) EnfoldMediaColor(media, row.kind) else null
     val base = MaterialTheme.colorScheme
-    val colors = remember(base, seed) { seed?.let { DetailDesign.colors(base, it) } ?: base }
+    val colors = remember(base, seed, inSheet) {
+        if (inSheet) base.copy(background = base.surface) else seed?.let { DetailDesign.colors(base, it) } ?: base
+    }
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
     }
@@ -117,19 +120,18 @@ internal fun Detail(
                 val split = !short && maxWidth >= DetailDesign.splitWidth && LocalDensity.current.fontScale < 1.55f
                 val inset = if (short) EnfoldDesign.medium else EnfoldDesign.large
                 Column(
-                    Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxWidth().fillMaxHeight()
-                        .verticalScroll(detailScroll)
-                        .padding(top = inset, bottom = EnfoldDesign.section),
-                    verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large),
+                    Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxSize(),
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = EnfoldDesign.tiny),
+                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         WallIconAction(
                             if (inSheet) R.drawable.ic_wall_close else R.drawable.ic_wall_back,
                             if (inSheet) R.string.close else R.string.back,
                             back,
                         )
                         Text(title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f).padding(horizontal = 12.dp)
-                            .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Box {
                             WallIconAction(R.drawable.ic_wall_more, R.string.more) { menu = true }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -138,6 +140,10 @@ internal fun Detail(
                                 })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.export_this_capture)) },
                                     enabled = !state.busy, onClick = { menu = false; export() })
+                                if (!row.trashed) DropdownMenuItem(text = { Text(stringResource(R.string.detail_tools)) }, onClick = {
+                                    menu = false
+                                    toolsOpen = true
+                                })
                                 if (removeFromCollection != null) DropdownMenuItem(
                                     text = { Text(stringResource(R.string.remove_from_collection)) }, enabled = !state.busy,
                                     onClick = { menu = false; removeFromCollection() },
@@ -162,51 +168,52 @@ internal fun Detail(
                             }
                         }
                     }
-                    val showPreview = media != null || row.kind == "text" || row.kind == "url"
-                    val preview: @Composable (Modifier) -> Unit = { modifier ->
-                        DetailPreview(row, media, short, modifier, sharedPreview)
-                    }
-                    val material: @Composable (Modifier) -> Unit = { modifier ->
-                        Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                            DetailMetadata(row)
-                            if (row.asset != null && row.mime?.startsWith("audio/") == true) VoicePanel(row, model)
-                            DetailActions(
-                                row, model, state.busy, copyable != null, copy, { share(row) },
-                                addToCollection.takeUnless { row.trashed },
-                            )
-                            if (row.kind == "url" || row.isTextAttachment()) {
-                                DetailSection {
-                                    DetailLabel(stringResource(R.string.original))
-                                    row.text?.let { value -> SelectionContainer { Text(value) } }
-                                    if (row.isTextAttachment() && attachment != null) {
-                                        key(row.id) { TextAttachment(attachment) }
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(detailScroll)
+                        .padding(bottom = EnfoldDesign.section),
+                        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                        val showPreview = media != null || row.kind == "text" || row.kind == "url"
+                        val preview: @Composable (Modifier) -> Unit = { modifier ->
+                            DetailPreview(row, media, short, modifier, sharedPreview)
+                        }
+                        val material: @Composable (Modifier) -> Unit = { modifier ->
+                            Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                                DetailMetadata(row)
+                                if (row.asset != null && row.mime?.startsWith("audio/") == true) VoicePanel(row, model)
+                                DetailActions(
+                                    row, model, state.busy, copyable != null, copy, { share(row) },
+                                    addToCollection.takeUnless { row.trashed },
+                                )
+                                if (row.kind == "url" || row.isTextAttachment()) {
+                                    DetailSection {
+                                        DetailLabel(stringResource(R.string.original))
+                                        row.text?.let { value -> SelectionContainer { Text(value) } }
+                                        if (row.isTextAttachment() && attachment != null) {
+                                            key(row.id) { TextAttachment(attachment) }
+                                        }
                                     }
                                 }
+                                if (row.canRecognize()) DetailSection {
+                                    DetailOcr(row, model, state.busy)
+                                }
+                                OutlinedTextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
+                                    modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedContainerColor = colors.surface, unfocusedContainerColor = colors.surface,
+                                        unfocusedBorderColor = colors.surfaceVariant,
+                                    ),
+                                    label = { Text(stringResource(R.string.note)) },
+                                    placeholder = { Text(stringResource(R.string.detail_note_hint)) }, minLines = 2)
                             }
-                            if (row.canRecognize()) DetailSection {
-                                DetailOcr(row, model, state.busy)
+                        }
+                        if (split && showPreview) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.section)) {
+                                preview(Modifier.weight(1.1f))
+                                material(Modifier.weight(1f))
                             }
-                            if (!row.trashed) SettingsDestination(
-                                R.string.detail_tools, R.string.detail_tools_summary, R.drawable.ic_editorial_document,
-                            ) { toolsOpen = true }
-                            OutlinedTextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
-                                modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = colors.surface, unfocusedContainerColor = colors.surface,
-                                    unfocusedBorderColor = colors.surfaceVariant,
-                                ),
-                                label = { Text(stringResource(R.string.note)) },
-                                placeholder = { Text(stringResource(R.string.detail_note_hint)) }, minLines = 2)
+                        } else {
+                            if (showPreview) preview(Modifier.fillMaxWidth())
+                            material(Modifier.fillMaxWidth())
                         }
-                    }
-                    if (split && showPreview) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.section)) {
-                            preview(Modifier.weight(1.1f))
-                            material(Modifier.weight(1f))
-                        }
-                    } else {
-                        if (showPreview) preview(Modifier.fillMaxWidth())
-                        material(Modifier.fillMaxWidth())
                     }
                 }
             }
@@ -343,10 +350,8 @@ private fun DetailActionButton(
 
 @Composable
 private fun DetailSection(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(Editorial.outer), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
-            content = content)
-    }
+    Column(Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small), content = content)
 }
 
 @Composable
@@ -368,25 +373,7 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     val versions by produceState(emptyList<OcrVersion>(), row.id, history, offset, row.ocrCorrection, row.ocrText) {
         value = if (history) model.ocrVersions(row.id, offset, pageSize + 1) else emptyList()
     }
-    if (row.ocrText != null || row.ocrCorrection != null || history) {
-        EnfoldTextButton(onClick = { history = !history; offset = 0 }) { Text(stringResource(R.string.history)) }
-    }
-    if (history) {
-        if (offset == 0) row.ocrText?.let { SelectionContainer { Text(it) } }
-        for (version in versions.take(pageSize)) {
-            val timestamp = runCatching {
-                java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
-                    .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(version.recordedAt))
-            }.getOrNull()
-            val kind = stringResource(if (version.manual) R.string.ocr_edit else R.string.ocr_heading)
-            Text(listOfNotNull(timestamp, kind).joinToString(" · "))
-            SelectionContainer { Text(version.text) }
-        }
-        if (offset > 0 || versions.size > pageSize) Row {
-            if (offset > 0) EnfoldTextButton(onClick = { offset -= pageSize }) { Text(stringResource(R.string.previous_page)) }
-            if (versions.size > pageSize) EnfoldTextButton(onClick = { offset += pageSize }) { Text(stringResource(R.string.next_page)) }
-        }
-    }
+
     val status = when (row.ocrState) {
         "queued" -> R.string.ocr_pending
         "cancelled" -> R.string.ocr_cancelled
@@ -422,6 +409,25 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
                 session = java.util.UUID.randomUUID().toString()
                 editing = true
             })
+        }
+    }
+    if (!editing && (row.ocrText != null || row.ocrCorrection != null || history)) {
+        EnfoldTextButton(onClick = { history = !history; offset = 0 }) { Text(stringResource(R.string.history)) }
+    }
+    if (history) {
+        if (offset == 0) row.ocrText?.let { SelectionContainer { Text(it) } }
+        for (version in versions.take(pageSize)) {
+            val timestamp = runCatching {
+                java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
+                    .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(version.recordedAt))
+            }.getOrNull()
+            val kind = stringResource(if (version.manual) R.string.ocr_edit else R.string.ocr_heading)
+            Text(listOfNotNull(timestamp, kind).joinToString(" · "))
+            SelectionContainer { Text(version.text) }
+        }
+        if (offset > 0 || versions.size > pageSize) Row {
+            if (offset > 0) EnfoldTextButton(onClick = { offset -= pageSize }) { Text(stringResource(R.string.previous_page)) }
+            if (versions.size > pageSize) EnfoldTextButton(onClick = { offset += pageSize }) { Text(stringResource(R.string.next_page)) }
         }
     }
 }

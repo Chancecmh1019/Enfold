@@ -961,8 +961,9 @@ private fun AdaptivePanes(
                         sheetMaxWidth = 760.dp,
                         shape = EnfoldDesign.sheet,
                         containerColor = MaterialTheme.colorScheme.surface,
+                        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.28f),
                     ) {
-                        Box(Modifier.fillMaxWidth().heightIn(max = (height - EnfoldDesign.section).coerceAtLeast(0.dp))) {
+                        Box(Modifier.fillMaxWidth().heightIn(max = (height - EnfoldDesign.section * 2).coerceAtLeast(0.dp))) {
                             detail(short, true, close)
                         }
                     }

@@ -92,3 +92,10 @@ Filled, toned, outlined, text and icon Material buttons use shared app
 adapters for the interaction finish. Platform controls and destructive
 semantics remain unchanged; power saver, high contrast and unsupported
 devices retain the solid Material controls. The finish never blurs text.
+
+Single-pane detail uses a neutral canvas with a fixed close/title/menu row
+and one independently scrolling content column. Opening a card no longer
+fills it with the selection color. The drag rail and visible header remain
+reachable while reading; swiping the content at its top can dismiss the
+sheet. Tools live in the overflow, and recognition history stays below the
+current text rather than competing with the original and its actions.

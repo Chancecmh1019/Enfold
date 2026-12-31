@@ -10,6 +10,7 @@ import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.enfoldPress
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -111,8 +112,9 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
     Surface(shape = shape,
         modifier = modifier.fillMaxWidth().then(capturePageAnchor(row.id, Editorial.outer))
             .enfoldPress(Editorial.outer, restShape = shape, keepsShape = true, onLongClick = longPress, onClick = onClick),
-        color = if (active || featured) scheme.primaryContainer else if (rich) scheme.surfaceContainer else scheme.surface,
-        contentColor = if (active || featured) scheme.onPrimaryContainer else scheme.onSurface) {
+        color = if (featured) scheme.primaryContainer else if (rich) scheme.surfaceContainer else scheme.surface,
+        contentColor = if (featured) scheme.onPrimaryContainer else scheme.onSurface,
+        border = if (selecting && active) BorderStroke(1.dp, scheme.primary) else null) {
         Column {
             if (file != null && media) EnfoldMediaPreview(file, row.kind, row.name,
                 Modifier.fillMaxWidth(),
@@ -129,19 +131,19 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
                 }
                 preview?.takeIf { it.isNotBlank() && it != row.title && (rich || !media) }?.let {
                     Text(it.take(768), style = if (rich) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
-                        color = if (active || featured) scheme.onPrimaryContainer else
+                        color = if (featured) scheme.onPrimaryContainer else
                             if (row.kind == "url") scheme.primary else scheme.onSurfaceVariant,
                         maxLines = if (row.kind == "url") 2 else 4, overflow = TextOverflow.Ellipsis)
                 }
                 if (query.isNotBlank()) Text(stringResource(R.string.matched_field,
                     stringResource(row.matchReason(com.enfold.studio.shared.SearchText.normalize(query.trim())))),
-                    color = if (active || featured) scheme.onPrimaryContainer else scheme.primary,
+                    color = if (featured) scheme.onPrimaryContainer else scheme.primary,
                     style = MaterialTheme.typography.labelMedium)
                 if (row.expired()) Text(stringResource(R.string.stale),
-                    color = if (active || featured) scheme.onPrimaryContainer else scheme.error)
+                    color = if (featured) scheme.onPrimaryContainer else scheme.error)
                 Text(stringResource(R.string.wall_meta, stringResource(kindLabel(row)), wallDate(row.created)),
                     modifier = Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
-                    color = if (active || featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    color = if (featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
