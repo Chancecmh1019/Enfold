@@ -259,7 +259,7 @@ internal fun EnfoldScreen(
         }
         val listing: @Composable (Int, Boolean, Boolean) -> Unit = listing@{ columns, short, showBrand ->
             if (destination == Destination.Inbox && !searching && !selectingExport) {
-                EditorialHome(matching, model, homeScroll, columns, short, state.busy,
+                EditorialHome(matching, model, homeScroll, short, state.busy,
                     selectedRow?.id, ::select, ::startSelection, ::beginSearch, { adding = true })
                 return@listing
             }

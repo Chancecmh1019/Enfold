@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.enfoldPress
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -80,7 +81,8 @@ internal fun WallFilters(selected: CaptureFilter, showFiles: Boolean, select: (C
 }
 
 @Composable
-internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, selecting: Boolean = false, onClick: () -> Unit) {
+internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, selecting: Boolean = false,
+    shared: Modifier = Modifier, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val file = row.asset?.let(model::asset)
     val linked = remember(row.text) {
@@ -95,20 +97,14 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
         row.text != null -> row.text
         else -> row.note.takeIf(String::isNotBlank) ?: row.name?.takeUnless { it == row.title }
     }
-    Surface(selected = active, onClick = onClick, shape = EnfoldDesign.card,
-        modifier = Modifier.fillMaxWidth(), color = if (active) scheme.primaryContainer else scheme.surface) {
+    val media = file != null && row.canRecognize()
+    Surface(shape = EnfoldDesign.card,
+        modifier = Modifier.fillMaxWidth().then(if (!media) shared else Modifier)
+            .enfoldPress(20.dp, onLongClick = longPress, onClick = onClick),
+        color = if (active) scheme.primaryContainer else scheme.surface) {
         Column {
-            if (file != null && row.canRecognize()) {
-                if (row.kind == "pdf") {
-                    Box(Modifier.fillMaxWidth().height(84.dp).background(scheme.surfaceVariant),
-                        contentAlignment = Alignment.TopCenter) {
-                        EnfoldMediaPreview(file, row.kind, row.name,
-                            Modifier.fillMaxWidth(0.66f).fillMaxHeight().padding(top = EnfoldDesign.small))
-                    }
-                } else {
-                    EnfoldMediaPreview(file, row.kind, row.name, Modifier.fillMaxWidth().height(120.dp))
-                }
-            }
+            if (file != null && media) EnfoldMediaPreview(file, row.kind, row.name,
+                Modifier.fillMaxWidth().then(shared))
             Column(Modifier.padding(EnfoldDesign.medium), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(row.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f),
@@ -117,7 +113,7 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
                     if (selecting) Checkbox(checked = active, onCheckedChange = null,
                         modifier = Modifier.padding(start = EnfoldDesign.small))
                 }
-                preview?.takeIf(String::isNotBlank)?.let {
+                preview?.takeIf { it.isNotBlank() && it != row.title && !media }?.let {
                     Text(it.take(768), style = MaterialTheme.typography.bodySmall,
                         color = if (row.kind == "url") scheme.primary else scheme.onSurfaceVariant,
                         maxLines = if (row.kind == "url") 2 else 4, overflow = TextOverflow.Ellipsis)

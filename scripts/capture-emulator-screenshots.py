@@ -2,6 +2,7 @@
 """Collect review screenshots from a fresh, isolated Android emulator."""
 
 import hashlib
+import os
 import json
 from pathlib import Path
 import re
@@ -19,7 +20,7 @@ import zlib
 
 PACKAGE = "com.enfold.studio"
 ACTIVITY = f"{PACKAGE}/.MainActivity"
-IMAGE_TITLE = "臺灣山徑"
+IMAGE_TITLE = "花蓮車票"
 PDF_TITLE = "Field notes.pdf"
 LINK_TITLE = "Field guide"
 TEXT_TITLE = "Trail journal"
@@ -198,56 +199,6 @@ def tap_reachable(label, *, direction="down", position=0.5):
     raise RuntimeError(f"No reachable label {label!r} after scrolling")
 
 
-def image_payload(palette, width, height, words):
-    """Draw original monochrome editorial artwork with no external assets."""
-    # Tiny geometric lettering used as part of the illustrative source image.
-    glyphs = {
-        "A": ("01110", "10001", "11111", "10001", "10001"),
-        "E": ("11111", "10000", "11110", "10000", "11111"),
-        "F": ("11111", "10000", "11110", "10000", "10000"),
-        "G": ("01111", "10000", "10111", "10001", "01111"),
-        "H": ("10001", "10001", "11111", "10001", "10001"),
-        "I": ("11111", "00100", "00100", "00100", "11111"),
-        "L": ("10000", "10000", "10000", "10000", "11111"),
-        "N": ("10001", "11001", "10101", "10011", "10001"),
-        "O": ("01110", "10001", "10001", "10001", "01110"),
-        "R": ("11110", "10001", "11110", "10010", "10001"),
-        "S": ("01111", "10000", "01110", "00001", "11110"),
-        "T": ("11111", "00100", "00100", "00100", "00100"),
-    }
-    mask = set()
-    scale = max(3, width // 128)
-    for i, glyph in enumerate(words):
-        for y, row in enumerate(glyphs.get(glyph, ())):
-            for x, bit in enumerate(row):
-                if bit == "1":
-                    mask.add((i * 6 + x, y))
-
-    sky, ridge, hill, ink = palette
-    pixels = bytearray()
-    for y in range(height):
-        pixels.append(0)
-        for x in range(width):
-            front = height * 0.79 + abs((x + width * 0.15) % (width * 0.97) - width * 0.46) * 0.14
-            back = height * 0.31 + abs(x - width * 0.65) * 0.42
-            color = hill if y > front else ridge if y > back else sky
-            label_x, label_y = x - (width - len(words) * 6 * scale) // 2, y - height // 6
-            if label_x >= 0 and label_y >= 0 and (label_x // scale, label_y // scale) in mask:
-                color = ink
-            # An understated, deterministic paper grain is dimension-independent.
-            grain = ((x * 11 ^ y * 17) % 7) - 3
-            pixels.extend(max(0, min(255, component + grain)) for component in color)
-
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
-
-    return b"\x89PNG\r\n\x1a\n" + (
-        chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
-        + chunk(b"IDAT", zlib.compress(pixels))
-        + chunk(b"IEND", b"")
-    )
-
-
 def pdf_payload():
     """Build a one-page PDF with an original field checklist and a valid xref."""
     content = b"""0.94 0.92 0.85 rg 0 0 420 540 re f
@@ -292,16 +243,17 @@ def write_review_backup(path):
         records.append(dict(
             id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://example.com/enfold/visual-review/{title}")),
             kind=kind, title=title, source="share", note=note, text=value, name=name, mime=mime, asset=asset,
-            created=now - len(records) * 86_400_000, trashed=False, ocrText=ocr, ocrCorrection=None, ocrPartial=False,
+            created=now - (len(records) // 4) * 86_400_000 - len(records) * 60000, trashed=False, ocrText=ocr, ocrCorrection=None, ocrPartial=False,
         ))
 
-    add("image", IMAGE_TITLE,
-        payload=image_payload(((216, 225, 209), (159, 184, 160), (106, 145, 129), (31, 73, 58)), 640, 425, "FOREST TRAIL"),
-        name="forest-trail.png", mime="image/png", ocr="FOREST TRAIL",
-        note="大雨過後，沿著步道慢慢走。 Follow the ridge after the rain.")
-    add("image", "Trail gathering",
-        payload=image_payload(((244, 226, 189), (219, 187, 131), (166, 130, 92), (91, 60, 43)), 640, 330, "NORTH GATE"),
-        name="north-gate.png", mime="image/png", ocr="NORTH GATE")
+    def synthetic(file, title, ocr):
+        add("image", title, payload=(Path(__file__).parent / "fixtures" / (file + ".png")).read_bytes(),
+            name=file+".png", mime="image/png", ocr=ocr)
+    synthetic("ticket", IMAGE_TITLE, "台北到花蓮 2027/02/06 08:35 第 3 車 18 A")
+    synthetic("poster", "河岸放映", "週末短片節 02.06 17:30 自由入場")
+    add("text", "週六的行李", value="相機、充電線、兩卷底片。出門前先去市場買早餐。")
+    synthetic("chat", "北門集合", "車票訂好了嗎？ 訂好了，週六早上出發。")
+    synthetic("notice", "社區大廳整修期間出入口與無障礙通行動線調整通知", "週五上午九點起，請改走西側出入口。")
     add("url", LINK_TITLE, value="https://example.com/field-guide")
     add("pdf", PDF_TITLE, payload=pdf_payload(), name="field-notes.pdf", mime="application/pdf",
         ocr="FIELD NOTES\nLeave only footprints.\nBring water, a rain shell, and a small map.\nMeet at the north gate.")
@@ -309,10 +261,12 @@ def write_review_backup(path):
                  "Pack a small map, enough water and a field notebook. 雨後山路帶著泥土與草木的氣息。\n")
     add("file", TEXT_TITLE, payload=(f"{TEXT_TITLE}\n" + paragraph * 340).encode(),
         name="captured-text.txt", mime="text/plain")
-    add("image", "Ridge lookout",
-        payload=image_payload(((225, 229, 220), (140, 161, 146), (64, 102, 88), (31, 73, 58)), 640, 355, ""),
-        name="ridge.png", mime="image/png")
-
+    add("text", "", value="記得在出發前把備用鑰匙交給阿晴。")
+    add("url", "住宿確認", value="https://example.org/booking/123")
+    add("text", "相機保固", value="民國116年10月12日到期")
+    add("text", "讀書會", value="明天 19:30，二樓的小客廳。")
+    add("text", "週末行程", value="2027-02-06 10:00 車站寄放行李。")
+    add("text", "山行紀錄", value=paragraph * 40)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as backup:
         backup.writestr("manifest.json", json.dumps({"schemaVersion": 3, "recordCount": len(records)}))
         backup.writestr("collections.jsonl", json.dumps({"id": COLLECTION_ID, "name": COLLECTION_TITLE}, ensure_ascii=False) + "\n")
@@ -579,6 +533,8 @@ def review(apk, output, device):
             start_app()
             wait_labels(IMAGE_TITLE, "收件匣", "收進 Enfold")
             save("home", IMAGE_TITLE, "收件匣", "收進 Enfold")
+            if os.getenv("INBOX_ONLY") == "true":
+                return
             tap_label(IMAGE_TITLE, exact=False)
             save("detail", IMAGE_TITLE, "返回")
             tap_label("返回")

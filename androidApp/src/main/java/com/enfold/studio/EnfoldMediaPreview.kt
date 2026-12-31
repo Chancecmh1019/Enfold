@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -73,8 +73,9 @@ internal fun EnfoldMediaPreview(
         preview?.pages?.takeIf { it > 0 }?.let { pages = it }
     }
 
+    val natural = preview?.bitmap?.let { it.width.toFloat() / it.height } ?: 0.85f
     Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier.aspectRatio(if (large) natural else natural.coerceIn(0.75f, 16f / 9f)),
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = preview?.bitmap
@@ -84,7 +85,7 @@ internal fun EnfoldMediaPreview(
                 contentDescription = description ?: stringResource(R.string.original),
                 modifier = Modifier.matchParentSize(),
                 contentScale = contentScale,
-                alignment = if (kind == "pdf" && contentScale == ContentScale.Crop) Alignment.TopCenter else Alignment.Center,
+                alignment = if (contentScale == ContentScale.Crop) Alignment.TopCenter else Alignment.Center,
             )
             preview == null && large -> CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
             preview != null -> Text(
