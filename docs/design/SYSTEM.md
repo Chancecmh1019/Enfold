@@ -99,3 +99,9 @@ fills it with the selection color. The drag rail and visible header remain
 reachable while reading; swiping the content at its top can dismiss the
 sheet. Tools live in the overflow, and recognition history stays below the
 current text rather than competing with the original and its actions.
+
+Compact navigation has a maximum width for the whole band, including Add,
+and centers as one unit. The standard band is 304 dp; it expands at large
+type. Add uses a rounded six-sided face with a fixed hit region. Only its
+surface rolls with consumed vertical scroll, and the same shape clips the
+glass when the hardware backdrop renderer is active.

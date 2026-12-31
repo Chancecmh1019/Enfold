@@ -11,6 +11,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -69,4 +78,26 @@ internal fun rememberConnectedControls(base: List<Float>): Pair<List<MutableInte
         movement
     }
     return sources to connectedWeights(base, presses)
+}
+
+/** A rounded six-sided face. Its center and hit region do not rotate with the painted face. */
+internal object CaptureWheelShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val radius = size.minDimension * 0.49f
+        val vertices = List(6) { index ->
+            val angle = (index * 60.0 - 90.0) * PI / 180.0
+            center + Offset(cos(angle).toFloat() * radius, sin(angle).toFloat() * radius)
+        }
+        fun towards(from: Offset, to: Offset) = from + (to - from) * 0.26f
+        return Outline.Generic(Path().apply {
+            vertices.forEachIndexed { index, point ->
+                val entry = towards(point, vertices[(index + 5) % 6])
+                val exit = towards(point, vertices[(index + 1) % 6])
+                if (index == 0) moveTo(entry.x, entry.y) else lineTo(entry.x, entry.y)
+                quadraticTo(point.x, point.y, exit.x, exit.y)
+            }
+            close()
+        })
+    }
 }

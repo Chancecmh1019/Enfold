@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -120,6 +122,7 @@ internal fun GlassScene(tier: GlassTier, backdrop: @Composable () -> Unit,
 @Composable
 internal fun Modifier.enfoldGlass(
     surface: Color, edge: Color, movement: () -> Float, lightCenter: (() -> Offset)? = null,
+    shape: Shape? = null,
 ): Modifier {
     val source = LocalGlassSource.current ?: return this
     val layer = rememberGraphicsLayer()
@@ -135,7 +138,13 @@ internal fun Modifier.enfoldGlass(
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithContent {
         val backdrop = source.position()
         val radius = size.minDimension / 2f
-        val clip = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(radius))) }
+        val outline = shape?.createOutline(size, layoutDirection, this)
+        val clip = when (outline) {
+            is Outline.Generic -> outline.path
+            is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
+            is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
+            null -> Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(radius))) }
+        }
         clipPath(clip) {
             if (origin != Offset.Unspecified && backdrop != Offset.Unspecified && source.layer.size.width > 0) {
                 val offset = origin - backdrop

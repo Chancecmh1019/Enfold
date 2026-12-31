@@ -984,25 +984,29 @@ private fun PaneTitle(label: Int, short: Boolean) {
 private fun DestinationBar(selected: Destination, navigate: (Destination) -> Unit, add: () -> Unit, enabled: Boolean,
     modifier: Modifier = Modifier, glass: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    Row(modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }
-        .padding(horizontal = Editorial.edge, vertical = EnfoldDesign.small),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-        Surface(Modifier.weight(1f), shape = EnfoldDesign.pill,
-            color = if (glass) Color.Transparent else colors.surfaceContainerHigh,
-            border = if (glass) null else BorderStroke(1.dp, colors.outlineVariant),
-            shadowElevation = if (glass) 0.dp else 2.dp) {
-            val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline, { 0f }, { Offset.Unspecified }) else Modifier
-            Row(material.selectableGroup().padding(EnfoldDesign.tiny)) {
-                PrimaryDestinations.forEach { destination ->
-                    val active = destination == selected ||
-                        (selected == Destination.Trash && destination == Destination.Settings)
-                    val anchor = if (active) Modifier.testTag(if (glass) "enfold-chrome-glass" else "enfold-chrome-flat")
-                        else Modifier
-                    DestinationItem(destination, active, { navigate(destination) }, Modifier.weight(1f).then(anchor))
+    val maxBand = if (LocalDensity.current.fontScale >= 1.6f) 350.dp else 304.dp
+    Box(modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }
+        .padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small),
+        contentAlignment = Alignment.Center) {
+        Row(Modifier.widthIn(max = maxBand).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+            Surface(Modifier.weight(1f), shape = EnfoldDesign.pill,
+                color = if (glass) Color.Transparent else colors.surfaceContainerHigh,
+                border = if (glass) null else BorderStroke(1.dp, colors.outlineVariant),
+                shadowElevation = if (glass) 0.dp else 2.dp) {
+                val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline, { 0f }) else Modifier
+                Row(material.selectableGroup().padding(EnfoldDesign.tiny)) {
+                    PrimaryDestinations.forEach { destination ->
+                        val active = destination == selected ||
+                            (selected == Destination.Trash && destination == Destination.Settings)
+                        val anchor = if (active) Modifier.testTag(if (glass) "enfold-chrome-glass" else "enfold-chrome-flat")
+                            else Modifier
+                        DestinationItem(destination, active, { navigate(destination) }, Modifier.weight(1f).then(anchor))
+                    }
                 }
             }
+            AddButton(60.dp, add, enabled, glass)
         }
-        AddButton(60.dp, add, enabled, glass)
     }
 }
 
@@ -1052,15 +1056,13 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, glass: Boolea
     EnfoldTooltip(label) {
         Surface(onClick = add, enabled = enabled,
             modifier = Modifier.size(size).semantics { contentDescription = label },
-            interactionSource = interaction, shape = EnfoldDesign.pill,
+            interactionSource = interaction, shape = androidx.compose.ui.graphics.RectangleShape,
             color = Color.Transparent, contentColor = colors.onPrimary) {
             Box(contentAlignment = Alignment.Center) {
                 val shell = Modifier.matchParentSize().graphicsLayer {
                     rotationZ = if (roll) angle() else 0f
-                    scaleX = 0.92f
-                    scaleY = 0.92f
-                }.clip(Editorial.addShape).controlFinish(Editorial.addShape, interaction, enabled)
-                val material = if (glass) shell.enfoldGlass(fill, colors.outline, { 0f })
+                }.clip(CaptureWheelShape).controlFinish(CaptureWheelShape, interaction, enabled)
+                val material = if (glass) shell.enfoldGlass(fill, colors.outline, { 0f }, shape = CaptureWheelShape)
                     else shell.background(fill)
                 Box(material)
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
