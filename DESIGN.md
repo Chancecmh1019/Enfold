@@ -19,11 +19,11 @@ colors:
 typography:
   headline:
     fontFamily: Noto Serif
-    fontSize: 36px
+    fontSize: 34px
     fontWeight: 700
   body:
     fontFamily: Noto Serif
-    fontSize: 14px
+    fontSize: 15px
     fontWeight: 400
 rounded:
   card: 20px
@@ -83,9 +83,11 @@ generic blur as Liquid Glass.
 Use the OS-owned Android splash and a startup surface that matches the brand
 canvas. Do not insert a second splash route; existing onboarding remains
 separate. Dynamic wallpaper color may differ from the native startup surface.
-Reuse the common non-overshooting press spring and actual component corners.
-Keep card-to-detail continuity only when a matching visible element exists,
-and keep the regular back path. Do not override Android animation scale.
+Read `@docs/design/MORNYE-PARITY.md` before changing reference-derived
+controls and motion. On compact phones, zoom the detail page from the selected
+capture; retain system Back, the finger-driven gesture, and reduced motion.
+Do not add a default bounce to ordinary rows. Glass controls have a separate
+spring and bounded deformation. Do not override Android animation scale.
 
 ## Review
 

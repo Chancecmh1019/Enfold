@@ -1,8 +1,6 @@
 package com.enfold.studio.design
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -31,7 +29,7 @@ internal object Editorial {
     const val recentCount = 3
     const val featureMediaRatio = 2.5f
     val outer = 28.dp
-    val inner = 6.dp
+    val inner = 0.dp
     val addShape = RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp, bottomEnd = 10.dp, bottomStart = 23.dp)
     val pressedRadius = 14.dp
     val featureShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
@@ -44,7 +42,7 @@ internal object Editorial {
         index == last -> RowBottom
         else -> RowMiddle
     }
-    fun <T> settle() = spring<T>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+    fun <T> settle() = ReferenceMotion.standard<T>()
 }
 
 internal fun <T> pressSpring() = Editorial.settle<T>()
@@ -53,13 +51,14 @@ internal fun <T> pressSpring() = Editorial.settle<T>()
 internal fun Modifier.enfoldPress(
     radius: Dp,
     enabled: Boolean = true,
+    keepsShape: Boolean = false,
     restShape: RoundedCornerShape = RoundedCornerShape(radius),
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ): Modifier {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
-    val fraction by animateFloatAsState(if (pressed) 1f else 0f, Editorial.settle(), label = "Enfold press")
+    val fraction by animateFloatAsState(if (!keepsShape && pressed) 1f else 0f, ReferenceMotion.fast(), label = "Enfold press")
     val focused by interactions.collectIsFocusedAsState()
     val outline = if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary,
         restShape) else Modifier
@@ -67,7 +66,7 @@ internal fun Modifier.enfoldPress(
         val progress = fraction.coerceIn(0f, 1f)
         scaleX = 1f - 0.04f * progress
         scaleY = scaleX
-        shape = restShape.pressed(progress)
+        shape = if (keepsShape) restShape else restShape.pressed(progress)
         clip = true
     }.combinedClickable(
         interactionSource = interactions, indication = ripple(), enabled = enabled, role = Role.Button,

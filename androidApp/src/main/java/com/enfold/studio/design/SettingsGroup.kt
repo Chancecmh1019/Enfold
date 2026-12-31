@@ -36,20 +36,20 @@ internal fun SettingsGroup(
     val color = MaterialTheme.colorScheme
     val rotation by animateFloatAsState(if (open) 90f else 0f, Editorial.settle(), label = "Settings disclosure")
     val status = stringResource(if (open) R.string.settings_group_open else R.string.settings_group_closed)
-    Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = color.surfaceContainerLow) {
+    Surface(Modifier.fillMaxWidth(), shape = ReferenceChrome.group, color = color.surfaceContainerLow) {
         Column {
-            Row(Modifier.fillMaxWidth().heightIn(min = Editorial.rowMinHeight)
+            Row(Modifier.fillMaxWidth().heightIn(min = ReferenceChrome.target)
                 .semantics { stateDescription = status }
-                .clickable(role = Role.Button) { open = !open }.padding(EnfoldDesign.large),
+                .clickable(role = Role.Button) { open = !open }.padding(horizontal = ReferenceChrome.rowHorizontal, vertical = ReferenceChrome.rowVertical),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                horizontalArrangement = Arrangement.spacedBy(ReferenceChrome.rowIconGap)) {
                 Icon(painterResource(icon), contentDescription = null, tint = color.primary)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny / 2)) {
                     Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(summary), style = MaterialTheme.typography.bodySmall, color = color.onSurfaceVariant)
                 }
                 Icon(painterResource(R.drawable.ic_editorial_forward), contentDescription = null,
-                    modifier = Modifier.rotate(rotation), tint = color.onSurfaceVariant)
+                    modifier = Modifier.size(ReferenceChrome.chevron).rotate(rotation), tint = color.onSurfaceVariant)
             }
             AnimatedVisibility(open, enter = expandVertically(Editorial.settle()) + fadeIn(),
                 exit = shrinkVertically(Editorial.settle()) + fadeOut()) {

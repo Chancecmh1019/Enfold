@@ -32,3 +32,8 @@ Settings keeps appearance and backup controls visible, with related offline
 processing, library tools and privacy controls in separate disclosures.
 Trash stays directly reachable. Detail previews keep their original aspect
 ratio and use a height-bounded fit so tall originals do not swallow actions.
+
+See [Mornye source correspondence](MORNYE-PARITY.md) for the pinned source
+lines, differences in widget engines, and the intentionally retained app
+identity. The compact capture zoom replaces the earlier shared-thumbnail
+crossfade on this draft.
