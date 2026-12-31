@@ -59,6 +59,7 @@ internal fun EnfoldMediaPreview(
     large: Boolean = false,
     contentScale: ContentScale = ContentScale.Crop,
     showPageControls: Boolean = large,
+    cropAspectRatio: Float? = null,
 ) {
     var page by rememberSaveable(file.absolutePath) { mutableIntStateOf(0) }
     var pages by rememberSaveable(file.absolutePath) { mutableIntStateOf(0) }
@@ -75,7 +76,7 @@ internal fun EnfoldMediaPreview(
 
     val natural = preview?.bitmap?.let { it.width.toFloat() / it.height } ?: 0.85f
     Box(
-        modifier = modifier.aspectRatio(if (large) natural else natural.coerceIn(0.75f, 16f / 9f)),
+        modifier = modifier.aspectRatio(cropAspectRatio ?: if (large) natural else natural.coerceIn(0.75f, 16f / 9f)),
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = preview?.bitmap

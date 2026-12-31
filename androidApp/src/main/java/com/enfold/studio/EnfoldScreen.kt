@@ -620,9 +620,9 @@ internal fun EnfoldScreen(
                                     adding = false
                                     voice = true
                                 }
-                            }
-                            AddTile(R.string.capture_import, R.string.capture_import_desc, Modifier.fillMaxWidth()) {
-                                adding = false; importer.launch(arrayOf("application/zip", "application/octet-stream"))
+                                AddTile(R.string.capture_import, R.string.capture_import_desc, Modifier.fillMaxWidth()) {
+                                    adding = false; importer.launch(arrayOf("application/zip", "application/octet-stream"))
+                                }
                             }
                         }
                     }
@@ -942,12 +942,14 @@ private fun DestinationItem(destination: Destination, selected: Boolean, onClick
 @Composable
 private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean) {
     val label = stringResource(R.string.capture_wall)
-    Surface(modifier = Modifier.size(size).semantics { contentDescription = label }
-        .enfoldPress(23.dp, enabled = enabled, onClick = add),
-        shape = Editorial.addShape, color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary, shadowElevation = 5.dp) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(R.drawable.ic_wall_add), contentDescription = null, modifier = Modifier.size(26.dp))
+    EnfoldTooltip(label) {
+        Surface(modifier = Modifier.size(size).semantics { contentDescription = label }
+            .enfoldPress(23.dp, enabled = enabled, restShape = Editorial.addShape, onClick = add),
+            shape = Editorial.addShape, color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary, shadowElevation = 5.dp) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_wall_add), contentDescription = null, modifier = Modifier.size(26.dp))
+            }
         }
     }
 }

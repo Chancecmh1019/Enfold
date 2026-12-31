@@ -9,6 +9,8 @@
     </plurals>
     <string name="editorial_search">Search</string>
     <string name="editorial_newest">Just kept</string>
-    <string name="editorial_recent">A little earlier</string>
+    <string name="editorial_recent">Recent captures</string>
     <string name="editorial_more">More to revisit</string>
+    <string name="editorial_latest">Latest capture</string>
+    <string name="editorial_earlier">Earlier captures</string>
 </resources>

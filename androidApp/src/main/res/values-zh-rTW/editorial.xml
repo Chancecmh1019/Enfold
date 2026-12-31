@@ -7,6 +7,8 @@
     </plurals>
     <string name="editorial_search">搜尋</string>
     <string name="editorial_newest">剛剛收下</string>
-    <string name="editorial_recent">稍早</string>
+    <string name="editorial_recent">近期收藏</string>
     <string name="editorial_more">再往前翻</string>
+    <string name="editorial_latest">最新收藏</string>
+    <string name="editorial_earlier">較早的收藏</string>
 </resources>

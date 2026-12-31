@@ -481,17 +481,18 @@ def review(apk, output, device):
     if "Override" in size or "Override" in density:
         raise RuntimeError(f"The reviewer requires a clean device profile, not an override: {size}; {density}")
     prepare_review_fixture()
+    editorial_only = os.getenv("EDITORIAL_ONLY") == "true"
 
     def initialize_library():
         shell("pm", "clear", PACKAGE)
         zh_tw()
         start_app()
-        if os.getenv("INBOX_ONLY") != "true":
+        if os.getenv("INBOX_ONLY") != "true" and not editorial_only:
             save("intro", "略過")
         tap_label("略過")
         wait_labels("收件匣", "設定")
         tap_label("設定")
-        if os.getenv("INBOX_ONLY") != "true":
+        if os.getenv("INBOX_ONLY") != "true" and not editorial_only:
             save("settings", "匯出 ZIP")
         select_review_archive()
         tap_label("還原")
@@ -537,7 +538,10 @@ def review(apk, output, device):
             set_font_scale(scale)
             start_app()
             wait_labels(IMAGE_TITLE, "收件匣", "收進 Enfold")
-            save("home", IMAGE_TITLE, "收件匣", "收進 Enfold")
+            home_labels = (IMAGE_TITLE, "收件匣", "收進 Enfold")
+            if editorial_only:
+                home_labels += ("最新收藏",)
+            save("home", *home_labels)
             if os.getenv("INBOX_ONLY") == "true":
                 return
             tap_label(IMAGE_TITLE, exact=False)
@@ -567,7 +571,7 @@ def review(apk, output, device):
             shell("input", "keyevent", "KEYCODE_BACK")
             start_app()
             wait_labels(IMAGE_TITLE, "收進 Enfold")
-            if not dark and scale == "1.0":
+            if not editorial_only and not dark and scale == "1.0":
                 tap_label("收藏集")
                 save("collections", COLLECTION_TITLE)
                 tap_label("設定")

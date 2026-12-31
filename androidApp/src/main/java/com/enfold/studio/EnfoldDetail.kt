@@ -1,5 +1,7 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.WallIconAction
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.net.Uri
@@ -10,7 +12,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -20,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -31,9 +31,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.DetailDesign
+import com.enfold.studio.design.pressed
 import com.enfold.studio.design.Editorial
 import com.enfold.studio.design.EnfoldDesign
 import java.io.File
@@ -63,7 +63,7 @@ internal fun Detail(
         val domain = if (row.kind == "url") Uri.parse(source).host else null
         Color.hsl(Math.floorMod((domain ?: source).hashCode(), 360).toFloat(), 0.42f, 0.40f)
     }
-    val colors = remember(base, seed, colorSeed, media) {
+    val colors = remember(base, seed, colorSeed, media, row.excluded) {
         if (row.excluded) base else DetailDesign.colors(base, seed ?: if (media != null) base.primary else colorSeed)
     }
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -290,12 +290,7 @@ private fun DetailActionButton(action: DetailAction, busy: Boolean, modifier: Mo
     val progress by animateFloatAsState(
         if (pressed) 1f else 0f, Editorial.settle(), label = "Detail press",
     )
-    val motionShape = shape.copy(
-        topStart = DetailPressedCorner(shape.topStart, progress),
-        topEnd = DetailPressedCorner(shape.topEnd, progress),
-        bottomStart = DetailPressedCorner(shape.bottomStart, progress),
-        bottomEnd = DetailPressedCorner(shape.bottomEnd, progress),
-    )
+    val motionShape = shape.pressed(progress)
     Surface(
         onClick = action.click, enabled = !busy, modifier = modifier.heightIn(min = DetailDesign.actionHeight),
         shape = motionShape, interactionSource = interaction,
@@ -313,14 +308,6 @@ private fun DetailActionButton(action: DetailAction, busy: Boolean, modifier: Mo
             Text(stringResource(action.label), style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-    }
-}
-
-private data class DetailPressedCorner(val base: CornerSize, val progress: Float) : CornerSize {
-    override fun toPx(shapeSize: Size, density: Density): Float {
-        val normal = base.toPx(shapeSize, density)
-        val active = with(density) { 14.dp.toPx() }
-        return normal + (active - normal) * progress.coerceIn(0f, 1f)
     }
 }
 
