@@ -497,7 +497,14 @@ def verify_upgrade(new_apk, output, save):
     if not any(click_node(node) for node in roots):
         raise RuntimeError("Cannot open document picker roots")
     tap_label("Downloads", package=None)
-    tap_label("Save", package=None)
+    system_pickers = {"com.android.documentsui", "com.google.android.documentsui"}
+    def save_button():
+        return [node for node in snapshot().iter("node")
+                if node.get("package") in system_pickers
+                and node.get("resource-id") == "android:id/button1"
+                and node.get("text", "").casefold() == "save"]
+    if not any(click_node(node) for node in poll("document picker SAVE action", save_button)):
+        raise RuntimeError("Cannot confirm saving the original in DocumentsUI")
     remote = "/sdcard/Download/ticket.png"
     expected = (Path(__file__).parent / "fixtures" / "ticket.png").read_bytes()
     poll("exported original exactly matches the imported PNG", lambda:
