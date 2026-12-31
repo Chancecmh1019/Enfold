@@ -66,3 +66,11 @@ column. The recording panel uses the measured input level and elapsed time;
 it does not display a simulated waveform or unimplemented bookmark control.
 Saved voice items group playback in one surface and keep original transcript
 text visually distinct from the editable correction.
+
+Transition policy: settings subpages reveal without replacing the navigation
+chrome; inbox additions fade in without animated rearrangement or ghost cards;
+navigation highlights blend in place. The quick note composer rises a few dp
+without moving the keyboard or parent layout. Recording and transcription
+reveal only once per state, and the meter follows real microphone samples.
+Compose motion uses its system-scaled frame clock, with no artificial delays
+in focus, save, or capture. Existing capture-to-detail gestures are unchanged.

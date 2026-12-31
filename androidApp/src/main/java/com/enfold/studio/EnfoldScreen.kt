@@ -487,7 +487,8 @@ internal fun EnfoldScreen(
         val settings: @Composable (Boolean) -> Unit = { short ->
             val page = settingsPage
             paneState.SaveableStateProvider("settings/" + (page?.name ?: "index")) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                Column(Modifier.fillMaxSize().enfoldReveal(page)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = EnfoldDesign.large, vertical = if (short) EnfoldDesign.small else EnfoldDesign.large)
                     .padding(bottom = LocalFloatingChromeInset.current),
                     verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
@@ -983,8 +984,12 @@ private fun DestinationRail(
 private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val largeType = LocalDensity.current.fontScale >= 1.6f
+    val indicator by animateColorAsState(
+        if (selected) scheme.primaryContainer else Color.Transparent,
+        animationSpec = ReferenceMotion.reveal(), label = "Navigation selection",
+    )
     Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
-        shape = EnfoldDesign.pill, color = if (selected) scheme.primaryContainer else Color.Transparent,
+        shape = EnfoldDesign.pill, color = indicator,
         contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant) {
         Column(Modifier.heightIn(min = if (largeType) 64.dp else 48.dp).padding(horizontal = 2.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {

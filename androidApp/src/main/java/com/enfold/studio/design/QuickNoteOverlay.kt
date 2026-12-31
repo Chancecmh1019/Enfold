@@ -68,6 +68,7 @@ internal fun QuickNoteOverlay(
         ) {
             Column(
                 Modifier.widthIn(max = 560.dp).fillMaxWidth()
+                    .enfoldReveal(Unit, lift = EnfoldDesign.small)
                     .padding(horizontal = EnfoldDesign.section)
                     .padding(bottom = EnfoldDesign.large)
                     .verticalScroll(rememberScrollState()).semantics { paneTitle = title },

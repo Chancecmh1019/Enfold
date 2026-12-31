@@ -5,6 +5,7 @@ import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -12,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldTooltip
+import com.enfold.studio.design.ReferenceMotion
+import com.enfold.studio.design.enfoldReveal
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -28,13 +31,16 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
     ScrollDialog(stringResource(R.string.voice), { model.mic.stop(); dismiss() }) {
         if (mic.recording) {
             val colors = MaterialTheme.colorScheme
+            val level by animateFloatAsState(mic.peak.coerceIn(0f, 1f),
+                animationSpec = ReferenceMotion.meter(), label = "Recording input level")
             Surface(shape = EnfoldDesign.pill, color = colors.errorContainer,
-                contentColor = colors.onErrorContainer, modifier = Modifier.fillMaxWidth()) {
+                contentColor = colors.onErrorContainer,
+                modifier = Modifier.fillMaxWidth().enfoldReveal(Unit)) {
                 Column(Modifier.padding(horizontal = EnfoldDesign.section, vertical = EnfoldDesign.large),
                     verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                     Text(stringResource(R.string.live_recording, mic.ms / 1000),
                         style = MaterialTheme.typography.titleMedium)
-                    LinearProgressIndicator(progress = { mic.peak.coerceIn(0f, 1f) },
+                    LinearProgressIndicator(progress = { level },
                         modifier = Modifier.fillMaxWidth().height(6.dp),
                         color = colors.onErrorContainer, trackColor = colors.onErrorContainer.copy(alpha = 0.25f))
                 }
@@ -131,7 +137,7 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
     }
     if (data.has("asr")) {
         Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth()) {
+            modifier = Modifier.fillMaxWidth().enfoldReveal(row.id)) {
             Text(data.optString("asr"), modifier = Modifier.padding(EnfoldDesign.large),
                 style = MaterialTheme.typography.bodyLarge)
         }

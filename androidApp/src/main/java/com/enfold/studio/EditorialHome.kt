@@ -146,6 +146,9 @@ internal fun EditorialHome(
             }
             items(captures, key = { "capture/" + it.id }, contentType = { it.kind }) { capture ->
                 CaptureCard(capture, model, active = capture.id == activeId, rich = true,
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = ReferenceMotion.reveal(), placementSpec = null, fadeOutSpec = null,
+                    ),
                     longPress = { selectForExport(capture.id) }, onClick = { open(capture.id) })
             }
         }
