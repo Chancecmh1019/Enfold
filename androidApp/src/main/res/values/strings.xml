@@ -190,4 +190,23 @@
     <string name="map_query">Address or place</string>
     <string name="map_help">Only the displayed text goes to your maps app. It may use the network.</string>
     <string name="map_send">Send to Maps</string>
+    <string name="compare">Compare selected</string>
+    <string name="compare_help">Drafts for up to 50 active, non-private sources. Tap any value to check its source. Ambiguous fields stay empty in CSV.</string>
+    <string name="ticket">Ticket</string>
+    <string name="offer">Offer</string>
+    <string name="meeting">Meeting</string>
+    <string name="date_col">Date</string>
+    <string name="price_col">Price</string>
+    <string name="quantity_col">Quantity</string>
+    <string name="phone_col">Phone</string>
+    <string name="email_col">Email</string>
+    <string name="unknown">Unknown</string>
+    <string name="mark_unknown">Mark unknown</string>
+    <string name="focus_title">Daily focus</string>
+    <string name="focus_rule">When you next open the inbox after this local hour, show a count of matching drafts once per day. No background alarm.</string>
+    <string name="focus_hour">Local hour (0–23)</string>
+    <string name="focus_enable">Show daily count</string>
+    <string name="focus_preview">Test · %1$d unfinished drafts</string>
+    <string name="focus_digest">%1$d drafts need review</string>
+    <string name="focus_history">Last shown · %1$s</string>
 </resources>

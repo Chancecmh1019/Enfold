@@ -29,9 +29,11 @@ class ScopeTest(unittest.TestCase):
                 links.append(dict(collectionId=chosen if linked else str(uuid4()), captureId=key))
             with ZipFile(path, "w") as z:
                 z.writestr("manifest.json", json.dumps(dict(schemaVersion=4, recordCount=len(rows))))
-                z.writestr("collections.jsonl", json.dumps(dict(id=chosen)))
+                z.writestr("collections.jsonl", json.dumps(dict(id=chosen, name="Chosen")))
                 z.writestr("collection-items.jsonl", "\n".join(map(json.dumps, links)))
                 z.writestr("records.jsonl", "\n".join(map(json.dumps, rows)))
+            from viewer import collections
+            self.assertEqual(collections(path)[0][1], chosen)
             self.assertEqual([r["id"] for r in snapshot(path, chosen)], [rows[0]["id"]])
 
     def test_protocol_and_revocation(self):

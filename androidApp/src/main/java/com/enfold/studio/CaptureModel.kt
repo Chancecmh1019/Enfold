@@ -204,6 +204,10 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun csv(uri: Uri, content: String) = action(R.string.read_done) {
+        requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(content.toByteArray()) }
+    }
+
     fun readable(uri: Uri, format: Readable) = action(R.string.read_done) {
         requireNotNull(resolver.openOutputStream(uri, "wt")).use { store.readable(it, format) }
     }

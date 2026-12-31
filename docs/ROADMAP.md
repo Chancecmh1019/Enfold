@@ -16,6 +16,8 @@ Owner authorized continuous A–H implementation on roadmap-complete. The tables
 
 * F. Confirmed manual contacts/maps, integration boundaries and local scoped stdio MCP. See CONNECTIONS. No remote integrations or additional permissions.
 
+* G. Daily in-app draft count with test/disable and last execution, three comparison templates with source links and CSV, desktop snapshot viewer. Manual SAF recovery only. No new permissions or schema.
+
 ## How to use this document
 
 This is an English requirements and status map for the V4.0 planning baseline,

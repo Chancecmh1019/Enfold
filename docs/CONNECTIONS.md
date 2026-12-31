@@ -35,3 +35,13 @@ recalled. Expires after one hour or 120 messages per process. Search emits
 up to ten title/excerpt pairs with source identifiers. Only the timestamp,
 operation and result count are written to the adjacent audit log. No sockets,
 raw attachments, external transfers, mutation or automatic pairing.
+
+## Desktop viewer and continuity
+
+Run python desktop/viewer.py with Tk support. Open a selected local ZIP 4,
+choose a collection, copy its ID for MCP or search opted-in snippets locally.
+It never uploads a file or opens network links. The viewer has no password
+reader. For device-to-device recovery use Enfold's encrypted backup and
+restore preview on Android. Keep passwords separate. Identical IDs are
+skipped rather than overwritten. Changes to an existing ID require manual
+comparison. No sync, pairing, background transport or account is implied.

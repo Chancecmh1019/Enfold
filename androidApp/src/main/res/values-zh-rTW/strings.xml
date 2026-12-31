@@ -190,4 +190,23 @@
     <string name="map_query">地址或地點</string>
     <string name="map_help">只有上方文字會傳送給地圖應用程式。該應用程式可能使用網路。</string>
     <string name="map_send">傳送至地圖</string>
+    <string name="compare">比較所選項目</string>
+    <string name="compare_help">最多比較 50 筆未排除的項目。點選草稿值以核對來源。無法判定的欄位匯出 CSV 時留空。</string>
+    <string name="ticket">票券</string>
+    <string name="offer">報價</string>
+    <string name="meeting">會議</string>
+    <string name="date_col">日期</string>
+    <string name="price_col">價格</string>
+    <string name="quantity_col">數量</string>
+    <string name="phone_col">電話</string>
+    <string name="email_col">電子郵件</string>
+    <string name="unknown">未知</string>
+    <string name="mark_unknown">標記為未知</string>
+    <string name="focus_title">每日焦點</string>
+    <string name="focus_rule">每天指定時間後第一次開啟收件匣時顯示一次符合條件的草稿數量。未設定背景鬧鐘。</string>
+    <string name="focus_hour">本地小時（0–23）</string>
+    <string name="focus_enable">每日顯示數量</string>
+    <string name="focus_preview">測試 · %1$d 筆未完成草稿</string>
+    <string name="focus_digest">有 %1$d 筆草稿待核對</string>
+    <string name="focus_history">上次顯示 · %1$s</string>
 </resources>

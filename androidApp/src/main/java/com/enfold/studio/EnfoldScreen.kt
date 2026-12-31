@@ -81,6 +81,7 @@ internal fun EnfoldScreen(
         val snackbar = remember { SnackbarHostState() }
         val copiedMessage = stringResource(R.string.copied_text)
         val scope = rememberCoroutineScope()
+        FocusDigest(state, snackbar)
         val statusText = when {
             (state.writing || state.encryptedImport != null) && state.error -> null
             state.status != null -> stringResource(state.status!!)
@@ -114,9 +115,11 @@ internal fun EnfoldScreen(
         var pickingMembers by rememberSaveable { mutableStateOf(false) }
         var exportChoice by remember { mutableStateOf<BackupScope?>(null) }
         var encryptedScope by remember { mutableStateOf<BackupScope?>(null) }
+        var comparing by rememberSaveable { mutableStateOf(false) }
         var selectingExport by rememberSaveable { mutableStateOf(false) }
         var exportIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
         fun endSelection() {
+            comparing = false
             selectingExport = false
             exportIds = arrayListOf()
         }
@@ -338,6 +341,8 @@ internal fun EnfoldScreen(
                                     Button(enabled = exportIds.isNotEmpty() && !state.busy, onClick = {
                                         exportChoice = BackupScope.Items(exportIds.toSet())
                                     }) { Text(stringResource(R.string.export_selected_count, exportIds.size)) }
+                                    WallAction(R.string.compare, { comparing = true },
+                                        exportIds.size in 1..50 && !state.busy)
                                     TextButton(onClick = ::endSelection) { Text(stringResource(R.string.cancel)) }
                                 } else FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(selected = !timeline, onClick = { timeline = false }, label = { Text(stringResource(R.string.cards)) })
@@ -493,6 +498,7 @@ internal fun EnfoldScreen(
                     ReadablePanel(model, state.busy)
                     ModelPanel()
                     Connections(model)
+                    FocusRules(state.rows)
                     StoragePanel(model, state.rows, state.busy)
                     if (captureWidgetPinSupported(context)) OutlinedButton(onClick = {
                         if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
@@ -534,6 +540,10 @@ internal fun EnfoldScreen(
                     canPredict = !adding && !state.writing && !privacy && !confirming && addingMembership == null)
             }
             panes()
+        }
+        if (comparing) Comparison(visibleRows.filter { it.id in exportIds }, model, { comparing = false }) {
+            endSelection()
+            select(it)
         }
         if (center) ScrollDialog(stringResource(R.string.review_source), { center = false }) {
             val rows = state.rows.filter { !it.excluded && !it.trashed && it.review != "{}" }
