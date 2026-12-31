@@ -7,6 +7,25 @@
     </plurals>
     <string name="editorial_search">搜尋</string>
     <string name="editorial_newest">剛剛收下</string>
-    <string name="editorial_recent">稍早</string>
+    <string name="editorial_recent">近期收藏</string>
     <string name="editorial_more">再往前翻</string>
+    <string name="editorial_latest">最新收藏</string>
+    <string name="editorial_earlier">較早的收藏</string>
+    <string name="adaptive_glass">自適應玻璃</string>
+    <string name="adaptive_glass_desc">在支援的手機上，讓收件匣的導覽列使用玻璃效果。</string>
+    <string name="adaptive_glass_unavailable">需要 Android 12 或更新版本。</string>
+    <string name="intro_headline">值得留下的，先收進來</string>
+    <string name="intro_first_note">寫下第一則筆記</string>
+    <string name="intro_begin_setup">開始設定</string>
+    <string name="intro_setup_title">設定您的收件匣</string>
+    <string name="intro_apply_appearance">儲存設定並進入收件匣</string>
+    <string name="intro_appearance_body">選擇收件匣的外觀。Enfold 不需要帳號，之後也可以到設定調整。</string>
+    <string name="settings_processing">裝置端處理</string>
+    <string name="settings_processing_summary">辨識文字、檢視待確認行動、管理模型檔案</string>
+    <string name="settings_library">收藏庫與捷徑</string>
+    <string name="settings_library_summary">易讀匯出、收件匣焦點、儲存空間與快速擷取</string>
+    <string name="settings_privacy_connections">隱私與連接</string>
+    <string name="settings_privacy_summary">了解資料如何保留在裝置上，以及可用的交接方式</string>
+    <string name="settings_group_open">已展開</string>
+    <string name="settings_group_closed">已收合</string>
 </resources>

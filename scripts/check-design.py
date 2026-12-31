@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Verify the migrated Compose surfaces without third-party dependencies."""
+
+from pathlib import Path
+import re
+import sys
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "androidApp/src/main/java/com/enfold/studio"
+RES = ROOT / "androidApp/src/main/res"
+THEME = (SOURCE / "design/EnfoldTheme.kt").read_text()
+SPEC = (ROOT / "DESIGN.md").read_text().split("---")[1]
+ERRORS = []
+
+def check(test, message):
+    if not test:
+        ERRORS.append(message)
+
+def token(name):
+    match = re.search(rf'^  {name}: "(#[A-Fa-f0-9]{{6}})"$', SPEC, re.M)
+    if not match:
+        ERRORS.append(f"Missing color token: {name}")
+        return "#000000"
+    return match[1].upper()
+
+def luminance(color):
+    srgb = [int(color[i:i+2], 16) / 255 for i in (1, 3, 5)]
+    linear = [x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in srgb]
+    return sum(x * w for x, w in zip(linear, (.2126, .7152, .0722)))
+
+pairs = (
+    ("canvas", "ink", "background", "onBackground"),
+    ("paper", "ink", "surface", "onSurface"),
+    ("primary", "on-primary", "primary", "onPrimary"),
+    ("feature", "on-feature", "primaryContainer", "onPrimaryContainer"),
+)
+for mode, folder in (("light", "values"), ("dark", "values-night")):
+    block = THEME.split(f"val {mode} = {mode}ColorScheme(", 1)[1].split("\n    )", 1)[0]
+    for bg, fg, bg_role, fg_role in pairs:
+        background, foreground = token(f"{bg}-{mode}"), token(f"{fg}-{mode}")
+        for value, role in ((background, bg_role), (foreground, fg_role)):
+            check(bool(re.search(rf"\b{role} = Color\(0xFF{value[1:]}\)", block)),
+                  f"{mode}: {role} does not match DESIGN.md")
+        low, high = sorted((luminance(background), luminance(foreground)))
+        contrast = (high + .05) / (low + .05)
+        check(contrast >= 4.5, f"{mode}: {bg}/{fg} contrast {contrast:.2f}:1 is below 4.5:1")
+        print(f"{mode}: {bg}/{fg} {contrast:.2f}:1")
+    launch = ET.parse(RES / folder / "enfold_theme.xml").find("color[@name='enfold_launch_surface']")
+    check(launch is not None and launch.text == token(f"canvas-{mode}"),
+          f"{mode}: startup surface differs from the brand canvas")
+
+for name in ("EditorialHome", "EnfoldDetail", "EnfoldWall", "EnfoldScreen", "EnfoldLibrary"):
+    src = (SOURCE / f"{name}.kt").read_text()
+    forbidden = r"\b(?:Color\(0x|(?:FilledTonal|Filled|Outlined)?IconButton\s*\(|Popup\s*\(|BlurEffect\s*\(|dragHandle\s*=)"
+    for found in re.finditer(forbidden, src):
+        line = src.count("\n", 0, found.start()) + 1
+        ERRORS.append(f"{name}.kt:{line}: use a shared design primitive: {found[0]}")
+if ERRORS:
+    print("\n".join(ERRORS), file=sys.stderr)
+    sys.exit(1)
+print("Design check passed: 8 text pairs, 2 startup surfaces, 5 Compose files.")
