@@ -1,6 +1,8 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.Editorial
+import com.enfold.studio.design.ReferenceChrome
+import com.enfold.studio.design.capturePageAnchor
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.enfoldPress
 import android.net.Uri
@@ -44,7 +46,7 @@ internal enum class CaptureFilter(val label: Int) {
 internal fun SearchPill(value: String, change: (String) -> Unit, modifier: Modifier) {
     val label = stringResource(R.string.search_wall)
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = EnfoldDesign.pill, color = scheme.surface, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = ReferenceChrome.control, color = scheme.surface, modifier = Modifier.fillMaxWidth()) {
         BasicTextField(value, change, modifier = modifier.semantics { contentDescription = label },
             singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
             cursorBrush = SolidColor(scheme.primary), decorationBox = { input ->
@@ -83,7 +85,7 @@ internal fun WallFilters(selected: CaptureFilter, showFiles: Boolean, select: (C
 
 @Composable
 internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, selecting: Boolean = false,
-    query: String = "", modifier: Modifier = Modifier, shared: Modifier = Modifier, featured: Boolean = false, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
+    query: String = "", modifier: Modifier = Modifier, featured: Boolean = false, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val file = row.asset?.let(model::asset)
     val linked = remember(row.text) {
@@ -101,13 +103,13 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
     val media = file != null && row.canRecognize()
     val shape = if (featured) Editorial.featureShape else EnfoldDesign.card
     Surface(shape = shape,
-        modifier = modifier.fillMaxWidth().then(if (!media) shared else Modifier)
-            .enfoldPress(Editorial.outer, restShape = shape, onLongClick = longPress, onClick = onClick),
+        modifier = modifier.fillMaxWidth().then(capturePageAnchor(row.id, Editorial.outer))
+            .enfoldPress(Editorial.outer, restShape = shape, keepsShape = true, onLongClick = longPress, onClick = onClick),
         color = if (active || featured) scheme.primaryContainer else scheme.surface,
         contentColor = if (active || featured) scheme.onPrimaryContainer else scheme.onSurface) {
         Column {
             if (file != null && media) EnfoldMediaPreview(file, row.kind, row.name,
-                Modifier.fillMaxWidth().then(shared),
+                Modifier.fillMaxWidth(),
                 cropAspectRatio = if (featured) Editorial.featureMediaRatio else null)
             Column(Modifier.padding(if (featured) Editorial.edge else EnfoldDesign.medium),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
@@ -165,8 +167,8 @@ internal fun wallDate(created: Long): String {
 @Composable
 internal fun WallAction(label: Int, onClick: () -> Unit, enabled: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
-    FilledTonalButton(onClick = onClick, enabled = enabled, shape = EnfoldDesign.pill,
-        contentPadding = PaddingValues(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
+    FilledTonalButton(onClick = onClick, enabled = enabled, shape = ReferenceChrome.control,
+        contentPadding = ReferenceChrome.buttonPadding,
         colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.secondaryContainer,
             contentColor = scheme.onSecondaryContainer)) { Text(stringResource(label)) }
 }

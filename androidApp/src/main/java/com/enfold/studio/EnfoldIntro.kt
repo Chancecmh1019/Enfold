@@ -73,11 +73,11 @@ internal fun EnfoldIntro(onDismiss: () -> Unit, onFirstNote: () -> Unit, onResto
                                 }
                             }
                             Button(onClick = { applyAppearance(); onDismiss() },
-                                modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.pill) {
+                                modifier = Modifier.fillMaxWidth(), shape = ReferenceChrome.control, contentPadding = ReferenceChrome.buttonPadding) {
                                 Text(stringResource(R.string.intro_apply_appearance))
                             }
                             FilledTonalButton(onClick = { applyAppearance(); onFirstNote() },
-                                modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.pill) {
+                                modifier = Modifier.fillMaxWidth(), shape = ReferenceChrome.control, contentPadding = ReferenceChrome.buttonPadding) {
                                 Text(stringResource(R.string.intro_first_note))
                             }
                             TextButton(onClick = { appearance = false }, modifier = Modifier.fillMaxWidth()) {
@@ -92,11 +92,11 @@ internal fun EnfoldIntro(onDismiss: () -> Unit, onFirstNote: () -> Unit, onResto
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Button(onClick = { appearance = true }, modifier = Modifier.fillMaxWidth(),
-                                shape = EnfoldDesign.pill) {
+                                shape = ReferenceChrome.control, contentPadding = ReferenceChrome.buttonPadding) {
                                 Text(stringResource(R.string.intro_begin_setup))
                             }
                             FilledTonalButton(onClick = onRestore, modifier = Modifier.fillMaxWidth(),
-                                shape = EnfoldDesign.pill) {
+                                shape = ReferenceChrome.control, contentPadding = ReferenceChrome.buttonPadding) {
                                 Text(stringResource(R.string.import_zip))
                             }
                             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {

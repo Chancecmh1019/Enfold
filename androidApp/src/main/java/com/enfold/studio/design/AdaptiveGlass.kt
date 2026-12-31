@@ -120,7 +120,9 @@ internal fun GlassScene(tier: GlassTier, backdrop: @Composable () -> Unit,
 }
 
 @Composable
-internal fun Modifier.enfoldGlass(surface: Color, edge: Color, movement: () -> Float): Modifier {
+internal fun Modifier.enfoldGlass(
+    surface: Color, edge: Color, movement: () -> Float, lightCenter: (() -> Offset)? = null,
+): Modifier {
     val source = LocalGlassSource.current ?: return this
     val layer = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Unspecified) }
@@ -151,6 +153,15 @@ internal fun Modifier.enfoldGlass(surface: Color, edge: Color, movement: () -> F
                 drawRect(surface)
             }
             drawRect(surface.copy(alpha = if (surface.luminance() < 0.25f) 0.84f else 0.78f))
+            val strength = movement().coerceIn(0f, 1f)
+            if (strength > 0f && lightCenter != null) {
+                val focus = lightCenter().takeIf { it != Offset.Unspecified } ?: center
+                drawRect(Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.20f * strength), Color.Transparent),
+                    center = focus,
+                    radius = size.maxDimension.coerceIn(40.dp.toPx(), 180.dp.toPx()),
+                ))
+            }
             drawPath(clip,
                 brush = Brush.verticalGradient(listOf(edge.copy(alpha = 0.45f), edge.copy(alpha = 0.12f))),
                 style = Stroke(width = 2.dp.toPx()))
