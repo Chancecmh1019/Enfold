@@ -1,14 +1,18 @@
 package com.enfold.studio
 
 import android.text.format.DateFormat
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -39,12 +43,19 @@ internal fun EditorialHome(
     val range = with(androidx.compose.ui.platform.LocalDensity.current) {
         (ReferenceChrome.openHeader - ReferenceChrome.compactHeader).roundToPx()
     }
-    val expansion by remember(grid, short, range) {
-        derivedStateOf {
-            if (short || grid.firstVisibleItemIndex > 0 || range <= 0) 0f
-            else (1f - grid.firstVisibleItemScrollOffset.toFloat() / range).coerceIn(0f, 1f)
+    var collapsedFraction by rememberSaveable { mutableFloatStateOf(0f) }
+    val scrollTracker = remember(grid, range) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (range > 0 && consumed.y != 0f) {
+                    collapsedFraction = if (grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0) 0f
+                    else (collapsedFraction - consumed.y / range).coerceIn(0f, 1f)
+                }
+                return Offset.Zero
+            }
         }
     }
+    val expansion = if (short) 0f else 1f - collapsedFraction
     val collapsed = expansion <= 0f
     val colors = MaterialTheme.colorScheme
     val fontScale = config.fontScale
@@ -58,7 +69,6 @@ internal fun EditorialHome(
             .toInt().coerceIn(if (fontScale >= 1.7f || maxWidth < 340.dp) 1 else 2, 6)
         Column(Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge)
-                .animateContentSize(Editorial.settle())
                 .padding(top = if (short) EnfoldDesign.tiny else EnfoldDesign.small, bottom = EnfoldDesign.tiny)) {
                 androidx.compose.animation.AnimatedVisibility(!collapsed) { Text(shortDate, color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelLarge) }
@@ -98,7 +108,7 @@ internal fun EditorialHome(
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(columns),
-                state = grid, modifier = Modifier.weight(1f),
+                state = grid, modifier = Modifier.weight(1f).nestedScroll(scrollTracker),
                 contentPadding = PaddingValues(start = Editorial.edge, end = Editorial.edge,
                     top = EnfoldDesign.small, bottom = Editorial.section + floatingInset),
                 horizontalArrangement = Arrangement.spacedBy(Editorial.gap), verticalItemSpacing = Editorial.gap,
