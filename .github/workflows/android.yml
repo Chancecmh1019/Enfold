@@ -17,6 +17,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Run offline, evaluation-fixture and desktop checks
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install --no-install-recommends -y python3-tk
+          /usr/bin/python3 -B scripts/check-offline.py
+          /usr/bin/python3 -B scripts/evaluate.py
+          /usr/bin/python3 -B desktop/test_enfold.py
       - name: Install Android SDK
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -31,7 +38,7 @@ jobs:
           unzip -lv "$apk" | grep -E 'font/.*ttf' || true
           bash scripts/check-apk.sh "$apk"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always() && github.ref == 'refs/heads/roadmap-complete'
+        if: always() && (github.ref == 'refs/heads/roadmap-complete' || github.ref == 'refs/heads/fix/p0-integrity')
         with:
           name: room-schemas
           path: androidApp/schemas/
