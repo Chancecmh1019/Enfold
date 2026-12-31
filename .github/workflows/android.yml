@@ -24,7 +24,12 @@ jobs:
           "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
       - name: Build and verify development variant
         if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
-        run: ./gradlew --no-daemon :androidApp:assembleDebug :androidApp:testDebugUnitTest :androidApp:lintDebug
+        run: |
+          ./gradlew --no-daemon :androidApp:assembleDebug :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:dependencyInsight --configuration debugRuntimeClasspath --dependency material3
+          apk=androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          stat --printf='Debug APK size: %s bytes\n' "$apk"
+          unzip -lv "$apk" | grep -E 'font/.*ttf' || true
+          bash scripts/check-apk.sh "$apk"
       - name: Verify release sources
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: ./gradlew --no-daemon :androidApp:testDebugUnitTest :androidApp:lintRelease
