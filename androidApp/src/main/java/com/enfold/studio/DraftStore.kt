@@ -17,10 +17,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** A process-wide, ordered writer for both activity instances and lifecycle flushes. */
-internal class DraftStore(file: File) {
+internal class DraftStore(path: File) {
     data class Snapshot(val revision: Long, val text: String)
 
-    private val file = AtomicFile(file)
+    private val file = AtomicFile(path)
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeLock = Mutex()
     private val _snapshot = MutableStateFlow<Snapshot?>(null)

@@ -13,7 +13,8 @@ junit = "4.13.2"
 json = "20250517"
 
 [libraries]
-androidx-window = { module = "androidx.window:window", version.ref = "window" }
+androidx-window-manager = { module = "androidx.window:window", version.ref = "window" }
+androidx-window-core = { module = "androidx.window:window-core", version.ref = "window" }
 mlkit-chinese = { module = "com.google.mlkit:text-recognition-chinese", version.ref = "mlkit-chinese" }
 room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }

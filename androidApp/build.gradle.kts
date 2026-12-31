@@ -44,7 +44,8 @@ dependencies {
     testImplementation(libs.test.json)
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.window)
+    implementation(libs.androidx.window.manager)
+    implementation(libs.androidx.window.core)
     implementation(libs.compose.material3)
 }
 
