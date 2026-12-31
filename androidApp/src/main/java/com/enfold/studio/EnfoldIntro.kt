@@ -21,7 +21,7 @@ internal fun EnfoldIntro(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
-            Icon(painterResource(R.drawable.ic_nav_inbox), contentDescription = null, modifier = Modifier.size(28.dp))
+            Icon(painterResource(R.drawable.ic_nav_inbox), contentDescription = null, modifier = Modifier.size(48.dp))
         },
         title = { Text(stringResource(R.string.intro_title)) },
         text = {
@@ -36,5 +36,6 @@ internal fun EnfoldIntro(onDismiss: () -> Unit) {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.intro_skip)) }
         },
         shape = EnfoldDesign.card,
+        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
     )
 }

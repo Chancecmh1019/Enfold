@@ -9,10 +9,13 @@ import androidx.compose.ui.text.font.FontSynthesis
 
 // A single cmap provides bundled glyphs in mixed-script runs even on API 26–28.
 // Android handles color emoji and characters outside the bundled coverage.
-private val EnfoldSerif = FontFamily(Font(R.font.enfold_serif_regular))
+private val EnfoldSerif = FontFamily(
+    Font(R.font.enfold_serif_regular),
+    Font(R.font.enfold_serif_bold, androidx.compose.ui.text.font.FontWeight.Bold),
+)
 
 private fun TextStyle.withEnfoldSerif(): TextStyle =
-    copy(fontFamily = EnfoldSerif, fontSynthesis = FontSynthesis.Weight)
+    copy(fontFamily = EnfoldSerif, fontSynthesis = FontSynthesis.None)
 
 private val EnfoldTypography = Typography().let { scale ->
     Typography(

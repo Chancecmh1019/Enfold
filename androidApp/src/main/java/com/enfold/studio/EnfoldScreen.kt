@@ -215,6 +215,7 @@ internal fun EnfoldScreen(
             selected?.let(model::flushDetailEdit)
             confirming = false
             if (next != destination) {
+                privacy = false
                 endSelection()
                 if (destination == Destination.Inbox) closeSearch()
                 if (next == Destination.Trash || destination == Destination.Trash) model.query("")
@@ -249,6 +250,7 @@ internal fun EnfoldScreen(
         }
         BackHandler(selectingExport || destination != Destination.Inbox || detailOpen || searching) {
             when {
+                privacy -> privacy = false
                 selectingExport -> endSelection()
                 detailOpen -> closeDetail()
                 inCollections && collection != null -> closeCollection()
@@ -365,7 +367,10 @@ internal fun EnfoldScreen(
                             Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                                 Icon(painterResource(R.drawable.ic_nav_collections), contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary)
-                                Text(entry.name, style = MaterialTheme.typography.titleMedium)
+                                Text(entry.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.members_count, state.library.items.count { link ->
+                                        link.collectionId == entry.id && visibleRows.any { it.id == link.captureId }
+                                    }), style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                     }
@@ -476,7 +481,7 @@ internal fun EnfoldScreen(
                     }
                     OutlinedButton(onClick = { navigate(Destination.Trash) }) {
                         Icon(painterResource(R.drawable.ic_nav_trash), contentDescription = null,
-                            modifier = Modifier.size(18.dp))
+                            modifier = Modifier.size(24.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.trash))
                     }
@@ -487,7 +492,12 @@ internal fun EnfoldScreen(
                     OutlinedButton(enabled = !state.busy, onClick = model::recognizeAll) {
                         Text(stringResource(R.string.ocr_all))
                     }
-                    OutlinedButton(onClick = { privacy = true }) { Text(stringResource(R.string.privacy_policy)) }
+                    Surface(Modifier.fillMaxWidth().animateContentSize(), shape = EnfoldDesign.card) {
+                        Column(Modifier.padding(12.dp)) {
+                            TextButton(onClick = { privacy = !privacy }) { Text(stringResource(R.string.privacy_policy)) }
+                            if (privacy) PolicyText()
+                        }
+                    }
                 }
             }
         }
@@ -515,20 +525,18 @@ internal fun EnfoldScreen(
                     closeDetail = ::closeDetail, sharedScene = !searching && !selectingExport,
                     canPredict = !adding && !state.writing && !privacy && !confirming && addingMembership == null)
             }
-            if (destination == Destination.Inbox) EnfoldEditorialTheme(dynamic) {
-                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { panes() }
-            } else panes()
+            panes()
         }
         if (adding) {
-            EnfoldEditorialTheme(dynamic) {
+            key("capture") {
                 ModalBottomSheet(
                     onDismissRequest = { adding = false }, shape = EnfoldDesign.sheet,
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                     containerColor = MaterialTheme.colorScheme.background, sheetMaxWidth = 580.dp,
                 ) {
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge)) {
-                        val single = LocalDensity.current.fontScale >= 1.6f || maxWidth < 320.dp
-                        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                        val single = maxWidth < 300.dp
+                        Column(Modifier.fillMaxWidth().imePadding().padding(bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(R.string.capture_wall), style = MaterialTheme.typography.titleLarge,
                                 modifier = Modifier.semantics { heading() })
@@ -685,24 +693,21 @@ internal fun EnfoldScreen(
                 }
             }
         }
-        if (privacy) {
-            val policy by produceState<String?>(null, context) {
-                value = withContext(Dispatchers.IO) {
-                    runCatching { context.assets.open("privacy.md").bufferedReader().use { it.readText() } }
-                        .getOrElse { "" }
-                }
-            }
-            ScrollDialog(stringResource(R.string.privacy_policy), { privacy = false }) {
-                when (val content = policy) {
-                    null -> CircularProgressIndicator()
-                    "" -> Text(stringResource(R.string.operation_error))
-                    else -> SelectionContainer {
-                        Text(content.lineSequence().joinToString("\n") { it.trimStart('#').trimStart() })
-                    }
-                }
-                TextButton(onClick = { privacy = false }) { Text(stringResource(R.string.close)) }
-            }
+    }
+}
+
+@Composable
+private fun PolicyText() {
+    val context = LocalContext.current
+    val policy by produceState<String?>(null, context) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { context.assets.open("privacy.md").bufferedReader().use { it.readText() } }.getOrElse { "" }
         }
+    }
+    when (val content = policy) {
+        null -> CircularProgressIndicator()
+        "" -> Text(stringResource(R.string.operation_error))
+        else -> SelectionContainer { Text(content.lineSequence().joinToString("\n") { it.trimStart('#').trimStart() }) }
     }
 }
 
@@ -769,7 +774,7 @@ private fun AdaptivePanes(
                 val useRail = (rail || short) && contentWidth >= railWidth + 240.dp
                 val usableWidth = contentWidth - if (useRail) railWidth else 0.dp
                 val listDetail = expanded && usableWidth >= 640.dp && destination != Destination.Settings
-                val gridColumns = (usableWidth.value.toInt() / 185).coerceIn(2, 4)
+                val gridColumns = (usableWidth.value.toInt() / if (density.fontScale > 1.6f) 300 else 170).coerceIn(if (density.fontScale > 1.6f) 1 else 2, 6)
                 val body: @Composable () -> Unit = {
                     when {
                         destination == Destination.Settings ->
@@ -781,7 +786,7 @@ private fun AdaptivePanes(
                                 val detailWidth = (usableWidth * 0.36f).coerceIn(300.dp, 440.dp)
                                 val wallWidth = usableWidth - detailWidth
                                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                                    listing((wallWidth.value.toInt() / 200).coerceIn(2, 4), short, false)
+                                    listing((wallWidth.value.toInt() / if (density.fontScale > 1.6f) 300 else 170).coerceIn(1, 6), short, false)
                                 }
                                 Surface(Modifier.width(detailWidth).fillMaxHeight(),
                                     color = MaterialTheme.colorScheme.surfaceContainer) { detail(short) }
@@ -869,10 +874,10 @@ private fun DestinationItem(destination: Destination, selected: Boolean, onClick
     Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
         shape = EnfoldDesign.pill, color = if (selected) scheme.primary else Color.Transparent,
         contentColor = if (selected) scheme.onPrimary else scheme.onSurfaceVariant) {
-        Column(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 5.dp),
+        Column(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(stringResource(destination.label), style = MaterialTheme.typography.labelSmall,
+            Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(24.dp))
+            Text(stringResource(destination.label), style = MaterialTheme.typography.labelLarge,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
@@ -893,12 +898,30 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean) {
 
 @Composable
 private fun AddTile(title: Int, desc: Int, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, modifier = modifier, shape = EnfoldDesign.card) {
-        Column(Modifier.heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 9.dp),
-            verticalArrangement = Arrangement.Center) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Text(stringResource(desc), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val secondary = title == R.string.capture_import
+    val icon = when (title) {
+        R.string.capture_photo -> R.drawable.ic_photo
+        R.string.take_photo -> R.drawable.ic_take_photo
+        R.string.capture_file -> R.drawable.ic_editorial_document
+        R.string.capture_import -> R.drawable.ic_restore
+        else -> R.drawable.ic_widget_text
+    }
+    val label = stringResource(desc)
+    Surface(modifier.enfoldPress(20.dp, onClick = onClick), shape = EnfoldDesign.card,
+        color = if (secondary) Color.Transparent else MaterialTheme.colorScheme.surface) {
+        if (secondary) {
+            Row(Modifier.heightIn(min = 56.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(painterResource(icon), null, Modifier.size(24.dp))
+                Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(24.dp))
+            }
+        } else Column(Modifier.heightIn(min = 108.dp).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(painterResource(icon), label, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
@@ -927,6 +950,10 @@ private fun CompactEditorialScene(
     open: Boolean, canPredict: Boolean, close: () -> Unit,
     home: @Composable () -> Unit, detail: @Composable () -> Unit,
 ) {
+    if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+        if (open) detail() else home()
+        return
+    }
     val seek = remember { SeekableTransitionState(open) }
     val transition = rememberTransition(seek, label = "Editorial capture transition")
     val scope = rememberCoroutineScope()

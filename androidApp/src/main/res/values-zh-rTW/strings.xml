@@ -122,4 +122,5 @@
     <string name="restore_duplicate_collections">將略過的既有收藏集</string>
     <string name="restore_content_size">解壓縮後的資料大小</string>
     <string name="restore_count">%1$,d</string>
+    <string name="members_count">%1$d 筆項目</string>
 </resources>

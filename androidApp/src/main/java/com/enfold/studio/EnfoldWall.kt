@@ -82,7 +82,7 @@ internal fun WallFilters(selected: CaptureFilter, showFiles: Boolean, select: (C
 
 @Composable
 internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, selecting: Boolean = false,
-    shared: Modifier = Modifier, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
+    modifier: Modifier = Modifier, shared: Modifier = Modifier, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val file = row.asset?.let(model::asset)
     val linked = remember(row.text) {
@@ -99,7 +99,7 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
     }
     val media = file != null && row.canRecognize()
     Surface(shape = EnfoldDesign.card,
-        modifier = Modifier.fillMaxWidth().then(if (!media) shared else Modifier)
+        modifier = modifier.fillMaxWidth().then(if (!media) shared else Modifier)
             .enfoldPress(20.dp, onLongClick = longPress, onClick = onClick),
         color = if (active) scheme.primaryContainer else scheme.surface) {
         Column {
@@ -119,7 +119,7 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
                         maxLines = if (row.kind == "url") 2 else 4, overflow = TextOverflow.Ellipsis)
                 }
                 Text(stringResource(R.string.wall_meta, stringResource(kindLabel(row)), wallDate(row.created)),
-                    modifier = Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }

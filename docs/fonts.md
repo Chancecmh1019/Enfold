@@ -36,8 +36,12 @@ System font fallback remains available for emoji, unmapped glyphs and the
 keycap sequences. The app does not ship or replace a color emoji font.
 
 There are 23,108 mapped code points (2,959 primary and 20,149 source fallback).
-Only one actual regular font is bundled; Android/Compose can synthesize
-emphasis without a second copy. The output file is 10,215,904 bytes and has
+The second face, enfold_serif_bold.ttf, uses the same pinned inputs, width 100
+and weight 700. FontTools 4.61.1 selects the regular cmap (Latin first), removes
+hinting, instantiates and merges. Both faces have identical 23,108 code points.
+The bold face is 10,092,856 bytes, SHA-256
+e8b8430fe59ba0c5deaf8817610a8ae9bccf869b22a041ff542617bf1dc019b2.
+Synthesis is disabled. The regular output file is 10,215,904 bytes and has
 SHA-256
 `6fe6deefbf547e0a500486d9cc44cc1cc8fe4fccd3efb289a453023ddd01271d`.
 APK and AAB packaging sizes should be measured on the built artifacts.

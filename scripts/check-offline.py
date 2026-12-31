@@ -1,0 +1,51 @@
+"""Host checks for a clean workstation with no active Android device."""
+import hashlib
+import json
+from pathlib import Path
+import re
+import runpy
+import tempfile
+import xml.etree.ElementTree as xml
+import zipfile
+
+root = Path(__file__).resolve().parents[1]
+src = root / "androidApp/src/main"
+manifest = xml.parse(src / "AndroidManifest.xml")
+android = "{http://schemas.android.com/apk/res/android}"
+for permission in manifest.findall("uses-permission"):
+    if permission.get(android + "name") not in {
+        "android.permission.RECORD_AUDIO", "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE", "android.permission.POST_NOTIFICATIONS"
+    }:
+        assert permission.get("{http://schemas.android.com/tools}node") == "remove", permission.attrib
+
+
+def strings(directory):
+    table = {}
+    for element in (e for path in (src / "res" / directory).glob("*.xml")
+                    for e in xml.parse(path).getroot() if e.tag in ("string", "plurals")):
+        key = (element.tag, element.get("name"))
+        assert key not in table, key
+        table[key] = set(re.findall(r"%[0-9]+\$[ds]", "".join(element.itertext())))
+    return table
+
+
+base = strings("values")
+local = strings("values-zh-rTW")
+assert base == local, [k for k in base.keys() | local.keys() if base.get(k) != local.get(k)]
+for path in (src / "java").rglob("*.kt"):
+    for label in re.findall(r"(?<!android\.)\bR.string\.(\w+)", path.read_text(encoding="utf8")):
+        assert ("string", label) in base, (path, label)
+fixture = runpy.run_path(str(root / "scripts/capture-emulator-screenshots.py"))
+with tempfile.TemporaryDirectory() as directory:
+    path = Path(directory) / "original.zip"
+    fixture["write_review_backup"](path)
+    with zipfile.ZipFile(path) as z:
+        rows = [json.loads(line) for line in z.read("records.jsonl").splitlines()]
+        assert len({r["id"] for r in rows}) == len(rows) >= 12
+        assert max(r["created"] for r in rows) - min(r["created"] for r in rows) >= 172800000
+        assert any(not r["title"] for r in rows)
+        for row in rows:
+            if row["asset"]:
+                assert hashlib.sha256(z.read("assets/" + row["asset"])).hexdigest() == row["asset"]
+print(f"Checked source permissions, {len(base)} localized resources and {len(rows)} synthetic records.")

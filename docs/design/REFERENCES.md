@@ -34,3 +34,13 @@ R ReplyApp.kt 43–85, navigation/ReplyNavigationComponents.kt 77–103 and Repl
 ## Transitions
 
 AD Motion.kt 28–32 uses slowSpatialSpec, SharedElementsConfig.kt 69–143 separately has tween(600), overlay clipping and remeasurement. J components/Snacks.kt 200–245 pairs a 120 dp image with an image-specific key separate from text. M app_motion.dart 445–470 distinguishes 250/350/500 ms spatial responses, 150/250 ms effects and a 350 ms spring with bounce 0.15. In Editorial.kt and EnfoldScreen.kt bind the shared key to the media, use Compose springs and preserve predictive back cancellation. Skip custom shape morphs and bypass the scene at zero animator scale.
+
+## Phone light comparison, pass one
+
+[Prototype 96a1d9c](https://github.com/Chancecmh1019/Enfold/actions/runs/52939634184) compared side-by-side with OE library.jpg and the M4a phone. Synthetic ticket, poster and messages instead of project art. The reference is dark and scrolled, so this is a hierarchy comparison, not a pixel match.
+
+1. The date/title band still consumes more vertical space than the reference filter strip. Reduce the top inset and collapse the date on scroll, retaining the Inbox heading.
+2. Captions and source lines on warm beige look less distinct than the high-contrast reference. Separate paper-white cards from a warmer canvas, use a true bold face and increase metadata size. Keep narrower card gaps.
+3. The bottom controls look small next to Add. Give icons 24 dp, labels Material labelLarge, and increase vertical padding while keeping a separate capture button.
+
+[Debug resolution](https://github.com/Chancecmh1019/Enfold/actions/runs/52939143632) reports AndroidX Material 3 1.5.0 through Compose 1.13.0. No dependency upgrade or Expressive-only calls. Stable Surface, Icon and selection semantics allow multiline labels.

@@ -1,0 +1,5 @@
+Enfold Serif Regular and Bold derive from Noto Serif and Noto Serif TC.
+Both are distributed under SIL OFL 1.1. See docs/fonts.md and the original
+copyright and license texts in androidApp/src/main/assets/font-licenses/.
+UI research is documented in docs/design/REFERENCES.md. No sample implementation
+or third-party screenshot from that research is bundled.

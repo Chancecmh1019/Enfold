@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -91,12 +92,14 @@ internal fun Detail(
                 val inset = if (short) EnfoldDesign.medium else EnfoldDesign.large
                 Column(
                     Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxWidth().fillMaxHeight()
-                        .verticalScroll(rememberScrollState()).padding(horizontal = inset)
+                        .verticalScroll(rememberScrollState())
                         .padding(top = inset, bottom = EnfoldDesign.section),
                     verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large),
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         WallIconAction(R.drawable.ic_wall_back, R.string.back, back)
+                        Text(title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f).padding(horizontal = 12.dp)
+                            .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Box {
                             WallIconAction(R.drawable.ic_wall_more, R.string.more) { menu = true }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -133,9 +136,7 @@ internal fun Detail(
                         DetailPreview(row, media, short, modifier, sharedPreview)
                     }
                     val material: @Composable (Modifier) -> Unit = { modifier ->
-                        Column(modifier, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                            Text(title.ifBlank { stringResource(R.string.untitled) }, style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                        Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                             DetailMetadata(row)
                             DetailActions(
                                 row, model, state.busy, copyable != null, copy, { share(row) },
@@ -188,14 +189,8 @@ private fun DetailPreview(row: Capture, media: File?, short: Boolean, modifier: 
     val shape = RoundedCornerShape(DetailDesign.previewRadius)
     Column(modifier) {
         if (media != null) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val height = if (short) 192.dp else (maxWidth * 0.83f).coerceIn(220.dp, DetailDesign.maxPreviewHeight)
-                Column(Modifier.fillMaxWidth()) {
-                    EnfoldMediaPreview(media, row.kind, row.name,
-                        Modifier.fillMaxWidth().height(height).then(sharedPreview).clip(shape),
-                        large = true, contentScale = ContentScale.Fit)
-                }
-            }
+            EnfoldMediaPreview(media, row.kind, row.name, Modifier.fillMaxWidth().then(sharedPreview),
+                large = true, contentScale = ContentScale.Fit)
         } else {
             Surface(
                 modifier = Modifier.fillMaxWidth().then(sharedPreview),
@@ -301,7 +296,14 @@ private fun DetailActionButton(action: DetailAction, busy: Boolean, modifier: Mo
         color = if (action.dominant) colors.primaryContainer else colors.secondaryContainer,
         contentColor = if (action.dominant) colors.onPrimaryContainer else colors.onSecondaryContainer,
     ) {
-        Box(Modifier.padding(vertical = 10.dp, horizontal = 5.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(vertical = 10.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+            Icon(painterResource(when (action.label) {
+                R.string.m4a_detail_copy -> R.drawable.ic_copy
+                R.string.m4a_detail_share -> R.drawable.ic_share_capture
+                R.string.m4a_detail_collection -> R.drawable.ic_nav_collections
+                else -> R.drawable.ic_editorial_document
+            }), null, Modifier.size(24.dp))
             Text(stringResource(action.label), style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }

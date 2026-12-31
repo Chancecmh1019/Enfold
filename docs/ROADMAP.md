@@ -1,5 +1,11 @@
 # Enfold product roadmap
 
+## Review branch from 4e6840a
+
+Owner authorized continuous A–H implementation on roadmap-complete. The tables below preserve the baseline. [Current per-ID status](CHECKLIST.md) supersedes baseline status. No release authorization.
+
+* A. [Design research](design/REFERENCES.md), media wall, global theme and bold face, capture grid, detail and adaptive navigation. Prototype [build](https://github.com/Chancecmh1019/Enfold/actions/runs/52939632435) and [phone](https://github.com/Chancecmh1019/Enfold/actions/runs/52939634184). Room 4 and ZIP 3 unchanged. Physical accessibility, jank and Glass remain open.
+
 ## How to use this document
 
 This is an English requirements and status map for the V4.0 planning baseline,

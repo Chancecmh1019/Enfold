@@ -52,9 +52,9 @@ internal fun EditorialHome(
         Column(Modifier.widthIn(max = 1160.dp).fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)
                 .animateContentSize(Editorial.settle())
-                .padding(top = if (short) 4.dp else if (collapsed) 8.dp else 16.dp, bottom = 8.dp)) {
-                if (!collapsed) Text(shortDate, color = colors.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelLarge)
+                .padding(top = if (short) 4.dp else if (collapsed) 8.dp else 8.dp, bottom = 4.dp)) {
+                androidx.compose.animation.AnimatedVisibility(!collapsed) { Text(shortDate, color = colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = if (collapsed) Alignment.CenterVertically else Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
@@ -82,14 +82,14 @@ internal fun EditorialHome(
                 columns = StaggeredGridCells.Fixed(columns),
                 state = grid, modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 22.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalItemSpacing = 10.dp,
+                horizontalArrangement = Arrangement.spacedBy(9.dp), verticalItemSpacing = 9.dp,
             ) {
                 if (rows.isEmpty() && !busy) {
                     item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.wall_empty_title, add) }
                 }
                 items(rows, key = { it.id }, contentType = { it.kind }) { row ->
                     CaptureCard(row, model, row.id == activeId,
-                        shared = shared(row.id), longPress = { selectForExport(row.id) }) { open(row.id) }
+                        modifier = Modifier.animateItem(), shared = shared(row.id), longPress = { selectForExport(row.id) }) { open(row.id) }
                 }
             }
         }
