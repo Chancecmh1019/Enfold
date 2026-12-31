@@ -18,6 +18,8 @@ Owner authorized continuous A–H implementation on roadmap-complete. The tables
 
 * G. Daily in-app draft count with test/disable and last execution, three comparison templates with source links and CSV, desktop snapshot viewer. Manual SAF recovery only. No new permissions or schema.
 
+* H. No Later rollout conditions met. See BLOCKED and the per-ID checklist for engineering gaps, evidence and owner decisions.
+
 ## How to use this document
 
 This is an English requirements and status map for the V4.0 planning baseline,
@@ -469,3 +471,20 @@ standard-speed motion, and scrolling performance were not measured.
 M4a does not restyle Collections, Settings, Trash, or Intro, change storage,
 backup formats, or schemas, or advance other M4 milestones. The Android
 app retains its bundled Noto Serif type and the permanent no-emoji rule.
+
+## Review branch evidence
+
+| Phase | Commit | Run |
+|---|---|---|
+| Baseline packaging | 254b5a4 | [CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52939143632) |
+| A | 96a1d9c, 9a2b063 | [CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52940739453) |
+| B | 3211652 | [CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52940944198) |
+| C and D | f18cc61, 4dc7545, eea0173 | [Combined migration fix and CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52942172385). Earlier test setup assumed all entities have indices. |
+| E | 6b07d4c | [CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52942434104) |
+| F | f1a2865 | [CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52942829264) |
+| G | 6cee097, 5105f2e | [Tables](https://github.com/Chancecmh1019/Enfold/actions/runs/52943247336), [history](https://github.com/Chancecmh1019/Enfold/actions/runs/52943565929) |
+
+Debug APK size grew from 71,083,079 to 77,117,681 bytes in A. The compressed
+bold entry accounts for 6,048,437 bytes. E was 118,156,775 bytes including
+ASR runtimes. No release-size inference. Pinned versions and license references
+are in NOTICE. H documents status, no additional data migration.

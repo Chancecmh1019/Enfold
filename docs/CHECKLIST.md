@@ -1,162 +1,173 @@
-# Enfold · 4e6840a
+# Review checklist
 
-| ID | 狀態 | 範圍 |
-|---|---|---|
-| M2.1 | 部分 | Draft/OCR fixes, phones/tablets/foldables/ChromeOS layout, release AAB+APK and Play prepar |
-| M3 | 部分 | The scoped M3 delivery implements manual collections, grouped Timeline, system camera, out |
-| M4 | 待辦 | Own design tokens, adaptive/navigation polish, accessibility, low-end and reduced-motion f |
-| M5 | 待辦 | Deterministic action drafts and user confirmation, evidence-linked Memory, expiry/conflict |
-| M6 | 待辦 | Optional local AI, structured parser/engine interfaces, model package checks, explainable  |
-| M7 | 待辦 | User-started voice capture, offline ASR, editable timestamped transcript and personal lexi |
-| M8 | 待辦 | Opt-in officially authorized integrations and constrained read-only MCP; independent conse |
-| M9 | 待辦 | Allowlisted automation, source-linked tables, desktop companion and staged encrypted sync/ |
-| Later | 待辦 | Conditional iOS/Web, more languages, and paid advanced features after device, retention, p |
-| BASE-04 | 部分 | Implemented in `DraftStore`, `BoundedOcrText`, Room schema v3 and tests, width-based list/ |
-| BASE-05 | 部分 | M2 signed APK passed local archive/certificate checks and CI. M2.1 adds same-key signed AP |
-| M21-A1 | 部分 | `DraftStore` debounce and background flush with ordered writes; actual process death/recre |
-| M21-A2 | 部分 | `BoundedOcrText` and persisted partial outcome retain bounded PDF text; scoped unit test a |
-| M21-A3 | 部分 | `Records`/schema 3 and OCR job logic persist interrupted attempt count, reset manual retri |
-| M21-A4 | 部分 | Inbox action queues never-processed images and PDFs only; device click-through unverified. |
-| M21-B1 | 部分 | `EnfoldScreen` uses width classes, adjacent list/detail where appropriate, and state for s |
-| M21-B2 | 部分 | Safe drawing and IME padding in panes and dialogs; device input visibility pending. |
-| M21-B3 | 部分 | Scrollable landscape/large-font controls; 200% font-scale reachability must be exercised. |
-| M21-B4 | 部分 | No manifest orientation/resize lock or required hardware; basic pointer/focus/keyboard han |
-| M21-B5 | 部分 | Adaptive launcher resources for API 26+, plus the API 33+ monochrome layer; launcher verif |
-| M21-C1 | 部分 | Main/manual CI signs both release outputs with the current key and verifies matching certi |
-| M21-C2 | 部分 | Keep all existing ABIs; `check-apk.sh` and `check-aab.sh` verify package policy, in additi |
-| M21-C4 | 部分 | Privacy, Data safety, dual-language listing, and checklist exist; `PreparePrivacyAsset` an |
-| 01 | 部分 | Portable database and complete export, 93 (Core/P1) |
-| 02 | 待辦 | Trusted Action Center, 92 (P1) |
-| 03 | 部分 | Provenance and user-controlled memory, 91 (P1) |
-| 04 | 部分 | Durable work queue and recovery, 90 (Core) |
-| 05 | 部分 | Faithful capture of sensitive content, 90 (Core) |
-| 06 | 部分 | Cross-brand capture, 88 (Core) |
-| 07 | 部分 | User-authorized integrations, 81 (P2) |
-| 08 | 待辦 | Constrained read-only MCP, 81 (P2/experimental) |
-| 09 | 待辦 | Taiwan Traditional Chinese offline speech and lexicon, 80 (P2) |
-| 10 | 待辦 | User-defined conditional automation, 75 (P3) |
-| 11 | 待辦 | Source-linked smart tables, 75 (P3) |
-| 12 | 部分 | Cross-device continuity / E2EE sync, 75 (P3) |
-| N1 | 待辦 | Expiry and stale-content notices (03/02) |
-| N2 | 待辦 | Conflicting sources (02/03) |
-| N3 | 待辦 | Manual inclusion/exclusion rules (03/05) |
-| N5 | 待辦 | Privacy Zones (07/08) |
-| N6 | 待辦 | Device load estimates and model advice (04/AI) |
-| N7 | 待辦 | Capture templates (02/11) |
-| N8 | 待辦 | Inbox focus mode and digest scheduling (04/10) |
-| M22-NAV | 部分 | Use the live window, not a device-model guess or scaled layout. Below 600 dp: bottom navig |
-| M22-FONT | 部分 | All app-drawn text uses the central bundled Noto Serif typography, including controls, fie |
-| 9.1 | 部分 | Inbox, Trash and Settings use the M22-NAV window-size rule; Library/Actions and predictive |
-| 9.2 | 部分 | M3 adds a skippable introduction without permissions. Optional model/device guidance remai |
-| 9.3 | 部分 | Material components and inbox/search/capture entry. User greetings, richer recent/draft su |
-| 9.4 | 部分 | Dark/dynamic theme exists; accessible contrast, low-resource mode and selectable solid fal |
-| 9.5 | 部分 | Dialog for text/images/files and system pickers; original-save feedback. Voice/approved sc |
-| 9.6 | 部分 | Original file/text, images and paged PDFs, title/note edits, OCR/correction, Trash/delete. |
-| 9.7 | 部分 | CJK keyword and one-character fallback, OCR/text fields, no-result state. Filter chips, ex |
-| 9.8 | 待辦 | Review/accept/reject drafts with source, conflict, destination and any real undo. |
-| 9.9 | 待辦 | Large recording state/meter/time/stop, editable transcript and optional wide split review. |
-| 9.10 | 待辦 | Explain local share, opt-in login, required system access, unavailable features, revocatio |
-| 9.11 | 部分 | Bundled OCR and in-app privacy text implemented via the bundled policy asset; package veri |
-| 9.12 | 部分 | Empty/search/loading/error and OCR status exist. Document recovery for disabled permission |
-| 12.1 | 部分 | Independent, restrained Material-based interface, original assets and comparable interacti |
-| 12.2 | 部分 | Material Expressive (default) and optional Minimal Glass; same functionality, layout and a |
-| 12.3 | 部分 | Shared semantic color, typography, spacing, shape, spatial/effects motion and tonal elevat |
-| 12.4 | 部分 | Motion catalog M01–M18 below. |
-| 12.5 | 待辦 | Capability tiers: local refraction/blur on suitable API 33+; reduced/precomputed blur on 3 |
-| 12.6 | 部分 | 200% font, TalkBack order, contrast/color blindness, mouse/keyboard, restart-safe edits, f |
-| 12.7 | 待辦 | Navigation map, screen states across modes/sizes/font scales, reusable token/component gui |
-| M01 | 待辦 | Capture control compresses and rebounds on press without moving the rest of UI. |
-| M02 | 待辦 | Animate from capture into inbox only after successful durable commit. |
-| M03 | 待辦 | Source-aligned shared element expands into detail and reverses on supported back transitio |
-| M04 | 部分 | System predictive back when supported, normal back on older devices; no gesture intercepti |
-| M05 | 待辦 | Settings section expands into detail while retaining its visual origin. |
-| M06 | 待辦 | Elastic capture mode selector with a simple color switch when motion is reduced. |
-| M07 | 待辦 | IME-safe capture sheet enters/exits with a lightweight spring. |
-| M08 | 待辦 | Optional local palette accents in detail without highlighting private image color. |
-| M09 | 待辦 | Accessible sticky title fades in on scroll without clipping at large font sizes. |
-| M10 | 待辦 | Search entry transitions while keeping focus and keyboard state. |
-| M11 | 待辦 | Confirmed-action chip and honest undo or external calendar review. |
-| M12 | 待辦 | User-started recording control changes into waveform; optional haptic on stop, visible act |
-| M13 | 待辦 | Localized theme transition, instant when motion is disabled. |
-| M14 | 待辦 | Visible-item gallery fold only; stable keys and no off-screen animation work. |
-| M15 | 部分 | Stable inline failure and retry with no shaking or flashing. |
-| M16 | 待辦 | First item enters with restrained scale/fade while preserving focus. |
-| M17 | 待辦 | Only deliberate user drag/drop animates grouping; automated suggestions cannot rearrange t |
-| M18 | 待辦 | Global reduced-motion behavior follows system animation scale and completes immediately at |
-| I01 | 部分 | Android Sharesheet, temporary URI grant, Photo Picker and SAF; relevant supported MIME typ |
-| I02 | 待辦 | Explicit Calendar `ACTION_INSERT` draft first; optional system calendar permissions and th |
-| I03 | 部分 | Gmail manual share/copy/screenshot is within generic Android intake. Official OAuth for pe |
-| I04 | 部分 | Outlook/Microsoft 365 manual share before Microsoft identity/Graph delegated mail/calendar |
-| I05 | 部分 | LINE, WhatsApp, Signal, Telegram, Discord and Instagram: manual share/copy only where avai |
-| I06 | 部分 | SMS/RCS/Google Messages: user share where available; no SMS/call-log permissions or workar |
-| I07 | 部分 | Drive, OneDrive, Dropbox, Box, WebDAV/Nextcloud: user-picked SAF ZIP path when provider of |
-| I08 | 待辦 | Google Tasks, Microsoft To Do, Notion, Obsidian, Todoist: user-chosen handoff/standard exp |
-| I09 | 部分 | User-directed maps/address intent, photos and documents, contacts picker, explicitly trigg |
-| I10 | 部分 | GitHub, Slack, Teams and Discord server/team access: manual URLs/text initially; approved  |
-| I11 | 待辦 | Per-provider retention matrix: scopes, data types, local copies/derivatives, duration, syn |
-| I12 | 待辦 | Official system browser / Custom Tabs or supported credential path; OAuth Authorization Co |
-| MCP-01 | 待辦 | Local read-only or companion IPC/stdio proof before authenticated, revocable QR/device pai |
-| MCP-02 | 待辦 | Scope search/list/content, provenance spans, action and memory queries to authorized colle |
-| MCP-03 | 待辦 | Preview selected contents and destination before any remote handoff; record time/destinati |
-| DATA-01 | 部分 | Preserve immutable content and distinct capture IDs, hashed assets and source/date metadat |
-| DATA-02 | 部分 | Versioned word/CJK indexing, filters/ranking, correct update/delete; later vector chunks a |
-| DATA-03 | 部分 | Document an open, versioned archive and recovery; checksum/size/paths/staging/conflicts, o |
-| AI-01 | 部分 | M2.1/M3/M7 |
-| AI-02 | 待辦 | LocaleParser for dates/time zone/relative dates/calendars, money/currency, email/URL/phone |
-| AI-03 | 部分 | M6 |
-| AI-04 | 部分 | Keep original, extracted raw text, corrections, model outputs and refusal distinct; track  |
-| AI-05 | 待辦 | Research roles and device tiers, not shipping defaults: Granite 350M/1B; Qwen3.5-0.8B/ReAl |
-| AI-06 | 待辦 | Versioned model manifest (producer/license snapshot, ABI/runtime, RAM/space/context/tasks/ |
-| AI-07 | 待辦 | Comparable model acceptance: T1 ordinary, T2 temporal/action, T3 Traditional Chinese/mixed |
-| AI-08 | 待辦 | ASR candidates Whisper Tiny/Base and sherpa-onnx SenseVoice/Paraformer; Qwen3-ASR/Fun-ASR  |
-| AI-09 | 待辦 | Optional BYOK route only after confirming selected content, destination, quote/cost/limits |
-| SEC-01 | 部分 | Minimize permissions: app remains usable after refusal/revocation. One-shot shared URI/Pho |
-| SEC-02 | 部分 | Keep direct Internet off today; optional model downloads, BYOK, OAuth/MCP and sync need se |
-| SEC-03 | 部分 | Threat-model spoofed share/provider, untrusted URI/mime, tampered archive/model/DB, sensit |
-| SEC-04 | 部分 | Local-by-default, no developer telemetry by default; opt-in and redacted diagnostic export |
-| SEC-05 | 部分 | Security disclosure contact, dependency/secret/license scanning, SBOM/NOTICE and model ver |
-| SEC-06 | 部分 | Secure retention/deletion, encrypted backup/sync, user-held recovery key, lost device revo |
-| REL-01 | 部分 | Pinned JDK/SDK/Kotlin/AGP/KSP/SQLite, tests/lint, Room schema/migrations, 16 KB/artifact v |
-| REL-02 | 部分 | Play release bundle + sideload APK, all supported ABIs, matching signer, pin certificate;  |
-| REL-03 | 部分 | Milestone change summary, migration/backup/recovery and rollback limitations; tested-devic |
-| REL-04 | 部分 | Record source versions, implementation/test/permission/license/rollback evidence for each  |
-| REL-05 | 待辦 | Core capture, records, recording/OCR, retrieval, action review, delete, export/restore and |
-| PLATFORM-01 | 部分 | Shared data/domain contracts with platform ports; Android now, desktop local companion the |
-| LOCALE-01 | 部分 | Separately preserve UI locale, input script/source, output locale, calendar/timezone/numbe |
-| G01 | 部分 | Launch/UI, navigation/resource and cold-start budgets |
-| G02 | 部分 | Large data/index lifecycle, concurrency, delete/rebuild/migration |
-| G03 | 待辦 | Local AI accuracy, refusal, timing, cancellation and thermal/memory |
-| G04 | 待辦 | Recording/ASR, timestamps, interruption, mixed language/word error |
-| G05 | 部分 | OCR, image/PDF sizes, corrupt input and fidelity |
-| G06 | 部分 | Android min API/new APIs, OEM/RAM/ABI, GMS, windowing and 16 KB runtime |
-| G07 | 部分 | Permissions and lifecycle, denial, revocation, rotation, kills and relaunch |
-| G08 | 待辦 | Battery/thermal/peak memory and normal idle baselines |
-| G09 | 部分 | Integrity, privacy/log exposure, untrusted imports/instructions, source validation |
-| G10 | 部分 | Fault/restore, corrupt backup, disk, migration, multi-device round trip |
-| G11 | 待辦 | License/version/terms, purchase/restore/refund/offline behavior |
-| G12 | 待辦 | Real-user workflows and durability/retention |
-| G13 | 待辦 | Connector auth/expiry/cross-account/retention and official approval |
-| G14 | 待辦 | MCP pairing/security, revocation, scopes, private exclusion |
-| G15 | 部分 | Design/accessibility/themes/motion/glass/jank across windows and font scale |
-| G16 | 待辦 | Desktop/iOS/Web platform sharing, sync and recovery |
-| G17 | 待辦 | Model supply chain, interrupted installation, artifact identity and rollback |
-| G18 | 待辦 | Expiry/date/concurrency conflicts and original source fidelity |
-| R02 | 部分 | Require 16 KB build compatibility; do not infer runtime compliance from a deadline (M21-C2 |
-| R03 | 部分 | Use a single Room stack and validate migrations; investigate desktop/iOS compatibility ind |
-| R04 | 部分 | Keep official Pixel feature availability distinct from third-party observations; verify OE |
-| R05 | 待辦 | Open Essential is a comparison baseline, not a tested drop-in app/engine/license substitut |
-| R06 | 待辦 | Audit LFM Open License against proposed use/business rather than assuming Apache or unrest |
-| R07 | 待辦 | Liquid d1's typed extraction/uncertainty path is not a general chat model; measure support |
-| R08 | 待辦 | Measure model bias/faithfulness on correct variant, task and language; avoid extrapolating |
-| R09 | 部分 | Preserve originals; separate extracted outputs and correction versions; value faithful org |
-| R10 | 待辦 | Benchmark Granite 97M R2 vs 107M for Traditional Chinese retrieval before selecting (AI-05 |
-| R11 | 待辦 | Gate Gemini Nano/AICore features on actual runtime capability, quota and supported feature |
-| R12 | 待辦 | Gmail restricted scope and any applicable server security assessment cannot be skipped (I0 |
-| R14 | 待辦 | Localhost is local; read-only constrained MCP first and no remote exposure until identity/ |
-| R16 | 部分 | Original Material and optional Minimal Glass with common tokens and reduced-motion fallbac |
-| R17 | 部分 | Bundled OCR first; approval for optional future downloads; test without GMS and offline on |
-| R18 | 部分 | Short foreground save, cancellable staged work, no always-on mic or claim of precise WorkM |
-| R19 | 部分 | Document data/UI contracts, threat model, evidence, cost and release limits iteratively (S |
-| M3-R01 | 待辦 | Library/capture items outside the approved scope |
-| M3-R02 | 待辦 | Portable library refinements outside the approved scope |
-| M3-R03 | 部分 | Other remaining library and recovery work |
+Baseline 4e6840a. The status covers the entire original row. 完成 means the scoped implementation exists, 部分 means incomplete implementation or evidence, 受阻 requires a decision, external resource or device. No physical device, real model, or ASR claim. See [blocked work](BLOCKED.md).
+
+* **A** EditorialHome, EnfoldScreen, EnfoldWall, design/ and fonts. See design/REFERENCES.md. Device performance and accessibility testing remain open.
+* **B** Readable, OCR queue and migration suite. Unverified physical lifecycle, OEM, high-volume and Play checks.
+* **C** ActionPanel and Review. Local drafts, pin, exclusion, expiry and conflict hints. No calendar result tracking or account access.
+* **D** LocalEngine and ModelPanel. Literal spans and verified files. No generative engine or semantic ranking. Synthetic fixtures only.
+* **E** Voice and VoicePanel. Recording, playback, Vosk and terms. No actual audio or model run.
+* **F** Connections and desktop/enfold.py. Local handoffs and scoped read-only search. No provider credentials or remote access.
+* **G** Focus and Compare, desktop/viewer.py. In-app digest, source-linked CSV and snapshot viewer. No automatic sync.
+* **H** See BLOCKED.md and release evidence below. Publication and untested device claims remain on hold.
+
+| ID | 狀態 | Phase | Scope |
+|---|---|---|---|
+| M2.1 | 部分 | B | Draft/OCR fixes, phones/tablets/foldables/ChromeOS layout, release AAB+APK and Play preparation. CI, signature, permissions and alignment evidence; phone/tablet smoke only if an emulator/device is available; otherwise not device-tested. Google Play approval is separate. |
+| M3 | 部分 | B | The scoped M3 delivery implements manual collections, grouped Timeline, system camera, outbound share, launcher shortcuts, encrypted backups and a skippable introduction. M3.1 adds the capture widget, confirmed link intake, selective backup, restore preview and storage breakdown. Remaining roadmap work is listed below; this is not authorization to start M4. |
+| M4 | 部分 | A | Own design tokens, adaptive/navigation polish, accessibility, low-end and reduced-motion fallbacks, lab-measured original animations and optional Glass. M2.1 adaptive safety work does not close M4. |
+| M5 | 部分 | C | Deterministic action drafts and user confirmation, evidence-linked Memory, expiry/conflicts and user correction/retention controls. No high-risk writes without a durable confirmation and audit. |
+| M6 | 部分 | D | Optional local AI, structured parser/engine interfaces, model package checks, explainable retrieval, benchmark and no-model fallback. No model winner or network permission assumed. |
+| M7 | 部分 | E | User-started voice capture, offline ASR, editable timestamped transcript and personal lexicon. Optional IME is a separate decision. |
+| M8 | 部分 | F | Opt-in officially authorized integrations and constrained read-only MCP; independent consent, revocation, isolation, retention and provider-compliance gates. |
+| M9 | 部分 | G | Allowlisted automation, source-linked tables, desktop companion and staged encrypted sync/recovery. |
+| Later | 受阻 | H | Conditional iOS/Web, more languages, and paid advanced features after device, retention, policy and owner gates. |
+| BASE-04 | 部分 | B | Draft/queue resilience and adaptive layout |
+| BASE-05 | 部分 | B | Release packaging and Play preparation |
+| M21-A1 | 部分 | B | `DraftStore` debounce and background flush with ordered writes; actual process death/recreation is not device-tested. |
+| M21-A2 | 部分 | B | `BoundedOcrText` and persisted partial outcome retain bounded PDF text; scoped unit test and real PDF smoke are different evidence. |
+| M21-A3 | 部分 | B | `Records`/schema 3 and OCR job logic persist interrupted attempt count, reset manual retries and isolate per-job allocation failure; process-death/OOM behavior still needs device evidence. |
+| M21-A4 | 部分 | B | Inbox action queues never-processed images and PDFs only; device click-through unverified. |
+| M21-B1 | 部分 | B | `EnfoldScreen` uses width classes, adjacent list/detail where appropriate, and state for selection, scrolling and edits; rotate/fold/resize behavior not device-tested. |
+| M21-B2 | 部分 | B | Safe drawing and IME padding in panes and dialogs; device input visibility pending. |
+| M21-B3 | 部分 | B | Scrollable landscape/large-font controls; 200% font-scale reachability must be exercised. |
+| M21-B4 | 部分 | B | No manifest orientation/resize lock or required hardware; basic pointer/focus/keyboard handling exists. ChromeOS and device input checks remain. |
+| M21-B5 | 部分 | B | Adaptive launcher resources for API 26+, plus the API 33+ monochrome layer; launcher verification pending. |
+| M21-C1 | 受阻 | H | Main/manual CI signs both release outputs with the current key and verifies matching certificates. The linked build run is the proof of certificate identity and artifact availability; Play-distributed signer verification is an owner gate. |
+| M21-C2 | 部分 | B | Keep all existing ABIs; `check-apk.sh` and `check-aab.sh` verify package policy, in addition to any later device checks. |
+| M21-C4 | 受阻 | H | Privacy, Data safety, dual-language listing, and checklist exist; `PreparePrivacyAsset` and `EnfoldScreen` package and display the privacy text offline. Public policy hosting, final SDK declaration and app-store operation remain separate owner tasks. |
+| 01 | 部分 | B | Portable database and complete export, 93 (Core/P1) |
+| 02 | 部分 | C | Trusted Action Center, 92 (P1) |
+| 03 | 部分 | C | Provenance and user-controlled memory, 91 (P1) |
+| 04 | 部分 | B | Durable work queue and recovery, 90 (Core) |
+| 05 | 部分 | C | Faithful capture of sensitive content, 90 (Core) |
+| 06 | 部分 | B | Cross-brand capture, 88 (Core) |
+| 07 | 部分 | F | User-authorized integrations, 81 (P2) |
+| 08 | 部分 | F | Constrained read-only MCP, 81 (P2/experimental) |
+| 09 | 部分 | E | Taiwan Traditional Chinese offline speech and lexicon, 80 (P2) |
+| 10 | 部分 | G | User-defined conditional automation, 75 (P3) |
+| 11 | 部分 | G | Source-linked smart tables, 75 (P3) |
+| 12 | 部分 | G | Cross-device continuity / E2EE sync, 75 (P3) |
+| N1 | 完成 | C | Expiry and stale-content notices (03/02) |
+| N2 | 部分 | C | Conflicting sources (02/03) |
+| N3 | 部分 | C | Manual inclusion/exclusion rules (03/05) |
+| N5 | 部分 | C | Privacy Zones (07/08) |
+| N6 | 部分 | D | Device load estimates and model advice (04/AI) |
+| N7 | 部分 | G | Capture templates (02/11) |
+| N8 | 部分 | G | Inbox focus mode and digest scheduling (04/10) |
+| M22-NAV | 部分 | A | Use the live window, not a device-model guess or scaled layout. Below 600 dp: bottom navigation and one pane; 600–839 dp: rail and grid or list/detail; 840 dp and above: rail and width-bounded list/detail. Short heights use compact headers and rail. Give separating hinges their own gap when using both sides, and preserve selection, scroll and unsaved edits. |
+| M22-FONT | 完成 | A | All app-drawn text uses the central bundled Noto Serif typography, including controls, fields, dialogs and user content; Traditional Chinese uses Noto Serif TC glyphs. This replaces Noto Sans TC. Each future UI language must ship its own appropriate Noto Serif variant and license. No downloadable fonts; allow system emoji and genuinely missing glyphs, and exclude system-owned surfaces. |
+| 9.1 | 部分 | A | Navigation |
+| 9.2 | 部分 | D | Onboarding |
+| 9.3 | 部分 | A | Home light |
+| 9.4 | 部分 | A | Home dark and low-resource |
+| 9.5 | 部分 | A | Capture sheet |
+| 9.6 | 部分 | C | Capture detail |
+| 9.7 | 部分 | D | Search |
+| 9.8 | 部分 | C | Action Center |
+| 9.9 | 部分 | E | Voice |
+| 9.10 | 部分 | F | Integrations Hub |
+| 9.11 | 部分 | D | Models & Privacy |
+| 9.12 | 部分 | H | Edge states |
+| 12.1 | 完成 | A | Original brand and hierarchy |
+| 12.2 | 部分 | A | Dual modes |
+| 12.3 | 完成 | A | Tokens |
+| 12.4 | 部分 | A | Motion |
+| 12.5 | 受阻 | H | Glass |
+| 12.6 | 部分 | A | Accessibility and performance |
+| 12.7 | 部分 | A | Design handoff |
+| M01 | 完成 | A | Capture control compresses and rebounds on press without moving the rest of UI. |
+| M02 | 部分 | A | Animate from capture into inbox only after successful durable commit. |
+| M03 | 完成 | A | Source-aligned shared element expands into detail and reverses on supported back transition. |
+| M04 | 部分 | A | System predictive back when supported, normal back on older devices; no gesture interception to force animations. |
+| M05 | 完成 | A | Settings section expands into detail while retaining its visual origin. |
+| M06 | 部分 | A | Elastic capture mode selector with a simple color switch when motion is reduced. |
+| M07 | 部分 | A | IME-safe capture sheet enters/exits with a lightweight spring. |
+| M08 | 完成 | A | Optional local palette accents in detail without highlighting private image color. |
+| M09 | 完成 | A | Accessible sticky title fades in on scroll without clipping at large font sizes. |
+| M10 | 部分 | A | Search entry transitions while keeping focus and keyboard state. |
+| M11 | 完成 | C | Confirmed-action chip and honest undo or external calendar review. |
+| M12 | 部分 | E | User-started recording control changes into waveform; optional haptic on stop, visible actual start. |
+| M13 | 完成 | A | Localized theme transition, instant when motion is disabled. |
+| M14 | 部分 | A | Visible-item gallery fold only; stable keys and no off-screen animation work. |
+| M15 | 部分 | A | Stable inline failure and retry with no shaking or flashing. |
+| M16 | 部分 | A | First item enters with restrained scale/fade while preserving focus. |
+| M17 | 部分 | A | Only deliberate user drag/drop animates grouping; automated suggestions cannot rearrange the list below the user. |
+| M18 | 部分 | A | Global reduced-motion behavior follows system animation scale and completes immediately at zero; haptics can be disabled. |
+| I01 | 部分 | F | Android Sharesheet, temporary URI grant, Photo Picker and SAF; relevant supported MIME types only and no all-files access. M3.1 supports explicitly targeted HTTP(S) VIEW entry with confirmation, without advertising itself as a browser; audio/Office handling and universal OEM behavior remain unverified or pending. |
+| I02 | 部分 | C | Explicit Calendar `ACTION_INSERT` draft first; optional system calendar permissions and then Calendar REST OAuth as separate routes. Verify all-day, recurrence, time zone, no duplicate writes and authoritative external IDs. |
+| I03 | 部分 | F | Gmail manual share/copy/screenshot is within generic Android intake. Official OAuth for per-account selected mail only after restricted-scope verification, Limited Use, data flow (including derivatives/logs), retention and any required security assessment. No default modify/send. |
+| I04 | 部分 | F | Outlook/Microsoft 365 manual share before Microsoft identity/Graph delegated mail/calendar scopes, tenant/admin eligibility, account separation and revocation. Never conflate system calendar with Graph. |
+| I05 | 部分 | F | LINE, WhatsApp, Signal, Telegram, Discord and Instagram: manual share/copy only where available; no universal personal-chat import. An optional separately approved listener can handle only visible notification previews; app allowlist, incomplete marker, refusal/revoke fallback; never reconstruct omitted history. |
+| I06 | 部分 | F | SMS/RCS/Google Messages: user share where available; no SMS/call-log permissions or workarounds. A default-handler product is separate and has no current milestone. |
+| I07 | 部分 | F | Drive, OneDrive, Dropbox, Box, WebDAV/Nextcloud: user-picked SAF ZIP path when provider offers it. Optional provider APIs (such as narrow Drive file scope/Graph/Dropbox or WebDAV) only after individual review; encrypt before remote transfer, separate keys from ciphertext; no arbitrary overwrite. |
+| I08 | 部分 | F | Google Tasks, Microsoft To Do, Notion, Obsidian, Todoist: user-chosen handoff/standard export before service APIs. Scope workspace/database or Markdown directory, do not inspect private app DBs; prioritize creation drafts over destructive commands. |
+| I09 | 部分 | F | User-directed maps/address intent, photos and documents, contacts picker, explicitly triggered browser capture, selected RSS feeds. No location tracking, full gallery scan, browser history collection or indiscriminate crawling. |
+| I10 | 部分 | F | GitHub, Slack, Teams and Discord server/team access: manual URLs/text initially; approved workspace OAuth, admin controls and member data boundaries before account integration. |
+| I11 | 部分 | F | Per-provider retention matrix: scopes, data types, local copies/derivatives, duration, sync, revocation, removal, audit and policy/version. Separate disconnect, provider revoke, remove local copy and explicitly authorized delete-at-source. |
+| I12 | 受阻 | H | Official system browser / Custom Tabs or supported credential path; OAuth Authorization Code + PKCE, state/nonce/redirect validation, scoped tokens in protected storage, per-connector errors and revocation. No password capture or embedded secrets. |
+| MCP-01 | 完成 | F | Local read-only or companion IPC/stdio proof before authenticated, revocable QR/device pairing and explicit LAN/relay transport. A local endpoint does not grant remote AI connectivity. |
+| MCP-02 | 部分 | F | Scope search/list/content, provenance spans, action and memory queries to authorized collections, minimize returned fields, require separate approval for raw assets, no writes. Auth, host/origin/CSRF/rebinding defense, rate limits, timeouts, audit, immediate revocation; Private excluded. |
+| MCP-03 | 部分 | F | Preview selected contents and destination before any remote handoff; record time/destination/count without exposing payload; no silent full-library upload. |
+| DATA-01 | 部分 | C | Preserve immutable content and distinct capture IDs, hashed assets and source/date metadata; staged durable write and transaction before OCR/work; deletion/recovery semantics and thumbnail/index cleanup. Future typed Asset, TextArtifact, Version, SourceSpan, Collection, Memory, Action, Work and connector/sync/audit records only as needed. |
+| DATA-02 | 部分 | D | Versioned word/CJK indexing, filters/ranking, correct update/delete; later vector chunks and rebuilt indexes, cross-script evidence/abstention. |
+| DATA-03 | 部分 | B | Document an open, versioned archive and recovery; checksum/size/paths/staging/conflicts, optional encryption, selectable collection/original exports; per-asset/model/temporary/index storage and independent cleanup. |
+| AI-01 | 部分 | E | Bundled Chinese OCR for image/PDF; first-run offline and no-GMS/fallback tests; independent ASR with raw/page/position/timestamp evidence, corrections, partial/failure states and retry/cancel. |
+| AI-02 | 部分 | C | LocaleParser for dates/time zone/relative dates/calendars, money/currency, email/URL/phone/address; unambiguous result or no answer. |
+| AI-03 | 部分 | D | Reusable request/response adapters, capability/memory probe, warm-up/run/cancel/release, one heavy job initially; typed DecisionEngine separate from text completion; schema, URI and source validation; safe unavailable/refused/partial/failed paths. |
+| AI-04 | 部分 | C | Keep original, extracted raw text, corrections, model outputs and refusal distinct; track engine/quantization/prompt/source hash, timings, uncertainty and discoverable source spans. Preserve input script; ask or abstain on unsupported/conflicting facts. Separate untrusted content from directions. |
+| AI-05 | 受阻 | H | Research roles and device tiers, not shipping defaults: Granite 350M/1B; Qwen3.5-0.8B/ReAligned; LFM2.5 1.2B/LFM3 1.7B, d1/d1-Omni typed decisions, MiniCPM5-2B; Gemma 4 E2B; Nano/AICore gated fallback; Granite 97M R2 vs 107M retrieval. Check 4/6/8/12 GB, load/context/heat and license separately. |
+| AI-06 | 部分 | D | Versioned model manifest (producer/license snapshot, ABI/runtime, RAM/space/context/tasks/languages, projector, SHA-256, source/version and GMS/network requirements), opted-in downloads, health/verify/cancel/resume, independent deletion and rollback; reindex without destroying old analyses. |
+| AI-07 | 部分 | D | Comparable model acceptance: T1 ordinary, T2 temporal/action, T3 Traditional Chinese/mixed script, T4 lawful sensitive, T5 untrusted inputs, T6 ambiguity/conflicts (50 each). Licensed/anonymized fixtures, gold spans and expected abstention; fixed hardware/parameters; compare accuracy, refusals, schema, time, memory, heat and battery. Separate retrieval set and OCR/ASR test sets when warranted. Small-sample targets are research hypotheses, not product rates. |
+| AI-08 | 部分 | E | ASR candidates Whisper Tiny/Base and sherpa-onnx SenseVoice/Paraformer; Qwen3-ASR/Fun-ASR Nano research only. Evaluate Taiwanese speech, mixed-language, names, noise and time alignment before selecting. |
+| AI-09 | 受阻 | H | Optional BYOK route only after confirming selected content, destination, quote/cost/limits and sensitive-zone exclusion; secrets separately vaulted, no original-save dependence. |
+| SEC-01 | 部分 | F | Minimize permissions: app remains usable after refusal/revocation. One-shot shared URI/Photo Picker/SAF first; no blanket storage/photos access or predeclared mic/calendar/notification/screen permissions. No covert mic/screens, root, hidden API or accessibility workaround. Android caps concurrent or reused capture credentials. |
+| SEC-02 | 部分 | F | Keep direct Internet off today; optional model downloads, BYOK, OAuth/MCP and sync need separate approved scope, disclosure and offline fallback. Explicit session consent for capture, mic foreground rules when recording, visible state; no alarm/overlay without platform eligibility and owner approval. |
+| SEC-03 | 部分 | F | Threat-model spoofed share/provider, untrusted URI/mime, tampered archive/model/DB, sensitive logs/recovery and source-driven instructions; limits for huge/bad images/PDFs/archives, OOM, account retries or request floods; immutable evidence, minimum privileges and appendable confirmation/revocation records. |
+| SEC-04 | 部分 | F | Local-by-default, no developer telemetry by default; opt-in and redacted diagnostic exports only; prevent sensitive data in logs, widgets, caches, notifications, MCP or analytics. Clarify ML Kit diagnostics separately from OCR data; do not file blanket Play assertions while SDK collection remains unresolved. |
+| SEC-05 | 部分 | F | Security disclosure contact, dependency/secret/license scanning, SBOM/NOTICE and model version/hash provenance; review exported components, URI permissions, ABI native alignment, logs and known test/offline gaps. |
+| SEC-06 | 部分 | F | Secure retention/deletion, encrypted backup/sync, user-held recovery key, lost device revocation, explicit conflict and provenance; never imply local delete erases third-party exports or shared assets. |
+| REL-01 | 部分 | B | Pinned JDK/SDK/Kotlin/AGP/KSP/SQLite, tests/lint, Room schema/migrations, 16 KB/artifact validation, secure ephemeral signing from secrets, stable package/version, dev/test/prod isolation. Future matrices, instrumentation, visual comparison, schema/API/asset checks, security scans only when scoped. |
+| REL-02 | 部分 | B | Play release bundle + sideload APK, all supported ABIs, matching signer, pin certificate; privacy policy and user-facing access, Data safety/ML Kit accounting, platform review, `en-US`/`zh-TW` listing, approvals and beta requirements. |
+| REL-03 | 部分 | B | Milestone change summary, migration/backup/recovery and rollback limitations; tested-device evidence, permissions diff, relevant model/asset/license notices/privacy and release gate. Never assume an older APK can open migrated data or accept a differently signed update. |
+| REL-04 | 部分 | B | Record source versions, implementation/test/permission/license/rollback evidence for each ticket; milestone end updates with known failures and decisions; no claimed support for untested apps/OEMs/AI outcomes. |
+| REL-05 | 受阻 | H | Core capture, records, recording/OCR, retrieval, action review, delete, export/restore and security fixes remain accessible; investigate advanced Pro separately, subscriptions only for justified recurring service costs. Record licensing/model terms and legal/privacy/children implications per market. |
+| PLATFORM-01 | 部分 | G | Shared data/domain contracts with platform ports; Android now, desktop local companion then pairing/sync, iOS share extension with platform-specific constraints, Web only authorized viewer/explicit remote service. |
+| LOCALE-01 | 部分 | C | Separately preserve UI locale, input script/source, output locale, calendar/timezone/numbers; system/script font fallback, Taiwan Traditional Chinese date/address/speech support; manual translations and separate keyword and semantic cross-language ranking. Additional languages after representative benchmarks and policy review. |
+| G01 | 部分 | A | Launch/UI, navigation/resource and cold-start budgets |
+| G02 | 部分 | B | Large data/index lifecycle, concurrency, delete/rebuild/migration |
+| G03 | 部分 | D | Local AI accuracy, refusal, timing, cancellation and thermal/memory |
+| G04 | 部分 | E | Recording/ASR, timestamps, interruption, mixed language/word error |
+| G05 | 部分 | B | OCR, image/PDF sizes, corrupt input and fidelity |
+| G06 | 部分 | B | Android min API/new APIs, OEM/RAM/ABI, GMS, windowing and 16 KB runtime |
+| G07 | 部分 | B | Permissions and lifecycle, denial, revocation, rotation, kills and relaunch |
+| G08 | 部分 | D | Battery/thermal/peak memory and normal idle baselines |
+| G09 | 部分 | H | Integrity, privacy/log exposure, untrusted imports/instructions, source validation |
+| G10 | 部分 | B | Fault/restore, corrupt backup, disk, migration, multi-device round trip |
+| G11 | 受阻 | H | License/version/terms, purchase/restore/refund/offline behavior |
+| G12 | 受阻 | H | Real-user workflows and durability/retention |
+| G13 | 受阻 | H | Connector auth/expiry/cross-account/retention and official approval |
+| G14 | 部分 | F | MCP pairing/security, revocation, scopes, private exclusion |
+| G15 | 部分 | A | Design/accessibility/themes/motion/glass/jank across windows and font scale |
+| G16 | 部分 | G | Desktop/iOS/Web platform sharing, sync and recovery |
+| G17 | 部分 | D | Model supply chain, interrupted installation, artifact identity and rollback |
+| G18 | 部分 | C | Expiry/date/concurrency conflicts and original source fidelity |
+| R02 | 部分 | B | Require 16 KB build compatibility; do not infer runtime compliance from a deadline (M21-C2/G06). |
+| R03 | 部分 | G | Use a single Room stack and validate migrations; investigate desktop/iOS compatibility independently (REL-01). |
+| R04 | 部分 | B | Keep official Pixel feature availability distinct from third-party observations; verify OEM scope before marketing (06/G06). |
+| R05 | 受阻 | H | Open Essential is a comparison baseline, not a tested drop-in app/engine/license substitute (06/AI-05). |
+| R06 | 受阻 | H | Audit LFM Open License against proposed use/business rather than assuming Apache or unrestricted use (AI-05). |
+| R07 | 受阻 | H | Liquid d1's typed extraction/uncertainty path is not a general chat model; measure supported Android runtime, not server speed extrapolation (AI-03). |
+| R08 | 受阻 | H | Measure model bias/faithfulness on correct variant, task and language; avoid extrapolating published small studies (AI-07). |
+| R09 | 部分 | C | Preserve originals; separate extracted outputs and correction versions; value faithful organizing, not removal of safety (05/AI-04). |
+| R10 | 受阻 | H | Benchmark Granite 97M R2 vs 107M for Traditional Chinese retrieval before selecting (AI-05/07). |
+| R11 | 受阻 | H | Gate Gemini Nano/AICore features on actual runtime capability, quota and supported feature API (AI-05). |
+| R12 | 受阻 | H | Gmail restricted scope and any applicable server security assessment cannot be skipped (I03). |
+| R14 | 部分 | F | Localhost is local; read-only constrained MCP first and no remote exposure until identity/encryption/revoke design (MCP-01–03). |
+| R16 | 部分 | A | Original Material and optional Minimal Glass with common tokens and reduced-motion fallback (12.2). |
+| R17 | 部分 | B | Bundled OCR first; approval for optional future downloads; test without GMS and offline on a device (AI-01). |
+| R18 | 部分 | B | Short foreground save, cancellable staged work, no always-on mic or claim of precise WorkManager timing (04/10). |
+| R19 | 部分 | H | Document data/UI contracts, threat model, evidence, cost and release limits iteratively (SEC-03/REL-04). |
+| M3-R01 | 受阻 | H | Library/capture items outside the approved scope |
+| M3-R02 | 部分 | B | Portable library refinements outside the approved scope |
+| M3-R03 | 部分 | B | Other remaining library and recovery work |

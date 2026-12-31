@@ -44,3 +44,18 @@ AD Motion.kt 28–32 uses slowSpatialSpec, SharedElementsConfig.kt 69–143 sepa
 3. The bottom controls look small next to Add. Give icons 24 dp, labels Material labelLarge, and increase vertical padding while keeping a separate capture button.
 
 [Debug resolution](https://github.com/Chancecmh1019/Enfold/actions/runs/52939143632) reports AndroidX Material 3 1.5.0 through Compose 1.13.0. No dependency upgrade or Expressive-only calls. Stable Surface, Icon and selection semantics allow multiline labels.
+
+## Handoff
+
+Inbox opens a full-width staggered grid, Search owns filters, and a selected
+source opens in place on narrow screens or beside the grid on wider ones.
+Collections own membership. Settings leads to Trash, queue, recovery, models,
+connections, daily focus and action review. Use 8/12/16/24 dp spacing, 20 dp
+cards, a 32 dp sheet, minimum 48 dp controls, 24 dp destination icons and
+32 dp capture glyphs. Material surface roles and Noto Serif come from design/.
+The press spring shrinks to 96 percent. Zero animator scale bypasses the
+shared scene. M02/14/16 use lazy item animation. M06/07 rely on press and
+Material sheet behavior. M10 has focus handling without a dedicated morph.
+M12 displays live amplitude. M17 drag grouping and Glass are absent.
+Test clipping at 200 percent, directional focus, TalkBack and frame pacing on
+target devices before release.

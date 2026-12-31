@@ -17,6 +17,7 @@ internal fun focusRows(rows: List<Capture>, kind: String) = rows.filter {
 @Composable
 internal fun FocusDigest(state: InboxState, snackbar: SnackbarHostState) {
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val prefs = remember { context.getSharedPreferences("focus", 0) }
     LaunchedEffect(state.rows, state.busy, state.trash, state.query) {
         if (!state.busy && !state.trash && state.query.isBlank() && prefs.getBoolean("enabled", false)) {
@@ -25,7 +26,7 @@ internal fun FocusDigest(state: InboxState, snackbar: SnackbarHostState) {
             val matches = focusRows(state.rows, prefs.getString("kind", null) ?: "All")
             if (now.hour >= prefs.getInt("hour", 9) && prefs.getString("shown", "") != day && matches.isNotEmpty()) {
                 prefs.edit().putString("shown", day).putInt("count", matches.size).apply()
-                snackbar.showSnackbar(context.getString(R.string.focus_digest, matches.size))
+                snackbar.showSnackbar(resources.getString(R.string.focus_digest, matches.size))
             }
         }
     }

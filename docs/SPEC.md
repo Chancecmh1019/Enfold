@@ -1,9 +1,7 @@
 # Enfold Android specification
 
 Enfold is an offline-first personal inbox. Capture preserves the original before
-any future enrichment. The product has only an Android application and an Android-targeted Kotlin
-Multiplatform library. It has no network access, accounts, generative AI,
-audio processing, or synchronization.
+any future enrichment. The Android application uses a Kotlin Multiplatform library. A separate Python desktop viewer reads explicitly selected snapshots. There is no direct network access, account, generative AI or automatic sync.
 
 The app uses package `com.enfold.studio`, version 0.0.1 (1), minimum SDK 26,
 target SDK 36, and compile SDK 37.1. The English and Taiwanese Traditional
@@ -243,3 +241,12 @@ digest. Extraction is temporary and bounded to 1 GiB. Only native Enfold
 WAV layout is supported for transcription. Recognition text and edited
 transcript are separate review fields. No IME, model, or Internet access.
 Taiwanese accuracy, device recording and native recognition remain unverified.
+
+Review history retains previous OCR values inside the bounded review object.
+A change beyond the limit fails instead of silently evicting old history.
+The active transcript participates in the search index. The original audio
+and recognition remain separate. Reference offsets in Android comparisons
+are inclusive UTF-16 ranges. CSV includes the source ID. Only single matches
+are proposed. The user can clear ambiguous values before exporting.
+Daily focus checks on active library refresh using the local clock. It can
+show one count per day in the app with no notification permission.
