@@ -25,6 +25,7 @@ PDF_TITLE = "Field notes.pdf"
 LINK_TITLE = "Field guide"
 TEXT_TITLE = "Trail journal"
 COLLECTION_TITLE = "週末踏查"
+UPGRADE_CORRECTION = "Manually corrected before the upgrade."
 COLLECTION_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "https://example.com/enfold/visual-review/collection"))
 ARCHIVE_NAME = "enfold-visual-review-fixture.zip"
 REMOTE_ARCHIVE = f"/sdcard/Download/{ARCHIVE_NAME}"
@@ -238,21 +239,22 @@ def write_review_backup(path):
     assets = {}
     records = []
 
-    def add(kind, title, *, payload=None, name=None, mime=None, value=None, ocr=None, note=""):
+    def add(kind, title, *, payload=None, name=None, mime=None, value=None, ocr=None, correction=None, note=""):
         asset = hashlib.sha256(payload).hexdigest() if payload is not None else None
         if asset:
             assets[asset] = payload
         records.append(dict(
             id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://example.com/enfold/visual-review/{title}")),
             kind=kind, title=title, source="share", note=note, text=value, name=name, mime=mime, asset=asset,
-            created=now - (len(records) // 4) * 86_400_000 - len(records) * 60000, trashed=False, ocrText=ocr, ocrCorrection=None, ocrPartial=False,
+            created=now - (len(records) // 4) * 86_400_000 - len(records) * 60000, trashed=False, ocrText=ocr, ocrCorrection=correction, ocrPartial=False,
         ))
 
-    def synthetic(file, title, ocr):
+    def synthetic(file, title, ocr, correction=None):
         add("image", title, payload=(Path(__file__).parent / "fixtures" / (file + ".png")).read_bytes(),
-            name=file+".png", mime="image/png", ocr=ocr)
+            name=file+".png", mime="image/png", ocr=ocr, correction=correction)
     offline_ocr = os.getenv("OFFLINE_OCR") == "true"
-    synthetic("ticket", IMAGE_TITLE, None if offline_ocr else "台北到花蓮 2027/02/06 08:35 第 3 車 18 A")
+    synthetic("ticket", IMAGE_TITLE, None if offline_ocr else "台北到花蓮 2027/02/06 08:35 第 3 車 18 A",
+              UPGRADE_CORRECTION if os.getenv("UPGRADE_APK") else None)
     synthetic("poster", "河岸放映", "週末短片節 02.06 17:30 自由入場")
     add("text", "週六的行李", value="相機、充電線、兩卷底片。出門前先去市場買早餐。")
     synthetic("chat", "北門集合", "車票訂好了嗎？ 訂好了，週六早上出發。")
@@ -464,6 +466,52 @@ def record_motion(output):
     start_app()
 
 
+def verify_upgrade(new_apk, output, save):
+    """Verify a signed in-place migration without reseeding the new version."""
+    def first_install_time():
+        match = re.search(r"firstInstallTime=(.+)", shell("dumpsys", "package", PACKAGE))
+        if not match:
+            raise RuntimeError("Cannot verify previous installation identity")
+        return match[1]
+
+    tap_label(IMAGE_TITLE, exact=False)
+    tap_reachable(UPGRADE_CORRECTION, tap=False, exact=False)
+    before = first_install_time()
+    shell("am", "force-stop", PACKAGE)
+    adb("install", "-r", new_apk, timeout=180)
+    if first_install_time() != before:
+        raise RuntimeError("Package firstInstallTime changed after replacing the APK")
+    start_app()
+    wait_labels("收件匣", IMAGE_TITLE)
+    tap_label("收藏集")
+    tap_label(COLLECTION_TITLE, exact=False)
+    wait_labels(IMAGE_TITLE)
+    tap_label(IMAGE_TITLE, exact=False)
+    save("upgraded-original", IMAGE_TITLE)
+    tap_reachable(UPGRADE_CORRECTION, tap=False, exact=False)
+    save("upgraded-correction", UPGRADE_CORRECTION)
+    tap_reachable("更多", direction="up")
+    tap_label("儲存原始檔案")
+    roots = poll("document picker navigation", lambda: matching(
+        snapshot(), ("Show roots", "Open navigation drawer", "顯示根目錄", "開啟導覽匣"), exact=False))
+    if not any(click_node(node) for node in roots):
+        raise RuntimeError("Cannot open document picker roots")
+    tap_label("Downloads", package=None)
+    tap_label("Save", package=None)
+    remote = "/sdcard/Download/ticket.png"
+    expected = (Path(__file__).parent / "fixtures" / "ticket.png").read_bytes()
+    poll("exported original exactly matches the imported PNG", lambda:
+         adb("exec-out", "cat", remote, binary=True) == expected, seconds=45)
+    (output / "signed-upgrade.json").write_text(json.dumps({
+        "upgrade": "adb install -r; no uninstall or second restore",
+        "first_install_time_preserved": True,
+        "collection_membership_preserved": True,
+        "ocr_correction_preserved": True,
+        "original_sha256": hashlib.sha256(expected).hexdigest(),
+    }, indent=2) + "\n", encoding="utf-8")
+    print("Signed upgrade preserved collection membership, OCR correction and original bytes.", flush=True)
+
+
 def review(apk, output, device):
     adb("wait-for-device")
     if not adb("get-serialno").startswith("emulator-") or "1" not in {
@@ -471,6 +519,9 @@ def review(apk, output, device):
     }:
         raise RuntimeError("Refusing to reset or reconfigure a non-emulator Android device")
     ensure_boot_ready()
+    upgrade_apk = os.getenv("UPGRADE_APK")
+    if upgrade_apk and ("package:" + PACKAGE) in shell("pm", "list", "packages", PACKAGE).splitlines():
+        raise RuntimeError("The signed upgrade requires a fresh AVD with no pre-existing Enfold data")
     adb("install", "-r", apk, timeout=180)
     shell("settings", "put", "system", "accelerometer_rotation", "0")
     set_font_scale("1.0")
@@ -487,7 +538,8 @@ def review(apk, output, device):
     editorial_only = os.getenv("EDITORIAL_ONLY") == "true"
 
     def initialize_library():
-        shell("pm", "clear", PACKAGE)
+        if not upgrade_apk:
+            shell("pm", "clear", PACKAGE)
         zh_tw()
         start_app()
         if os.getenv("GLASS_REVIEW") == "true":
@@ -535,6 +587,10 @@ def review(apk, output, device):
     prefix = f"{device}-light-font100"
     theme(False)
     initialize_library()
+    if upgrade_apk:
+        prefix = f"{device}-signed-upgrade"
+        verify_upgrade(upgrade_apk, output, save)
+        return
     if os.getenv("OFFLINE_OCR") == "true":
         prefix = f"{device}-offline-ocr"
         packages = shell("pm", "list", "packages")
@@ -555,7 +611,10 @@ def review(apk, output, device):
                             return tree
                 return None
             poll("bundled OCR reads the synthetic ticket offline", recognized_ticket, seconds=120)
-            save("result", IMAGE_TITLE, "修正辨識文字")
+            # The detected text is taller than one screen. Capture the result before
+            # scrolling to test the edit control; it need not share the same viewport.
+            save("result", IMAGE_TITLE, "原始辨識與歷次版本")
+            tap_reachable("修正辨識文字", tap=False)
             (output / "offline-ocr.json").write_text(json.dumps({
                 "fixture": "Synthetic PNG with OCR fields empty on import",
                 "airplane_mode": True,
@@ -687,6 +746,7 @@ def main():
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         for filename, action in (
+            ("failure-ui.xml", lambda: ET.tostring(raw_snapshot(), encoding="utf-8")),
             ("failure-screen.png", lambda: adb("exec-out", "screencap", "-p", binary=True)),
             ("failure-logcat.txt", lambda: adb("logcat", "-d", "-t", "300").encode()),
             ("failure-crash.txt", lambda: adb("logcat", "-b", "crash", "-d").encode()),

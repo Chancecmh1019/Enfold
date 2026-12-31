@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   screenshots:
@@ -24,7 +25,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((inputs.inbox_only || github.ref_name == 'work/offline-hardening') && '[{"device":"phone","profile":"pixel_6"}]' || '[{"device":"phone","profile":"pixel_6"},{"device":"tablet","profile":"pixel_c"}]') }}
+        include: ${{ fromJSON(github.ref_name == 'work/offline-hardening' && '[{"device":"phone","profile":"pixel_6","mode":"offline-ocr"},{"device":"phone","profile":"pixel_6","mode":"signed-upgrade"}]' || (inputs.inbox_only && '[{"device":"phone","profile":"pixel_6","mode":"review"}]' || '[{"device":"phone","profile":"pixel_6","mode":"review"},{"device":"tablet","profile":"pixel_c","mode":"review"}]')) }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -33,6 +34,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Build the screenshot APK without release credentials
+        if: matrix.mode != 'signed-upgrade'
         shell: bash
         run: |
           set -euo pipefail
@@ -40,6 +42,36 @@ jobs:
           test -x "$sdkmanager"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
           ./gradlew --no-daemon --max-workers=2 :androidApp:assembleDebug
+      - name: Download and verify the two existing signed APKs
+        if: matrix.mode == 'signed-upgrade'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" 'build-tools;36.0.0'
+          mkdir -p test-apks/before test-apks/after
+          before=52934198921
+          after=52959481590
+          verify_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" |
+              jq -e --arg commit "$2" '.head_sha == $commit and .conclusion == "success" and .head_branch == "main"' > /dev/null
+          }
+          verify_run "$before" 4e6840a82138876df99c92e463bd56d471809668
+          verify_run "$after" 88989d26b09488bf647c073f30946abb15a9cf2e
+          gh run download "$before" --repo "$GITHUB_REPOSITORY" --name Enfold-0.0.1-release --dir test-apks/before
+          gh run download "$after" --repo "$GITHUB_REPOSITORY" --name Enfold-0.0.1-release --dir test-apks/after
+          cert=31077f1c6556a64a9c8fb70014324252e02cb9b17a9c271f5f7e1a32ee9b3ffa
+          for stage in before after; do
+            mapfile -t apks < <(find "test-apks/$stage" -type f -name '*.apk')
+            test "${#apks[@]}" -eq 1
+            observed=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "${apks[0]}" |
+              awk -F ': ' '/Signer #[0-9]+ certificate SHA-256 digest:/ {print $2}')
+            test "$observed" = "$cert"
+            mv "${apks[0]}" "test-apks/$stage.apk"
+            echo "Verified release certificate for $stage APK: $observed"
+          done
       - name: Enable hardware virtualization
         shell: bash
         run: |
@@ -64,17 +96,18 @@ jobs:
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
           disable-animations: false
           script: >-
-            OFFLINE_OCR=${{ github.ref_name == 'work/offline-hardening' }}
+            UPGRADE_APK=${{ matrix.mode == 'signed-upgrade' && 'test-apks/after.apk' || '' }}
+            OFFLINE_OCR=${{ matrix.mode == 'offline-ocr' }}
             INBOX_ONLY=${{ inputs.inbox_only || false }} EDITORIAL_ONLY=${{ github.event_name == 'push' }}
             GLASS_REVIEW=${{ github.ref_name == 'design/adaptive-glass' || github.ref_name == 'design/settings-groups' }}
             SETTINGS_REVIEW=${{ github.ref_name == 'design/settings-groups' || github.ref_name == 'design/mornye-parity' }} python3 scripts/capture-emulator-screenshots.py
-            androidApp/build/outputs/apk/debug/androidApp-debug.apk
+            ${{ matrix.mode == 'signed-upgrade' && 'test-apks/before.apk' || 'androidApp/build/outputs/apk/debug/androidApp-debug.apk' }}
             build/emulator-screenshots
             ${{ matrix.device }}
       - name: Upload screenshots for visual review
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Enfold-review-${{ matrix.device }}-screenshots
+          name: Enfold-${{ matrix.mode }}-${{ matrix.device }}-screenshots
           path: build/emulator-screenshots/
           if-no-files-found: error
