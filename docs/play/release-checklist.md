@@ -1,0 +1,100 @@
+# Google Play release checklist
+
+Scope: Enfold M2.1, `com.enfold.studio`, version name `0.0.1`, version code
+`1`, Android 8.0+ (API 26). Phone, tablet, foldable, and supported ChromeOS
+devices are in scope; Wear OS, TV, and Auto are not. No Play Console entry,
+upload, test track, or submission is performed by this repository.
+
+## Build and device gates
+
+- [ ] Download the signed release AAB and APK from a green CI run. The AAB is
+  for Play upload; the universal APK is for sideloading. Compare the CI
+  signer checks, confirm the APK is not debuggable, and keep all packaged ABIs.
+  Play generates ABI splits for the bundle.
+- [ ] Verify `targetSdk 36` and the package/version codes against the current
+  [target API requirements](https://support.google.com/googleplay/android-developer/answer/11926878?hl=en-en).
+  Play lists API 36 for new standard Android apps. Do not increment the
+  version in M2.1. If Play already consumed code 1 for this package, stop:
+  a later upload requires a higher code and owner approval.
+- [ ] Check bundle page alignment and the APK's ZIP and 64-bit ELF alignment
+  against [Android's 16 KB guide](https://developer.android.com/guide/practices/page-sizes).
+  Play requires 16 KB compatibility for qualifying submissions targeting
+  Android 15+ devices. Also run on a 16 KB device/image when available;
+  build inspection alone does not test load and runtime behavior.
+- [ ] Test the release build at phone and tablet sizes and, before advertising
+  those devices as verified, on a foldable and ChromeOS. Cover rotation,
+  fold/unfold, arbitrary window resize, portrait/landscape, 200% system
+  font, keyboard/mouse/IME reachability, in-app privacy access,
+  interrupted draft and OCR restoration, partial PDF OCR, and offline OCR.
+  Test the minSdk when a compatible device/image is available.
+
+## Owner-only: Play App Signing
+
+**Goal: preserve the existing self-distributed APK identity.** The app signing
+key signs APKs installed on users' devices. The upload key only authenticates
+what the owner submits. Signing the AAB with your existing key does **not**
+make Google use that key for distribution.
+
+1. Keep a secure private backup of the existing release keystore. The CI
+   APK/AAB currently use that key. Its public certificate SHA-256 is
+   `31077f1c6556a64a9c8fb70014324252e02cb9b17a9c271f5f7e1a32ee9b3ffa`.
+2. In [Play App Signing](https://support.google.com/googleplay/android-developer/answer/9842756),
+   choose to **provide a copy of your own app signing key**, not a new
+   Google-generated key. Play Help says new apps default to Google-generated
+   quantum-ready hybrid signing and describes changing that choice under
+   **Protected with Play → Play Store distribution → Play app signing →
+   Manage Play app signing → Change key** before open testing or production.
+   Follow the console's encrypted key export/import instructions (PEPK where
+   offered). Use the PEPK tool and encryption material provided by Play for
+   this app; do not submit an unencrypted keystore, commit the exported
+   package, or change GitHub secrets for this step.
+3. Confirm that the **app signing** certificate, not just the upload
+   certificate, matches the pinned fingerprint. If the console registers a
+   different **upload** certificate, the current CI AAB will not pass upload
+   validation; register the current signer as the upload certificate if
+   allowed by the chosen setup, or arrange a separately signed Play upload
+   after approving a change to the workflow. Google recommends distinct
+   keys for long-term security. Do not change the sideload APK key to fix
+   an upload-key mismatch.
+4. Do not proceed merely because the legacy certificate matches. Play's
+   hybrid mode can use a different classical signing identity on Android 17+
+   in addition to its post-quantum signature. If the Console cannot keep the
+   intended certificate identity on both older Android and Android 17+,
+   stop before rollout and resolve it with Play support. From a normal
+   Play test track (not an Internal App Sharing re-signing), inspect
+   the app-signing certificate(s) on Play-delivered APKs and verify update
+   continuity against the CI APK on both version groups. Same package,
+   compatible signer lineage, and acceptable version codes all matter.
+   Do not rotate or upgrade a signing key without planning cross-channel updates.
+
+## Owner-only: listing, disclosures, and release
+
+- [ ] Finish developer verification and required profile/contact details.
+  Provide a real monitored support email in Play Console. Check the account's
+  requirements for release and for [Android developer verification](https://developer.android.com/developer-verification)
+  when distributing outside Play.
+- [ ] Publish the complete [Enfold Privacy Policy](privacy.md) at a public,
+  active, read-only, non-geofenced HTML URL with no login requirement.
+  Verify it loads when signed out; add it in **App content** and confirm the
+  app includes the policy text or a working policy link. Do not use a PDF.
+  See the [User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311).
+- [ ] Complete the [Data safety worksheet](data-safety.md) for the actual
+  release, especially bundled ML Kit telemetry. Finish the applicable
+  [App content declarations](https://support.google.com/googleplay/android-developer/answer/9859455):
+  app access (no account restriction), ads (none), IARC content rating,
+  target audience, and any other declarations required for the account.
+  Choose the target audience deliberately; this checklist does not designate
+  the app as directed to children.
+- [ ] Paste both locales from the [store listing](store-listing.md). Supply
+  the Play listing icon, feature graphic, and screenshots that reflect the
+  real build (including the supported large-screen layout); the adaptive
+  launcher icon in the APK does not replace the Play listing asset. Follow
+  the [official image specifications](https://support.google.com/googleplay/android-developer/answer/9866151).
+- [ ] Check **Device catalog** for unexpected requirements or exclusions on
+  phones, tablets, foldables, and ChromeOS. Exclude form factors outside the
+  agreed scope if needed. Upload the signed AAB to the appropriate test track
+  and resolve all bundle, form-factor, and policy findings before rollout.
+- [ ] If the account is a personal account created after November 13, 2023,
+  check the [closed test requirement](https://support.google.com/googleplay/android-developer/answer/14151465):
+  at least 12 testers opted in continuously for the preceding 14 days before
+  applying for production access. Confirm actual eligibility in the account.

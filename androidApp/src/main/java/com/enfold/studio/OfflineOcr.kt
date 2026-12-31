@@ -46,23 +46,26 @@ internal class OfflineOcr(private val store: CaptureStore) {
 
     private suspend fun drain() {
         while (true) {
-            val capture = store.nextOcr() ?: return
+            val capture = store.beginNextOcr() ?: return
             val ticket = checkNotNull(capture.ocrTicket)
-            val result = try {
-                recognize(capture) { store.stillQueued(capture.id, ticket) }
+            try {
+                val result = recognize(capture) { store.stillQueued(capture.id, ticket) }
+                store.completeOcr(capture.id, ticket, result.text, result.partial)
             } catch (_: JobStopped) {
                 continue
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: OutOfMemoryError) {
+                Log.w("EnfoldOcr", "Offline recognition exceeded available memory")
+                store.completeOcr(capture.id, ticket, null)
             } catch (error: Exception) {
                 Log.w("EnfoldOcr", "Offline recognition failed: ${error.javaClass.simpleName}")
-                null
+                store.completeOcr(capture.id, ticket, null)
             }
-            store.completeOcr(capture.id, ticket, result)
         }
     }
 
-    private suspend fun recognize(row: Capture, stillQueued: suspend () -> Boolean): String {
+    private suspend fun recognize(row: Capture, stillQueued: suspend () -> Boolean): OcrResult {
         val file = store.asset(checkNotNull(row.asset))
         val client = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
         return try {
@@ -76,7 +79,7 @@ internal class OfflineOcr(private val store: CaptureStore) {
                     throw error
                 }
                 renderer.use { pdf ->
-                    val result = StringBuilder()
+                    val result = BoundedOcrText()
                     for (i in 0 until pdf.pageCount) {
                         if (!stillQueued()) throw JobStopped()
                         val bitmap = pdf.openPage(i).use { page ->
@@ -92,14 +95,12 @@ internal class OfflineOcr(private val store: CaptureStore) {
                                 }
                             }
                         }
-                        if (result.isNotEmpty()) result.append("\n\n")
-                        result.append(client.read(bitmap))
-                        require(result.length <= MAX_OCR)
+                        if (!result.appendPage(client.read(bitmap))) break
                     }
-                    result.toString()
+                    result.result()
                 }
             } else {
-                client.read(decodeImage(file)).also { require(it.length <= MAX_OCR) }
+                BoundedOcrText().apply { appendPage(client.read(decodeImage(file))) }.result()
             }
         } finally {
             client.close()

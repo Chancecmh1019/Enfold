@@ -121,6 +121,7 @@ internal object Archive {
         .put("asset", asset ?: JSONObject.NULL).put("trashed", trashed)
         .put("ocrText", ocrText ?: JSONObject.NULL)
         .put("ocrCorrection", ocrCorrection ?: JSONObject.NULL)
+        .put("ocrPartial", ocrPartial)
 
     private fun JSONObject.string(key: String, max: Int, nullable: Boolean = false): String? {
         val raw = get(key)
@@ -148,9 +149,14 @@ internal object Archive {
         val ocrText = if (has("ocrText")) string("ocrText", MAX_OCR, true) else null
         val ocrCorrection = if (has("ocrCorrection")) string("ocrCorrection", MAX_OCR, true) else null
         require((ocrText == null && ocrCorrection == null) || kind in setOf("image", "pdf"))
+        val partial = if (has("ocrPartial")) get("ocrPartial").let {
+            require(it is Boolean)
+            it
+        } else false
+        require(!partial || ocrText != null)
         return Capture(id, kind, source, created, string("title", 255)!!, string("note", MAX_TEXT)!!,
             text, string("name", 255, true), string("mime", 150, true), hash, trashed,
             ocrText = ocrText, ocrCorrection = ocrCorrection,
-            ocrState = if (ocrText != null) "done" else "idle")
+            ocrState = if (ocrText != null) "done" else "idle", ocrPartial = partial)
     }
 }

@@ -195,9 +195,26 @@ internal class CaptureStore(
         reclaim()
     }
 
-    private fun Capture.queuedForOcr() = copy(ocrState = "queued", ocrTicket = UUID.randomUUID().toString())
+    private fun Capture.queuedForOcr() = copy(ocrState = "queued", ocrTicket = UUID.randomUUID().toString(), ocrAttempts = 0)
 
-    suspend fun nextOcr(): Capture? = lock.withLock { records.nextOcr() }
+    suspend fun beginNextOcr(): Capture? = lock.withLock {
+        var candidate = records.nextOcr()
+        while (candidate != null && candidate.ocrAttempts >= 2) {
+            records.updateOcr(candidate.copy(ocrState = "failed", ocrTicket = null))
+            changed()
+            candidate = records.nextOcr()
+        }
+        candidate?.let {
+            it.copy(ocrAttempts = it.ocrAttempts + 1).also { started ->
+                // Persist before opening or decoding the file: a hard crash consumes one attempt.
+                records.updateOcr(started)
+            }
+        }
+    }
+
+    suspend fun queueUnprocessedOcr(): Int = lock.withLock {
+        records.queueUnprocessedOcr(UUID.randomUUID().toString()).also { if (it > 0) changed() }
+    }
 
     suspend fun stillQueued(id: String, ticket: String): Boolean = lock.withLock {
         records.find(id)?.let { !it.trashed && it.ocrTicket == ticket && it.ocrState == "queued" } ?: false
@@ -211,12 +228,12 @@ internal class CaptureStore(
         if (it.ocrState == "queued") it.copy(ocrState = "cancelled", ocrTicket = null) else it
     }
 
-    suspend fun completeOcr(id: String, ticket: String, text: String?) = changeOcr(id) {
+    suspend fun completeOcr(id: String, ticket: String, text: String?, partial: Boolean = false) = changeOcr(id) {
         if (it.ocrTicket != ticket || it.ocrState != "queued") it
         else if (text == null) it.copy(ocrState = "failed", ocrTicket = null)
         else {
             require(text.length <= MAX_OCR)
-            it.copy(ocrState = "done", ocrText = text, ocrTicket = null)
+            it.copy(ocrState = "done", ocrText = text, ocrTicket = null, ocrPartial = partial)
         }
     }
 

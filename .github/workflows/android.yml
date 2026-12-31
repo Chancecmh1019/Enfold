@@ -28,7 +28,7 @@ jobs:
       - name: Verify release sources
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: ./gradlew --no-daemon :androidApp:testDebugUnitTest :androidApp:lintRelease
-      - name: Build signed release APK
+      - name: Build signed release APK and AAB
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         shell: bash
         env:
@@ -48,7 +48,7 @@ jobs:
             exit 1
           fi
           unset ENFOLD_KEYSTORE_B64
-          ENFOLD_RELEASE_STORE_FILE="$key" ./gradlew --no-daemon :androidApp:assembleRelease
+          ENFOLD_RELEASE_STORE_FILE="$key" ./gradlew --no-daemon --max-workers=2 :androidApp:assembleRelease :androidApp:bundleRelease
       - name: Verify release APK signature, permissions and alignment
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: |
@@ -67,10 +67,29 @@ jobs:
             exit 1
           fi
           stat --printf='Release APK size: %s bytes\n' "$apk"
+          if grep -Eq '^uses-feature:|^uses-implied-feature:' <<< "$badging"; then
+            printf '%s\n' "$badging" | grep -E '^uses-feature:|^uses-implied-feature:'
+            echo "::error::The APK must not require optional device hardware."
+            exit 1
+          fi
           bash scripts/check-apk.sh "$apk"
+      - name: Verify release AAB signature, configuration and device support
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        run: |
+          set -euo pipefail
+          bundletool="$RUNNER_TEMP/bundletool-1.18.3.jar"
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$bundletool"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $bundletool" | sha256sum -c
+          bash scripts/check-aab.sh "$bundletool" androidApp/build/outputs/bundle/release/androidApp-release.aab
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
           name: Enfold-0.0.1-release
           path: androidApp/build/outputs/apk/release/androidApp-release.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        with:
+          name: Enfold-0.0.1-play-release
+          path: androidApp/build/outputs/bundle/release/androidApp-release.aab
           if-no-files-found: error

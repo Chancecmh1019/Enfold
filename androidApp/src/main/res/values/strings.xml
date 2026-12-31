@@ -60,4 +60,11 @@
     <string name="ocr_run">Recognize text</string>
     <string name="ocr_retry">Run recognition again</string>
     <string name="ocr_edit">Correct recognized text</string>
+    <string name="ocr_all">Recognize all</string>
+    <string name="ocr_partial">Partial text: the recognition result reached the size limit. The original is unchanged.</string>
+    <string name="draft_write_failed">Could not write the draft to this device.</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="choose_capture">Select a capture</string>
+    <string name="close">Close</string>
+    <string name="ocr_queue_count">Queued captures for recognition: %1$d</string>
 </resources>

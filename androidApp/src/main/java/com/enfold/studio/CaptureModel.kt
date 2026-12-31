@@ -18,14 +18,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 internal class CaptureModel(app: Application) : AndroidViewModel(app) {
-    private companion object { val draftLock = Any() }
     private val resolver = app.contentResolver
     private val store = CaptureService.get(app)
     private val mutex = Mutex()
-    private val draftFile = android.util.AtomicFile(File(app.filesDir, "text-capture.draft"))
-    private val _state = MutableStateFlow(InboxState(draft = runCatching {
-        draftFile.openRead().bufferedReader().use { it.readText() }
-    }.getOrDefault("")))
+    private val drafts = DraftStore.get(app.filesDir)
+    private val _state = MutableStateFlow(InboxState(draft = drafts.snapshot.value?.text.orEmpty()))
     val state = _state.asStateFlow()
     private var pending = 0
     private var searchJob: kotlinx.coroutines.Job? = null
@@ -33,6 +30,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     init {
         action { store.recover() }
         viewModelScope.launch { store.changes.collect { refresh() } }
+        viewModelScope.launch { drafts.snapshot.collect { _state.value = _state.value.copy(draft = it?.text.orEmpty()) } }
+        viewModelScope.launch { drafts.writeFailed.collect { _state.value = _state.value.copy(draftWriteFailed = it) } }
     }
 
     fun capture(intent: Intent) {
@@ -63,33 +62,20 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
 
     fun changeDraft(value: String) {
         if (_state.value.busy) return
+        drafts.edit(value)
         _state.value = _state.value.copy(draft = value)
-        try {
-            persistDraft(value)
-        } catch (_: java.io.IOException) {
-            _state.value = _state.value.copy(status = R.string.operation_error, error = true)
-        }
     }
+
+    fun flushDraft() = drafts.background()
 
     fun saveDraft() {
-        val draft = _state.value.draft
-        if (_state.value.busy || draft.isBlank()) return
+        val draft = drafts.snapshot.value ?: return
+        if (_state.value.busy || draft.text.isBlank()) return
         action(R.string.saved, onSuccess = {
-            _state.value = _state.value.copy(writing = false, draft = "")
+            _state.value = _state.value.copy(writing = false)
         }) {
-            store.capture(listOf(textInput(draft, "entry")))
-            persistDraft("")
-        }
-    }
-
-    private fun persistDraft(value: String) = synchronized(draftLock) {
-        val output = draftFile.startWrite()
-        try {
-            output.write(value.toByteArray(Charsets.UTF_8))
-            draftFile.finishWrite(output)
-        } catch (error: Throwable) {
-            draftFile.failWrite(output)
-            throw error
+            store.capture(listOf(textInput(draft.text, "entry")))
+            drafts.clearIfUnchanged(draft)
         }
     }
 
@@ -113,6 +99,12 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun trash(id: String) = action(R.string.moved_to_trash) { store.trash(id, true) }
     fun restore(id: String) = action(R.string.restored) { store.trash(id, false) }
     fun delete(id: String) = action(R.string.deleted) { store.destroy(id) }
+    fun recognizeAll() {
+        var count = 0
+        action(onSuccess = { _state.value = _state.value.copy(ocrQueuedCount = count) }) {
+            count = store.queueUnprocessedOcr()
+        }
+    }
     fun queueOcr(id: String) = action { store.queueOcr(id) }
     fun cancelOcr(id: String) = action { store.cancelOcr(id) }
     fun correctOcr(id: String, text: String) = action(R.string.saved) { store.correctOcr(id, text) }
@@ -141,7 +133,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     ) {
         if (allowBusy) {
             pending++
-            _state.value = _state.value.copy(busy = true, status = null, error = false, importResult = null)
+            _state.value = _state.value.copy(busy = true, status = null, error = false, importResult = null, ocrQueuedCount = null)
         } else searchJob?.cancel()
         val job = viewModelScope.launch {
             try {
@@ -177,7 +169,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
 internal data class InboxState(
     val rows: List<Capture> = emptyList(), val query: String = "", val trash: Boolean = false,
     val busy: Boolean = true, val status: Int? = null, val error: Boolean = false,
-    val writing: Boolean = false, val draft: String = "", val importResult: ImportResult? = null,
+    val draftWriteFailed: Boolean = false, val writing: Boolean = false, val draft: String = "", val importResult: ImportResult? = null,
+    val ocrQueuedCount: Int? = null,
 )
 
 /** One database and one filesystem transaction lock for every activity in this process. */

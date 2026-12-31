@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+tool=${1:?Supply the pinned bundletool JAR}
+aab=${2:?Supply an AAB}
+root=$(cd "$(dirname "$0")" && pwd)
+java "$root/VerifyBundleSigner.java" "$aab" 31077f1c6556a64a9c8fb70014324252e02cb9b17a9c271f5f7e1a32ee9b3ffa
+java -jar "$tool" validate --bundle="$aab"
+config=$(java -jar "$tool" dump config --bundle="$aab")
+grep -F PAGE_ALIGNMENT_16K <<< "$config"
+manifest=$(mktemp)
+trap 'rm -f -- "$manifest"' EXIT
+java -jar "$tool" dump manifest --bundle="$aab" > "$manifest"
+python3 - "$manifest" "$aab" <<'PY'
+import sys
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+manifest = ET.parse(sys.argv[1]).getroot()
+ns = "{http://schemas.android.com/apk/res/android}"
+assert manifest.get("package") == "com.enfold.studio"
+assert manifest.get(ns + "versionCode") == "1"
+assert manifest.get(ns + "versionName") == "0.0.1"
+sdk = manifest.find("uses-sdk")
+assert sdk.get(ns + "minSdkVersion") == "26"
+assert sdk.get(ns + "targetSdkVersion") == "36"
+app = manifest.find("application")
+activity = app.find("activity")
+assert app.get(ns + "debuggable") != "true"
+assert app.get(ns + "resizeableActivity") != "false"
+assert activity.get(ns + "resizeableActivity") != "false"
+assert activity.get(ns + "screenOrientation") in (None, "unspecified")
+assert all(f.get(ns + "required") == "false" for f in manifest.findall("uses-feature"))
+permissions = {p.get(ns + "name") for p in manifest if p.tag.startswith("uses-permission")}
+assert permissions == {"com.enfold.studio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}, permissions
+with ZipFile(sys.argv[2]) as bundle:
+    native = {entry.split("/")[2] for entry in bundle.namelist()
+              if entry.startswith("base/lib/") and entry.endswith(".so")}
+    assert native == {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}, native
+    assert "base/assets/privacy.md" in bundle.namelist()
+print("AAB manifest, offline permissions, local privacy policy, and four ABIs verified.")
+PY

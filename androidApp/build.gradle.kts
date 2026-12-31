@@ -44,6 +44,7 @@ dependencies {
     testImplementation(libs.test.json)
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.window)
     implementation(libs.compose.material3)
 }
 
@@ -71,4 +72,29 @@ tasks.withType<Test>().configureEach {
     dependsOn(unpackSqliteHost)
     systemProperty("java.library.path", sqliteNatives.get().dir("natives/$sqliteHost").asFile.absolutePath)
     systemProperty("enfold.schemas", layout.projectDirectory.dir("schemas").asFile.absolutePath)
+}
+
+abstract class PreparePrivacyAsset : DefaultTask() {
+    @get:InputFile
+    abstract val privacyFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun prepare() {
+        val directory = outputDirectory.get().asFile
+        directory.mkdirs()
+        privacyFile.get().asFile.copyTo(directory.resolve("privacy.md"), overwrite = true)
+    }
+}
+
+val preparePrivacyAsset by tasks.registering(PreparePrivacyAsset::class) {
+    privacyFile.set(rootProject.layout.projectDirectory.file("docs/play/privacy.md"))
+    outputDirectory.set(layout.buildDirectory.dir("generated/privacy-assets"))
+}
+androidComponents {
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(preparePrivacyAsset, PreparePrivacyAsset::outputDirectory)
+    }
 }

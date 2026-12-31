@@ -279,4 +279,47 @@ class CaptureStoreTest {
         assertEquals(final.id, store.list(false, "校正").single().id)
         assertTrue(store.list(false, "原文").isEmpty())
     }
+
+    @Test fun pdfKeepsBoundedPrefixWithoutSplittingASurrogatePair() = runBlocking {
+        val bounded = BoundedOcrText(limit = 7)
+        assertTrue(bounded.appendPage("一二三四"))
+        assertFalse(bounded.appendPage("🌊尾"))
+        assertFalse(bounded.appendPage("ignored"))
+        val result = bounded.result()
+        assertEquals("一二三四\n\n", result.text)
+        assertTrue(result.partial)
+
+        val (_, rows, source) = fixture()
+        source.capture(listOf(CaptureInput("pdf", "file", name = "sample.pdf") { "pdf".byteInputStream() }))
+        val job = checkNotNull(source.beginNextOcr())
+        source.completeOcr(job.id, checkNotNull(job.ocrTicket), result.text, result.partial)
+        assertTrue(rows.rows.getValue(job.id).ocrPartial)
+        assertEquals(job.id, source.list(false, "二三").single().id)
+        val zip = ByteArrayOutputStream()
+        source.export(zip)
+        val (_, copied, destination) = fixture()
+        destination.import(zip.toByteArray().inputStream())
+        assertEquals(result.text, copied.rows.getValue(job.id).ocrText)
+        assertTrue(copied.rows.getValue(job.id).ocrPartial)
+    }
+
+    @Test fun twoUnfinishedOcrAttemptsFailAndManualRetryResetsTheCounter() = runBlocking {
+        val (root, records, store) = fixture()
+        store.capture(listOf(CaptureInput("image", "photo", name = "sample.png") { "image".byteInputStream() }))
+        val first = checkNotNull(store.beginNextOcr())
+        assertEquals(1, first.ocrAttempts)
+        val reopened = CaptureStore(root, records) {}
+        assertEquals(2, reopened.beginNextOcr()?.ocrAttempts)
+        assertNull(CaptureStore(root, records) {}.beginNextOcr())
+        val failed = records.rows.getValue(first.id)
+        assertEquals("failed", failed.ocrState)
+        assertNull(failed.ocrTicket)
+        assertEquals("image", reopened.asset(checkNotNull(failed.asset)).readText())
+        reopened.queueOcr(first.id)
+        val retried = checkNotNull(reopened.beginNextOcr())
+        assertEquals(1, retried.ocrAttempts)
+        assertNotEquals(first.ocrTicket, retried.ocrTicket)
+        reopened.completeOcr(first.id, checkNotNull(first.ocrTicket), "Stale")
+        assertEquals(retried.ocrTicket, records.rows.getValue(first.id).ocrTicket)
+    }
 }

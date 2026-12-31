@@ -29,6 +29,8 @@ data class Capture(
     val ocrText: String? = null, val ocrCorrection: String? = null,
     @ColumnInfo(defaultValue = "'idle'") val ocrState: String = "idle",
     val ocrTicket: String? = null,
+    @ColumnInfo(defaultValue = "0") val ocrAttempts: Int = 0,
+    @ColumnInfo(defaultValue = "0") val ocrPartial: Boolean = false,
 ) {
     fun isTextAttachment() = kind == "file" && mime == "text/plain" && name == "captured-text.txt"
     fun canRecognize() = kind == "image" || kind == "pdf"
@@ -57,6 +59,11 @@ interface CaptureQueries {
     suspend fun find(id: String): Capture? = list(false).firstOrNull { it.id == id }
         ?: list(true).firstOrNull { it.id == id }
     suspend fun nextOcr(): Capture? = list(false).lastOrNull { it.ocrState == "queued" }
+    suspend fun queueUnprocessedOcr(ticket: String): Int {
+        val pending = list(false).filter { it.canRecognize() && it.ocrState == "idle" }
+        pending.forEach { updateOcr(it.copy(ocrState = "queued", ocrTicket = ticket, ocrAttempts = 0)) }
+        return pending.size
+    }
     suspend fun updateOcr(row: Capture)
     suspend fun count(): Long
     suspend fun pageAfter(id: String): List<Capture>
@@ -103,14 +110,22 @@ abstract class CaptureDao : CaptureQueries {
     @Query("SELECT * FROM Capture WHERE ocrState = 'queued' AND trashed = 0 ORDER BY created, id LIMIT 1")
     abstract override suspend fun nextOcr(): Capture?
 
-    @Query("UPDATE Capture SET ocrText = :text, ocrCorrection = :correction, ocrState = :state, ocrTicket = :ticket WHERE id = :id")
-    protected abstract suspend fun writeOcr(id: String, text: String?, correction: String?, state: String, ticket: String?)
+    @Query("UPDATE Capture SET ocrState = 'queued', ocrTicket = :ticket, ocrAttempts = 0 WHERE trashed = 0 AND ocrState = 'idle' AND kind IN ('image', 'pdf')")
+    abstract override suspend fun queueUnprocessedOcr(ticket: String): Int
+
+    @Query("UPDATE Capture SET ocrText = :text, ocrCorrection = :correction, ocrState = :state, ocrTicket = :ticket, ocrAttempts = :attempts, ocrPartial = :partial WHERE id = :id")
+    protected abstract suspend fun writeOcr(id: String, text: String?, correction: String?, state: String, ticket: String?,
+        attempts: Int, partial: Boolean)
 
     @Transaction
     override suspend fun updateOcr(row: Capture) {
-        writeOcr(row.id, row.ocrText, row.ocrCorrection, row.ocrState, row.ocrTicket)
-        removeGrams(row.id)
-        insertGrams(row.grams())
+        val previous = find(row.id)
+        writeOcr(row.id, row.ocrText, row.ocrCorrection, row.ocrState, row.ocrTicket,
+            row.ocrAttempts, row.ocrPartial)
+        if (previous?.searchableOcr() != row.searchableOcr()) {
+            removeGrams(row.id)
+            insertGrams(row.grams())
+        }
     }
 
     @Transaction
@@ -144,7 +159,12 @@ internal val MIGRATION_1_2 = Migration(1, 2) { connection ->
     connection.execSQL("ALTER TABLE Capture ADD COLUMN ocrTicket TEXT")
 }
 
-@Database(entities = [Capture::class, SearchGram::class], version = 2, exportSchema = true)
+internal val MIGRATION_2_3 = Migration(2, 3) { connection ->
+    connection.execSQL("ALTER TABLE Capture ADD COLUMN ocrAttempts INTEGER NOT NULL DEFAULT 0")
+    connection.execSQL("ALTER TABLE Capture ADD COLUMN ocrPartial INTEGER NOT NULL DEFAULT 0")
+}
+
+@Database(entities = [Capture::class, SearchGram::class], version = 3, exportSchema = true)
 abstract class CaptureDatabase : RoomDatabase() {
     abstract fun records(): CaptureDao
 
@@ -152,7 +172,7 @@ abstract class CaptureDatabase : RoomDatabase() {
         fun open(context: Context): CaptureDatabase =
             Room.databaseBuilder<CaptureDatabase>(context, context.getDatabasePath("enfold.db").absolutePath)
                 .setDriver(BundledSQLiteDriver())
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
     }

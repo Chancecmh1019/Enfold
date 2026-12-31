@@ -88,3 +88,23 @@ the supported manual backup format.
 - Room migrates schema 1 to 2 without dropping captures or their index. Backup
   version 2 includes extracted text and corrections; version 1 backups can still be
   imported. Local job state is not imported, and duplicates are never overwritten.
+
+## M2.1: device layouts, OCR recovery, and Play artifacts
+
+- Draft writes run through one process-wide debounced writer. The lifecycle
+  requests an immediate flush on backgrounding. An abrupt kill before a write
+  finishes can still lose changes that were never committed to disk.
+- Each OCR attempt is recorded before decoding. At restart a pending job with
+  two unfinished attempts becomes failed; manual retry resets the counter.
+  Caught allocation failures stop only that job. The library-wide recognition
+  action queues eligible unprocessed captures, excluding Trash.
+- PDF OCR retains a searchable and exportable prefix up to the text limit,
+  marked partial. Room schema 3 adds recovery and partial markers without
+  clearing data. Backup format 2 adds an optional partial flag and still
+  reads older backups.
+- Compact and medium windows use one pane; expanded windows place inbox and
+  detail side by side. Each pane scrolls. Separating fold bounds and IME/system
+  insets constrain the interactive area. Tab navigation and mouse clicks are
+  supported; Control+F opens search and Control+N opens text capture.
+- CI signs an APK and AAB with the pinned release certificate. Play readiness,
+  listing copy, disclosures and owner-only signing steps live in [docs/play](play).

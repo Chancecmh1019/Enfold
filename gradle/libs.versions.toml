@@ -3,6 +3,7 @@ agp = "9.3.1"
 kotlin = "2.4.20"
 compose = "1.13.0"
 activity = "1.12.4"
+window = "1.5.1"
 room = "3.0.3"
 sqlite = "2.7.1"
 ksp = "2.3.16"
@@ -12,6 +13,7 @@ junit = "4.13.2"
 json = "20250517"
 
 [libraries]
+androidx-window = { module = "androidx.window:window", version.ref = "window" }
 mlkit-chinese = { module = "com.google.mlkit:text-recognition-chinese", version.ref = "mlkit-chinese" }
 room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }

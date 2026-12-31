@@ -15,20 +15,10 @@ class MigrationTest {
     @get:Rule val folder = TemporaryFolder()
 
     @Test fun migrationPreservesVersionOneCaptureAndIndex() = runBlocking {
-        val schema = File(System.getProperty("enfold.schemas"), "com.enfold.studio.CaptureDatabase/1.json")
-        val entities = JSONObject(schema.readText()).getJSONObject("database").getJSONArray("entities")
         val file = folder.newFile("enfold.db")
         BundledSQLiteDriver().open(file.path).use { connection ->
             connection.execSQL("PRAGMA foreign_keys = ON")
-            for (i in 0 until entities.length()) {
-                val entity = entities.getJSONObject(i)
-                val table = entity.getString("tableName")
-                connection.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
-                val indices = entity.getJSONArray("indices")
-                for (j in 0 until indices.length()) {
-                    connection.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
-                }
-            }
+            installSchema(connection, 1)
             connection.execSQL("PRAGMA user_version = 1")
             connection.execSQL("INSERT INTO Capture(id,kind,source,created,title,note,text,trashed) VALUES ('test','text','entry',1,'old','note','original',0)")
             connection.execSQL("INSERT INTO SearchGram(captureId, gram) VALUES ('test', 'ol')")
@@ -51,6 +41,44 @@ class MigrationTest {
             connection.prepare("SELECT gram FROM SearchGram WHERE captureId='test'").use {
                 assertTrue(it.step())
                 assertEquals("ol", it.getText(0))
+            }
+        }
+    }
+
+    @Test fun migrationFromVersionTwoKeepsOcrAndInitializesRecoveryFields() = runBlocking {
+        val file = folder.newFile("enfold-v2.db")
+        BundledSQLiteDriver().open(file.path).use { connection ->
+            installSchema(connection, 2)
+            connection.execSQL("PRAGMA user_version = 2")
+            connection.execSQL("INSERT INTO Capture(id,kind,source,created,title,note,trashed,ocrText,ocrCorrection,ocrState,ocrTicket) VALUES ('pdf','pdf','file',1,'PDF','',0,'machine','corrected','queued','prior-ticket')")
+            connection.execSQL("BEGIN")
+            MIGRATION_2_3.migrate(connection)
+            connection.execSQL("PRAGMA user_version = 3")
+            connection.execSQL("COMMIT")
+        }
+        BundledSQLiteDriver().open(file.path).use { connection ->
+            connection.prepare("SELECT ocrText, ocrCorrection, ocrState, ocrTicket, ocrAttempts, ocrPartial FROM Capture WHERE id='pdf'").use {
+                assertTrue(it.step())
+                assertEquals("machine", it.getText(0))
+                assertEquals("corrected", it.getText(1))
+                assertEquals("queued", it.getText(2))
+                assertEquals("prior-ticket", it.getText(3))
+                assertEquals(0L, it.getLong(4))
+                assertEquals(0L, it.getLong(5))
+            }
+        }
+    }
+
+    private fun installSchema(connection: androidx.sqlite.SQLiteConnection, version: Int) {
+        val schema = File(System.getProperty("enfold.schemas"), "com.enfold.studio.CaptureDatabase/$version.json")
+        val entities = JSONObject(schema.readText()).getJSONObject("database").getJSONArray("entities")
+        for (i in 0 until entities.length()) {
+            val entity = entities.getJSONObject(i)
+            val table = entity.getString("tableName")
+            connection.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+            val indices = entity.getJSONArray("indices")
+            for (j in 0 until indices.length()) {
+                connection.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
             }
         }
     }
