@@ -171,7 +171,7 @@ def tap_label(label, package=PACKAGE, seconds=40, exact=True):
 def matching(tree, labels, package=None, exact=True):
     return [
         node for node in find_nodes(tree, package)
-        if any(label == value if exact else label in value for value in labels for value in labels_of(node))
+        if any(label == value if exact else label in value for label in labels for value in labels_of(node))
     ]
 
 
