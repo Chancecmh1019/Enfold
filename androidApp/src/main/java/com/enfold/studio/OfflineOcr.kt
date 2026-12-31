@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 /** The database is the queue. A process restart retries any unfinished capture. */
 internal class OfflineOcr(private val store: CaptureStore) {
@@ -49,7 +50,9 @@ internal class OfflineOcr(private val store: CaptureStore) {
             val capture = store.beginNextOcr() ?: return
             val ticket = checkNotNull(capture.ocrTicket)
             try {
-                val result = recognize(capture) { store.stillQueued(capture.id, ticket) }
+                val result = heavyJob.withLock {
+                    recognize(capture) { store.stillQueued(capture.id, ticket) }
+                }
                 store.completeOcr(capture.id, ticket, result.text, result.partial)
             } catch (_: JobStopped) {
                 continue

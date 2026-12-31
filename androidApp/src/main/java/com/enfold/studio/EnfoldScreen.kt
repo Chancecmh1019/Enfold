@@ -594,10 +594,6 @@ internal fun EnfoldScreen(
                                 modifier = Modifier.semantics { heading() })
                             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AddTile(R.string.voice, R.string.mic_notice, Modifier.fillMaxWidth()) {
-                                    adding = false
-                                    voice = true
-                                }
                                 val text: () -> Unit = { adding = false; model.openDraft() }
                                 val photo: () -> Unit = {
                                     adding = false
@@ -619,6 +615,10 @@ internal fun EnfoldScreen(
                                         AddTile(R.string.capture_file, R.string.capture_file_desc, Modifier.weight(1f), file)
                                         AddTile(R.string.take_photo, R.string.take_photo_desc, Modifier.weight(1f), camera)
                                     }
+                                }
+                                AddTile(R.string.voice, R.string.mic_notice, Modifier.fillMaxWidth()) {
+                                    adding = false
+                                    voice = true
                                 }
                             }
                             AddTile(R.string.capture_import, R.string.capture_import_desc, Modifier.fillMaxWidth()) {

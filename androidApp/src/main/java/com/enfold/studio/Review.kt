@@ -48,7 +48,10 @@ internal object LocaleParser {
     }
 }
 
-internal fun Capture.evidence() = text ?: searchableOcr().orEmpty()
+internal fun Capture.transcript(): String? = if (mime == "audio/wav") reviewData(review).let {
+    it.optString("transcript", it.optString("asr")).takeIf(String::isNotBlank)
+} else null
+internal fun Capture.evidence() = text ?: searchableOcr() ?: transcript().orEmpty()
 internal fun Capture.proposal(zone: ZoneId = ZoneId.systemDefault()) =
     LocaleParser.parse(evidence(), Instant.ofEpochMilli(created).atZone(zone).toLocalDate())
 

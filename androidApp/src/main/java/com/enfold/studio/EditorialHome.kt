@@ -52,7 +52,7 @@ internal fun EditorialHome(
         Column(Modifier.widthIn(max = 1160.dp).fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)
                 .animateContentSize(Editorial.settle())
-                .padding(top = if (short) 4.dp else if (collapsed) 8.dp else 8.dp, bottom = 4.dp)) {
+                .padding(top = if (short) 4.dp else 8.dp, bottom = 4.dp)) {
                 androidx.compose.animation.AnimatedVisibility(!collapsed) { Text(shortDate, color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelLarge) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = if (collapsed) Alignment.CenterVertically else Alignment.Bottom,

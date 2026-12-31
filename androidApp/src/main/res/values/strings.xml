@@ -209,4 +209,5 @@
     <string name="focus_preview">Test · %1$d unfinished drafts</string>
     <string name="focus_digest">%1$d drafts need review</string>
     <string name="focus_history">Last shown · %1$s</string>
+    <string name="history">Raw recognition and previous versions</string>
 </resources>

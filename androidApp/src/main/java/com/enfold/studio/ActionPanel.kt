@@ -50,6 +50,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
     val localDate = runCatching { LocalDate.parse(date) }.getOrNull()
     val start = runCatching {
         val local = requireNotNull(localDate)
+        require(local.year in 1..9999)
         if (allDay) local.atStartOfDay(ZoneOffset.UTC) else {
             val dt = local.atTime(LocalTime.parse(time))
             require(zoneId.rules.getValidOffsets(dt).size == 1)

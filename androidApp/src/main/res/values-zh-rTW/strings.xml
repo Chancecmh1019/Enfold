@@ -209,4 +209,5 @@
     <string name="focus_preview">測試 · %1$d 筆未完成草稿</string>
     <string name="focus_digest">有 %1$d 筆草稿待核對</string>
     <string name="focus_history">上次顯示 · %1$s</string>
+    <string name="history">原始辨識與歷次版本</string>
 </resources>

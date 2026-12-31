@@ -24,7 +24,7 @@ internal class ReadableWriter(private val output: OutputStream, private val form
     private val zip = if (format == Readable.Originals) ZipOutputStream(output.buffered()) else null
     init {
         if (format == Readable.Csv) output.write(listOf("ID", "UTC", "Title", "Original", "File",
-            "SHA256", "OCR", "Correction", "Note").csv().toByteArray())
+            "SHA256", "OCR", "Correction", "Note", "Transcript").csv().toByteArray())
     }
 
     fun append(row: Capture, asset: (String) -> java.io.File) {
@@ -39,10 +39,10 @@ internal class ReadableWriter(private val output: OutputStream, private val form
             return
         }
         val fields = listOf(row.id, date, row.title, row.text, row.name, row.asset, row.ocrText,
-            row.ocrCorrection, row.note).map { it.orEmpty() }
+            row.ocrCorrection, row.note, row.transcript()).map { it.orEmpty() }
         val content = if (format == Readable.Csv) fields.csv() else buildString {
             append("## $date · ${row.id}\n\n")
-            for ((i, label) in listOf("Title", "Original", "File", "SHA256", "OCR", "Correction", "Note").withIndex()) {
+            for ((i, label) in listOf("Title", "Original", "File", "SHA256", "OCR", "Correction", "Note", "Transcript").withIndex()) {
                 val value = fields[i+2]
                 if (value.isNotEmpty()) {
                     append("$label\n\n")

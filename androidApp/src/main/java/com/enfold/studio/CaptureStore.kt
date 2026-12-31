@@ -302,7 +302,20 @@ internal class CaptureStore(
         val old = records.find(id) ?: return@withLock
         val revised = transform(old)
         if (old != revised) {
-            records.updateOcr(revised)
+            val manual = old.ocrCorrection != revised.ocrCorrection
+            val prior = if (manual) old.ocrCorrection else old.ocrText.takeIf { it != revised.ocrText }
+            if (prior == null) records.updateOcr(revised) else {
+                val data = reviewData(old.review)
+                val history = data.optJSONArray("versions") ?: org.json.JSONArray()
+                history.put(org.json.JSONObject().put("text", prior).put("manual", manual)
+                    .put("time", java.time.Instant.now().toString()))
+                val review = data.put("versions", history).toString()
+                require(review.length <= MAX_REVIEW)
+                records.atomically {
+                    records.updateOcr(revised)
+                    records.writeReview(id, review, old.excluded)
+                }
+            }
             changed()
         }
     }

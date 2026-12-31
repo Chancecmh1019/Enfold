@@ -37,7 +37,7 @@ data class Capture(
     fun isTextAttachment() = kind == "file" && mime == "text/plain" && name == "captured-text.txt"
     fun canRecognize() = kind == "image" || kind == "pdf"
     fun searchableOcr() = ocrCorrection ?: ocrText
-    fun fields() = listOfNotNull(title, note, text, name, searchableOcr())
+    fun fields() = listOfNotNull(title, note, text, name, searchableOcr(), transcript())
 }
 
 @Entity(primaryKeys = ["captureId", "gram"], indices = [Index("gram")],
@@ -159,7 +159,18 @@ abstract class CaptureDao : CaptureQueries {
     abstract override suspend fun queueUnprocessedOcr(ticket: String): Int
 
     @Query("UPDATE Capture SET review = :review, excluded = :excluded WHERE id = :id")
-    abstract override suspend fun writeReview(id: String, review: String, excluded: Boolean)
+    protected abstract suspend fun updateReview(id: String, review: String, excluded: Boolean)
+
+    @Transaction
+    override suspend fun writeReview(id: String, review: String, excluded: Boolean) {
+        val old = requireNotNull(find(id))
+        updateReview(id, review, excluded)
+        val next = old.copy(review = review, excluded = excluded)
+        if (old.transcript() != next.transcript()) {
+            removeGrams(id)
+            insertGrams(next.grams())
+        }
+    }
 
     @Query("UPDATE Capture SET ocrText = :text, ocrCorrection = :correction, ocrState = :state, ocrTicket = :ticket, ocrAttempts = :attempts, ocrPartial = :partial WHERE id = :id")
     protected abstract suspend fun writeOcr(id: String, text: String?, correction: String?, state: String, ticket: String?,

@@ -64,6 +64,7 @@ internal fun Capture.matchReason(q: String): Int {
         title.matchesTerm() -> R.string.title
         text.matchesTerm() -> R.string.original
         searchableOcr().matchesTerm() -> R.string.ocr_heading
+        transcript().matchesTerm() -> R.string.transcript
         note.matchesTerm() -> R.string.note
         else -> R.string.kind_file
     }

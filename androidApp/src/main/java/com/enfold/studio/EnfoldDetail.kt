@@ -139,11 +139,6 @@ internal fun Detail(
                         Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                             DetailMetadata(row)
                             if (row.asset != null && row.mime?.startsWith("audio/") == true) VoicePanel(row, model)
-                            if (!row.trashed) ReviewPanel(row, model, state)
-                            if (!row.trashed && !row.excluded) {
-                                ExtractPanel(row)
-                                if (row.evidence().isNotBlank()) MapHandoff(row)
-                            }
                             DetailActions(
                                 row, model, state.busy, copyable != null, copy, { share(row) },
                                 addToCollection.takeUnless { row.trashed },
@@ -159,6 +154,11 @@ internal fun Detail(
                             }
                             if (row.canRecognize()) DetailSection {
                                 DetailOcr(row, model, state.busy)
+                            }
+                            if (!row.trashed) ReviewPanel(row, model, state)
+                            if (!row.trashed && !row.excluded) {
+                                ExtractPanel(row)
+                                if (row.evidence().isNotBlank()) MapHandoff(row)
                             }
                             OutlinedTextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
                                 modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
@@ -344,6 +344,20 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     var correction by rememberSaveable(row.id) { mutableStateOf("") }
     val recognized = row.searchableOcr()?.takeIf { it.isNotBlank() }
     DetailLabel(stringResource(R.string.ocr_heading))
+    val versions = remember(row.review) { reviewData(row.review).optJSONArray("versions") }
+    var history by remember { mutableStateOf(false) }
+    if (row.ocrCorrection != null || versions != null) {
+        TextButton(onClick = { history = !history }) { Text(stringResource(R.string.history)) }
+        if (history) {
+            row.ocrText?.let { SelectionContainer { Text(it) } }
+            if (versions != null) for (i in versions.length()-1 downTo 0) {
+                val old = versions.optJSONObject(i) ?: continue
+                Text(old.optString("time") + " · " + stringResource(if (old.optBoolean("manual"))
+                    R.string.ocr_edit else R.string.ocr_heading))
+                SelectionContainer { Text(old.optString("text")) }
+            }
+        }
+    }
     val status = when (row.ocrState) {
         "queued" -> R.string.ocr_pending
         "cancelled" -> R.string.ocr_cancelled

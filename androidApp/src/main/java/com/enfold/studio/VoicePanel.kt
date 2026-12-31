@@ -106,7 +106,7 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
         }
     }
     if (data.has("asr")) {
-        Text(data.getString("asr"))
+        Text(data.optString("asr"))
         OutlinedTextField(corrected, { if (it.length <= 32768) corrected = it },
             label = { Text(stringResource(R.string.transcript)) }, modifier = Modifier.fillMaxWidth())
         EditLine(terms, R.string.dictionary) { terms = it }
