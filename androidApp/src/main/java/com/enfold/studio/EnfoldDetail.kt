@@ -281,12 +281,14 @@ private fun DetailActions(
                 }
             }
         } else {
-            val (sources, weights) = rememberConnectedControls(actions.map { if (it.dominant) 1.4f else 1f })
+            val (sources, weights, group) = rememberConnectedControls(
+                actions.map { if (it.dominant) 1.4f else 1f }, actions.map { it.label }, enabled = !busy,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(DetailDesign.actionGap), verticalAlignment = Alignment.CenterVertically) {
                 actions.forEachIndexed { index, action ->
                     val start = if (index == 0) Editorial.outer else Editorial.inner
                     val end = if (index == actions.lastIndex) Editorial.outer else Editorial.inner
-                    DetailActionButton(action, busy, Modifier.weight(weights[index]),
+                    DetailActionButton(action, busy, Modifier.weight(weights[index]).then(group.target(index, !busy)),
                         RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end),
                         interaction = sources[index])
                 }
