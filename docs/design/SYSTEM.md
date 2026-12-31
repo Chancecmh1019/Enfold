@@ -52,3 +52,10 @@ Android palette. Do not substitute the brand mark for navigation or action icons
 The text-capture composer floats above the keyboard, with a scrim, a rounded
 input surface, the existing voice entry, an accessible submit arrow and a
 separate Cancel action. It uses the existing draft and capture model.
+
+Inbox starts with a concise review summary using existing action drafts, then
+provides type filters and the capture wall. Order is newest first with a stable
+tie-breaker. The wall uses variable-height cards, with locally stored previews
+above titles and notes or recognized text; items without local media do not gain
+placeholder illustrations or network thumbnails. At large font sizes and very
+narrow widths it uses one readable column.

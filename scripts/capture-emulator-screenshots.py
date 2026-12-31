@@ -556,17 +556,22 @@ def review(apk, output, device):
                          and (value := bounds(n)) is not None), None)
 
         light_chrome = poll("glass is default on a clean profile", lambda: chrome("glass"))
-        newest = locate(IMAGE_TITLE)
-        second = locate("河岸放映")
-        if not newest[1] < second[1]:
-            raise RuntimeError("Newest fixture was not presented first")
+        review_tree = wait_labels(IMAGE_TITLE, "河岸放映")
+        ordered_labels = [
+            label
+            for node in find_nodes(review_tree, PACKAGE)
+            for label in (IMAGE_TITLE, "河岸放映")
+            if label in labels_of(node)
+        ]
+        if ordered_labels.index(IMAGE_TITLE) >= ordered_labels.index("河岸放映"):
+            raise RuntimeError("Newest fixture was not first in accessibility traversal")
         save("home", IMAGE_TITLE, "收件匣")
         if os.getenv("ESSENTIAL_REVIEW") == "true":
-            save("quick-capture", "快速擷取", "寫筆記", "拍照", "語音筆記")
-            tap_label("寫筆記")
+            tap_label("收進 Enfold")
+            tap_label("文字或連結")
             save("direct-note", "新增筆記", "取消")
             tap_label("取消")
-            wait_labels("快速擷取", IMAGE_TITLE)
+            wait_labels("收件匣", IMAGE_TITLE)
 
         tap_label("設定")
         index = locate("備份")

@@ -3,7 +3,6 @@ package com.enfold.studio
 import com.enfold.studio.design.*
 import android.os.Build
 import androidx.compose.foundation.lazy.staggeredgrid.*
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.text.style.TextOverflow
 import java.time.Instant
 import java.time.ZoneId
@@ -105,7 +104,7 @@ internal fun EnfoldScreen(
             }
         }
         val paneState = rememberSaveableStateHolder()
-        val homeScroll = rememberLazyListState()
+        val homeScroll = rememberLazyStaggeredGridState()
         val inboxScroll = rememberLazyStaggeredGridState()
         val trashScroll = rememberLazyStaggeredGridState()
         val timelineScroll = rememberLazyStaggeredGridState()
@@ -281,9 +280,12 @@ internal fun EnfoldScreen(
         }
         val listing: @Composable (Int, Boolean, Boolean) -> Unit = listing@{ columns, short, showBrand ->
             if (destination == Destination.Inbox && !searching && !selectingExport) {
-                EditorialHome(visibleRows, homeScroll, short, state.busy,
-                    selectedRow?.id, ::select, ::startSelection, ::beginSearch,
-                    note = model::openDraft, photo = onTakePhoto, voice = { voice = true })
+                EditorialHome(
+                    rows = visibleRows, model = model, grid = homeScroll, columns = columns,
+                    short = short, busy = state.busy, activeId = selectedRow?.id,
+                    open = ::select, selectForExport = ::startSelection, openSearch = ::beginSearch,
+                    add = { adding = true }, note = model::openDraft, review = { center = true },
+                )
                 return@listing
             }
             val groupedMode = destination == Destination.Inbox && timeline

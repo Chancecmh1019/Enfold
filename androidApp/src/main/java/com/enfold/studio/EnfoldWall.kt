@@ -85,7 +85,7 @@ internal fun WallFilters(selected: CaptureFilter, showFiles: Boolean, select: (C
 
 @Composable
 internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, selecting: Boolean = false,
-    query: String = "", modifier: Modifier = Modifier, featured: Boolean = false, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
+    query: String = "", modifier: Modifier = Modifier, featured: Boolean = false, rich: Boolean = false, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val file = row.asset?.let(model::asset)
     val linked = remember(row.text) {
@@ -93,8 +93,10 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
     }
     val attachmentPreview = if (row.isTextAttachment() && file != null) EnfoldTextPreview(file) else null
     val recognized = row.searchableOcr()?.takeIf(String::isNotBlank)
+    val annotation = row.note.takeIf(String::isNotBlank)
     val preview = when {
         row.kind == "url" -> linked ?: row.text
+        rich && annotation != null -> annotation
         recognized != null -> recognized
         row.isTextAttachment() -> attachmentPreview
         row.text != null -> row.text
@@ -105,7 +107,7 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
     Surface(shape = shape,
         modifier = modifier.fillMaxWidth().then(capturePageAnchor(row.id, Editorial.outer))
             .enfoldPress(Editorial.outer, restShape = shape, keepsShape = true, onLongClick = longPress, onClick = onClick),
-        color = if (active || featured) scheme.primaryContainer else scheme.surface,
+        color = if (active || featured) scheme.primaryContainer else if (rich) scheme.surfaceContainer else scheme.surface,
         contentColor = if (active || featured) scheme.onPrimaryContainer else scheme.onSurface) {
         Column {
             if (file != null && media) EnfoldMediaPreview(file, row.kind, row.name,
@@ -121,8 +123,8 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
                     if (selecting) Checkbox(checked = active, onCheckedChange = null,
                         modifier = Modifier.padding(start = EnfoldDesign.small))
                 }
-                preview?.takeIf { it.isNotBlank() && it != row.title && !media }?.let {
-                    Text(it.take(768), style = MaterialTheme.typography.bodySmall,
+                preview?.takeIf { it.isNotBlank() && it != row.title && (rich || !media) }?.let {
+                    Text(it.take(768), style = if (rich) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                         color = if (active || featured) scheme.onPrimaryContainer else
                             if (row.kind == "url") scheme.primary else scheme.onSurfaceVariant,
                         maxLines = if (row.kind == "url") 2 else 4, overflow = TextOverflow.Ellipsis)

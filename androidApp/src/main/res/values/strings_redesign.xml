@@ -10,5 +10,10 @@
     <string name="backup_short_summary">Import or export a backup</string>
     <string name="quick_capture_heading">Quick capture</string>
     <string name="quick_capture_note">Write a note</string>
-    <string name="quick_capture_empty">What you save here will be sorted by date.</string>
+    <string name="quick_capture_empty">Notes, images and files you save will appear here.</string>
+    <string name="inbox_no_actions">Nothing to review</string>
+    <string name="inbox_has_actions">Ready to review</string>
+    <string name="inbox_action_empty">No actions are waiting for review.</string>
+    <string name="inbox_action_ready">Review suggested actions from your captures.</string>
+    <string name="inbox_filter_notes">Notes</string>
 </resources>
