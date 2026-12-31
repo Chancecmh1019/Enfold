@@ -394,9 +394,26 @@ historical product/security decision is separate from implementation status.
 | UI-M23-02 | Responsive card wall, real capture filters, separate destination state | done | `EnfoldScreen.kt`, `EnfoldWall.kt` |
 | UI-M23-03 | Local image, first PDF page, URL host, and original or OCR text previews | done | `EnfoldMediaPreview.kt`, `EnfoldWall.kt` |
 | UI-M23-04 | Floating Add, capture sheet, media-first details, copy/correct OCR, autosave title, note, and OCR correction, transient feedback | done | `EnfoldScreen.kt`, `CaptureModel.kt` |
-| UI-M23-05 | Visual review in light/dark at phone and tablet widths, with representative originals | partial | Existing manual emulator workflow; see its run for an actual result |
+| UI-M23-05 | Visual review in light/dark at phone and tablet widths, with representative originals | done | [API 35 screenshot workflow](https://github.com/Chancecmh1019/Enfold/actions/runs/52903427764/attempts/2), [19 inspected PNGs and device metadata](https://github.com/Chancecmh1019/Enfold/actions/runs/52903427764/artifacts/18305181403) |
 
 The mock's illustrated sample captures are not app assets. Native bars,
 natural-aspect document previews, and responsive overflow take precedence
 over the fixed mock canvas. The timeline, manual collections, and other
 M3 features are not part of this pass.
+
+The [signed release CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52903370154)
+and the screenshot rerun both passed at `603943d1367a866ec84045966b566eb4d5ba3846`.
+The first pass exposed an undersized PDF thumbnail and a mislabeled
+large-font wall screenshot; both were corrected. A subsequent runner was
+blocked by a Pixel Launcher ANR dialog, and the same-commit rerun passed.
+The visual matrix covers light/dark, 411/720/731/1280 dp, Traditional
+Chinese, and 200% font scale including a scrolled OCR and note view.
+
+The app keeps native system insets, touch target sizes, and a native sheet
+handle; cards pack in runtime order and carry actual stored content instead
+of design sample artwork. Detail previews preserve the original aspect ratio
+and keep existing controls, including recognition, original export, and PDF
+navigation. A selected card is tinted, and narrow or large-text views scroll
+instead of forcing all content into the mock canvas. The screenshot run uses
+imported fixture OCR text, not newly recognized text. Physical devices,
+standard-speed motion, and scrolling performance were not measured.
