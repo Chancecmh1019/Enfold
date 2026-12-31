@@ -567,7 +567,10 @@ internal fun EnfoldScreen(
             select(it)
         }
         if (center) ScrollDialog(stringResource(R.string.review_source), { center = false }) {
-            val rows = state.rows.filter { !it.excluded && !it.trashed && it.review != "{}" }
+            val rows = state.rows.filter {
+                !it.excluded && !it.trashed && it.review != "{}" &&
+                    reviewData(it.review).optString("zone") != "private"
+            }
                 .sortedByDescending { reviewData(it.review).optBoolean("pin") }
             if (rows.isEmpty()) Text(stringResource(R.string.memory_empty))
             for (item in rows) {

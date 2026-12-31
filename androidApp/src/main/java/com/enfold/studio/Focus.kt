@@ -8,10 +8,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.time.LocalDateTime
 
-internal fun focusRows(rows: List<Capture>, kind: String) = rows.filter {
-    !it.trashed && !it.excluded && (kind == "All" || CaptureFilter.entries.find { filter ->
-        filter.name == kind
-    }?.accepts(it) == true) && reviewData(it.review).optString("state") == "draft"
+internal fun focusRows(rows: List<Capture>, kind: String): List<Capture> {
+    val filter = CaptureFilter.entries.find { it.name == kind } ?: return emptyList()
+    return rows.filter { row ->
+        if (row.trashed || row.excluded || !filter.accepts(row)) return@filter false
+        val review = reviewData(row.review)
+        review.optString("zone") != "private" && review.optString("state") == "draft"
+    }
 }
 
 @Composable

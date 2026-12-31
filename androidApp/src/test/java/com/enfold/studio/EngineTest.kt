@@ -53,6 +53,14 @@ class EngineTest {
         assertTrue(csvCell("  +1").startsWith("\"'"))
     }
 
+    @Test fun focusIgnoresPrivateZoneEvenWhenExclusionFlagIsMissing() {
+        val visible = Capture("visible", "text", "entry", 0, "", "", "Action", null, null, null,
+            review = """{"state":"draft","zone":"work"}""")
+        val hidden = visible.copy(id = "private", review = """{"state":"draft","zone":"private"}""")
+        assertEquals(listOf(visible), focusRows(listOf(visible, hidden), "All"))
+        assertTrue(focusRows(listOf(hidden), "Text").isEmpty())
+    }
+
     @Test fun extractedValuesAreLiteralAndExcludedItemsAbstain() = runBlocking {
         val text = "課程 NT$500 連絡 demo@example.org"
         val row = Capture("test", "text", "entry", 0, "", "", text, null, null, null)

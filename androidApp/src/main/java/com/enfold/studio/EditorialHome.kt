@@ -43,7 +43,7 @@ internal fun EditorialHome(
     var kind by rememberSaveable { mutableStateOf(InboxKind.All) }
     var menu by remember { mutableStateOf(false) }
     val captures = remember(rows, kind) { chronologicalInbox(rows).filter(kind::accepts) }
-    val hasActions = remember(rows) { focusRows(rows, "All").any { reviewData(it.review).optString("zone") != "private" } }
+    val hasActions = remember(rows) { focusRows(rows, "All").isNotEmpty() }
     val floatingInset = LocalFloatingChromeInset.current
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val count = when {

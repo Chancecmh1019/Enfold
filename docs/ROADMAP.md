@@ -498,3 +498,8 @@ Screenshots taken by Android can be shared to Enfold as images; the existing
 intake retains the original and queues offline OCR. Voice capture is explicit.
 A combined image, transcript and recording record, consent-driven screen
 capture, and real-device Pixel/Nothing trigger verification remain open.
+
+Focus digest and the home review summary use the same private-zone filter,
+even when a legacy record is missing the exclusion flag. The review list
+also omits private captures. This does not change the original records or
+implement background scheduling.
