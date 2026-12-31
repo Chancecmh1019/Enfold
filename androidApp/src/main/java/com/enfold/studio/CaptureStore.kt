@@ -344,6 +344,19 @@ internal class CaptureStore(
         changed()
     }
 
+    suspend fun readable(out: OutputStream, format: Readable) = lock.withLock {
+        ReadableWriter(out, format).use { writer ->
+            var cursor = ""
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val page = records.pageAfter(cursor)
+                if (page.isEmpty()) break
+                page.filterNot { it.trashed }.forEach { writer.append(it, ::asset) }
+                cursor = page.last().id
+            }
+        }
+    }
+
     suspend fun export(out: OutputStream) = export(out, BackupScope.All)
 
     suspend fun export(out: OutputStream, scope: BackupScope) = lock.withLock {

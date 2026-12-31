@@ -95,6 +95,27 @@ class CaptureStoreTest {
         }
     }
 
+    @Test fun readableExportPagesAndEscapesCellsWithoutChangingOriginals() = runBlocking {
+        val (_, records, store) = fixture()
+        repeat(4) { page ->
+            store.capture(List(50) { CaptureInput("text", "entry", text = "  =SUM($page,$it)") })
+        }
+        store.trash(records.rows.keys.first(), true)
+        val csv = ByteArrayOutputStream()
+        store.readable(csv, Readable.Csv)
+        assertEquals(200, csv.toString("UTF-8").lineSequence().count { it.isNotEmpty() })
+        assertTrue(csv.toString("UTF-8").contains("\"'  =SUM("))
+        val original = ByteArrayOutputStream()
+        store.readable(original, Readable.Originals)
+        ZipInputStream(original.toByteArray().inputStream()).use { zip ->
+            repeat(199) {
+                assertTrue(zip.nextEntry.name.endsWith(".txt"))
+                assertTrue(zip.readBytes().decodeToString().startsWith("  =SUM("))
+            }
+            assertNull(zip.nextEntry)
+        }
+    }
+
     private fun fixture(): Triple<File, MemoryRecords, CaptureStore> {
         val root = temporary.newFolder()
         val records = MemoryRecords()

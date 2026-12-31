@@ -184,6 +184,10 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun readable(uri: Uri, format: Readable) = action(R.string.read_done) {
+        requireNotNull(resolver.openOutputStream(uri, "wt")).use { store.readable(it, format) }
+    }
+
     private var pendingExport: BackupScope? = null
     private var exportPassword: CharArray? = null
     private var preparedRestore: PreparedRestore? = null

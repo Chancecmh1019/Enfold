@@ -486,9 +486,13 @@ def review(apk, output, device):
         shell("pm", "clear", PACKAGE)
         zh_tw()
         start_app()
+        if os.getenv("INBOX_ONLY") != "true":
+            save("intro", "略過")
         tap_label("略過")
         wait_labels("收件匣", "設定")
         tap_label("設定")
+        if os.getenv("INBOX_ONLY") != "true":
+            save("settings", "匯出 ZIP")
         select_review_archive()
         tap_label("還原")
         tap_label("收件匣")
@@ -505,7 +509,7 @@ def review(apk, output, device):
                 "profile": device,
                 "native_display_size": size,
                 "native_density": density,
-                "scope": "Home, Detail, and Capture only, in Traditional Chinese (Taiwan). "
+                "scope": "Home, Detail, Capture and library destinations, in Traditional Chinese (Taiwan). "
                          "Each device boots on its own native AOSP emulator profile.",
                 "fixtures": "Original procedural art, PDF, URL and long text imported using the public backup format.",
                 "system_anr_recoveries": SYSTEM_ANR_REPAIRS,
@@ -519,6 +523,7 @@ def review(apk, output, device):
         captures.append(capture(output, f"{prefix}-{name}", band, orientation, *labels))
         metadata()
 
+    prefix = f"{device}-light-font100"
     theme(False)
     initialize_library()
     for dark in (False, True):
@@ -562,6 +567,14 @@ def review(apk, output, device):
             shell("input", "keyevent", "KEYCODE_BACK")
             start_app()
             wait_labels(IMAGE_TITLE, "收進 Enfold")
+            if not dark and scale == "1.0":
+                tap_label("收藏集")
+                save("collections", COLLECTION_TITLE)
+                tap_label("設定")
+                tap_reachable("垃圾桶")
+                save("trash", "垃圾桶")
+                tap_label("收件匣")
+                wait_labels(IMAGE_TITLE, "收進 Enfold")
             if device == "phone" and not dark and scale == "1.0":
                 try:
                     record_motion(output)

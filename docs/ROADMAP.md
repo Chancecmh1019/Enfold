@@ -6,6 +6,8 @@ Owner authorized continuous A–H implementation on roadmap-complete. The tables
 
 * A. [Design research](design/REFERENCES.md), media wall, global theme and bold face, capture grid, detail and adaptive navigation. Prototype [build](https://github.com/Chancecmh1019/Enfold/actions/runs/52939632435) and [phone](https://github.com/Chancecmh1019/Enfold/actions/runs/52939634184). Room 4 and ZIP 3 unchanged. Physical accessibility, jank and Glass remain open.
 
+* B. Readable export, original-only ZIP, OCR queue controls and host verification. No permission, database or backup change. Physical lifecycle, OEM and Play evidence outstanding.
+
 ## How to use this document
 
 This is an English requirements and status map for the V4.0 planning baseline,

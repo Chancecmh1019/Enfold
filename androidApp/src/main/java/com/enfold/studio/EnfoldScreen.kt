@@ -132,6 +132,7 @@ internal fun EnfoldScreen(
         var trashDetail by rememberSaveable { mutableStateOf(false) }
         var adding by rememberSaveable { mutableStateOf(false) }
         var confirming by rememberSaveable { mutableStateOf(false) }
+        var queue by rememberSaveable { mutableStateOf(false) }
         var privacy by rememberSaveable { mutableStateOf(false) }
         var searchFocus by remember { mutableStateOf(false) }
         val inTrash = destination == Destination.Trash
@@ -222,7 +223,7 @@ internal fun EnfoldScreen(
             }
             if (next != destination && (inCollections || next == Destination.Collections)) model.query("")
             destination = next
-            if (next != Destination.Settings) model.showTrash(next == Destination.Trash)
+            model.showTrash(next == Destination.Trash)
         }
         LaunchedEffect(destination) {
             if (destination != Destination.Settings && state.trash != inTrash) model.showTrash(inTrash)
@@ -485,6 +486,8 @@ internal fun EnfoldScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.trash))
                     }
+                    OutlinedButton(onClick = { queue = true }) { Text(stringResource(R.string.queue)) }
+                    ReadablePanel(model, state.busy)
                     StoragePanel(model, state.rows, state.busy)
                     if (captureWidgetPinSupported(context)) OutlinedButton(onClick = {
                         if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
@@ -526,6 +529,22 @@ internal fun EnfoldScreen(
                     canPredict = !adding && !state.writing && !privacy && !confirming && addingMembership == null)
             }
             panes()
+        }
+        if (queue) ScrollDialog(stringResource(R.string.queue), { queue = false }) {
+            val tasks = state.rows.filter { !it.trashed && it.canRecognize() && it.ocrState != "done" }
+            Text(stringResource(R.string.queue_hint, tasks.count { it.ocrState == "queued" }))
+            tasks.forEach { task ->
+                Text(task.title.ifBlank { stringResource(R.string.untitled) }, fontWeight = FontWeight.Bold)
+                Text(stringResource(when (task.ocrState) {
+                    "queued" -> R.string.ocr_pending
+                    "cancelled" -> R.string.ocr_cancelled
+                    "failed" -> R.string.ocr_failed
+                    else -> R.string.ocr_idle
+                }))
+                if (task.ocrState == "queued") WallAction(R.string.ocr_cancel, { model.cancelOcr(task.id) }, !state.busy)
+                else WallAction(R.string.ocr_retry, { model.queueOcr(task.id) }, !state.busy)
+            }
+            WallAction(R.string.close, { queue = false })
         }
         if (adding) {
             key("capture") {
@@ -987,6 +1006,26 @@ private fun CompactEditorialScene(
             }
             CompositionLocalProvider(LocalCaptureShared provides shared) {
                 if (showing) detail() else home()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadablePanel(model: CaptureModel, busy: Boolean) {
+    Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.read_hint))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Readable.entries.forEach { format ->
+                    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) { uri ->
+                        if (uri != null) model.readable(uri, format)
+                    }
+                    TextButton(enabled = !busy, onClick = {
+                        model.flushDetailEdits()
+                        picker.launch("Enfold-" + format.name + "." + format.suffix)
+                    }) { Text(stringResource(format.label)) }
+                }
             }
         }
     }
