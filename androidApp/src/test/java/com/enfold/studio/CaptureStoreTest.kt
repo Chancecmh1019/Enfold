@@ -241,6 +241,7 @@ class CaptureStoreTest {
         assertEquals("Recognized text", imported.ocrText)
         assertEquals(attached.voiceAsset, imported.voiceAsset)
         assertArrayEquals(voice, restored.asset(requireNotNull(imported.voiceAsset)).readBytes())
+        restored.trash(parent.id, true)
         restored.destroy(parent.id)
         assertFalse(restored.asset(requireNotNull(imported.voiceAsset)).exists())
     }
@@ -254,6 +255,7 @@ class CaptureStoreTest {
         val ids = records.rows.keys.toList()
         ids.forEach { source.attachVoice(it, voice.inputStream()) }
         val hash = records.rows.getValue(ids[1]).voiceAsset!!
+        source.trash(ids[0], true)
         source.destroy(ids[0])
         assertArrayEquals(voice, source.asset(hash).readBytes())
         source.trash(ids[1], true)
