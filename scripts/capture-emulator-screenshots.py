@@ -184,10 +184,12 @@ def swipe_fraction(start_x, start_y, end_x, end_y, duration=430):
     shell("input", "swipe", int(w * start_x), int(h * start_y), int(w * end_x), int(h * end_y), duration)
 
 
-def tap_reachable(label, *, direction="down", position=0.5, exact=True):
+def tap_reachable(label, *, direction="down", position=0.5, exact=True, tap=True):
     for _ in range(5):
         nodes = poll("scrollable app window", snapshot, seconds=15)
         nodes = matching(nodes, (label,), PACKAGE, exact)
+        if nodes and not tap:
+            return
         for node in sorted(nodes, key=lambda item: item.get("clickable") != "true"):
             if click_node(node):
                 return
@@ -533,23 +535,49 @@ def review(apk, output, device):
     theme(False)
     initialize_library()
     if os.getenv("GLASS_REVIEW") == "true" and device == "phone":
+        def chrome_is(tier):
+            return any(node.get("resource-id") == f"enfold-chrome-{tier}"
+                       for node in find_nodes(snapshot(), PACKAGE))
+
         prefix = "phone-light-glass"
+        poll("opaque navigation before opting in", lambda: chrome_is("flat"))
         save("flat", IMAGE_TITLE, "設定")
         tap_label("設定")
         tap_reachable("自適應玻璃", exact=False)
         tap_label("收件匣")
+        poll("adaptive glass navigation after opting in", lambda: chrome_is("glass"))
         save("home", IMAGE_TITLE, "設定")
         swipe_fraction(0.50, 0.68, 0.50, 0.36)
         save("scrolled", "設定", "收進 Enfold")
-        shell("cmd", "power", "set-mode", "1")
+        shell("dumpsys", "battery", "unplug")
         try:
+            poll("simulated battery undocked", lambda: "mIsPowered=false" in shell("dumpsys", "power"))
+            shell("cmd", "power", "set-mode", "1")
+            poll("battery saver really enabled",
+                 lambda: "mSettingBatterySaverEnabled=true" in shell("dumpsys", "power"))
+            poll("glass falls back to opaque navigation", lambda: chrome_is("flat"))
             save("battery-saver", "設定", "收進 Enfold")
         finally:
             shell("cmd", "power", "set-mode", "0")
+            shell("dumpsys", "battery", "reset")
+        poll("adaptive glass restored after disabling battery saver", lambda: chrome_is("glass"))
         tap_label("設定")
         tap_reachable("自適應玻璃", exact=False)
         tap_label("收件匣")
         swipe_fraction(0.50, 0.36, 0.50, 0.84)
+    if os.getenv("SETTINGS_REVIEW") == "true":
+        prefix = f"{device}-light-settings"
+        tap_label("設定")
+        tap_reachable("匯出 ZIP", direction="up", tap=False)
+        save("backup", "匯出 ZIP")
+        tap_reachable("裝置端處理", exact=False)
+        tap_reachable("辨識全部", exact=False, tap=False)
+        tap_reachable("辨識佇列", tap=False)
+        save("processing", "辨識佇列")
+        tap_reachable("收藏庫與捷徑", exact=False)
+        tap_reachable("儲存空間", tap=False)
+        save("library", "儲存空間")
+        tap_label("收件匣")
     for dark in (False, True):
         for scale in ("1.0", "2.0"):
             font = "200" if scale == "2.0" else "100"

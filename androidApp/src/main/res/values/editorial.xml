@@ -22,4 +22,12 @@
     <string name="intro_setup_title">Set up your inbox</string>
     <string name="intro_apply_appearance">Save preferences and open inbox</string>
     <string name="intro_appearance_body">Choose how the inbox looks. Enfold needs no account, and you can change these preferences later.</string>
+    <string name="settings_processing">On-device processing</string>
+    <string name="settings_processing_summary">Text recognition, action review and model files</string>
+    <string name="settings_library">Library and shortcuts</string>
+    <string name="settings_library_summary">Readable exports, inbox focus, storage and quick capture</string>
+    <string name="settings_privacy_connections">Privacy and connections</string>
+    <string name="settings_privacy_summary">Check local data handling and supported app handoffs</string>
+    <string name="settings_group_open">Expanded</string>
+    <string name="settings_group_closed">Collapsed</string>
 </resources>

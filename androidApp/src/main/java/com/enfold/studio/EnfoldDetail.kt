@@ -196,7 +196,8 @@ private fun DetailPreview(row: Capture, media: File?, short: Boolean, modifier: 
     Column(modifier) {
         if (media != null) {
             EnfoldMediaPreview(media, row.kind, row.name, Modifier.fillMaxWidth().then(sharedPreview),
-                large = true, contentScale = ContentScale.Fit)
+                large = true, contentScale = ContentScale.Fit,
+                previewHeightLimit = if (short) DetailDesign.shortPreviewHeight else DetailDesign.maxPreviewHeight)
         } else {
             Surface(
                 modifier = Modifier.fillMaxWidth().then(sharedPreview),

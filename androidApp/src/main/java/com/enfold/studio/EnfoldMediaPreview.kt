@@ -33,6 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -60,6 +65,7 @@ internal fun EnfoldMediaPreview(
     contentScale: ContentScale = ContentScale.Crop,
     showPageControls: Boolean = large,
     cropAspectRatio: Float? = null,
+    previewHeightLimit: Dp? = null,
 ) {
     var page by rememberSaveable(file.absolutePath) { mutableIntStateOf(0) }
     var pages by rememberSaveable(file.absolutePath) { mutableIntStateOf(0) }
@@ -75,8 +81,16 @@ internal fun EnfoldMediaPreview(
     }
 
     val natural = preview?.bitmap?.let { it.width.toFloat() / it.height } ?: 0.85f
+    val ratio = cropAspectRatio ?: if (large) natural else natural.coerceIn(0.75f, 16f / 9f)
+    val sizing = if (previewHeightLimit == null) Modifier.aspectRatio(ratio) else Modifier.layout { measurable, bounds ->
+        val limit = previewHeightLimit.roundToPx()
+        val width = bounds.constrainWidth(if (bounds.hasBoundedWidth) bounds.maxWidth else (limit * ratio).roundToInt())
+        val height = bounds.constrainHeight((width / ratio).roundToInt().coerceAtMost(limit))
+        val previewPlaceable = measurable.measure(Constraints.fixed(width, height))
+        layout(width, height) { previewPlaceable.placeRelative(0, 0) }
+    }
     Box(
-        modifier = modifier.aspectRatio(cropAspectRatio ?: if (large) natural else natural.coerceIn(0.75f, 16f / 9f)),
+        modifier = modifier.then(sizing),
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = preview?.bitmap

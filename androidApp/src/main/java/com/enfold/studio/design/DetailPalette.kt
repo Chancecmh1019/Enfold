@@ -12,7 +12,8 @@ internal object DetailDesign {
     val previewRadius = 36.dp
     val maxWidth = 976.dp
     val splitWidth = 744.dp
-    val maxPreviewHeight = 392.dp
+    val maxPreviewHeight = 352.dp
+    val shortPreviewHeight = 216.dp
     val actionHeight = 56.dp
     val actionGap = 3.dp
 

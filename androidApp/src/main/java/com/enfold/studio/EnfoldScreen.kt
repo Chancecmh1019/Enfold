@@ -14,16 +14,15 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.*
-import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.core.rememberTransition
 import kotlinx.coroutines.CancellationException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -49,6 +48,8 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -431,7 +432,6 @@ internal fun EnfoldScreen(
         }
         val detail: @Composable (Boolean) -> Unit = { short ->
             if (detailRow != null) {
-                val shared = LocalCaptureShared.current
                 paneState.SaveableStateProvider("detail/$inTrash/${detailRow.id}") {
                     Detail(detailRow, model, state, short, ::closeDetail, { confirming = true }, onShare,
                         export = { exportChoice = BackupScope.Items(setOf(detailRow.id)) },
@@ -446,7 +446,6 @@ internal fun EnfoldScreen(
                                 snackbar.showSnackbar(copiedMessage, duration = SnackbarDuration.Short)
                             }
                         },
-                        sharedPreview = shared(detailRow.id),
                         addToCollection = if (!detailRow.trashed) ({ addingMembership = detailRow.id }) else null,
                     )
                 }
@@ -514,24 +513,24 @@ internal fun EnfoldScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.trash))
                     }
-                    WallAction(R.string.review_source, { center = true })
-                    OutlinedButton(onClick = { queue = true }) { Text(stringResource(R.string.queue)) }
-                    ReadablePanel(model, state.busy)
-                    ModelPanel()
-                    Connections(model)
-                    FocusRules(state.rows)
-                    StoragePanel(model, state.rows, state.busy)
-                    if (captureWidgetPinSupported(context)) OutlinedButton(onClick = {
-                        if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
-                    }) { Text(stringResource(R.string.add_capture_widget)) }
-                    OutlinedButton(enabled = !state.busy, onClick = model::recognizeAll) {
-                        Text(stringResource(R.string.ocr_all))
+                    SettingsGroup(R.string.settings_processing, R.string.settings_processing_summary, R.drawable.ic_editorial_document) {
+                        WallAction(R.string.review_source, { center = true })
+                        WallAction(R.string.queue, { queue = true })
+                        WallAction(R.string.ocr_all, model::recognizeAll, !state.busy)
+                        ModelPanel()
                     }
-                    Surface(Modifier.fillMaxWidth().animateContentSize(), shape = EnfoldDesign.card) {
-                        Column(Modifier.padding(12.dp)) {
-                            TextButton(onClick = { privacy = !privacy }) { Text(stringResource(R.string.privacy_policy)) }
-                            if (privacy) PolicyText()
-                        }
+                    SettingsGroup(R.string.settings_library, R.string.settings_library_summary, R.drawable.ic_nav_collections) {
+                        ReadablePanel(model, state.busy)
+                        FocusRules(state.rows)
+                        if (captureWidgetPinSupported(context)) WallAction(R.string.add_capture_widget, {
+                            if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
+                        })
+                        StoragePanel(model, state.rows, state.busy)
+                    }
+                    SettingsGroup(R.string.settings_privacy_connections, R.string.settings_privacy_summary, R.drawable.ic_nav_settings) {
+                        Connections(model)
+                        TextButton(onClick = { privacy = !privacy }) { Text(stringResource(R.string.privacy_policy)) }
+                        if (privacy) PolicyText()
                     }
                 }
             }
@@ -556,7 +555,7 @@ internal fun EnfoldScreen(
         }) {
             val panes: @Composable () -> Unit = {
                 AdaptivePanes(fold, destination, ::navigate, selectedRow != null, listing, detail, settings,
-                    add = { adding = true }, addEnabled = !state.busy, snackbar = snackbar,
+                    add = { adding = true }, addEnabled = !state.busy, snackbar = snackbar, captureId = selected,
                     closeDetail = ::closeDetail, sharedScene = !searching && !selectingExport,
                     glass = glass,
                     canPredict = !adding && !state.writing && !privacy && !confirming && addingMembership == null)
@@ -606,7 +605,7 @@ internal fun EnfoldScreen(
                 ModalBottomSheet(
                     onDismissRequest = { adding = false }, shape = EnfoldDesign.sheet,
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-                    containerColor = MaterialTheme.colorScheme.background, sheetMaxWidth = 580.dp,
+                    containerColor = MaterialTheme.colorScheme.background, sheetMaxWidth = ReferenceChrome.sheetWidth,
                 ) {
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge)) {
                         val single = maxWidth < 300.dp
@@ -794,7 +793,7 @@ private fun AdaptivePanes(
     fold: FoldingFeature?, destination: Destination, navigate: (Destination) -> Unit,
     hasSelection: Boolean, listing: @Composable (Int, Boolean, Boolean) -> Unit,
     detail: @Composable (Boolean) -> Unit, settings: @Composable (Boolean) -> Unit,
-    add: () -> Unit, addEnabled: Boolean, snackbar: SnackbarHostState,
+    add: () -> Unit, addEnabled: Boolean, snackbar: SnackbarHostState, captureId: String?,
     closeDetail: () -> Unit, sharedScene: Boolean, canPredict: Boolean, glass: Boolean,
 ) {
     val density = LocalDensity.current
@@ -871,7 +870,7 @@ private fun AdaptivePanes(
                             }
                         }
                         destination == Destination.Inbox && sharedScene && !listDetail -> {
-                            CompactEditorialScene(hasSelection, canPredict, closeDetail,
+                            CapturePageScene(hasSelection, captureId, canPredict, closeDetail,
                                 home = { listing(gridColumns, short, !useRail) }, detail = { detail(short) })
                         }
                         hasSelection -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -938,22 +937,59 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
     val colors = MaterialTheme.colorScheme
     val touches = remember { MutableInteractionSource() }
     val pressed by touches.collectIsPressedAsState()
-    val movement by animateFloatAsState(if (glass && pressed) 1f else 0f, Editorial.settle(), label = "Chrome press")
-    Row(modifier.fillMaxWidth().padding(horizontal = Editorial.edge, vertical = 8.dp),
+    val movement by animateFloatAsState(if (glass && pressed) 1f else 0f, ReferenceMotion.glass(), label = "Chrome press")
+    var point by remember { mutableStateOf(Offset.Unspecified) }
+    var pull by remember { mutableStateOf(Offset.Zero) }
+    val trace = if (!glass) Modifier else Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            var touch: androidx.compose.ui.input.pointer.PointerId? = null
+            var start = Offset.Zero
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val tracked = event.changes.firstOrNull { it.id == touch }
+                if (tracked != null && tracked.pressed) {
+                    point = tracked.position
+                    pull = tracked.position - start
+                } else if (touch != null) {
+                    touch = null
+                    pull = Offset.Zero
+                } else {
+                    val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
+                    if (down != null) {
+                        touch = down.id
+                        start = down.position
+                        point = start
+                    }
+                }
+            }
+        }
+    }
+    Row(modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }
+        .padding(horizontal = Editorial.edge, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(Modifier.weight(1f).graphicsLayer {
-            val fraction = movement.coerceIn(0f, 1f)
-            scaleX = 1f - 0.018f * fraction
-            scaleY = 1f + 0.025f * fraction
+        Surface(Modifier.weight(1f).then(trace).graphicsLayer {
+            val smallest = minOf(size.width, size.height)
+            val swell = (smallest * 0.10f).coerceIn(2.dp.toPx(), 5.dp.toPx()) * movement
+            if (smallest > 0f) {
+                val x = (pull.x / 40.dp.toPx()).coerceIn(-1f, 1f)
+                val y = (pull.y / 40.dp.toPx()).coerceIn(-1f, 1f)
+                val bias = movement.coerceAtLeast(0f)
+                scaleX = 1f + swell / size.width + (kotlin.math.abs(x) * .05f - kotlin.math.abs(y) * .025f) * bias
+                scaleY = 1f + swell / size.height + (kotlin.math.abs(y) * .05f - kotlin.math.abs(x) * .025f) * bias
+                translationX = x * 3.dp.toPx() * bias
+                translationY = y * 3.dp.toPx() * bias
+            }
         }, shape = EnfoldDesign.pill,
             color = if (glass) Color.Transparent else colors.surface,
             shadowElevation = if (glass) 0.dp else 2.dp) {
-            val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline) { movement } else Modifier
+            val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline, { movement }, { point }) else Modifier
             Row(material.selectableGroup().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 PrimaryDestinations.forEach { destination ->
-                    DestinationItem(destination, destination == selected ||
-                        (selected == Destination.Trash && destination == Destination.Settings),
-                        { navigate(destination) }, Modifier.weight(1f), touches)
+                    val active = destination == selected ||
+                        (selected == Destination.Trash && destination == Destination.Settings)
+                    val anchor = if (active) Modifier.testTag(if (glass) "enfold-chrome-glass" else "enfold-chrome-flat")
+                        else Modifier
+                    DestinationItem(destination, active, { navigate(destination) }, Modifier.weight(1f).then(anchor), touches)
                 }
             }
         }
@@ -989,7 +1025,7 @@ private fun DestinationItem(destination: Destination, selected: Boolean, onClick
         Column(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(stringResource(destination.label), style = MaterialTheme.typography.labelLarge,
+            Text(stringResource(destination.label), style = navigationCaption(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
@@ -1054,54 +1090,6 @@ internal fun ScrollDialog(title: String, dismiss: () -> Unit, content: @Composab
                     Text(title, style = MaterialTheme.typography.headlineSmall)
                     content()
                 }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Composable
-private fun CompactEditorialScene(
-    open: Boolean, canPredict: Boolean, close: () -> Unit,
-    home: @Composable () -> Unit, detail: @Composable () -> Unit,
-) {
-    if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
-        if (open) detail() else home()
-        return
-    }
-    val seek = remember { SeekableTransitionState(open) }
-    val transition = rememberTransition(seek, label = "Editorial capture transition")
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(open) { seek.animateTo(open) }
-    PredictiveBackHandler(enabled = open && canPredict) { events ->
-        try {
-            events.collect {
-                if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                    seek.seekTo(it.progress.coerceIn(0f, 1f), targetState = false)
-                }
-            }
-            close()
-        } catch (cancelled: CancellationException) {
-            scope.launch { seek.animateTo(true) }
-            throw cancelled
-        }
-    }
-    SharedTransitionLayout(Modifier.fillMaxSize()) {
-        transition.AnimatedContent(transitionSpec = {
-            fadeIn(Editorial.settle()) togetherWith fadeOut(Editorial.settle())
-        }) { showing ->
-            val visibility = this
-            val shared: @Composable (String) -> Modifier = { id ->
-                with(this@SharedTransitionLayout) {
-                    Modifier.sharedBounds(
-                        sharedContentState = rememberSharedContentState(id),
-                        animatedVisibilityScope = visibility,
-                        boundsTransform = BoundsTransform { _, _ -> Editorial.settle() },
-                    )
-                }
-            }
-            CompositionLocalProvider(LocalCaptureShared provides shared) {
-                if (showing) detail() else home()
             }
         }
     }
