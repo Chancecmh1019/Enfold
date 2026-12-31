@@ -600,13 +600,22 @@ internal fun EnfoldScreen(
                     containerColor = MaterialTheme.colorScheme.background, sheetMaxWidth = ReferenceChrome.sheetWidth,
                 ) {
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge)) {
-                        val single = maxWidth < 300.dp
+                        val single = maxWidth < 330.dp || LocalDensity.current.fontScale >= 1.6f
                         Column(Modifier.fillMaxWidth().imePadding().padding(bottom = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.capture_wall), style = MaterialTheme.typography.titleLarge,
-                                modifier = Modifier.semantics { heading() })
+                            Row(Modifier.fillMaxWidth().padding(bottom = EnfoldDesign.medium),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                                Surface(shape = EnfoldDesign.pill,
+                                    color = androidx.compose.ui.res.colorResource(R.color.launcher_background)) {
+                                    androidx.compose.foundation.Image(painterResource(R.drawable.ic_launcher_foreground), null,
+                                        modifier = Modifier.size(52.dp))
+                                }
+                                Text(stringResource(R.string.capture_wall), style = MaterialTheme.typography.headlineSmall,
+                                    modifier = Modifier.semantics { heading() })
+                            }
                             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                                 val text: () -> Unit = { adding = false; model.openDraft() }
                                 val photo: () -> Unit = {
                                     adding = false
@@ -614,24 +623,25 @@ internal fun EnfoldScreen(
                                 }
                                 val file: () -> Unit = { adding = false; files.launch(arrayOf("*/*")) }
                                 val camera: () -> Unit = { adding = false; onTakePhoto() }
+                                val record: () -> Unit = { adding = false; voice = true }
                                 if (single) {
-                                    AddTile(R.string.text_or_link, R.string.capture_text_desc, Modifier.fillMaxWidth(), text)
-                                    AddTile(R.string.capture_photo, R.string.capture_photo_desc, Modifier.fillMaxWidth(), photo)
-                                    AddTile(R.string.capture_file, R.string.capture_file_desc, Modifier.fillMaxWidth(), file)
-                                    AddTile(R.string.take_photo, R.string.take_photo_desc, Modifier.fillMaxWidth(), camera)
+                                    AddTile(R.string.text_or_link, Modifier.fillMaxWidth(), text)
+                                    AddTile(R.string.voice, Modifier.fillMaxWidth(), record)
+                                    AddTile(R.string.capture_file, Modifier.fillMaxWidth(), file)
+                                    AddTile(R.string.take_photo, Modifier.fillMaxWidth(), camera)
+                                    AddTile(R.string.capture_photo, Modifier.fillMaxWidth(), photo)
                                 } else {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        AddTile(R.string.text_or_link, R.string.capture_text_desc, Modifier.weight(1f), text)
-                                        AddTile(R.string.capture_photo, R.string.capture_photo_desc, Modifier.weight(1f), photo)
+                                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                                        AddTile(R.string.text_or_link, Modifier.weight(1f).fillMaxHeight(), text)
+                                        AddTile(R.string.voice, Modifier.weight(1f).fillMaxHeight(), record)
+                                        AddTile(R.string.capture_file, Modifier.weight(1f).fillMaxHeight(), file)
                                     }
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        AddTile(R.string.capture_file, R.string.capture_file_desc, Modifier.weight(1f), file)
-                                        AddTile(R.string.take_photo, R.string.take_photo_desc, Modifier.weight(1f), camera)
+                                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                                        AddTile(R.string.take_photo, Modifier.weight(1f).fillMaxHeight(), camera)
+                                        AddTile(R.string.capture_photo, Modifier.weight(1f).fillMaxHeight(), photo)
                                     }
-                                }
-                                AddTile(R.string.voice, R.string.voice_desc, Modifier.fillMaxWidth()) {
-                                    adding = false
-                                    voice = true
                                 }
                             }
                         }
@@ -991,31 +1001,21 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean) {
 }
 
 @Composable
-private fun AddTile(title: Int, desc: Int, modifier: Modifier, onClick: () -> Unit) {
-    val secondary = title == R.string.capture_import
+private fun AddTile(title: Int, modifier: Modifier, onClick: () -> Unit) {
     val icon = when (title) {
         R.string.voice -> R.drawable.ic_mic
         R.string.capture_photo -> R.drawable.ic_photo
         R.string.take_photo -> R.drawable.ic_take_photo
         R.string.capture_file -> R.drawable.ic_editorial_document
-        R.string.capture_import -> R.drawable.ic_restore
         else -> R.drawable.ic_widget_text
     }
-    val label = stringResource(desc)
-    Surface(modifier.enfoldPress(20.dp, onClick = onClick), shape = EnfoldDesign.card,
-        color = if (secondary) Color.Transparent else MaterialTheme.colorScheme.surface) {
-        if (secondary) {
-            Row(Modifier.heightIn(min = 56.dp).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(painterResource(icon), null, Modifier.size(24.dp))
-                Text(stringResource(title), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(24.dp))
-            }
-        } else Column(Modifier.heightIn(min = 108.dp).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+    Surface(modifier.enfoldPress(Editorial.outer, keepsShape = true, onClick = onClick),
+        shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.heightIn(min = 104.dp).padding(EnfoldDesign.small),
+            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(icon), label, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+            Icon(painterResource(icon), null, Modifier.size(30.dp))
+            Text(stringResource(title), style = MaterialTheme.typography.bodyMedium,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }

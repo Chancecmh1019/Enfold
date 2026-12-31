@@ -16,4 +16,5 @@
     <string name="inbox_action_empty">No actions are waiting for review.</string>
     <string name="inbox_action_ready">Review suggested actions from your captures.</string>
     <string name="inbox_filter_notes">Notes</string>
+    <string name="inbox_review_heading">Actions</string>
 </resources>

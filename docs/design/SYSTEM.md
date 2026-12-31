@@ -59,3 +59,10 @@ tie-breaker. The wall uses variable-height cards, with locally stored previews
 above titles and notes or recognized text; items without local media do not gain
 placeholder illustrations or network thumbnails. At large font sizes and very
 narrow widths it uses one readable column.
+
+The capture menu groups note, voice and files above camera and gallery on
+regular phone widths. Large type and tight windows use a scrollable single
+column. The recording panel uses the measured input level and elapsed time;
+it does not display a simulated waveform or unimplemented bookmark control.
+Saved voice items group playback in one surface and keep original transcript
+text visually distinct from the editable correction.

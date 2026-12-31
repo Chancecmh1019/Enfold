@@ -63,30 +63,22 @@ internal fun EditorialHome(
             verticalItemSpacing = EnfoldDesign.medium,
         ) {
             item("home-heading", span = StaggeredGridItemSpan.FullLine) {
-                Row(
-                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
-                ) {
-                    Text(stringResource(R.string.inbox), Modifier.weight(1f).semantics { heading() },
-                        style = if (short) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineLarge)
-                    WallIconAction(R.drawable.ic_wall_search, R.string.editorial_search, openSearch)
-                    Box {
-                        WallIconAction(R.drawable.ic_wall_more, R.string.more) { menu = true }
-                        DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.select_for_export)) },
-                                enabled = rows.isNotEmpty() && !busy, onClick = {
-                                    menu = false
-                                    selectForExport(null)
-                                })
-                        }
-                    }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                    Text(stringResource(when {
+                        short -> R.string.inbox
+                        hasActions -> R.string.inbox_has_actions
+                        else -> R.string.inbox_no_actions
+                    }), Modifier.weight(1f).semantics { heading() },
+                        style = if (short) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall)
+                    if (!busy) WallIconAction(R.drawable.ic_wall_add, R.string.inbox_add_short, add)
                 }
             }
             if (!short) item("review-summary", span = StaggeredGridItemSpan.FullLine) {
                 Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                     Text(
-                        stringResource(if (hasActions) R.string.inbox_has_actions else R.string.inbox_no_actions),
-                        style = MaterialTheme.typography.headlineSmall, color = colors.onSurface,
+                        stringResource(R.string.inbox_review_heading),
+                        style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant,
                     )
                     Surface(onClick = review, enabled = hasActions && !busy, shape = EnfoldDesign.card,
                         color = colors.surfaceContainer, contentColor = colors.onSurface) {
@@ -96,6 +88,26 @@ internal fun EditorialHome(
                             Text(stringResource(if (hasActions) R.string.inbox_action_ready else R.string.inbox_action_empty),
                                 Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                             if (hasActions) Icon(painterResource(R.drawable.ic_editorial_forward), null)
+                        }
+                    }
+                }
+            }
+            item("capture-heading", span = StaggeredGridItemSpan.FullLine) {
+                Row(
+                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
+                ) {
+                    Text(stringResource(R.string.inbox), Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge)
+                    WallIconAction(R.drawable.ic_wall_search, R.string.editorial_search, openSearch)
+                    Box {
+                        WallIconAction(R.drawable.ic_wall_more, R.string.more) { menu = true }
+                        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.select_for_export)) },
+                                enabled = rows.isNotEmpty() && !busy, onClick = {
+                                    menu = false
+                                    selectForExport(null)
+                                })
                         }
                     }
                 }

@@ -7,7 +7,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.EnfoldTooltip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -22,12 +26,28 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
         if (it) model.record() else denial = true
     }
     ScrollDialog(stringResource(R.string.voice), { model.mic.stop(); dismiss() }) {
-        Text(stringResource(R.string.mic_notice))
         if (mic.recording) {
-            Text(stringResource(R.string.live_recording, mic.ms / 1000), style = MaterialTheme.typography.headlineMedium)
-            LinearProgressIndicator(progress = { mic.peak }, modifier = Modifier.fillMaxWidth().height(16.dp))
-            Button(onClick = { model.mic.stop(); dismiss() }) { Text(stringResource(R.string.finish_audio)) }
+            val colors = MaterialTheme.colorScheme
+            Surface(shape = EnfoldDesign.pill, color = colors.errorContainer,
+                contentColor = colors.onErrorContainer, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = EnfoldDesign.section, vertical = EnfoldDesign.large),
+                    verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                    Text(stringResource(R.string.live_recording, mic.ms / 1000),
+                        style = MaterialTheme.typography.titleMedium)
+                    LinearProgressIndicator(progress = { mic.peak.coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = colors.onErrorContainer, trackColor = colors.onErrorContainer.copy(alpha = 0.25f))
+                }
+            }
+            Text(stringResource(R.string.mic_notice), color = colors.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Button(onClick = { model.mic.stop(); dismiss() }, shape = EnfoldDesign.pill,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
+                    Text(stringResource(R.string.finish_audio))
+                }
+            }
         } else {
+            Text(stringResource(R.string.mic_notice))
             if (denial) Text(stringResource(R.string.no_mic))
             WallAction(R.string.start_audio, { permission.launch(Manifest.permission.RECORD_AUDIO) })
             val state by model.state.collectAsState()
@@ -51,7 +71,8 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
     DisposableEffect(row.id) {
         onDispose { player?.release(); player = null }
     }
-    WallAction(if (player == null) R.string.play_audio else R.string.stop_audio, {
+    val playbackLabel = stringResource(if (player == null) R.string.play_audio else R.string.stop_audio)
+    val togglePlayback: () -> Unit = {
         val current = player
         if (current != null) {
             current.release()
@@ -76,7 +97,22 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
                 model.platformFailure(R.string.operation_error)
             }
         }
-    })
+    }
+    Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(EnfoldDesign.large), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+            Icon(painterResource(R.drawable.ic_mic), null)
+            Text(stringResource(R.string.voice), modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium)
+            EnfoldTooltip(playbackLabel) {
+                FilledTonalIconButton(onClick = togglePlayback) {
+                    Icon(painterResource(if (player == null) R.drawable.ic_voice_play else R.drawable.ic_voice_stop),
+                        contentDescription = playbackLabel)
+                }
+            }
+        }
+    }
     if (!row.allowsTranscription()) return
     val data = remember(row.review) { reviewData(row.review) }
     val files = remember { ModelFiles(File(context.filesDir, "models")).packages() }
@@ -94,9 +130,18 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
         WallActionWithHash(file.name, !status.busy) { model.voice.start(row.id, file) }
     }
     if (data.has("asr")) {
-        Text(data.optString("asr"))
-        OutlinedTextField(corrected, { model.voice.edit(row.id, it) },
-            label = { Text(stringResource(R.string.transcript)) }, modifier = Modifier.fillMaxWidth())
+        Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth()) {
+            Text(data.optString("asr"), modifier = Modifier.padding(EnfoldDesign.large),
+                style = MaterialTheme.typography.bodyLarge)
+        }
+        TextField(corrected, { model.voice.edit(row.id, it) },
+            label = { Text(stringResource(R.string.transcript)) },
+            shape = EnfoldDesign.input, modifier = Modifier.fillMaxWidth(),
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+            ))
         EditLine(terms, R.string.dictionary) { terms = it }
         FlowRow {
             TextButton(onClick = { preferences.edit().putString("terms", terms).apply() }) {
