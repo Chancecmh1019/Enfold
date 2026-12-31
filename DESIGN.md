@@ -9,9 +9,9 @@ colors:
   on-primary-light: "#FFFFFF"
   feature-light: "#CDEDE2"
   on-feature-light: "#00201A"
-  canvas-dark: "#0C0E0F"
-  paper-dark: "#1A1D1F"
-  ink-dark: "#ECEFF0"
+  canvas-dark: "#1B1B1B"
+  paper-dark: "#232323"
+  ink-dark: "#E8E8E8"
   primary-dark: "#7FDBC2"
   on-primary-dark: "#00382D"
   feature-dark: "#0F4F42"
@@ -63,7 +63,7 @@ stays in Settings and restore confirmation opens as a scrollable bottom sheet.
 ## Color, type, and surfaces
 
 Compose's semantic roles are the shared API across the current teal-and-neutral
-palette and optional Android dynamic color. Both support light and dark.
+palette and optional Android dynamic color. Both support light and dark. Dark content uses neutral backgrounds, with wallpaper color reserved for accents.
 Tokens in this file describe the brand defaults; the Android equivalents
 are dp and sp. All app text uses the bundled Noto Serif family with Taiwanese
 Traditional Chinese coverage. Respect system font scaling, missing-glyph

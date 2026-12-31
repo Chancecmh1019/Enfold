@@ -46,6 +46,21 @@ for mode, folder in (("light", "values"), ("dark", "values-night")):
         contrast = (high + .05) / (low + .05)
         check(contrast >= 4.5, f"{mode}: {bg}/{fg} contrast {contrast:.2f}:1 is below 4.5:1")
         print(f"{mode}: {bg}/{fg} {contrast:.2f}:1")
+    if mode == "dark":
+        layer_roles = ("surfaceContainerLowest", "background", "surface", "surfaceContainerLow",
+                       "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest")
+        layers = []
+        for role in layer_roles:
+            match = re.search(rf"\b{role} = Color\(0xFF([A-F0-9]{{6}})\)", block)
+            check(match is not None, f"dark: missing neutral layer: {role}")
+            if match:
+                layer = match[1]
+                check(len({layer[i:i + 2] for i in (0, 2, 4)}) == 1,
+                      f"dark: {role} must be neutral")
+                layers.append(luminance("#" + layer))
+        check(len(layers) == len(layer_roles) and 0 < layers[0] and
+              all(a < b for a, b in zip(layers, layers[1:])),
+              "dark: neutral surfaces must rise in tone without using pure black")
     launch = ET.parse(RES / folder / "enfold_theme.xml").find("color[@name='enfold_launch_surface']")
     check(launch is not None and launch.text == token(f"canvas-{mode}"),
           f"{mode}: startup surface differs from the brand canvas")

@@ -85,12 +85,12 @@ internal object EnfoldDesign {
         onTertiary = Color(0xFF14372F),
         tertiaryContainer = Color(0xFF304B42),
         onTertiaryContainer = Color(0xFFD1E9DF),
-        background = Color(0xFF0C0E0F),
-        onBackground = Color(0xFFECEFF0),
-        surface = Color(0xFF1A1D1F),
-        onSurface = Color(0xFFECEFF0),
-        surfaceVariant = Color(0xFF2C3133),
-        onSurfaceVariant = Color(0xFFB4BDC0),
+        background = Color(0xFF1B1B1B),
+        onBackground = Color(0xFFE8E8E8),
+        surface = Color(0xFF232323),
+        onSurface = Color(0xFFE8E8E8),
+        surfaceVariant = Color(0xFF323232),
+        onSurfaceVariant = Color(0xFFCBCBCB),
         surfaceTint = Color(0xFF7FDBC2),
         inverseSurface = Color(0xFFEFE4DD),
         inverseOnSurface = Color(0xFF382F2B),
@@ -101,13 +101,13 @@ internal object EnfoldDesign {
         outline = Color(0xFF8A9396),
         outlineVariant = Color(0xFF3A4144),
         scrim = Color(0xFF000000),
-        surfaceBright = Color(0xFF403834),
-        surfaceDim = Color(0xFF131110),
-        surfaceContainer = Color(0xFF1D2123),
-        surfaceContainerHigh = Color(0xFF262A2C),
-        surfaceContainerHighest = Color(0xFF313638),
-        surfaceContainerLow = Color(0xFF151819),
-        surfaceContainerLowest = Color(0xFF100D0B),
+        surfaceBright = Color(0xFF3B3B3B),
+        surfaceDim = Color(0xFF1B1B1B),
+        surfaceContainer = Color(0xFF292929),
+        surfaceContainerHigh = Color(0xFF303030),
+        surfaceContainerHighest = Color(0xFF383838),
+        surfaceContainerLow = Color(0xFF252525),
+        surfaceContainerLowest = Color(0xFF191919),
         primaryFixed = Color(0xFFFFDAD1),
         primaryFixedDim = Color(0xFFFFB4A3),
         onPrimaryFixed = Color(0xFF3C0800),
@@ -123,13 +123,27 @@ internal object EnfoldDesign {
     )
 }
 
+/** Preserve wallpaper accents while keeping dark content surfaces neutral and readable. */
+private fun ColorScheme.withNeutralDarkSurfaces(): ColorScheme {
+    val neutral = EnfoldDesign.dark
+    return copy(
+        background = neutral.background, onBackground = neutral.onBackground,
+        surface = neutral.surface, onSurface = neutral.onSurface,
+        surfaceVariant = neutral.surfaceVariant, onSurfaceVariant = neutral.onSurfaceVariant,
+        surfaceDim = neutral.surfaceDim, surfaceBright = neutral.surfaceBright,
+        surfaceContainerLowest = neutral.surfaceContainerLowest,
+        surfaceContainerLow = neutral.surfaceContainerLow, surfaceContainer = neutral.surfaceContainer,
+        surfaceContainerHigh = neutral.surfaceContainerHigh, surfaceContainerHighest = neutral.surfaceContainerHighest,
+    )
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun EnfoldTheme(dynamic: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
     val colors = if (dynamic && Build.VERSION.SDK_INT >= 31) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        if (dark) dynamicDarkColorScheme(context).withNeutralDarkSurfaces() else dynamicLightColorScheme(context)
     } else if (dark) EnfoldDesign.dark else EnfoldDesign.light
     val canvas = androidx.compose.animation.animateColorAsState(colors.background, label = "Canvas")
     MaterialExpressiveTheme(colorScheme = colors.copy(background = canvas.value),
