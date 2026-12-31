@@ -129,7 +129,7 @@ internal fun EditorialHome(
                     item("recent-group", span = StaggeredGridItemSpan.FullLine) {
                         Column {
                             recent.forEachIndexed { index, row ->
-                                if (index > 0) HorizontalDivider(thickness = ReferenceChrome.divider, color = colors.outlineVariant)
+                                if (index > 0) Spacer(Modifier.height(Editorial.join))
                                 key(row.id) {
                                     RecentCapture(row, row.id == activeId, index, recent.lastIndex,
                                         { selectForExport(row.id) }) { open(row.id) }
@@ -153,7 +153,8 @@ internal fun EditorialHome(
 @Composable
 private fun HomeSection(label: Int) {
     Text(stringResource(label), Modifier.semantics { heading() }.padding(top = EnfoldDesign.tiny),
-        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onBackground)
 }
 
 @Composable
@@ -179,7 +180,9 @@ private fun RecentCapture(
         Row(Modifier.heightIn(min = ReferenceChrome.target).padding(horizontal = ReferenceChrome.rowHorizontal, vertical = ReferenceChrome.rowVertical),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(ReferenceChrome.rowIconGap)) {
-            Icon(painterResource(icon), contentDescription = null)
+            Surface(shape = EnfoldDesign.pill, color = colors.primaryContainer, contentColor = colors.onPrimaryContainer) {
+                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(10.dp).size(24.dp))
+            }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
                 Text(row.title.ifBlank { stringResource(R.string.untitled) },
                     style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

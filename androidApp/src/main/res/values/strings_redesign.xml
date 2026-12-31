@@ -1,0 +1,5 @@
+<resources>
+    <string name="detail_tools">More tools</string>
+    <string name="detail_tools_summary">Review, reminders and extracted details</string>
+    <string name="voice_desc">Record and keep the audio</string>
+</resources>

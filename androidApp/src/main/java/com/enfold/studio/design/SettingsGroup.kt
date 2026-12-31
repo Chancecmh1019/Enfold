@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import com.enfold.studio.R
 
 @Composable
@@ -43,7 +44,9 @@ internal fun SettingsGroup(
                 .clickable(role = Role.Button) { open = !open }.padding(horizontal = ReferenceChrome.rowHorizontal, vertical = ReferenceChrome.rowVertical),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(ReferenceChrome.rowIconGap)) {
-                Icon(painterResource(icon), contentDescription = null, tint = color.primary)
+                Surface(shape = EnfoldDesign.pill, color = color.primaryContainer, contentColor = color.onPrimaryContainer) {
+                    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(10.dp).size(24.dp))
+                }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny / 2)) {
                     Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(summary), style = MaterialTheme.typography.bodySmall, color = color.onSurfaceVariant)

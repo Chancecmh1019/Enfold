@@ -36,6 +36,7 @@ import com.enfold.studio.design.DetailDesign
 import com.enfold.studio.design.pressed
 import com.enfold.studio.design.Editorial
 import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.SettingsGroup
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -155,10 +156,14 @@ internal fun Detail(
                             if (row.canRecognize()) DetailSection {
                                 DetailOcr(row, model, state.busy)
                             }
-                            if (!row.trashed) ReviewPanel(row, model, state)
-                            if (!row.trashed && !row.excluded) {
-                                ExtractPanel(row)
-                                if (row.evidence().isNotBlank()) MapHandoff(row)
+                            if (!row.trashed) key(row.id) {
+                                SettingsGroup(R.string.detail_tools, R.string.detail_tools_summary, R.drawable.ic_editorial_document) {
+                                    ReviewPanel(row, model, state)
+                                    if (!row.excluded) {
+                                        ExtractPanel(row)
+                                        if (row.evidence().isNotBlank()) MapHandoff(row)
+                                    }
+                                }
                             }
                             OutlinedTextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
                                 modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.card,

@@ -2,20 +2,20 @@
 name: Enfold
 description: An offline-first personal inbox with a quiet editorial hierarchy.
 colors:
-  canvas-light: "#F7F3EF"
-  paper-light: "#FFFDFC"
-  ink-light: "#241C19"
-  primary-light: "#993B28"
+  canvas-light: "#F2F4F5"
+  paper-light: "#FFFFFF"
+  ink-light: "#14181A"
+  primary-light: "#0B6B58"
   on-primary-light: "#FFFFFF"
-  feature-light: "#F9DAD1"
-  on-feature-light: "#41190F"
-  canvas-dark: "#131110"
-  paper-dark: "#24201E"
-  ink-dark: "#F9EDE7"
-  primary-dark: "#FFB4A3"
-  on-primary-dark: "#521C12"
-  feature-dark: "#712C1F"
-  on-feature-dark: "#FFDAD1"
+  feature-light: "#CDEDE2"
+  on-feature-light: "#00201A"
+  canvas-dark: "#0C0E0F"
+  paper-dark: "#1A1D1F"
+  ink-dark: "#ECEFF0"
+  primary-dark: "#7FDBC2"
+  on-primary-dark: "#00382D"
+  feature-dark: "#0F4F42"
+  on-feature-dark: "#CDEDE2"
 typography:
   headline:
     fontFamily: Noto Serif
@@ -26,10 +26,10 @@ typography:
     fontSize: 15px
     fontWeight: 400
 rounded:
-  card: 20px
+  card: 28px
   connected-outer: 28px
   connected-inner: 6px
-  sheet: 32px
+  sheet: 40px
 spacing:
   tiny: 4px
   small: 8px
@@ -58,12 +58,12 @@ reserve detail space before a selection. Bound wide reading surfaces, avoid
 running through a separating hinge, and simplify at 200% font scale. Detail
 may use local, contrast-checked content color; it cannot change the theme
 of the inbox. A dominant action and adjacent secondary actions replace
-competing banners. The capture sheet keeps all actions in the same scroll
-region, including backup import.
+competing banners. The capture sheet keeps capture actions in one scroll region. Backup import
+stays in Settings and restore confirmation opens as a scrollable bottom sheet.
 
 ## Color, type, and surfaces
 
-Compose's semantic roles are the shared API across the original warm-paper
+Compose's semantic roles are the shared API across the current teal-and-neutral
 palette and optional Android dynamic color. Both support light and dark.
 Tokens in this file describe the brand defaults; the Android equivalents
 are dp and sp. All app text uses the bundled Noto Serif family with Taiwanese

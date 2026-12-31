@@ -317,7 +317,10 @@ def select_review_archive():
 
     poll("Android document picker and fixture", choose_archive, seconds=50)
     poll("Enfold foreground after choosing fixture", where_is_app)
-    wait_labels(*RESTORE_LABELS)
+    if os.getenv("FINAL_ZIP_REVIEW") == "true":
+        wait_labels("還原預覽")
+    else:
+        wait_labels(*RESTORE_LABELS)
 
 
 def theme(dark):
@@ -484,6 +487,7 @@ def review(apk, output, device):
         raise RuntimeError(f"The reviewer requires a clean device profile, not an override: {size}; {density}")
     prepare_review_fixture()
     editorial_only = os.getenv("EDITORIAL_ONLY") == "true"
+    final_review = os.getenv("FINAL_ZIP_REVIEW") == "true"
 
     def initialize_library():
         shell("pm", "clear", PACKAGE)
@@ -502,7 +506,10 @@ def review(apk, output, device):
         if os.getenv("INBOX_ONLY") != "true" and not editorial_only:
             save("settings", "匯出 ZIP")
         select_review_archive()
-        tap_label("還原")
+        if final_review:
+            tap_reachable("還原")
+        else:
+            tap_label("還原")
         tap_label("收件匣")
         wait_labels(IMAGE_TITLE, "收進 Enfold")
 
@@ -534,6 +541,27 @@ def review(apk, output, device):
     prefix = f"{device}-light-font100"
     theme(False)
     initialize_library()
+    if final_review:
+        save("home", IMAGE_TITLE, "收件匣")
+        tap_label(IMAGE_TITLE, exact=False)
+        save("detail", IMAGE_TITLE, "辨識文字")
+        tap_label("返回")
+        wait_labels("收件匣", IMAGE_TITLE)
+        tap_label("收藏集")
+        save("collections", COLLECTION_TITLE, "新增收藏集")
+        tap_label("設定")
+        save("settings", "設定", "備份")
+        tap_label("收件匣")
+        wait_labels("收件匣", IMAGE_TITLE)
+        tap_label("收進 Enfold")
+        save("capture-bottom-sheet", "文字或連結", "相片")
+        tree = snapshot()
+        if has_labels(tree, "匯入備份") and any(
+            "匯入備份" == value for n in find_nodes(tree, PACKAGE) for value in labels_of(n)
+            if n.get("clickable") == "true"
+        ):
+            raise RuntimeError("Import backup must be in Settings, not in the capture sheet")
+        return
     if os.getenv("GLASS_REVIEW") == "true" and device == "phone":
         def chrome_is(tier):
             return any(node.get("resource-id") == f"enfold-chrome-{tier}"
@@ -653,6 +681,7 @@ def main():
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         for filename, action in (
+            ("failure-ui.xml", lambda: ET.tostring(raw_snapshot(), encoding="utf-8")),
             ("failure-screen.png", lambda: adb("exec-out", "screencap", "-p", binary=True)),
             ("failure-logcat.txt", lambda: adb("logcat", "-d", "-t", "300").encode()),
             ("failure-crash.txt", lambda: adb("logcat", "-b", "crash", "-d").encode()),
