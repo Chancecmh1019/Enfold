@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import android.net.Uri
+import android.text.format.DateFormat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.*
@@ -23,7 +24,6 @@ import com.enfold.studio.design.*
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 internal val LocalCaptureShared = compositionLocalOf<@Composable (String) -> Modifier> { { Modifier } }
 
@@ -41,7 +41,7 @@ internal fun EditorialHome(
         rows.count { it.created >= start }
     }
     val shortDate = remember(locale, today) {
-        today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
+        today.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMdEEEE"), locale))
     }
     val collapsed by remember(grid) {
         derivedStateOf { short || grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 56 }
@@ -200,7 +200,6 @@ private fun EditorialTile(
 ) {
     val asset = row.asset?.let(model::asset)
     val colors = MaterialTheme.colorScheme
-    val cover = asset != null && row.canRecognize()
     val host = remember(row.text) { row.text?.let { runCatching { Uri.parse(it.trim()).host }.getOrNull() } }
     val attachment = if (row.isTextAttachment() && asset != null) EnfoldTextPreview(asset) else null
     val excerpt = when {
@@ -223,11 +222,11 @@ private fun EditorialTile(
         contentColor = if (hero || active) colors.onPrimaryContainer else colors.onSurface,
         shape = RoundedCornerShape(Editorial.outer)) {
         Column {
-            if (cover && asset != null) {
+            if (asset != null && row.canRecognize()) {
                 val media = if (hero) Modifier.fillMaxWidth().height(148.dp) else
                     Modifier.fillMaxWidth().aspectRatio(if (row.kind == "pdf") 1.35f else 1.58f)
                 EnfoldMediaPreview(asset, row.kind, row.name, media, contentScale =
-                    if (row.kind == "pdf") ContentScale.Fit else ContentScale.Crop)
+                    if (hero || row.kind == "pdf") ContentScale.Fit else ContentScale.Crop)
             }
             Column(Modifier.padding(if (hero) 20.dp else 14.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) { info() }

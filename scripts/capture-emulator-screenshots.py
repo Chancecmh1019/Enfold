@@ -631,6 +631,7 @@ def main():
         for filename, action in (
             ("failure-screen.png", lambda: adb("exec-out", "screencap", "-p", binary=True)),
             ("failure-logcat.txt", lambda: adb("logcat", "-d", "-t", "300").encode()),
+            ("failure-crash.txt", lambda: adb("logcat", "-b", "crash", "-d").encode()),
             ("failure-window.txt", lambda: shell("dumpsys", "window", "windows").encode()),
             ("failure-activity.txt", lambda: shell("dumpsys", "activity", "activities").encode()),
         ):

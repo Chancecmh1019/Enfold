@@ -787,7 +787,7 @@ private fun AdaptivePanes(
                                     color = MaterialTheme.colorScheme.surfaceContainer) { detail(short) }
                             }
                         }
-                        destination == Destination.Inbox && sharedScene -> {
+                        destination == Destination.Inbox && sharedScene && !listDetail -> {
                             CompactEditorialScene(hasSelection, canPredict, closeDetail,
                                 home = { listing(gridColumns, short, !useRail) }, detail = { detail(short) })
                         }
