@@ -67,4 +67,8 @@
     <string name="choose_capture">請選擇一筆擷取項目</string>
     <string name="close">關閉</string>
     <string name="ocr_queue_count">已排入辨識佇列：%1$d 筆</string>
+    <string name="settings">設定</string>
+    <string name="backups">備份</string>
+    <string name="backup_summary">將資料匯出為 ZIP，或匯入 Enfold 備份。現有項目不會被覆寫。</string>
+    <string name="search_short">搜尋擷取項目</string>
 </resources>

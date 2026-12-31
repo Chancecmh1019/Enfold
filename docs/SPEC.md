@@ -108,3 +108,33 @@ the supported manual backup format.
   supported; Control+F opens search and Control+N opens text capture.
 - CI signs an APK and AAB with the pinned release certificate. Play readiness,
   listing copy, disclosures and owner-only signing steps live in [docs/play](play).
+
+## M2.2: permanent window and typography rules
+
+- Choose navigation and pane arrangement from the current window size, not
+  the device model or a scaled phone layout. Update it when the window
+  rotates, folds or resizes. Compact width (below 600 dp) uses one pane and
+  bottom navigation. Medium (600–839 dp) uses a rail and two capture columns
+  when space permits, or list/detail across usable hinge panes. Expanded
+  (840 dp and above) uses a rail and width-bounded list/detail when there
+  is room. Keep interactive content clear of separating hinges and use
+  reduced-height headers and rail in short landscape windows.
+- Supported destinations are Inbox, Trash and Settings. Settings exposes
+  ZIP export, ZIP import and the bundled privacy policy. Keep capture
+  selection, inbox/trash scroll positions and unsaved detail edits when
+  changing layout.
+- Always use one central Noto Serif typography definition for app-drawn
+  text, including dialogs, inputs, controls and user content. Use local
+  Noto Serif for Latin and regional Noto Serif TC glyphs for Traditional
+  Chinese. Each future UI language must ship the appropriate Noto Serif
+  variant and its license before support is enabled. This supersedes Noto
+  Sans TC. Never download fonts at runtime. Keep the platform's emoji
+  rendering and allow the system to supply genuinely missing glyphs.
+  Android-owned launchers, tiles, share sheets, file pickers and similar
+  surfaces are outside the app typography contract.
+- Keep manual collections and richer inbox timeline work in M3. Trash
+  retains captures until the user restores or permanently deletes them.
+  M2.2 introduces no automatic purge or retention change.
+- Visual verification uses the manual CI screenshot workflow after
+  development, not a new automated test suite. A screenshot on an emulator
+  is distinct from a physical foldable, API 26, or ChromeOS test.

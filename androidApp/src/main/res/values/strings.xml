@@ -67,4 +67,8 @@
     <string name="choose_capture">Select a capture</string>
     <string name="close">Close</string>
     <string name="ocr_queue_count">Queued captures for recognition: %1$d</string>
+    <string name="settings">Settings</string>
+    <string name="backups">Backups</string>
+    <string name="backup_summary">Export your data as a ZIP, or import an Enfold backup. Existing captures are kept.</string>
+    <string name="search_short">Search captures</string>
 </resources>

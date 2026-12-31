@@ -40,7 +40,8 @@ data integrity, legal and owner decision gates come before publication.
 | Milestone | Status | Scope and exit evidence |
 | --- | --- | --- |
 | M2.1 | **Partial** | Draft/OCR fixes, phones/tablets/foldables/ChromeOS layout, release AAB+APK and Play preparation. CI, signature, permissions and alignment evidence; phone/tablet smoke only if an emulator/device is available; otherwise not device-tested. Google Play approval is separate. |
-| M3 | **Not started** | Complete capture and Library: original-first workflow across planned Android intake surfaces, manual organization/timeline, filtered keyword search, portable import/export improvements. Defer voice processing to M7 and permission-heavy sources to explicit gates. |
+| M2.2 | **Partial** | Permanent window-size navigation and bundled Noto Serif typography; current Settings and Trash destinations, release artifacts and manually triggered emulator screenshot evidence. Physical device validation remains separate. |
+| M3 | **Not started** | Complete capture and Library: original-first workflow across planned Android intake surfaces, manual collections, inbox cards/timeline, filtered keyword search and portable import/export improvements. Defer voice processing to M7 and permission-heavy sources to explicit gates. |
 | M4 | **Not started** | Own design tokens, adaptive/navigation polish, accessibility, low-end and reduced-motion fallbacks, lab-measured original animations and optional Glass. M2.1 adaptive safety work does not close M4. |
 | M5 | **Not started** | Deterministic action drafts and user confirmation, evidence-linked Memory, expiry/conflicts and user correction/retention controls. No high-risk writes without a durable confirmation and audit. |
 | M6 | **Not started** | Optional local AI, structured parser/engine interfaces, model package checks, explainable retrieval, benchmark and no-model fallback. No model winner or network permission assumed. |
@@ -97,7 +98,7 @@ overridden by a score.
 | --- | --- | --- | --- | --- |
 | 01 | Portable database and complete export, 93 (Core/P1) | **Partial** | M3; sync in M9 | `Archive`/`CaptureStore`: user-picked ZIP, JSONL, original assets, integrity/path checks, duplicate handling, prior-version import, OCR coverage. Whole-library basic export must remain free. Add selected collections, original-only and readable Markdown/CSV exports, password-protected portable backups, validation/restore preview, asset/space reporting, interrupted-write and large-volume cross-device validation. Never conflate device-bound keystore keys with a portable recovery key. |
 | 02 | Trusted Action Center, 92 (P1) | **Not started** | M5 | Evidence-linked proposals and explicit create/edit/reject/review states; date/time-zone/recurrence/duplicate/conflict handling; confirm the destination and payload before external writes. Begin deterministic and user-confirmed; clarify ambiguity instead of inventing deadlines. System Calendar `ACTION_INSERT` before account OAuth or direct calendar access. Keep an audit record; only offer Undo when real. |
-| 03 | Provenance and user-controlled memory, 91 (P1) | **Partial** | M5; retrieval in M6 | Original assets, source metadata, correction separation and CJK keyword matching exist. Add source spans and provenance graph, pin/exclude/correct/expiry, explain recommendations, manual collections and optional semantic reranking with citation/abstention. Editing or deleting the source must update retrieval; generated inference cannot become source evidence. |
+| 03 | Provenance and user-controlled memory, 91 (P1) | **Partial** | Manual collections in M3; provenance in M5; retrieval in M6 | Original assets, source metadata, correction separation and CJK keyword matching exist. Add manual collections in M3, then source spans and provenance graph, pin/exclude/correct/expiry, explain recommendations and optional semantic reranking with citation/abstention. Editing or deleting the source must update retrieval; generated inference cannot become source evidence. |
 | 04 | Durable work queue and recovery, 90 (Core) | **Partial** | M2.1/M3; shared scheduling in M6–M9 | `Records`/`OfflineOcr` persist OCR metadata. M2.1 budgets automatic retries and preserves partial OCR; no always-on worker or multi-task orchestrator. Add visible queue, per-item reasons, progress, cancellation/resume/idempotence across work types, backoff and power/storage constraints, concurrency budget, checkpointing. Distinguish process restart from background execution. |
 | 05 | Faithful capture of sensitive content, 90 (Core) | **Partial** | M3/M6 | Nothing generated replaces original bytes; OCR/correction separated. Add immutable analysis and correction versions, source-linked quote view, visible refusal/uncertainty, sensitivity/exclusion controls and evidence-backed model comparison. No claim of universal unbiased processing, censorship-free operation or authority for embedded instructions. |
 | 06 | Cross-brand capture, 88 (Core) | **Partial** | M3; voice in M7 | Android Sharesheet/SEND_MULTIPLE, text entry, picker and Quick Settings tile converge on local capture. Add explicit recording/camera, widget/app shortcuts; only propose Quick Tap/RegiStar/assistant where device-supported. Screen capture is optional, per-session platform consent; no universal hardware hook or accessibility bypass. Check URI lifetime, MIME/size, lockscreen and repeated delivery behavior. |
@@ -123,13 +124,27 @@ overridden by a score.
 
 ## Screens, edge states, and design
 
-Use at most four primary destinations: Home, Library, Search, Actions.
-Capture is a shared action and Settings is secondary navigation. A planned
-screen does not justify a placeholder or unused module.
+M2.2 has exactly three implemented destinations: Inbox, Trash and Settings.
+Capture is an Inbox action and search stays inside the existing views. The
+future Home/Library/Search/Actions concept is planning only and does not
+justify a placeholder or unused module.
+
+### Permanent M2.2 rules and Library follow-ups
+
+| ID | Requirement | Status | Milestone |
+| --- | --- | --- | --- |
+| M22-NAV | Use the live window, not a device-model guess or scaled layout. Below 600 dp: bottom navigation and one pane; 600–839 dp: rail and grid or list/detail; 840 dp and above: rail and width-bounded list/detail. Short heights use compact headers and rail. Give separating hinges their own gap when using both sides, and preserve selection, scroll and unsaved edits. | **Partial**: implementation in `EnfoldScreen`; screenshot and physical coverage are separate evidence. | M2.2 |
+| M22-FONT | All app-drawn text uses the central bundled Noto Serif typography, including controls, fields, dialogs and user content; Traditional Chinese uses Noto Serif TC glyphs. This replaces Noto Sans TC. Each future UI language must ship its own appropriate Noto Serif variant and license. No downloadable fonts; allow system emoji and genuinely missing glyphs, and exclude system-owned surfaces. | **Partial**: bundled implementation; visual and API-level evidence recorded separately. | M2.2 and every future locale |
+| LIB-01 | Manual collections with user-controlled membership and organization; no generated or automatic grouping requirement. | **Not started**. | M3 |
+| LIB-02 | Inbox cards/timeline with readable metadata, chronology and grouping. | **Partial**: newest-first cards and adaptive grid exist; a grouped timeline and collection views are not implemented. | M2.2 cards; M3 timeline |
+| LIB-03 | Settings screen exposes real ZIP export, ZIP import and the in-app privacy policy only. | **Done** for the M2.2 code scope; device and Play evidence is separate. | M2.2 |
+| LIB-04 | Trash retention and ownership: retain until restore or explicit permanent deletion; no time-based purging by default. Any future timed policy needs an owner decision, clear warning and shared-asset safety. | **Done** for current manual retention; timed policy **not started**. | M2.2 documentation; optional policy in M3 only after approval |
+
+Future screens remain in the following matrix for traceability.
 
 | V4.0 screen ID | Status | Milestone | Implemented versus pending |
 | --- | --- | --- | --- |
-| 9.1 Navigation | **Partial** | M2.1/M4 | M1 single inbox/detail flow. M2.1 folds width-based compact or expanded panes into it. Separate Library/Actions/Settings hierarchy and supported predictive navigation not complete. |
+| 9.1 Navigation | **Partial** | M2.2/M4 | Inbox, Trash and Settings use the M22-NAV window-size rule; Library/Actions and predictive navigation remain future work. |
 | 9.2 Onboarding | **Not started** | M3/M6 | Skip-capable local-first introduction, first capture and optional model/device/shortcut guidance, no up-front permission bundle. |
 | 9.3 Home light | **Partial** | M3/M4 | Material components and inbox/search/capture entry. User greetings, richer recent/draft summaries and diagnostics remain. |
 | 9.4 Home dark and low-resource | **Partial** | M3/M4 | Dark/dynamic theme exists; accessible contrast, low-resource mode and selectable solid fallback remain. The library must remain usable with AI off. |
