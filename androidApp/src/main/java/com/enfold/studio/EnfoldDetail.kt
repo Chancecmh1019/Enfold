@@ -1,5 +1,7 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.WallIconAction
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.net.Uri
@@ -10,7 +12,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -20,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -31,9 +31,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.DetailDesign
+import com.enfold.studio.design.pressed
 import com.enfold.studio.design.Editorial
 import com.enfold.studio.design.EnfoldDesign
 import java.io.File
@@ -63,7 +63,7 @@ internal fun Detail(
         val domain = if (row.kind == "url") Uri.parse(source).host else null
         Color.hsl(Math.floorMod((domain ?: source).hashCode(), 360).toFloat(), 0.42f, 0.40f)
     }
-    val colors = remember(base, seed, colorSeed, media) {
+    val colors = remember(base, seed, colorSeed, media, row.excluded) {
         if (row.excluded) base else DetailDesign.colors(base, seed ?: if (media != null) base.primary else colorSeed)
     }
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -196,7 +196,8 @@ private fun DetailPreview(row: Capture, media: File?, short: Boolean, modifier: 
     Column(modifier) {
         if (media != null) {
             EnfoldMediaPreview(media, row.kind, row.name, Modifier.fillMaxWidth().then(sharedPreview),
-                large = true, contentScale = ContentScale.Fit)
+                large = true, contentScale = ContentScale.Fit,
+                previewHeightLimit = if (short) DetailDesign.shortPreviewHeight else DetailDesign.maxPreviewHeight)
         } else {
             Surface(
                 modifier = Modifier.fillMaxWidth().then(sharedPreview),
@@ -290,12 +291,7 @@ private fun DetailActionButton(action: DetailAction, busy: Boolean, modifier: Mo
     val progress by animateFloatAsState(
         if (pressed) 1f else 0f, Editorial.settle(), label = "Detail press",
     )
-    val motionShape = shape.copy(
-        topStart = DetailPressedCorner(shape.topStart, progress),
-        topEnd = DetailPressedCorner(shape.topEnd, progress),
-        bottomStart = DetailPressedCorner(shape.bottomStart, progress),
-        bottomEnd = DetailPressedCorner(shape.bottomEnd, progress),
-    )
+    val motionShape = shape.pressed(progress)
     Surface(
         onClick = action.click, enabled = !busy, modifier = modifier.heightIn(min = DetailDesign.actionHeight),
         shape = motionShape, interactionSource = interaction,
@@ -313,14 +309,6 @@ private fun DetailActionButton(action: DetailAction, busy: Boolean, modifier: Mo
             Text(stringResource(action.label), style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-    }
-}
-
-private data class DetailPressedCorner(val base: CornerSize, val progress: Float) : CornerSize {
-    override fun toPx(shapeSize: Size, density: Density): Float {
-        val normal = base.toPx(shapeSize, density)
-        val active = with(density) { 14.dp.toPx() }
-        return normal + (active - normal) * progress.coerceIn(0f, 1f)
     }
 }
 
@@ -342,20 +330,32 @@ private fun DetailLabel(label: String) {
 private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     var editing by rememberSaveable(row.id) { mutableStateOf(false) }
     var correction by rememberSaveable(row.id) { mutableStateOf("") }
+    var session by rememberSaveable(row.id) { mutableStateOf("") }
     val recognized = row.searchableOcr()?.takeIf { it.isNotBlank() }
     DetailLabel(stringResource(R.string.ocr_heading))
-    val versions = remember(row.review) { reviewData(row.review).optJSONArray("versions") }
-    var history by remember { mutableStateOf(false) }
-    if (row.ocrCorrection != null || versions != null) {
-        TextButton(onClick = { history = !history }) { Text(stringResource(R.string.history)) }
-        if (history) {
-            row.ocrText?.let { SelectionContainer { Text(it) } }
-            if (versions != null) for (i in versions.length()-1 downTo 0) {
-                val old = versions.optJSONObject(i) ?: continue
-                Text(old.optString("time") + " · " + stringResource(if (old.optBoolean("manual"))
-                    R.string.ocr_edit else R.string.ocr_heading))
-                SelectionContainer { Text(old.optString("text")) }
-            }
+    var history by rememberSaveable(row.id) { mutableStateOf(false) }
+    var offset by rememberSaveable(row.id) { mutableStateOf(0) }
+    val pageSize = 4
+    val versions by produceState(emptyList<OcrVersion>(), row.id, history, offset, row.ocrCorrection, row.ocrText) {
+        value = if (history) model.ocrVersions(row.id, offset, pageSize + 1) else emptyList()
+    }
+    if (row.ocrText != null || row.ocrCorrection != null || history) {
+        TextButton(onClick = { history = !history; offset = 0 }) { Text(stringResource(R.string.history)) }
+    }
+    if (history) {
+        if (offset == 0) row.ocrText?.let { SelectionContainer { Text(it) } }
+        for (version in versions.take(pageSize)) {
+            val timestamp = runCatching {
+                java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
+                    .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(version.recordedAt))
+            }.getOrNull()
+            val kind = stringResource(if (version.manual) R.string.ocr_edit else R.string.ocr_heading)
+            Text(listOfNotNull(timestamp, kind).joinToString(" · "))
+            SelectionContainer { Text(version.text) }
+        }
+        if (offset > 0 || versions.size > pageSize) Row {
+            if (offset > 0) TextButton(onClick = { offset -= pageSize }) { Text(stringResource(R.string.previous_page)) }
+            if (versions.size > pageSize) TextButton(onClick = { offset += pageSize }) { Text(stringResource(R.string.next_page)) }
         }
     }
     val status = when (row.ocrState) {
@@ -372,7 +372,7 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
         OutlinedTextField(correction, {
             if (it.length <= MAX_OCR) {
                 correction = it
-                model.correctOcr(row.id, it)
+                model.correctOcr(row.id, it, session)
             }
         }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
             label = { Text(stringResource(R.string.ocr_edit)) })
@@ -390,6 +390,7 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
             }
             WallAction(R.string.ocr_edit, enabled = !busy, onClick = {
                 correction = row.searchableOcr().orEmpty()
+                session = java.util.UUID.randomUUID().toString()
                 editing = true
             })
         }

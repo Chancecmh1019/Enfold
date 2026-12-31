@@ -184,10 +184,12 @@ def swipe_fraction(start_x, start_y, end_x, end_y, duration=430):
     shell("input", "swipe", int(w * start_x), int(h * start_y), int(w * end_x), int(h * end_y), duration)
 
 
-def tap_reachable(label, *, direction="down", position=0.5):
+def tap_reachable(label, *, direction="down", position=0.5, exact=True, tap=True):
     for _ in range(5):
         nodes = poll("scrollable app window", snapshot, seconds=15)
-        nodes = matching(nodes, (label,), PACKAGE)
+        nodes = matching(nodes, (label,), PACKAGE, exact)
+        if nodes and not tap:
+            return
         for node in sorted(nodes, key=lambda item: item.get("clickable") != "true"):
             if click_node(node):
                 return
@@ -481,17 +483,23 @@ def review(apk, output, device):
     if "Override" in size or "Override" in density:
         raise RuntimeError(f"The reviewer requires a clean device profile, not an override: {size}; {density}")
     prepare_review_fixture()
+    editorial_only = os.getenv("EDITORIAL_ONLY") == "true"
 
     def initialize_library():
         shell("pm", "clear", PACKAGE)
         zh_tw()
         start_app()
-        if os.getenv("INBOX_ONLY") != "true":
+        if os.getenv("GLASS_REVIEW") == "true":
+            save("intro", "開始設定", "略過")
+            tap_reachable("開始設定")
+            save("intro-setup", "設定您的收件匣", "儲存設定並進入收件匣")
+            shell("input", "keyevent", "KEYCODE_BACK")
+        elif os.getenv("INBOX_ONLY") != "true" and not editorial_only:
             save("intro", "略過")
         tap_label("略過")
         wait_labels("收件匣", "設定")
         tap_label("設定")
-        if os.getenv("INBOX_ONLY") != "true":
+        if os.getenv("INBOX_ONLY") != "true" and not editorial_only:
             save("settings", "匯出 ZIP")
         select_review_archive()
         tap_label("還原")
@@ -526,6 +534,50 @@ def review(apk, output, device):
     prefix = f"{device}-light-font100"
     theme(False)
     initialize_library()
+    if os.getenv("GLASS_REVIEW") == "true" and device == "phone":
+        def chrome_is(tier):
+            return any(node.get("resource-id") == f"enfold-chrome-{tier}"
+                       for node in find_nodes(snapshot(), PACKAGE))
+
+        prefix = "phone-light-glass"
+        poll("opaque navigation before opting in", lambda: chrome_is("flat"))
+        save("flat", IMAGE_TITLE, "設定")
+        tap_label("設定")
+        tap_reachable("自適應玻璃", exact=False)
+        tap_label("收件匣")
+        poll("adaptive glass navigation after opting in", lambda: chrome_is("glass"))
+        save("home", IMAGE_TITLE, "設定")
+        swipe_fraction(0.50, 0.68, 0.50, 0.36)
+        save("scrolled", "設定", "收進 Enfold")
+        shell("dumpsys", "battery", "unplug")
+        try:
+            poll("simulated battery undocked", lambda: "mIsPowered=false" in shell("dumpsys", "power"))
+            shell("cmd", "power", "set-mode", "1")
+            poll("battery saver really enabled",
+                 lambda: "mSettingBatterySaverEnabled=true" in shell("dumpsys", "power"))
+            poll("glass falls back to opaque navigation", lambda: chrome_is("flat"))
+            save("battery-saver", "設定", "收進 Enfold")
+        finally:
+            shell("cmd", "power", "set-mode", "0")
+            shell("dumpsys", "battery", "reset")
+        poll("adaptive glass restored after disabling battery saver", lambda: chrome_is("glass"))
+        tap_label("設定")
+        tap_reachable("自適應玻璃", exact=False)
+        tap_label("收件匣")
+        swipe_fraction(0.50, 0.36, 0.50, 0.84)
+    if os.getenv("SETTINGS_REVIEW") == "true":
+        prefix = f"{device}-light-settings"
+        tap_label("設定")
+        tap_reachable("匯出 ZIP", direction="up", tap=False)
+        save("backup", "匯出 ZIP")
+        tap_reachable("裝置端處理", exact=False)
+        tap_reachable("辨識全部", exact=False, tap=False)
+        tap_reachable("辨識佇列", tap=False)
+        save("processing", "辨識佇列")
+        tap_reachable("收藏庫與捷徑", exact=False)
+        tap_reachable("儲存空間", tap=False)
+        save("library", "儲存空間")
+        tap_label("收件匣")
     for dark in (False, True):
         for scale in ("1.0", "2.0"):
             font = "200" if scale == "2.0" else "100"
@@ -537,7 +589,10 @@ def review(apk, output, device):
             set_font_scale(scale)
             start_app()
             wait_labels(IMAGE_TITLE, "收件匣", "收進 Enfold")
-            save("home", IMAGE_TITLE, "收件匣", "收進 Enfold")
+            home_labels = (IMAGE_TITLE, "收件匣", "收進 Enfold")
+            if editorial_only:
+                home_labels += ("最新收藏",)
+            save("home", *home_labels)
             if os.getenv("INBOX_ONLY") == "true":
                 return
             tap_label(IMAGE_TITLE, exact=False)
@@ -567,7 +622,7 @@ def review(apk, output, device):
             shell("input", "keyevent", "KEYCODE_BACK")
             start_app()
             wait_labels(IMAGE_TITLE, "收進 Enfold")
-            if not dark and scale == "1.0":
+            if not editorial_only and not dark and scale == "1.0":
                 tap_label("收藏集")
                 save("collections", COLLECTION_TITLE)
                 tap_label("設定")

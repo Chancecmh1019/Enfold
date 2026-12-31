@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.WallIconAction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,13 +19,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-
-@Composable
-internal fun WallIconAction(icon: Int, label: Int, action: () -> Unit) {
-    FilledTonalIconButton(onClick = action, modifier = Modifier.size(48.dp)) {
-        Icon(painterResource(icon), contentDescription = stringResource(label))
-    }
-}
 
 @Composable
 internal fun CollectionPicker(

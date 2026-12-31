@@ -1,5 +1,8 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.Editorial
+import com.enfold.studio.design.ReferenceChrome
+import com.enfold.studio.design.capturePageAnchor
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.enfoldPress
 import android.net.Uri
@@ -43,7 +46,7 @@ internal enum class CaptureFilter(val label: Int) {
 internal fun SearchPill(value: String, change: (String) -> Unit, modifier: Modifier) {
     val label = stringResource(R.string.search_wall)
     val scheme = MaterialTheme.colorScheme
-    Surface(shape = EnfoldDesign.pill, color = scheme.surface, modifier = Modifier.fillMaxWidth()) {
+    Surface(shape = ReferenceChrome.control, color = scheme.surface, modifier = Modifier.fillMaxWidth()) {
         BasicTextField(value, change, modifier = modifier.semantics { contentDescription = label },
             singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
             cursorBrush = SolidColor(scheme.primary), decorationBox = { input ->
@@ -82,7 +85,7 @@ internal fun WallFilters(selected: CaptureFilter, showFiles: Boolean, select: (C
 
 @Composable
 internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, selecting: Boolean = false,
-    query: String = "", modifier: Modifier = Modifier, shared: Modifier = Modifier, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
+    query: String = "", modifier: Modifier = Modifier, featured: Boolean = false, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val file = row.asset?.let(model::asset)
     val linked = remember(row.text) {
@@ -98,33 +101,41 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
         else -> row.note.takeIf(String::isNotBlank) ?: row.name?.takeUnless { it == row.title }
     }
     val media = file != null && row.canRecognize()
-    Surface(shape = EnfoldDesign.card,
-        modifier = modifier.fillMaxWidth().then(if (!media) shared else Modifier)
-            .enfoldPress(20.dp, onLongClick = longPress, onClick = onClick),
-        color = if (active) scheme.primaryContainer else scheme.surface) {
+    val shape = if (featured) Editorial.featureShape else EnfoldDesign.card
+    Surface(shape = shape,
+        modifier = modifier.fillMaxWidth().then(capturePageAnchor(row.id, Editorial.outer))
+            .enfoldPress(Editorial.outer, restShape = shape, keepsShape = true, onLongClick = longPress, onClick = onClick),
+        color = if (active || featured) scheme.primaryContainer else scheme.surface,
+        contentColor = if (active || featured) scheme.onPrimaryContainer else scheme.onSurface) {
         Column {
             if (file != null && media) EnfoldMediaPreview(file, row.kind, row.name,
-                Modifier.fillMaxWidth().then(shared))
-            Column(Modifier.padding(EnfoldDesign.medium), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Modifier.fillMaxWidth(),
+                cropAspectRatio = if (featured) Editorial.featureMediaRatio else null)
+            Column(Modifier.padding(if (featured) Editorial.edge else EnfoldDesign.medium),
+                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(row.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        style = if (featured) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     if (selecting) Checkbox(checked = active, onCheckedChange = null,
                         modifier = Modifier.padding(start = EnfoldDesign.small))
                 }
                 preview?.takeIf { it.isNotBlank() && it != row.title && !media }?.let {
                     Text(it.take(768), style = MaterialTheme.typography.bodySmall,
-                        color = if (row.kind == "url") scheme.primary else scheme.onSurfaceVariant,
+                        color = if (active || featured) scheme.onPrimaryContainer else
+                            if (row.kind == "url") scheme.primary else scheme.onSurfaceVariant,
                         maxLines = if (row.kind == "url") 2 else 4, overflow = TextOverflow.Ellipsis)
                 }
                 if (query.isNotBlank()) Text(stringResource(R.string.matched_field,
                     stringResource(row.matchReason(com.enfold.studio.shared.SearchText.normalize(query.trim())))),
-                    color = scheme.primary, style = MaterialTheme.typography.labelMedium)
-                if (row.expired()) Text(stringResource(R.string.stale), color = scheme.error)
+                    color = if (active || featured) scheme.onPrimaryContainer else scheme.primary,
+                    style = MaterialTheme.typography.labelMedium)
+                if (row.expired()) Text(stringResource(R.string.stale),
+                    color = if (active || featured) scheme.onPrimaryContainer else scheme.error)
                 Text(stringResource(R.string.wall_meta, stringResource(kindLabel(row)), wallDate(row.created)),
                     modifier = Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    color = if (active || featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -139,7 +150,7 @@ internal fun kindLabel(row: Capture): Int = when (row.kind) {
 }
 
 @Composable
-private fun wallDate(created: Long): String {
+internal fun wallDate(created: Long): String {
     val locale = LocalConfiguration.current.locales[0]
     val today = Calendar.getInstance()
     val yesterday = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
@@ -156,8 +167,8 @@ private fun wallDate(created: Long): String {
 @Composable
 internal fun WallAction(label: Int, onClick: () -> Unit, enabled: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
-    FilledTonalButton(onClick = onClick, enabled = enabled, shape = EnfoldDesign.pill,
-        contentPadding = PaddingValues(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
+    FilledTonalButton(onClick = onClick, enabled = enabled, shape = ReferenceChrome.control,
+        contentPadding = ReferenceChrome.buttonPadding,
         colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.secondaryContainer,
             contentColor = scheme.onSecondaryContainer)) { Text(stringResource(label)) }
 }

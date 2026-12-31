@@ -8,9 +8,12 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.time.*
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -39,7 +42,8 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
     var mcp by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("mcp")) }
     var pinned by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("pin")) }
     var expires by rememberSaveable(row.id) { mutableStateOf(saved.optString("expires")) }
-    var date by rememberSaveable(row.id) { mutableStateOf(saved.optString("date", suggestion?.date?.toString().orEmpty())) }
+    val prefilledDate = suggestion?.takeUnless { it.requiresYearConfirmation }?.date
+    var date by rememberSaveable(row.id) { mutableStateOf(saved.optString("date", prefilledDate?.toString().orEmpty())) }
     var time by rememberSaveable(row.id) { mutableStateOf(saved.optString("time", suggestion?.time?.toString().orEmpty())) }
     var subject by rememberSaveable(row.id) { mutableStateOf(saved.optString("subject", row.title)) }
     var allDay by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("allDay")) }
@@ -57,15 +61,57 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
             dt.atZone(zoneId)
         }
     }.getOrNull()
-    fun persist(decision: String, then: () -> Unit = {}) {
+    val candidate = CalendarProposal(subject, date, time, allDay, weekly, zoneId.id)
+    val sources by produceState<List<Capture>?>(null, model, state.rows, state.busy, row.id) {
+        value = null
+        try {
+            value = model.activeCaptures().filter { other ->
+                other.id != row.id && !other.excluded && !other.trashed &&
+                    reviewData(other.review).optString("zone") != "private"
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            model.platformFailure(R.string.operation_error)
+        }
+    }
+    fun JSONObject.savedEvent() = CalendarProposal(
+        optString("subject"), optString("date"), optString("time"), optBoolean("allDay"),
+        optBoolean("weekly"), optString("timezone", zoneId.id),
+    )
+    val duplicate by produceState<Boolean?>(null, confirm, candidate, sources) {
+        value = null
+        if (!confirm || sources == null) return@produceState
+        val latestHandedOff = listOf(saved) + sources.orEmpty().map { reviewData(it.review) }
+        val legacyKeys = latestHandedOff.filter { it.optString("state") == "confirmed" }
+            .map { it.savedEvent().key() }
+        try {
+            value = duplicateCalendarEvent(candidate, legacyKeys) ||
+                model.hasCalendarHandoff(JSONArray(candidate.key()).toString())
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            model.platformFailure(R.string.operation_error)
+        }
+    }
+    val audit by produceState(emptyList<ReviewAudit>(), row.id, row.review) {
+        try {
+            value = model.reviewAudit(row.id, limit = 10)
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            model.platformFailure(R.string.operation_error)
+        }
+    }
+    fun persist(decision: String) {
         val next = JSONObject(row.review).put("zone", zone).put("pin", pinned && !excluded)
             .put("mcp", mcp && !excluded).put("expires", expires).put("subject", subject).put("date", date).put("time", time)
             .put("allDay", allDay).put("weekly", weekly).put("timezone", zoneId.id).put("state", decision)
-        val log = next.optJSONArray("audit") ?: JSONArray()
-        log.put(JSONObject().put("at", Instant.now().toString()).put("decision", decision)
+        val entry = JSONObject().put("at", Instant.now().toString()).put("decision", decision)
             .put("destination", if (decision == "confirmed") "calendar-insert" else "local")
-            .put("start", start?.toString()).put("weekly", weekly).put("allDay", allDay))
-        model.review(row, next.put("audit", log).toString(), excluded) { opened = false; then() }
+            .put("start", start?.toString()).put("weekly", weekly).put("allDay", allDay)
+        if (decision == "confirmed") entry.put("event", JSONArray(candidate.key()))
+        model.review(row, next.put("audit", JSONArray().put(entry)).toString(), excluded) { opened = false }
     }
     ScrollDialog(stringResource(R.string.review_source), { opened = false }) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -85,17 +131,20 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
             Text(if (range == null) evidence.take(360).ifBlank { row.name.orEmpty() }
                 else evidence.substring((range.first-60).coerceAtLeast(0), minOf(evidence.length, range.last+80)))
             EditLine(subject, R.string.title) { subject = it }
+            InferredDateOption(suggestion, date) { date = it }
+            if (suggestion?.ambiguous == true) Text(stringResource(R.string.multiple_date_time_options))
             EditLine(date, R.string.action_date) { date = it }
             ToggleLine(R.string.all_day, allDay) { allDay = it }
             if (!allDay) EditLine(time, R.string.action_time) { time = it }
             ToggleLine(R.string.repeat_week, weekly) { weekly = it }
             Text(zoneId.id)
-            if (date.isNotBlank()) state.rows.filter { it.id != row.id && !it.excluded && !it.trashed }.forEach { other ->
-                val data = reviewData(other.review)
-                if (data.optString("state") != "rejected" && data.optString("date").isNotBlank() &&
-                    (data.optString("subject") == subject || (data.optString("date") == date && (allDay ||
-                        data.optBoolean("allDay") || data.optString("time") == time)))) {
-                    Text(stringResource(R.string.conflict, other.title, data.optString("date"), data.optString("time")))
+            if (date.isNotBlank()) {
+                val eligible = sources.orEmpty().map { other -> other to reviewData(other.review) }
+                    .filter { (_, data) -> data.optString("state") != "rejected" }
+                    .map { (other, data) -> other to data.savedEvent() }
+                val reported = reviewConflicts(candidate, eligible.map { it.second }).toSet()
+                eligible.filter { it.second in reported }.forEach { (other, event) ->
+                    Text(stringResource(R.string.conflict, other.title, event.date, event.time))
                 }
             }
             if (start == null) Text(stringResource(R.string.fill_ambiguous))
@@ -106,11 +155,9 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
             if (!excluded) TextButton(onClick = { persist("rejected") }, enabled = valid) { Text(stringResource(R.string.reject)) }
             TextButton(onClick = { opened = false }) { Text(stringResource(R.string.cancel)) }
         }
-        saved.optJSONArray("audit")?.let { log ->
-            for (i in log.length()-1 downTo maxOf(0, log.length()-10)) {
-                val item = log.optJSONObject(i) ?: continue
-                Text(item.optString("at") + " · " + item.optString("decision"), style = MaterialTheme.typography.bodySmall)
-            }
+        audit.forEach { savedAudit ->
+            val item = JSONObject(savedAudit.payload)
+            Text(item.optString("at") + " · " + item.optString("decision"), style = MaterialTheme.typography.bodySmall)
         }
     }
     if (confirm && start != null && !excluded) {
@@ -120,8 +167,8 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
             Text(stringResource(if (allDay) R.string.all_day else R.string.calendar_time))
             if (weekly) Text(stringResource(R.string.repeat_week))
             Text(stringResource(R.string.external_confirm))
-            WallAction(R.string.calendar_open, {
-                confirm = false
+            if (duplicate == true) Text(stringResource(R.string.calendar_duplicate))
+            WallAction(if (duplicate == true) R.string.calendar_open_again else R.string.calendar_open, {
                 val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).apply {
                     putExtra(CalendarContract.Events.TITLE, subject)
                     putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, allDay)
@@ -129,12 +176,27 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
                     putExtra(CalendarContract.Events.EVENT_TIMEZONE, start.zone.id)
                     if (weekly) putExtra(CalendarContract.Events.RRULE, "FREQ=WEEKLY")
                 }
-                persist("confirmed") {
-                    runCatching { context.startActivity(intent) }.onFailure { model.platformFailure(R.string.operation_error) }
+                val openedCalendar = launchAndConfirm({ context.startActivity(intent) }) {
+                    confirm = false
+                    persist("confirmed")
                 }
-            }, valid)
+                if (!openedCalendar) {
+                    model.platformFailure(R.string.operation_error)
+                }
+            }, valid && duplicate != null)
             WallAction(R.string.cancel, { confirm = false })
         }
+    }
+}
+
+@Composable
+private fun InferredDateOption(proposal: ProposedDate?, date: String, confirm: (String) -> Unit) {
+    val proposedDate = proposal?.date ?: return
+    if (!proposal.requiresYearConfirmation || proposedDate.toString() == date) return
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+    TextButton(onClick = { confirm(proposedDate.toString()) }) {
+        Text(stringResource(R.string.confirm_inferred_date, proposedDate.format(formatter)))
     }
 }
 

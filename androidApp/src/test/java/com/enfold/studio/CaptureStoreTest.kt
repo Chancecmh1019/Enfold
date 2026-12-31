@@ -18,6 +18,37 @@ class CaptureStoreTest {
     @get:Rule val temporary = TemporaryFolder()
 
     internal class MemoryRecords : Records {
+        private val ocrHistory = mutableListOf<OcrVersion>()
+        private val auditHistory = mutableListOf<ReviewAudit>()
+        override suspend fun ocrVersions(captureId: String, offset: Int, limit: Int) =
+            ocrHistory.filter { it.captureId == captureId }.sortedByDescending { it.position }.drop(offset).take(limit)
+        override suspend fun reviewAudit(captureId: String, offset: Int, limit: Int) =
+            auditHistory.filter { it.captureId == captureId }.sortedByDescending { it.position }.drop(offset).take(limit)
+        override suspend fun ocrVersionsAfter(captureId: String, position: Long) =
+            ocrHistory.filter { it.captureId == captureId && it.position > position }.sortedBy { it.position }.take(16)
+        override suspend fun reviewAuditAfter(captureId: String, position: Long) =
+            auditHistory.filter { it.captureId == captureId && it.position > position }.sortedBy { it.position }.take(16)
+        override suspend fun lastOcrVersionPosition(captureId: String) =
+            ocrHistory.filter { it.captureId == captureId }.maxOfOrNull { it.position } ?: 0L
+        override suspend fun lastReviewAuditPosition(captureId: String) =
+            auditHistory.filter { it.captureId == captureId }.maxOfOrNull { it.position } ?: 0L
+        override suspend fun hasOcrVersion(captureId: String, id: String) =
+            ocrHistory.any { it.captureId == captureId && it.id == id }
+        override suspend fun putOcrVersion(version: OcrVersion) {
+            check(version.captureId in rows && ocrHistory.none {
+                it.captureId == version.captureId && (it.position == version.position || it.id == version.id)
+            })
+            ocrHistory += version
+        }
+        override suspend fun putReviewAudit(entries: List<ReviewAudit>) {
+            entries.forEach { entry ->
+                check(entry.captureId in rows && auditHistory.none {
+                    it.captureId == entry.captureId && it.position == entry.position
+                })
+                auditHistory += entry
+            }
+        }
+
         override suspend fun writeReview(id: String, review: String, excluded: Boolean) {
             rows[id] = rows.getValue(id).copy(review = review, excluded = excluded)
         }
@@ -57,6 +88,8 @@ class CaptureStoreTest {
         override suspend fun assetHashes() = rows.values.mapNotNull(Capture::asset).distinct()
         override suspend fun exists(id: String) = id in rows
         override suspend fun <T> atomically(work: suspend () -> T): T {
+            val previousOcrHistory = ocrHistory.toList()
+            val previousAuditHistory = auditHistory.toList()
             val previousRows = rows.toMap()
             val previousIndex = index.toMap()
             val previousNamed = named.toMap()
@@ -64,6 +97,10 @@ class CaptureStoreTest {
             try {
                 return work()
             } catch (failure: Throwable) {
+                ocrHistory.clear()
+                ocrHistory.addAll(previousOcrHistory)
+                auditHistory.clear()
+                auditHistory.addAll(previousAuditHistory)
                 rows.clear()
                 rows.putAll(previousRows)
                 index.clear()
@@ -93,6 +130,8 @@ class CaptureStoreTest {
         override suspend fun delete(id: String) {
             if (rows[id]?.trashed == true) {
                 rows.remove(id); index.remove(id)
+                ocrHistory.removeAll { it.captureId == id }
+                auditHistory.removeAll { it.captureId == id }
                 membership.removeAll { it.captureId == id }
             }
         }
@@ -159,7 +198,7 @@ class CaptureStoreTest {
         assertEquals("14:30", LocaleParser.parse("明天下午2:30", day).time.toString())
         assertNull(LocaleParser.parse("明天或後天", day).date)
         assertNull(LocaleParser.parse("2026-02-29", day).date)
-        assertNull(LocaleParser.parse("tomorrow 2:00 PM", day).time)
+        assertEquals("14:00", LocaleParser.parse("tomorrow 2:00 PM", day).time.toString())
     }
 
     private fun fixture(): Triple<File, MemoryRecords, CaptureStore> {
@@ -460,13 +499,15 @@ class CaptureStoreTest {
         assertEquals(row.id, source.list(false, "dock").single().id)
         source.correctOcr(row.id, "舊校正")
         source.correctOcr(row.id, "港邊的漁船")
-        val previous = reviewData(source.list(false, "漁船").single().review).getJSONArray("versions")
-        assertEquals("舊校正", previous.getJSONObject(0).getString("text"))
+        val previous = source.ocrVersions(row.id, 0, 16)
+        assertEquals("舊校正", previous.first().text)
+        assertEquals("港邊的船 Dock", previous.last().text)
         val bytes = ByteArrayOutputStream()
         source.export(bytes)
         assertEquals(ImportResult(1, 0), destination.import(bytes.toByteArray().inputStream()))
         assertEquals("港邊的船 Dock", output.rows.getValue(row.id).ocrText)
         assertEquals("港邊的漁船", output.rows.getValue(row.id).ocrCorrection)
+        assertEquals(previous, destination.ocrVersions(row.id, 0, 16))
         assertTrue(destination.list(false, "Dock").isEmpty())
         assertEquals(row.id, destination.list(false, "船").single().id)
         assertEquals("fixture", destination.asset(checkNotNull(row.asset)).readText())

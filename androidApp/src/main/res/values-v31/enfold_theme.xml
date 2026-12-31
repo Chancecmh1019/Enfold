@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.Enfold" parent="Theme.Enfold.Base">
+        <item name="android:windowSplashScreenBackground">@color/enfold_launch_surface</item>
+    </style>
+</resources>
