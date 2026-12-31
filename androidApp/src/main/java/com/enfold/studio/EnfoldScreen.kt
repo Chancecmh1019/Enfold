@@ -459,10 +459,11 @@ internal fun EnfoldScreen(
                 }
             }
         }
-        val detail: @Composable (Boolean) -> Unit = { short ->
+        val detail: @Composable (Boolean, Boolean, () -> Unit) -> Unit = { short, inSheet, dismissDetail ->
             if (detailRow != null) {
                 paneState.SaveableStateProvider("detail/$inTrash/${detailRow.id}") {
-                    Detail(detailRow, model, state, short, ::closeDetail, { confirming = true }, onShare,
+                    Detail(detailRow, model, state, short, dismissDetail, { confirming = true }, onShare,
+                        inSheet = inSheet,
                         export = { exportChoice = BackupScope.Items(setOf(detailRow.id)) },
                         removeFromCollection = collection?.takeIf { inCollections }?.let { current ->
                             {
@@ -559,7 +560,7 @@ internal fun EnfoldScreen(
         }) {
             val panes: @Composable () -> Unit = {
                 AdaptivePanes(fold, destination, ::navigate, selectedRow != null, listing, detail, settings,
-                    add = { adding = true }, addEnabled = !state.busy, snackbar = snackbar)
+                    dismissDetail = ::closeDetail, add = { adding = true }, addEnabled = !state.busy, snackbar = snackbar)
             }
             panes()
         }
@@ -802,12 +803,13 @@ private fun PolicyText() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AdaptivePanes(
     fold: FoldingFeature?, destination: Destination, navigate: (Destination) -> Unit,
     hasSelection: Boolean, listing: @Composable (Int, Boolean, Boolean) -> Unit,
-    detail: @Composable (Boolean) -> Unit, settings: @Composable (Boolean) -> Unit,
-    add: () -> Unit, addEnabled: Boolean, snackbar: SnackbarHostState,
+    detail: @Composable (Boolean, Boolean, () -> Unit) -> Unit, settings: @Composable (Boolean) -> Unit,
+    dismissDetail: () -> Unit, add: () -> Unit, addEnabled: Boolean, snackbar: SnackbarHostState,
 ) {
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
@@ -847,7 +849,7 @@ private fun AdaptivePanes(
                 if (splitEnd > splitStart) Spacer(Modifier.width(splitEnd - splitStart)) else VerticalDivider()
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                     Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
-                        detail(short)
+                        detail(short, false, dismissDetail)
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(EnfoldDesign.large))
                     }
                 }
@@ -879,11 +881,8 @@ private fun AdaptivePanes(
                                     listing((wallWidth.value.toInt() / if (density.fontScale > 1.6f) 300 else 170).coerceIn(1, 6), short, false)
                                 }
                                 Surface(Modifier.width(detailWidth).fillMaxHeight(),
-                                    color = MaterialTheme.colorScheme.surfaceContainer) { detail(short) }
+                                    color = MaterialTheme.colorScheme.surfaceContainer) { detail(short, false, dismissDetail) }
                             }
-                        }
-                        hasSelection -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                            Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) { detail(short) }
                         }
                         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                             Box(Modifier.fillMaxSize()) { listing(gridColumns, short, !useRail) }
@@ -902,7 +901,7 @@ private fun AdaptivePanes(
                     val tier = glassTier(!vertical && !horizontal)
                     if (tier != GlassTier.Flat) {
                         var barHeight by remember { mutableIntStateOf(0) }
-                        val bottom = if (hasSelection) 0.dp else with(density) { barHeight.toDp() }
+                        val bottom = if (listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
                         val background = MaterialTheme.colorScheme.background
                         GlassScene(tier, backdrop = {
                             Box(Modifier.fillMaxSize().background(background)) {
@@ -911,7 +910,7 @@ private fun AdaptivePanes(
                         }) {
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                                 .padding(start = EnfoldDesign.large, end = EnfoldDesign.large, bottom = bottom))
-                            if (!hasSelection || destination == Destination.Settings) DestinationBar(destination, navigate, add, addEnabled,
+                            if (!listDetail || !hasSelection || destination == Destination.Settings) DestinationBar(destination, navigate, add, addEnabled,
                                 modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height },
                                 glass = true)
                         }
@@ -921,9 +920,30 @@ private fun AdaptivePanes(
                                 body()
                                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = EnfoldDesign.large))
                             }
-                            if (!hasSelection || destination == Destination.Settings) {
+                            if (!listDetail || !hasSelection || destination == Destination.Settings) {
                                 DestinationBar(destination, navigate, add, addEnabled)
                             }
+                        }
+                    }
+                }
+                if (hasSelection && !listDetail && destination != Destination.Settings) {
+                    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    val scope = rememberCoroutineScope()
+                    val close: () -> Unit = {
+                        scope.launch {
+                            sheetState.hide()
+                            if (!sheetState.isVisible) dismissDetail()
+                        }
+                    }
+                    ModalBottomSheet(
+                        onDismissRequest = dismissDetail,
+                        sheetState = sheetState,
+                        sheetMaxWidth = 760.dp,
+                        shape = EnfoldDesign.sheet,
+                        containerColor = MaterialTheme.colorScheme.surface,
+                    ) {
+                        Box(Modifier.fillMaxWidth().heightIn(max = (height - EnfoldDesign.section).coerceAtLeast(0.dp))) {
+                            detail(short, true, close)
                         }
                     }
                 }

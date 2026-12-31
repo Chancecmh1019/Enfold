@@ -47,6 +47,7 @@ internal fun Detail(
     removeFromCollection: (() -> Unit)?, copied: () -> Unit,
     sharedPreview: Modifier = Modifier,
     addToCollection: (() -> Unit)? = null,
+    inSheet: Boolean = false,
 ) {
     var title by rememberSaveable(row.id) { mutableStateOf(row.title) }
     var note by rememberSaveable(row.id) { mutableStateOf(row.note) }
@@ -117,7 +118,11 @@ internal fun Detail(
                     verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large),
                 ) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        WallIconAction(R.drawable.ic_wall_back, R.string.back, back)
+                        WallIconAction(
+                            if (inSheet) R.drawable.ic_wall_close else R.drawable.ic_wall_back,
+                            if (inSheet) R.string.close else R.string.back,
+                            back,
+                        )
                         Text(title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f).padding(horizontal = 12.dp)
                             .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Box {

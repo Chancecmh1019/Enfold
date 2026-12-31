@@ -74,3 +74,8 @@ without moving the keyboard or parent layout. Recording and transcription
 reveal only once per state, and the meter follows real microphone samples.
 Compose motion uses its system-scaled frame clock, with no artificial delays
 in focus, save, or capture. Existing capture-to-detail gestures are unchanged.
+
+When the inbox is shown in a single pane, capture details open in a tall
+Material bottom sheet above the still-mounted grid. The close button, swipe
+dismissal and system Back share the existing edit-flush close path. The
+expanded and split foldable detail layouts still open in their own pane.
