@@ -98,3 +98,8 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(preparePrivacyAsset, PreparePrivacyAsset::outputDirectory)
     }
 }
+
+// Both variants export the same Room schema file. Avoid simultaneous KSP writes/reads.
+tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
+    mustRunAfter("kspDebugKotlin")
+}

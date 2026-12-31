@@ -19,14 +19,18 @@ upload, test track, or submission is performed by this repository.
 - [ ] Check bundle page alignment and the APK's ZIP and 64-bit ELF alignment
   against [Android's 16 KB guide](https://developer.android.com/guide/practices/page-sizes).
   Play requires 16 KB compatibility for qualifying submissions targeting
-  Android 15+ devices. Also run on a 16 KB device/image when available;
+  Android 15+ devices; the current guide states that incompatible updates
+  cannot be released starting February 1, 2027. Also run on a 16 KB
+  device/image when available;
   build inspection alone does not test load and runtime behavior.
 - [ ] Test the release build at phone and tablet sizes and, before advertising
   those devices as verified, on a foldable and ChromeOS. Cover rotation,
   fold/unfold, arbitrary window resize, portrait/landscape, 200% system
   font, keyboard/mouse/IME reachability, in-app privacy access,
   interrupted draft and OCR restoration, partial PDF OCR, and offline OCR.
-  Test the minSdk when a compatible device/image is available.
+  Test the minSdk when a compatible device/image is available. Android 16
+  [ignores layout restrictions on large screens for target API 36 apps](https://developer.android.com/about/versions/16/behavior-changes-16#adaptive-layouts);
+  don't use device exclusions or orientation locks to conceal layout problems.
 
 ## Owner-only: Play App Signing
 
