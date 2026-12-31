@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -10,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -98,9 +98,15 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, onC
         modifier = Modifier.fillMaxWidth(), color = if (active) scheme.primaryContainer else scheme.surface) {
         Column {
             if (file != null && row.canRecognize()) {
-                EnfoldMediaPreview(file, row.kind, row.name,
-                    Modifier.fillMaxWidth().height(if (row.kind == "pdf") 84.dp else 120.dp),
-                    contentScale = if (row.kind == "pdf") ContentScale.Fit else ContentScale.Crop)
+                if (row.kind == "pdf") {
+                    Box(Modifier.fillMaxWidth().height(84.dp).background(scheme.surfaceVariant),
+                        contentAlignment = Alignment.TopCenter) {
+                        EnfoldMediaPreview(file, row.kind, row.name,
+                            Modifier.fillMaxWidth(0.66f).fillMaxHeight().padding(top = EnfoldDesign.small))
+                    }
+                } else {
+                    EnfoldMediaPreview(file, row.kind, row.name, Modifier.fillMaxWidth().height(120.dp))
+                }
             }
             Column(Modifier.padding(EnfoldDesign.medium), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(row.title.ifBlank { stringResource(R.string.untitled) },

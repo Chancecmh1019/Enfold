@@ -27,9 +27,9 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(InboxState(draft = drafts.snapshot.value?.text.orEmpty()))
     val state = _state.asStateFlow()
     private var pending = 0
-    private data class DetailEdit(val title: String, val note: String)
-    private val detailEdits = mutableMapOf<String, DetailEdit>()
-    private val detailJobs = mutableMapOf<String, Job>()
+    private data class EditKey(val id: String, val ocr: Boolean)
+    private val detailEdits = mutableMapOf<EditKey, suspend () -> Unit>()
+    private val detailJobs = mutableMapOf<EditKey, Job>()
     private var searchJob: kotlinx.coroutines.Job? = null
 
     init {
@@ -100,21 +100,30 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
-    fun edit(id: String, title: String, note: String) {
-        detailEdits[id] = DetailEdit(title, note)
-        detailJobs.remove(id)?.cancel()
-        detailJobs[id] = viewModelScope.launch {
+    fun edit(id: String, title: String, note: String) =
+        debounceDetailEdit(EditKey(id, ocr = false)) { store.edit(id, title, note) }
+
+    fun correctOcr(id: String, text: String) =
+        debounceDetailEdit(EditKey(id, ocr = true)) { store.correctOcr(id, text) }
+
+    private fun debounceDetailEdit(key: EditKey, work: suspend () -> Unit) {
+        detailEdits[key] = work
+        detailJobs.remove(key)?.cancel()
+        detailJobs[key] = viewModelScope.launch {
             delay(350)
-            flushDetailEdit(id)
+            flushDetailEdit(key)
         }
     }
 
-    fun flushDetailEdit(id: String) {
-        val edit = detailEdits.remove(id) ?: return
-        detailJobs.remove(id)?.cancel()
+    private fun flushDetailEdit(key: EditKey) {
+        val work = detailEdits.remove(key) ?: return
+        detailJobs.remove(key)?.cancel()
         // action serializes writes; the last edit always runs after an older in-flight edit.
-        action { store.edit(id, edit.title, edit.note) }
+        action(work = work)
     }
+
+    fun flushDetailEdit(id: String) =
+        detailEdits.keys.filter { it.id == id }.forEach(::flushDetailEdit)
 
     fun flushDetailEdits() = detailEdits.keys.toList().forEach(::flushDetailEdit)
 
@@ -135,7 +144,6 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     }
     fun queueOcr(id: String) = action { store.queueOcr(id) }
     fun cancelOcr(id: String) = action { store.cancelOcr(id) }
-    fun correctOcr(id: String, text: String) = action(R.string.saved) { store.correctOcr(id, text) }
     fun asset(hash: String): File = store.asset(hash)
 
     fun saveOriginal(uri: Uri, hash: String) = action(R.string.original_saved) {

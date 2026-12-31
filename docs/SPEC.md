@@ -152,8 +152,8 @@ thread, bounded, and cached in memory without writing derivative assets.
 
 The app defaults to the central Enfold light/dark brand palettes. Android
 12+ dynamic colors are opt-in under Settings. Corners, spacing, and the
-bundled Noto Serif typography are shared across surfaces. Detail title and
-note edits use debounced commits to the existing capture editor. Clipboard
+bundled Noto Serif typography are shared across surfaces. Detail title,
+note, and OCR correction edits use debounced commits to the existing editors. Clipboard
 copy uses the effective OCR text and does not alter it. Feedback is
 transient; a new status is not permanent page content. Neither the Room
 schema, capture format, nor backup format changes in M2.3.

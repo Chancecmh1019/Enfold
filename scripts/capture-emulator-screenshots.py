@@ -161,7 +161,7 @@ def image_payload(palette, width, height, words):
             front = height * 0.79 + abs((x + width * 0.15) % (width * 0.97) - width * 0.46) * 0.14
             back = height * 0.31 + abs(x - width * 0.65) * 0.42
             color = hill if y > front else ridge if y > back else sky
-            label_x, label_y = x - width // 13, y - height // 6
+            label_x, label_y = x - (width - len(words) * 6 * scale) // 2, y - height // 6
             if label_x >= 0 and label_y >= 0 and (label_x // scale, label_y // scale) in mask:
                 color = ink
             # An understated, deterministic paper grain is dimension-independent.
@@ -406,9 +406,15 @@ def review(apk, output):
     tap_label("收件匣")
     shell("settings", "put", "system", "font_scale", "2.0")
     poll("font scale 200%", lambda: float(shell("settings", "get", "system", "font_scale")) == 2.0)
-    captures.append(capture(output, "17-phone-light-200-percent-wall", compact, "port", IMAGE_TITLE))
+    # The Inbox intentionally restores the previous selection. Close it before proving a wall screenshot.
+    if has_labels(snapshot(), "返回", "更多"):
+        tap_label("返回")
+    captures.append(capture(output, "17-phone-light-200-percent-wall", compact, "port", "全部", IMAGE_TITLE))
     tap_label(IMAGE_TITLE)
     captures.append(capture(output, "18-phone-light-200-percent-image-detail", compact, "port", "返回", "更多"))
+    sw, sh = captures[-1]["pixels"]
+    shell("input", "swipe", sw // 2, sh * 7 // 8, sw // 2, sh // 3, 450)
+    captures.append(capture(output, "19-phone-light-200-percent-ocr-and-note", compact, "port", "修正辨識文字", "筆記"))
 
     (output / "capture-metadata.json").write_text(
         json.dumps(

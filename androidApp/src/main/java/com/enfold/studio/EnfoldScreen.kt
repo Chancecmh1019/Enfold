@@ -149,7 +149,7 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
         BackHandler(destination != Destination.Inbox || detailOpen) {
             if (destination != Destination.Settings && detailOpen) closeDetail() else navigate(Destination.Inbox)
         }
-        val listing: @Composable (Int, Boolean) -> Unit = { columns, short ->
+        val listing: @Composable (Int, Boolean, Boolean) -> Unit = { columns, short, showBrand ->
             val scrollState = if (inTrash) trashScroll else inboxScroll
             val requester = remember { FocusRequester() }
             LaunchedEffect(searchFocus, filter) {
@@ -170,7 +170,7 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
             ) {
                 item("header", span = StaggeredGridItemSpan.FullLine) {
                     Column(verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else EnfoldDesign.medium)) {
-                        if (!short || inTrash) PaneTitle(if (inTrash) R.string.trash else R.string.app_name, short)
+                        if ((showBrand && !short) || inTrash) PaneTitle(if (inTrash) R.string.trash else R.string.app_name, short)
                         SearchPill(state.query, model::query, Modifier.focusRequester(requester))
                         WallFilters(filter, filter == CaptureFilter.File || visibleRows.any(CaptureFilter.File::accepts)) {
                             if (inTrash) trashFilter = it else inboxFilter = it
@@ -354,7 +354,7 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
 @Composable
 private fun AdaptivePanes(
     fold: FoldingFeature?, destination: Destination, navigate: (Destination) -> Unit,
-    hasSelection: Boolean, listing: @Composable (Int, Boolean) -> Unit,
+    hasSelection: Boolean, listing: @Composable (Int, Boolean, Boolean) -> Unit,
     detail: @Composable (Boolean) -> Unit, settings: @Composable (Boolean) -> Unit,
     add: () -> Unit, addEnabled: Boolean, snackbar: SnackbarHostState,
 ) {
@@ -390,7 +390,7 @@ private fun AdaptivePanes(
                 DestinationRail(destination, short, railWidth, navigate, add, addEnabled)
                 Box(Modifier.width(splitStart - railWidth).fillMaxHeight(), contentAlignment = Alignment.TopEnd) {
                     Box(Modifier.widthIn(max = 740.dp).fillMaxSize()) {
-                        listing(if (splitStart - railWidth >= 300.dp) 2 else 1, short)
+                        listing(if (splitStart - railWidth >= 300.dp) 2 else 1, short, false)
                     }
                 }
                 if (splitEnd > splitStart) Spacer(Modifier.width(splitEnd - splitStart)) else VerticalDivider()
@@ -425,7 +425,7 @@ private fun AdaptivePanes(
                                 val detailWidth = (usableWidth * 0.36f).coerceIn(300.dp, 440.dp)
                                 val wallWidth = usableWidth - detailWidth
                                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                                    listing((wallWidth.value.toInt() / 200).coerceIn(2, 4), short)
+                                    listing((wallWidth.value.toInt() / 200).coerceIn(2, 4), short, false)
                                 }
                                 Surface(Modifier.width(detailWidth).fillMaxHeight(),
                                     color = MaterialTheme.colorScheme.surfaceContainer) { detail(short) }
@@ -435,7 +435,7 @@ private fun AdaptivePanes(
                             Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) { detail(short) }
                         }
                         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                            Box(Modifier.widthIn(max = 880.dp).fillMaxSize()) { listing(gridColumns, short) }
+                            Box(Modifier.widthIn(max = 880.dp).fillMaxSize()) { listing(gridColumns, short, !useRail) }
                         }
                     }
                 }
@@ -723,13 +723,17 @@ private fun OcrPanel(row: Capture, model: CaptureModel, busy: Boolean, copied: (
     }))
     if (row.ocrPartial) Text(stringResource(R.string.ocr_partial))
     if (editing) {
-        OutlinedTextField(correction, { if (it.length <= MAX_OCR) correction = it },
-            modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { Text(stringResource(R.string.ocr_edit)) })
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy, onClick = { model.correctOcr(row.id, correction); editing = false }) {
-                Text(stringResource(R.string.close))
+        OutlinedTextField(correction, {
+            if (it.length <= MAX_OCR) {
+                correction = it
+                model.correctOcr(row.id, it)
             }
-        }
+        }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
+            label = { Text(stringResource(R.string.ocr_edit)) })
+        WallAction(R.string.close, onClick = {
+            model.flushDetailEdit(row.id)
+            editing = false
+        })
     } else {
         row.searchableOcr()?.takeIf(String::isNotEmpty)?.let { text ->
             androidx.compose.foundation.text.selection.SelectionContainer { Text(text) }

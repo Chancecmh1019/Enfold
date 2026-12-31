@@ -393,7 +393,7 @@ historical product/security decision is separate from implementation status.
 | UI-M23-01 | Brand light/dark palettes, optional dynamic color, permanent bundled Noto Serif | done | `EnfoldTheme.kt`, existing `EnfoldTypography.kt`, Appearance in Settings |
 | UI-M23-02 | Responsive card wall, real capture filters, separate destination state | done | `EnfoldScreen.kt`, `EnfoldWall.kt` |
 | UI-M23-03 | Local image, first PDF page, URL host, and original or OCR text previews | done | `EnfoldMediaPreview.kt`, `EnfoldWall.kt` |
-| UI-M23-04 | Floating Add, capture sheet, media-first details, copy/correct OCR, autosave title and note, transient feedback | done | `EnfoldScreen.kt`, `CaptureModel.kt` |
+| UI-M23-04 | Floating Add, capture sheet, media-first details, copy/correct OCR, autosave title, note, and OCR correction, transient feedback | done | `EnfoldScreen.kt`, `CaptureModel.kt` |
 | UI-M23-05 | Visual review in light/dark at phone and tablet widths, with representative originals | partial | Existing manual emulator workflow; see its run for an actual result |
 
 The mock's illustrated sample captures are not app assets. Native bars,
