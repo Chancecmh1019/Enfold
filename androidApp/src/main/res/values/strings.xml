@@ -14,6 +14,7 @@
     <string name="add_text">Enter text</string>
     <string name="choose_photo">Choose photos</string>
     <string name="choose_file">Choose files</string>
+    <string name="quick_note_hint">Add a note</string>
     <string name="text_or_link">Text or link</string>
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>

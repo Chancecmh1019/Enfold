@@ -1,6 +1,6 @@
 package com.enfold.studio
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -8,10 +8,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,30 +58,13 @@ internal fun EnfoldIntro(onDismiss: () -> Unit, onFirstNote: () -> Unit, onResto
 
 @Composable
 private fun SetupIllustration(modifier: Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Surface(modifier, shape = Editorial.featureShape, color = colors.surfaceContainer) {
+    Surface(modifier, shape = Editorial.featureShape, color = androidx.compose.ui.res.colorResource(R.color.launcher_background)) {
         Box(contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize().padding(Editorial.edge)) {
-                val w = size.width
-                val h = size.height
-                val r = h * 0.10f
-                drawRoundRect(colors.primaryContainer, Offset(w * 0.12f, h * 0.11f),
-                    Size(w * 0.62f, h * 0.68f), CornerRadius(r))
-                drawRoundRect(colors.tertiaryContainer, Offset(w * 0.24f, h * 0.20f),
-                    Size(w * 0.65f, h * 0.72f), CornerRadius(r))
-                val seam = Path().apply {
-                    moveTo(w * 0.24f, h * 0.55f)
-                    lineTo(w * 0.58f, h * 0.72f)
-                    lineTo(w * 0.89f, h * 0.55f)
-                    lineTo(w * 0.89f, h * 0.76f)
-                    lineTo(w * 0.58f, h * 0.91f)
-                    lineTo(w * 0.24f, h * 0.76f)
-                    close()
-                }
-                drawPath(seam, colors.primary.copy(alpha = 0.14f))
-            }
-            Icon(painterResource(R.drawable.ic_nav_inbox), contentDescription = null,
-                modifier = Modifier.size(42.dp), tint = colors.onTertiaryContainer)
+            Image(
+                painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+            )
         }
     }
 }

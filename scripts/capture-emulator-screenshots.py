@@ -564,8 +564,8 @@ def review(apk, output, device):
         if os.getenv("ESSENTIAL_REVIEW") == "true":
             save("quick-capture", "快速擷取", "寫筆記", "拍照", "語音筆記")
             tap_label("寫筆記")
-            save("direct-note", "輸入文字", "文字或連結")
-            shell("input", "keyevent", "KEYCODE_BACK")
+            save("direct-note", "新增筆記", "取消")
+            tap_label("取消")
             wait_labels("快速擷取", IMAGE_TITLE)
 
         tap_label("設定")

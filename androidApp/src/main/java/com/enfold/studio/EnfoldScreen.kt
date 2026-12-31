@@ -728,39 +728,22 @@ internal fun EnfoldScreen(
             RestorePreviewDialog(it, state.busy, model::cancelRestore, model::confirmRestore)
         }
         if (state.writing) {
-            ScrollDialog(stringResource(R.string.add_text), model::closeDraft, allowDismiss = { !state.busy }) {
-                val colors = MaterialTheme.colorScheme
-                val draftError = state.error || state.draftWriteFailed
-                val errorMessage = when {
+            QuickNoteOverlay(
+                value = state.draft,
+                onChange = model::changeDraft,
+                busy = state.busy,
+                error = when {
                     state.draftWriteFailed -> stringResource(R.string.draft_write_failed)
                     state.error -> state.status?.let { stringResource(it) }
                     else -> null
-                }
-                TextField(state.draft, model::changeDraft, enabled = !state.busy,
-                    modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.input,
-                    label = { Text(stringResource(R.string.text_or_link)) }, minLines = 2, maxLines = 5,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = colors.surfaceContainerHighest,
-                        unfocusedContainerColor = colors.surfaceContainerHigh,
-                        disabledContainerColor = colors.surfaceContainerHigh,
-                        errorContainerColor = colors.errorContainer,
-                        errorTextColor = colors.onErrorContainer,
-                        errorLabelColor = colors.onErrorContainer,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        disabledIndicatorColor = Color.Transparent,
-                        errorIndicatorColor = Color.Transparent,
-                    ),
-                    isError = draftError,
-                    supportingText = errorMessage?.let { message -> { Text(message) } },
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(enabled = state.draft.isNotBlank() && !state.busy, onClick = model::saveDraft) {
-                        Text(stringResource(R.string.save))
-                    }
-                    TextButton(enabled = !state.busy, onClick = model::closeDraft) { Text(stringResource(R.string.cancel)) }
-                }
-            }
+                },
+                onDismiss = model::closeDraft,
+                onSave = model::saveDraft,
+                onVoice = {
+                    model.closeDraft()
+                    voice = true
+                },
+            )
         }
         if (confirming && selectedRow != null) {
             ScrollDialog(stringResource(R.string.delete_forever), { confirming = false }) {

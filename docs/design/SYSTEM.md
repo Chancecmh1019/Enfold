@@ -43,3 +43,12 @@ Its [album header](https://github.com/mornyeapp/Mornye/blob/e5de828c6817eed08348
 keeps art with real content and gives wider layouts a separate composition.
 Enfold uses original Compose components, not Dart source or artwork, and
 does not use zoom for opening captures.
+
+Use the Enfold three-by-three dot brand mark for the launcher, themed Android
+launcher and onboarding. The system launch screen uses the launcher icon.
+The red lower-right dot remains in full color; the themed icon follows the
+Android palette. Do not substitute the brand mark for navigation or action icons.
+
+The text-capture composer floats above the keyboard, with a scrim, a rounded
+input surface, the existing voice entry, an accessible submit arrow and a
+separate Cancel action. It uses the existing draft and capture model.
