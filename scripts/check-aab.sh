@@ -31,7 +31,7 @@ assert activity.get(ns + "resizeableActivity") != "false"
 assert activity.get(ns + "screenOrientation") in (None, "unspecified")
 assert all(f.get(ns + "required") == "false" for f in manifest.findall("uses-feature"))
 permissions = {p.get(ns + "name") for p in manifest if p.tag.startswith("uses-permission")}
-assert permissions == {"com.enfold.studio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}, permissions
+assert permissions == {"com.enfold.studio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", "android.permission.RECORD_AUDIO"}, permissions
 with ZipFile(sys.argv[2]) as bundle:
     native = {entry.split("/")[2] for entry in bundle.namelist()
               if entry.startswith("base/lib/") and entry.endswith(".so")}

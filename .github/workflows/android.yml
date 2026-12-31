@@ -17,6 +17,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Run offline, evaluation-fixture and desktop checks
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install --no-install-recommends -y python3-tk
+          /usr/bin/python3 -B scripts/check-offline.py
+          /usr/bin/python3 -B scripts/check-design.py
+          /usr/bin/python3 -B scripts/evaluate.py
+          /usr/bin/python3 -B desktop/test_enfold.py
       - name: Install Android SDK
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -24,7 +32,17 @@ jobs:
           "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
       - name: Build and verify development variant
         if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
-        run: ./gradlew --no-daemon :androidApp:assembleDebug :androidApp:testDebugUnitTest :androidApp:lintDebug
+        run: |
+          ./gradlew --no-daemon :androidApp:assembleDebug :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:dependencyInsight --configuration debugRuntimeClasspath --dependency material3
+          apk=androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          stat --printf='Debug APK size: %s bytes\n' "$apk"
+          unzip -lv "$apk" | grep -E 'font/.*ttf' || true
+          bash scripts/check-apk.sh "$apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && (github.ref == 'refs/heads/roadmap-complete' || github.ref == 'refs/heads/fix/p0-integrity')
+        with:
+          name: room-schemas
+          path: androidApp/schemas/
       - name: Verify release sources
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: ./gradlew --no-daemon :androidApp:testDebugUnitTest :androidApp:lintRelease

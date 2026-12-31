@@ -35,6 +35,8 @@ android {
 ksp { arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.path) }
 
 dependencies {
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
     implementation(libs.room.runtime)
     implementation(libs.sqlite.bundled)
     implementation(libs.coroutines)

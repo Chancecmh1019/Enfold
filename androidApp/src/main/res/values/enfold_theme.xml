@@ -1,0 +1,7 @@
+<resources>
+    <color name="enfold_launch_surface">#F7F3EF</color>
+    <style name="Theme.Enfold.Base" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/enfold_launch_surface</item>
+    </style>
+    <style name="Theme.Enfold" parent="Theme.Enfold.Base"/>
+</resources>

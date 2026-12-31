@@ -1,0 +1,215 @@
+package com.enfold.studio.design
+
+import android.animation.ValueAnimator
+import android.app.ActivityManager
+import android.app.UiModeManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
+import android.os.Build
+import android.os.PowerManager
+import androidx.annotation.RequiresApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import kotlin.math.roundToInt
+
+internal const val ADAPTIVE_GLASS = "adaptive_glass"
+
+internal enum class GlassTier { Flat, Frosted, Liquid }
+
+private data class GlassSource(val layer: GraphicsLayer, val position: () -> Offset, val tier: GlassTier)
+private val LocalGlassSource = staticCompositionLocalOf<GlassSource?> { null }
+internal val LocalFloatingChromeInset = staticCompositionLocalOf { 0.dp }
+
+@Composable
+internal fun glassTier(enabled: Boolean): GlassTier {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val lowRam = remember(context) { context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true }
+    val power = remember(context) { context.getSystemService(PowerManager::class.java) }
+    var saving by remember(power) { mutableStateOf(power?.isPowerSaveMode == true) }
+    var useContrast by remember(context) { mutableStateOf(Build.VERSION.SDK_INT >= 34 && contrast(context)) }
+    val disabled = !enabled || Build.VERSION.SDK_INT < 31 || lowRam || !view.isHardwareAccelerated
+    if (!disabled) {
+        DisposableEffect(context, power) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    saving = power?.isPowerSaveMode == true
+                }
+            }
+            ContextCompat.registerReceiver(context, receiver, IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
+                ContextCompat.RECEIVER_NOT_EXPORTED)
+            onDispose { context.unregisterReceiver(receiver) }
+        }
+        if (Build.VERSION.SDK_INT >= 34) {
+            DisposableEffect(context) {
+                val manager = context.getSystemService(UiModeManager::class.java)
+                val listener = UiModeManager.ContrastChangeListener { useContrast = it > 0f }
+                manager?.addContrastChangeListener(context.mainExecutor, listener)
+                onDispose { manager?.removeContrastChangeListener(listener) }
+            }
+        }
+    }
+    return when {
+        disabled || saving || useContrast -> GlassTier.Flat
+        Build.VERSION.SDK_INT < 33 || !ValueAnimator.areAnimatorsEnabled() -> GlassTier.Frosted
+        else -> GlassTier.Liquid
+    }
+}
+
+@RequiresApi(34)
+private fun contrast(context: Context) =
+    (context.getSystemService(UiModeManager::class.java)?.contrast ?: 0f) > 0f
+
+@Composable
+internal fun GlassScene(tier: GlassTier, backdrop: @Composable () -> Unit,
+    overlay: @Composable BoxScope.() -> Unit) {
+    val layer = rememberGraphicsLayer()
+    var origin by remember { mutableStateOf(Offset.Unspecified) }
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }
+            .drawWithContent {
+                layer.record { this@drawWithContent.drawContent() }
+                drawLayer(layer)
+            }) {
+            backdrop()
+        }
+        CompositionLocalProvider(LocalGlassSource provides GlassSource(layer, { origin }, tier)) {
+            overlay()
+        }
+    }
+}
+
+@Composable
+internal fun Modifier.enfoldGlass(
+    surface: Color, edge: Color, movement: () -> Float, lightCenter: (() -> Offset)? = null,
+): Modifier {
+    val source = LocalGlassSource.current ?: return this
+    val layer = rememberGraphicsLayer()
+    var origin by remember { mutableStateOf(Offset.Unspecified) }
+    val blurPx = with(LocalDensity.current) { 5.dp.toPx() }
+    val frosted = remember(blurPx) { BlurEffect(blurPx, blurPx, TileMode.Clamp) }
+    val lens = remember(source.tier) {
+        if (source.tier == GlassTier.Liquid && Build.VERSION.SDK_INT >= 33) {
+            runCatching { Lens() }.getOrNull()
+        } else null
+    }
+    return onGloballyPositioned { origin = it.positionInRoot() }.drawWithContent {
+        val backdrop = source.position()
+        val radius = size.minDimension / 2f
+        val clip = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(radius))) }
+        clipPath(clip) {
+            if (origin != Offset.Unspecified && backdrop != Offset.Unspecified && source.layer.size.width > 0) {
+                val offset = origin - backdrop
+                val margin = 12.dp.toPx().roundToInt()
+                val capture = IntSize(size.width.roundToInt() + 2 * margin, size.height.roundToInt() + 2 * margin)
+                layer.record(size = capture) {
+                    translate(margin - offset.x, margin - offset.y) { drawLayer(source.layer) }
+                }
+                layer.renderEffect = if (Build.VERSION.SDK_INT >= 33 && lens != null && movement() < 0.02f)
+                    lens.render(size.width, size.height, margin.toFloat(), blurPx) ?: frosted
+                else frosted
+                translate(-margin.toFloat(), -margin.toFloat()) { drawLayer(layer) }
+            } else {
+                drawRect(surface)
+            }
+            drawRect(surface.copy(alpha = if (surface.luminance() < 0.25f) 0.84f else 0.78f))
+            val strength = movement().coerceIn(0f, 1f)
+            if (strength > 0f && lightCenter != null) {
+                val focus = lightCenter().takeIf { it != Offset.Unspecified } ?: center
+                drawRect(Brush.radialGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.20f * strength), Color.Transparent),
+                    center = focus,
+                    radius = size.maxDimension.coerceIn(40.dp.toPx(), 180.dp.toPx()),
+                ))
+            }
+            drawPath(clip,
+                brush = Brush.verticalGradient(listOf(edge.copy(alpha = 0.45f), edge.copy(alpha = 0.12f))),
+                style = Stroke(width = 2.dp.toPx()))
+        }
+        // Foreground icons and text never traverse the shader.
+        drawContent()
+    }
+}
+
+@RequiresApi(33)
+private class Lens {
+    private val shader = RuntimeShader(
+        """
+        uniform shader content;
+        uniform float2 dimensions;
+        uniform float margin;
+        uniform float strength;
+
+        half4 main(float2 p) {
+            float2 center = dimensions * 0.5;
+            float2 q = p - float2(margin) - center;
+            float r = center.y;
+            float2 axis = float2(clamp(q.x, -(center.x - r), center.x - r), 0.0);
+            float2 radial = q - axis;
+            float distance = length(radial);
+            float rim = smoothstep(r * 0.53, r, distance);
+            float2 bend = radial / max(distance, 1.0) * rim * rim * strength;
+            float2 uv = p - bend;
+            float2 delta = float2(strength * 0.29, 0.0);
+            half4 filtered = content.eval(uv) * 0.4;
+            filtered += (content.eval(uv + delta) + content.eval(uv - delta)
+                + content.eval(uv + delta.yx) + content.eval(uv - delta.yx)) * 0.15;
+            return filtered;
+        }
+        """.trimIndent(),
+    )
+    private var effect: androidx.compose.ui.graphics.RenderEffect? = null
+    private var previous = emptyList<Float>()
+
+    fun render(width: Float, height: Float, padding: Float, bend: Float): androidx.compose.ui.graphics.RenderEffect? {
+        val current = listOf(width, height, padding, bend)
+        if (current != previous) {
+            shader.setFloatUniform("dimensions", width, height)
+            shader.setFloatUniform("margin", padding)
+            shader.setFloatUniform("strength", bend)
+            effect = runCatching { RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect() }.getOrNull()
+            previous = current
+        }
+        return effect
+    }
+}

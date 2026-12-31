@@ -61,6 +61,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun manual(value: String) = action(R.string.saved) { store.capture(listOf(textInput(value, "entry"))) }
+
     fun saveViewedLink(url: String) = action(R.string.saved) {
         store.capture(listOf(CaptureInput("url", "share", text = url)))
     }
@@ -94,6 +96,34 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
 
     fun files(uris: List<Uri>, source: String) = action(R.string.saved) {
         store.capture(uris.map { resolver.fileInput(it, source) })
+    }
+
+    val mic = Microphone(app)
+    fun record() = mic.begin(viewModelScope) { file ->
+        if (file == null) platformFailure(R.string.mic_failed) else saveVoice(file)
+    }
+
+    fun saveVoice(file: File) = action(R.string.saved) {
+        require(!mic.busy && file.length() > 44)
+        java.io.RandomAccessFile(file, "rw").use {
+            it.write(wavHeader((it.length() - 44).toInt()))
+            it.fd.sync()
+        }
+        store.capture(listOf(CaptureInput("file", "entry", name = file.name, mime = "audio/wav") { file.inputStream() }))
+        file.delete()
+    }
+
+    val voice = VoiceWork(viewModelScope, store, { audio, packageDir ->
+        transcribe(audio, packageDir, app.cacheDir)
+    }) { issue ->
+        platformFailure(if (issue == VoiceIssue.Unavailable) R.string.asr_unavailable else R.string.asr_error)
+    }
+
+    fun saveTranscript(id: String) {
+        val draft = voice.drafts.value[id] ?: return
+        action(R.string.saved, failure = R.string.asr_unavailable, onSuccess = { voice.clearSavedDraft(id, draft) }) {
+            check(store.saveTranscript(id, draft.text))
+        }
     }
 
     fun cameraPhoto(file: File) = action(R.string.saved) {
@@ -135,8 +165,17 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun edit(id: String, title: String, note: String) =
         debounceDetailEdit(EditKey(id, ocr = false)) { store.edit(id, title, note) }
 
-    fun correctOcr(id: String, text: String) =
-        debounceDetailEdit(EditKey(id, ocr = true)) { store.correctOcr(id, text) }
+    fun correctOcr(id: String, text: String, sessionId: String) =
+        debounceDetailEdit(EditKey(id, ocr = true)) { store.correctOcr(id, text, sessionId) }
+
+    suspend fun ocrVersions(id: String, offset: Int = 0, limit: Int = 16): List<OcrVersion> =
+        withContext(Dispatchers.IO) { store.ocrVersions(id, offset, limit) }
+
+    suspend fun reviewAudit(id: String, offset: Int = 0, limit: Int = 32): List<ReviewAudit> =
+        withContext(Dispatchers.IO) { store.reviewAudit(id, offset, limit) }
+
+    suspend fun hasCalendarHandoff(eventKey: String): Boolean =
+        withContext(Dispatchers.IO) { store.hasCalendarHandoff(eventKey) }
 
     private fun debounceDetailEdit(key: EditKey, work: suspend () -> Unit) {
         detailEdits[key] = work
@@ -168,6 +207,9 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun trash(id: String) = action(R.string.moved_to_trash) { store.trash(id, true) }
     fun restore(id: String) = action(R.string.restored) { store.trash(id, false) }
     fun delete(id: String) = action(R.string.deleted) { store.destroy(id) }
+    fun review(row: Capture, data: String, excluded: Boolean, saved: () -> Unit = {}) =
+        action(R.string.saved, onSuccess = saved) { store.saveReview(row, data, excluded) }
+
     fun recognizeAll() {
         var count = 0
         action(onSuccess = { _state.value = _state.value.copy(ocrQueuedCount = count) }) {
@@ -182,6 +224,14 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         requireNotNull(resolver.openOutputStream(uri, "w")).use { out ->
             store.saveOriginal(out, hash)
         }
+    }
+
+    fun csv(uri: Uri, content: String) = action(R.string.read_done) {
+        requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(content.toByteArray()) }
+    }
+
+    fun readable(uri: Uri, format: Readable) = action(R.string.read_done) {
+        requireNotNull(resolver.openOutputStream(uri, "wt")).use { store.readable(it, format) }
     }
 
     private var pendingExport: BackupScope? = null

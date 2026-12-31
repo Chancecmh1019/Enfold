@@ -20,21 +20,26 @@ internal data class CollectionBackup(
 internal object Archive {
     // A valid record fits even if every UTF-16 unit is JSON-escaped.
     // This bounds a malformed line, not the number of records in the archive.
-    private const val MAX_LINE = 6 * (2 * MAX_TEXT + 2 * MAX_OCR + 1024) + 4096
+    private const val MAX_LINE = 6 * (2 * MAX_TEXT + 2 * MAX_OCR + MAX_REVIEW + 1024) + 4096
     private const val MAX_MANIFEST_BYTES = 4096L
     private const val MANIFEST = "manifest.json"
     private const val RECORDS = "records.jsonl"
     private const val COLLECTIONS = "collections.jsonl"
     private const val ITEMS = "collection-items.jsonl"
+    private const val OCR_VERSIONS = "ocr-versions.jsonl"
+    private const val REVIEW_AUDIT = "review-audit.jsonl"
+    private const val MAX_HISTORY_LINE = 6 * MAX_REVIEW + 4096
 
     suspend fun write(
         out: OutputStream, count: Long, page: suspend (String) -> List<Capture>, asset: (String) -> File,
         library: CollectionBackup = CollectionBackup(),
+        ocr: suspend (String, Long) -> List<OcrVersion>,
+        audit: suspend (String, Long) -> List<ReviewAudit>,
     ) {
         val hashes = linkedSetOf<String>()
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
-            zip.write(JSONObject().put("schemaVersion", 3).put("recordCount", count).toString().toByteArray())
+            zip.write(JSONObject().put("schemaVersion", 5).put("recordCount", count).toString().toByteArray())
             zip.closeEntry()
             zip.putNextEntry(ZipEntry(RECORDS))
             var cursor = ""
@@ -57,11 +62,43 @@ internal object Archive {
                 zip.line(JSONObject().put("collectionId", it.collectionId).put("captureId", it.captureId))
             }
             zip.closeEntry()
+            zip.putNextEntry(ZipEntry(OCR_VERSIONS))
+            forEachCapture(page) { row ->
+                var historyPosition = 0L
+                while (true) {
+                    val revisions = ocr(row.id, historyPosition)
+                    if (revisions.isEmpty()) break
+                    revisions.forEach { zip.line(it.encode()) }
+                    historyPosition = revisions.last().position
+                }
+            }
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry(REVIEW_AUDIT))
+            forEachCapture(page) { row ->
+                var historyPosition = 0L
+                while (true) {
+                    val entries = audit(row.id, historyPosition)
+                    if (entries.isEmpty()) break
+                    entries.forEach { zip.line(it.encode()) }
+                    historyPosition = entries.last().position
+                }
+            }
+            zip.closeEntry()
             for (hash in hashes) {
                 zip.putNextEntry(ZipEntry("assets/$hash"))
                 asset(hash).inputStream().use { transfer(it, zip, MAX_ASSET) }
                 zip.closeEntry()
             }
+        }
+    }
+
+    private suspend fun forEachCapture(page: suspend (String) -> List<Capture>, use: suspend (Capture) -> Unit) {
+        var cursor = ""
+        while (true) {
+            val rows = page(cursor)
+            if (rows.isEmpty()) return
+            rows.forEach { use(it) }
+            cursor = rows.last().id
         }
     }
 
@@ -72,7 +109,7 @@ internal object Archive {
 
     suspend fun read(
         input: InputStream,
-        spool: OutputStream,
+        spool: OutputStream, historySpool: OutputStream,
         onRecord: suspend (Capture) -> Unit = {},
         onEntrySize: (Long) -> Unit = {},
         stage: suspend (String, InputStream, Long) -> Unit,
@@ -82,6 +119,16 @@ internal object Archive {
         val required = mutableSetOf<String>()
         val ids = mutableSetOf<String>()
         val collections = linkedMapOf<String, ManualCollection>()
+        val versions = hashMapOf<String, Long>()
+        val audit = hashMapOf<String, Long>()
+        var embeddedHistoryFound = false
+        fun writeHistory(kind: String, value: JSONObject, captureId: String, position: Long) {
+            val preceding = if (kind == OCR_VERSIONS) versions else audit
+            require(position > preceding.getOrDefault(captureId, 0L)) { "Repeated or unordered history position" }
+            preceding[captureId] = position
+            historySpool.write(value.put("stream", kind).toString().toByteArray(Charsets.UTF_8))
+            historySpool.write('\n'.code)
+        }
         val items = linkedSetOf<CollectionItem>()
         var manifest: JSONObject? = null
         ZipInputStream(input.buffered()).use { zip ->
@@ -99,9 +146,22 @@ internal object Archive {
                     RECORDS -> forEachRecord(zip) { row ->
                         require(ids.add(row.id)) { "Repeated record ID within backup" }
                         row.asset?.let { required.add(it) }
-                        onRecord(row)
-                        spool.write(row.encode().toString().toByteArray(Charsets.UTF_8))
+                        val parts = splitCaptureHistory(row.id, row.review)
+                        if (parts.review != row.review) embeddedHistoryFound = true
+                        parts.versions.forEach { writeHistory(OCR_VERSIONS, it.encode(), it.captureId, it.position) }
+                        parts.audit.forEach { writeHistory(REVIEW_AUDIT, it.encode(), it.captureId, it.position) }
+                        val normalized = row.copy(review = parts.review)
+                        onRecord(normalized)
+                        spool.write(normalized.encode().toString().toByteArray(Charsets.UTF_8))
                         spool.write('\n'.code)
+                    }
+                    OCR_VERSIONS -> forEachJson(zip, MAX_HISTORY_LINE) {
+                        val row = it.decodeVersion()
+                        writeHistory(OCR_VERSIONS, row.encode(), row.captureId, row.position)
+                    }
+                    REVIEW_AUDIT -> forEachJson(zip, MAX_HISTORY_LINE) {
+                        val row = it.decodeAudit()
+                        writeHistory(REVIEW_AUDIT, row.encode(), row.captureId, row.position)
                     }
                     COLLECTIONS -> forEachJson(zip, 2048) { value ->
                         val id = value.uuid("id")
@@ -130,8 +190,13 @@ internal object Archive {
         }
         val info = requireNotNull(manifest)
         val version = info.getInt("schemaVersion")
-        require(RECORDS in seen && version in 1..3 && info.getLong("recordCount") == ids.size.toLong())
-        require(if (version == 3) COLLECTIONS in seen && ITEMS in seen else COLLECTIONS !in seen && ITEMS !in seen)
+        require(RECORDS in seen && version in 1..5 && info.getLong("recordCount") == ids.size.toLong())
+        require(if (version >= 3) COLLECTIONS in seen && ITEMS in seen else COLLECTIONS !in seen && ITEMS !in seen)
+        require(if (version >= 5) OCR_VERSIONS in seen && REVIEW_AUDIT in seen && !embeddedHistoryFound
+            else OCR_VERSIONS !in seen && REVIEW_AUDIT !in seen)
+        require(versions.keys.all { it in ids } && audit.keys.all { it in ids }) {
+            "History refers to an absent capture"
+        }
         require(items.all { it.collectionId in collections && it.captureId in ids }) {
             "Collection membership refers to an absent record"
         }
@@ -142,6 +207,38 @@ internal object Archive {
     // The reader is scoped to an entry. Closing it here would close the whole ZIP.
     suspend fun forEachRecord(input: InputStream, consume: suspend (Capture) -> Unit) =
         forEachJson(input, MAX_LINE) { consume(it.decode()) }
+
+    suspend fun forEachHistory(
+        input: InputStream, onVersion: suspend (OcrVersion) -> Unit, onAudit: suspend (ReviewAudit) -> Unit,
+    ) = forEachJson(input, MAX_HISTORY_LINE) {
+        when (it.getString("stream")) {
+            OCR_VERSIONS -> onVersion(it.decodeVersion())
+            REVIEW_AUDIT -> onAudit(it.decodeAudit())
+            else -> error("Unknown staged history stream")
+        }
+    }
+
+    private fun JSONObject.position(): Long = get("position").let {
+        require(it is Int || it is Long)
+        (it as Number).toLong().also { position -> require(position > 0 && position < Long.MAX_VALUE) }
+    }
+
+    private fun OcrVersion.encode() = JSONObject().put("captureId", captureId).put("position", position)
+        .put("id", id).put("text", text).put("manual", manual).put("recordedAt", recordedAt)
+
+    private fun JSONObject.decodeVersion(): OcrVersion {
+        val manual = get("manual")
+        require(manual is Boolean)
+        val time = string("recordedAt", 64)!!
+        java.time.Instant.parse(time)
+        return OcrVersion(uuid("captureId"), position(), uuid("id"), string("text", MAX_OCR)!!, manual, time)
+    }
+
+    private fun ReviewAudit.encode() = JSONObject().put("captureId", captureId).put("position", position)
+        .put("payload", payload)
+
+    private fun JSONObject.decodeAudit(): ReviewAudit = ReviewAudit(uuid("captureId"), position(),
+        string("payload", MAX_REVIEW)!!.also { JSONObject(it) })
 
     private suspend fun forEachJson(input: InputStream, maxLine: Int, consume: suspend (JSONObject) -> Unit) {
         val reader = BufferedReader(InputStreamReader(input, Charsets.UTF_8.newDecoder()))
@@ -172,6 +269,7 @@ internal object Archive {
         .put("ocrText", ocrText ?: JSONObject.NULL)
         .put("ocrCorrection", ocrCorrection ?: JSONObject.NULL)
         .put("ocrPartial", ocrPartial)
+        .put("review", review).put("excluded", excluded)
 
     private fun JSONObject.string(key: String, max: Int, nullable: Boolean = false): String? {
         val raw = get(key)
@@ -209,9 +307,13 @@ internal object Archive {
             it
         } else false
         require(!partial || ocrText != null)
+        val review = if (has("review")) requireNotNull(string("review", MAX_REVIEW)) else "{}"
+        val excluded = if (has("excluded")) get("excluded") as Boolean else false
+        val details = reviewData(review)
+        require(details.optString("zone") != "private" || excluded)
         return Capture(id, kind, source, created, string("title", 255)!!, string("note", MAX_TEXT)!!,
             text, string("name", 255, true), string("mime", 150, true), hash, trashed,
             ocrText = ocrText, ocrCorrection = ocrCorrection,
-            ocrState = if (ocrText != null) "done" else "idle", ocrPartial = partial)
+            ocrState = if (ocrText != null) "done" else "idle", ocrPartial = partial, review = review, excluded = excluded)
     }
 }

@@ -1,5 +1,7 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.WallIconAction
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.net.Uri
@@ -10,7 +12,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -20,19 +21,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.DetailDesign
+import com.enfold.studio.design.pressed
 import com.enfold.studio.design.Editorial
 import com.enfold.studio.design.EnfoldDesign
 import java.io.File
@@ -55,15 +56,15 @@ internal fun Detail(
     var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
     val attachment = row.asset?.let(model::asset)
     val media = attachment?.takeIf { row.canRecognize() }
-    val seed = if (media != null) EnfoldMediaColor(media, row.kind) else null
+    val seed = if (!row.excluded && media != null) EnfoldMediaColor(media, row.kind) else null
     val base = MaterialTheme.colorScheme
     val colorSeed = remember(row.kind, row.text, row.name, row.title) {
         val source = (row.text ?: row.name ?: row.title).take(512)
         val domain = if (row.kind == "url") Uri.parse(source).host else null
         Color.hsl(Math.floorMod((domain ?: source).hashCode(), 360).toFloat(), 0.42f, 0.40f)
     }
-    val colors = remember(base, seed, colorSeed, media) {
-        DetailDesign.colors(base, seed ?: if (media != null) base.primary else colorSeed)
+    val colors = remember(base, seed, colorSeed, media, row.excluded) {
+        if (row.excluded) base else DetailDesign.colors(base, seed ?: if (media != null) base.primary else colorSeed)
     }
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
@@ -91,12 +92,14 @@ internal fun Detail(
                 val inset = if (short) EnfoldDesign.medium else EnfoldDesign.large
                 Column(
                     Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxWidth().fillMaxHeight()
-                        .verticalScroll(rememberScrollState()).padding(horizontal = inset)
+                        .verticalScroll(rememberScrollState())
                         .padding(top = inset, bottom = EnfoldDesign.section),
                     verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large),
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         WallIconAction(R.drawable.ic_wall_back, R.string.back, back)
+                        Text(title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f).padding(horizontal = 12.dp)
+                            .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Box {
                             WallIconAction(R.drawable.ic_wall_more, R.string.more) { menu = true }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -119,7 +122,7 @@ internal fun Detail(
                                     DropdownMenuItem(text = { Text(stringResource(R.string.delete_forever)) }, enabled = !state.busy,
                                         onClick = { menu = false; confirm() })
                                 } else {
-                                    if (recognized != null && row.canRecognize() && row.ocrState != "queued") {
+                                    if (!row.excluded && recognized != null && row.canRecognize() && row.ocrState != "queued") {
                                         DropdownMenuItem(text = { Text(stringResource(R.string.ocr_retry)) }, enabled = !state.busy,
                                             onClick = { menu = false; model.queueOcr(row.id) })
                                     }
@@ -133,10 +136,9 @@ internal fun Detail(
                         DetailPreview(row, media, short, modifier, sharedPreview)
                     }
                     val material: @Composable (Modifier) -> Unit = { modifier ->
-                        Column(modifier, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                            Text(title.ifBlank { stringResource(R.string.untitled) }, style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                        Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                             DetailMetadata(row)
+                            if (row.asset != null && row.mime?.startsWith("audio/") == true) VoicePanel(row, model)
                             DetailActions(
                                 row, model, state.busy, copyable != null, copy, { share(row) },
                                 addToCollection.takeUnless { row.trashed },
@@ -152,6 +154,11 @@ internal fun Detail(
                             }
                             if (row.canRecognize()) DetailSection {
                                 DetailOcr(row, model, state.busy)
+                            }
+                            if (!row.trashed) ReviewPanel(row, model, state)
+                            if (!row.trashed && !row.excluded) {
+                                ExtractPanel(row)
+                                if (row.evidence().isNotBlank()) MapHandoff(row)
                             }
                             OutlinedTextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
                                 modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
@@ -188,14 +195,9 @@ private fun DetailPreview(row: Capture, media: File?, short: Boolean, modifier: 
     val shape = RoundedCornerShape(DetailDesign.previewRadius)
     Column(modifier) {
         if (media != null) {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val height = if (short) 192.dp else (maxWidth * 0.83f).coerceIn(220.dp, DetailDesign.maxPreviewHeight)
-                Column(Modifier.fillMaxWidth()) {
-                    EnfoldMediaPreview(media, row.kind, row.name,
-                        Modifier.fillMaxWidth().height(height).then(sharedPreview).clip(shape),
-                        large = true, contentScale = ContentScale.Fit)
-                }
-            }
+            EnfoldMediaPreview(media, row.kind, row.name, Modifier.fillMaxWidth().then(sharedPreview),
+                large = true, contentScale = ContentScale.Fit,
+                previewHeightLimit = if (short) DetailDesign.shortPreviewHeight else DetailDesign.maxPreviewHeight)
         } else {
             Surface(
                 modifier = Modifier.fillMaxWidth().then(sharedPreview),
@@ -244,7 +246,7 @@ private fun DetailActions(
     copy: () -> Unit, share: () -> Unit, collect: (() -> Unit)?,
 ) {
     val queued = row.canRecognize() && row.ocrState == "queued" && !row.trashed
-    val recognizable = row.canRecognize() && !row.trashed
+    val recognizable = !row.excluded && row.canRecognize() && !row.trashed
     val primary = when {
         hasText -> DetailAction(R.string.m4a_detail_copy, true, copy)
         queued -> DetailAction(R.string.ocr_cancel, true) { model.cancelOcr(row.id) }
@@ -289,30 +291,24 @@ private fun DetailActionButton(action: DetailAction, busy: Boolean, modifier: Mo
     val progress by animateFloatAsState(
         if (pressed) 1f else 0f, Editorial.settle(), label = "Detail press",
     )
-    val motionShape = shape.copy(
-        topStart = DetailPressedCorner(shape.topStart, progress),
-        topEnd = DetailPressedCorner(shape.topEnd, progress),
-        bottomStart = DetailPressedCorner(shape.bottomStart, progress),
-        bottomEnd = DetailPressedCorner(shape.bottomEnd, progress),
-    )
+    val motionShape = shape.pressed(progress)
     Surface(
         onClick = action.click, enabled = !busy, modifier = modifier.heightIn(min = DetailDesign.actionHeight),
         shape = motionShape, interactionSource = interaction,
         color = if (action.dominant) colors.primaryContainer else colors.secondaryContainer,
         contentColor = if (action.dominant) colors.onPrimaryContainer else colors.onSecondaryContainer,
     ) {
-        Box(Modifier.padding(vertical = 10.dp, horizontal = 5.dp), contentAlignment = Alignment.Center) {
+        Column(Modifier.padding(vertical = 10.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
+            Icon(painterResource(when (action.label) {
+                R.string.m4a_detail_copy -> R.drawable.ic_copy
+                R.string.m4a_detail_share -> R.drawable.ic_share_capture
+                R.string.m4a_detail_collection -> R.drawable.ic_nav_collections
+                else -> R.drawable.ic_editorial_document
+            }), null, Modifier.size(24.dp))
             Text(stringResource(action.label), style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-    }
-}
-
-private data class DetailPressedCorner(val base: CornerSize, val progress: Float) : CornerSize {
-    override fun toPx(shapeSize: Size, density: Density): Float {
-        val normal = base.toPx(shapeSize, density)
-        val active = with(density) { 14.dp.toPx() }
-        return normal + (active - normal) * progress.coerceIn(0f, 1f)
     }
 }
 
@@ -334,8 +330,34 @@ private fun DetailLabel(label: String) {
 private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     var editing by rememberSaveable(row.id) { mutableStateOf(false) }
     var correction by rememberSaveable(row.id) { mutableStateOf("") }
+    var session by rememberSaveable(row.id) { mutableStateOf("") }
     val recognized = row.searchableOcr()?.takeIf { it.isNotBlank() }
     DetailLabel(stringResource(R.string.ocr_heading))
+    var history by rememberSaveable(row.id) { mutableStateOf(false) }
+    var offset by rememberSaveable(row.id) { mutableStateOf(0) }
+    val pageSize = 4
+    val versions by produceState(emptyList<OcrVersion>(), row.id, history, offset, row.ocrCorrection, row.ocrText) {
+        value = if (history) model.ocrVersions(row.id, offset, pageSize + 1) else emptyList()
+    }
+    if (row.ocrText != null || row.ocrCorrection != null || history) {
+        TextButton(onClick = { history = !history; offset = 0 }) { Text(stringResource(R.string.history)) }
+    }
+    if (history) {
+        if (offset == 0) row.ocrText?.let { SelectionContainer { Text(it) } }
+        for (version in versions.take(pageSize)) {
+            val timestamp = runCatching {
+                java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
+                    .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(version.recordedAt))
+            }.getOrNull()
+            val kind = stringResource(if (version.manual) R.string.ocr_edit else R.string.ocr_heading)
+            Text(listOfNotNull(timestamp, kind).joinToString(" · "))
+            SelectionContainer { Text(version.text) }
+        }
+        if (offset > 0 || versions.size > pageSize) Row {
+            if (offset > 0) TextButton(onClick = { offset -= pageSize }) { Text(stringResource(R.string.previous_page)) }
+            if (versions.size > pageSize) TextButton(onClick = { offset += pageSize }) { Text(stringResource(R.string.next_page)) }
+        }
+    }
     val status = when (row.ocrState) {
         "queued" -> R.string.ocr_pending
         "cancelled" -> R.string.ocr_cancelled
@@ -350,7 +372,7 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
         OutlinedTextField(correction, {
             if (it.length <= MAX_OCR) {
                 correction = it
-                model.correctOcr(row.id, it)
+                model.correctOcr(row.id, it, session)
             }
         }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
             label = { Text(stringResource(R.string.ocr_edit)) })
@@ -368,6 +390,7 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
             }
             WallAction(R.string.ocr_edit, enabled = !busy, onClick = {
                 correction = row.searchableOcr().orEmpty()
+                session = java.util.UUID.randomUUID().toString()
                 editing = true
             })
         }

@@ -1,5 +1,25 @@
 # Enfold product roadmap
 
+## Review branch from 4e6840a
+
+Owner authorized continuous A–H implementation on roadmap-complete. The tables below preserve the baseline. [Current per-ID status](CHECKLIST.md) supersedes baseline status. No release authorization.
+
+* A. [Design research](design/REFERENCES.md), media wall, global theme and bold face, capture grid, detail and adaptive navigation. Prototype [build](https://github.com/Chancecmh1019/Enfold/actions/runs/52939632435) and [phone](https://github.com/Chancecmh1019/Enfold/actions/runs/52939634184). Room 4 and ZIP 3 unchanged. Physical accessibility, jank and Glass remain open.
+
+* B. Readable export, original-only ZIP, OCR queue controls and host verification. No permission, database or backup change. Physical lifecycle, OEM and Play evidence outstanding.
+
+* C. Action drafts, user confirmation audit, pinning, privacy exclusions and expiry. Room 5 / ZIP 4. See SPEC for fallback and disclosure. No new permission.
+
+* D. Literal span extraction and field ranking, SAF model staging, synthetic T1–T6 harness. No model benchmark or generative engine claim. No schema change.
+
+* E. Optional RECORD_AUDIO, PCM recording, playback and Vosk/JNA transcription. Device, ASR and accuracy unverified. No new schema, no bundled ASR model. See NOTICE.
+
+* F. Confirmed manual contacts/maps, integration boundaries and local scoped stdio MCP. See CONNECTIONS. No remote integrations or additional permissions.
+
+* G. Daily in-app draft count with test/disable and last execution, three comparison templates with source links and CSV, desktop snapshot viewer. Manual SAF recovery only. No new permissions or schema.
+
+* H. No Later rollout conditions met. See BLOCKED and the per-ID checklist for engineering gaps, evidence and owner decisions.
+
 ## How to use this document
 
 This is an English requirements and status map for the V4.0 planning baseline,
@@ -451,3 +471,20 @@ standard-speed motion, and scrolling performance were not measured.
 M4a does not restyle Collections, Settings, Trash, or Intro, change storage,
 backup formats, or schemas, or advance other M4 milestones. The Android
 app retains its bundled Noto Serif type and the permanent no-emoji rule.
+
+## Review branch evidence
+
+| Phase | Commit | Run |
+|---|---|---|
+| Baseline packaging | 254b5a4 | [CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52939143632) |
+| A | 96a1d9c, 9a2b063 | [CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52940739453) |
+| B | 3211652 | [CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52940944198) |
+| C and D | f18cc61, 4dc7545, eea0173 | [Combined migration fix and CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52942172385). Earlier test setup assumed all entities have indices. |
+| E | 6b07d4c | [CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52942434104) |
+| F | f1a2865 | [CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52942829264) |
+| G | 6cee097, 5105f2e | [Tables](https://github.com/Chancecmh1019/Enfold/actions/runs/52943247336), [history](https://github.com/Chancecmh1019/Enfold/actions/runs/52943565929) |
+
+Debug APK size grew from 71,083,079 to 77,117,681 bytes in A. The compressed
+bold entry accounts for 6,048,437 bytes. E was 118,156,775 bytes including
+ASR runtimes. No release-size inference. Pinned versions and license references
+are in NOTICE. H documents status, no additional data migration.

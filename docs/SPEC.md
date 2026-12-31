@@ -1,9 +1,7 @@
 # Enfold Android specification
 
 Enfold is an offline-first personal inbox. Capture preserves the original before
-any future enrichment. The product has only an Android application and an Android-targeted Kotlin
-Multiplatform library. It has no network access, accounts, generative AI,
-audio processing, or synchronization.
+any future enrichment. The Android application uses a Kotlin Multiplatform library. A separate Python desktop viewer reads explicitly selected snapshots. There is no direct network access, account, generative AI or automatic sync.
 
 The app uses package `com.enfold.studio`, version 0.0.1 (1), minimum SDK 26,
 target SDK 36, and compile SDK 37.1. The English and Taiwanese Traditional
@@ -214,3 +212,57 @@ schema, capture format, nor backup format changes in M2.3.
 - Settings reports byte sizes for unique originals, database/search index and
   temporary files, plus available device space. It is read-only; no new cleanup
   can delete originals.
+
+## Review branch upgrade
+
+Room 4 to 5 adds per-capture review JSON and a non-null excluded flag. Room 6
+takes OCR version history and action audit entries out of the bounded review
+JSON. The 5-to-6 migration preserves the embedded entries; corrections append
+at most one earlier value per edit session rather than per autosave.
+ZIP 5 includes the separate histories in `ocr-versions.jsonl` and `review-audit.jsonl`. Imports still accept ZIP 1 through 4
+and move the embedded entries on import. Backup is separate from the
+database migration; take a verified pre-upgrade backup. Older Android builds
+cannot open a Room 6 database or import a ZIP 5 archive. The desktop snapshot
+reader remains ZIP 4 only. This integrity branch does not expand desktop or MCP access.
+
+An excluded record cannot start new OCR. Setting it invalidates an active
+ticket. Exclusion cannot undo recognition already performed. Privacy zones are
+processing controls, not separate encrypted storage. The original remains in
+the inbox and manual backups. Plain outputs can be read by their recipient.
+Dates are relative to the source capture day. Several distinct dates or times
+are not prefilled. A contextual month and day with no year is labelled inferred
+and needs confirmation. Recheck zone, recurrence and duplicates in the
+receiving calendar.
+
+Conflict suggestions use all eligible captures, independent of the current
+search. Enfold records a handoff only if Android accepted the open request;
+this does not prove a calendar entry was saved. A prior identical handoff
+warns before opening again. Enfold does not read calendar events or require
+calendar permissions.
+
+## Voice
+
+Foreground activity only. A configuration change does not send the
+microphone stop signal; leaving the app still does. AudioRecord writes
+PCM16 mono WAV at 16 kHz,
+capped at 20 minutes. Failed saves retain a recoverable app-private draft.
+The capture uses existing file records. Choose a trusted Vosk model ZIP with
+a digest obtained independently. Under Settings enter its identity, license
+and SHA-256, then choose it in SAF. In a saved recording select the matching
+digest. Extraction is temporary and bounded to 1 GiB. Only native Enfold
+WAV layout is supported for transcription. Recognition text and edited
+transcript are separate review fields. No IME, model, or Internet access.
+Recognition and unsaved transcript drafts belong to the activity ViewModel,
+not the detail composition. A draft survives navigation and configuration
+changes while the ViewModel lives, not process death. Recognition patches
+only its own fields in the latest eligible capture, preserving newer review
+changes and manual transcript corrections. Trashing or excluding the item
+before completion prevents the recognition write. Taiwanese accuracy, device
+recording and native recognition remain unverified.
+
+The active transcript participates in the search index. The original audio
+and recognition remain separate. Reference offsets in Android comparisons
+are inclusive UTF-16 ranges. CSV includes the source ID. Only single matches
+are proposed. The user can clear ambiguous values before exporting.
+Daily focus checks on active library refresh using the local clock. It can
+show one count per day in the app with no notification permission.

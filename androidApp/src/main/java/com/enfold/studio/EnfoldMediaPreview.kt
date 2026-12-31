@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
@@ -33,6 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -59,6 +64,8 @@ internal fun EnfoldMediaPreview(
     large: Boolean = false,
     contentScale: ContentScale = ContentScale.Crop,
     showPageControls: Boolean = large,
+    cropAspectRatio: Float? = null,
+    previewHeightLimit: Dp? = null,
 ) {
     var page by rememberSaveable(file.absolutePath) { mutableIntStateOf(0) }
     var pages by rememberSaveable(file.absolutePath) { mutableIntStateOf(0) }
@@ -73,8 +80,17 @@ internal fun EnfoldMediaPreview(
         preview?.pages?.takeIf { it > 0 }?.let { pages = it }
     }
 
+    val natural = preview?.bitmap?.let { it.width.toFloat() / it.height } ?: 0.85f
+    val ratio = cropAspectRatio ?: if (large) natural else natural.coerceIn(0.75f, 16f / 9f)
+    val sizing = if (previewHeightLimit == null) Modifier.aspectRatio(ratio) else Modifier.layout { measurable, bounds ->
+        val limit = previewHeightLimit.roundToPx()
+        val width = bounds.constrainWidth(if (bounds.hasBoundedWidth) bounds.maxWidth else (limit * ratio).roundToInt())
+        val height = bounds.constrainHeight((width / ratio).roundToInt().coerceAtMost(limit))
+        val previewPlaceable = measurable.measure(Constraints.fixed(width, height))
+        layout(width, height) { previewPlaceable.placeRelative(0, 0) }
+    }
     Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier.then(sizing),
         contentAlignment = Alignment.Center,
     ) {
         val bitmap = preview?.bitmap
@@ -84,7 +100,7 @@ internal fun EnfoldMediaPreview(
                 contentDescription = description ?: stringResource(R.string.original),
                 modifier = Modifier.matchParentSize(),
                 contentScale = contentScale,
-                alignment = if (kind == "pdf" && contentScale == ContentScale.Crop) Alignment.TopCenter else Alignment.Center,
+                alignment = if (contentScale == ContentScale.Crop) Alignment.TopCenter else Alignment.Center,
             )
             preview == null && large -> CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
             preview != null -> Text(

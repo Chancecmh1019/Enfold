@@ -2,6 +2,7 @@
 """Collect review screenshots from a fresh, isolated Android emulator."""
 
 import hashlib
+import os
 import json
 from pathlib import Path
 import re
@@ -19,7 +20,7 @@ import zlib
 
 PACKAGE = "com.enfold.studio"
 ACTIVITY = f"{PACKAGE}/.MainActivity"
-IMAGE_TITLE = "臺灣山徑"
+IMAGE_TITLE = "花蓮車票"
 PDF_TITLE = "Field notes.pdf"
 LINK_TITLE = "Field guide"
 TEXT_TITLE = "Trail journal"
@@ -183,10 +184,12 @@ def swipe_fraction(start_x, start_y, end_x, end_y, duration=430):
     shell("input", "swipe", int(w * start_x), int(h * start_y), int(w * end_x), int(h * end_y), duration)
 
 
-def tap_reachable(label, *, direction="down", position=0.5):
+def tap_reachable(label, *, direction="down", position=0.5, exact=True, tap=True):
     for _ in range(5):
         nodes = poll("scrollable app window", snapshot, seconds=15)
-        nodes = matching(nodes, (label,), PACKAGE)
+        nodes = matching(nodes, (label,), PACKAGE, exact)
+        if nodes and not tap:
+            return
         for node in sorted(nodes, key=lambda item: item.get("clickable") != "true"):
             if click_node(node):
                 return
@@ -196,56 +199,6 @@ def tap_reachable(label, *, direction="down", position=0.5):
             swipe_fraction(position, 0.38, position, 0.75)
         time.sleep(0.4)
     raise RuntimeError(f"No reachable label {label!r} after scrolling")
-
-
-def image_payload(palette, width, height, words):
-    """Draw original monochrome editorial artwork with no external assets."""
-    # Tiny geometric lettering used as part of the illustrative source image.
-    glyphs = {
-        "A": ("01110", "10001", "11111", "10001", "10001"),
-        "E": ("11111", "10000", "11110", "10000", "11111"),
-        "F": ("11111", "10000", "11110", "10000", "10000"),
-        "G": ("01111", "10000", "10111", "10001", "01111"),
-        "H": ("10001", "10001", "11111", "10001", "10001"),
-        "I": ("11111", "00100", "00100", "00100", "11111"),
-        "L": ("10000", "10000", "10000", "10000", "11111"),
-        "N": ("10001", "11001", "10101", "10011", "10001"),
-        "O": ("01110", "10001", "10001", "10001", "01110"),
-        "R": ("11110", "10001", "11110", "10010", "10001"),
-        "S": ("01111", "10000", "01110", "00001", "11110"),
-        "T": ("11111", "00100", "00100", "00100", "00100"),
-    }
-    mask = set()
-    scale = max(3, width // 128)
-    for i, glyph in enumerate(words):
-        for y, row in enumerate(glyphs.get(glyph, ())):
-            for x, bit in enumerate(row):
-                if bit == "1":
-                    mask.add((i * 6 + x, y))
-
-    sky, ridge, hill, ink = palette
-    pixels = bytearray()
-    for y in range(height):
-        pixels.append(0)
-        for x in range(width):
-            front = height * 0.79 + abs((x + width * 0.15) % (width * 0.97) - width * 0.46) * 0.14
-            back = height * 0.31 + abs(x - width * 0.65) * 0.42
-            color = hill if y > front else ridge if y > back else sky
-            label_x, label_y = x - (width - len(words) * 6 * scale) // 2, y - height // 6
-            if label_x >= 0 and label_y >= 0 and (label_x // scale, label_y // scale) in mask:
-                color = ink
-            # An understated, deterministic paper grain is dimension-independent.
-            grain = ((x * 11 ^ y * 17) % 7) - 3
-            pixels.extend(max(0, min(255, component + grain)) for component in color)
-
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff)
-
-    return b"\x89PNG\r\n\x1a\n" + (
-        chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
-        + chunk(b"IDAT", zlib.compress(pixels))
-        + chunk(b"IEND", b"")
-    )
 
 
 def pdf_payload():
@@ -292,16 +245,17 @@ def write_review_backup(path):
         records.append(dict(
             id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"https://example.com/enfold/visual-review/{title}")),
             kind=kind, title=title, source="share", note=note, text=value, name=name, mime=mime, asset=asset,
-            created=now - len(records) * 86_400_000, trashed=False, ocrText=ocr, ocrCorrection=None, ocrPartial=False,
+            created=now - (len(records) // 4) * 86_400_000 - len(records) * 60000, trashed=False, ocrText=ocr, ocrCorrection=None, ocrPartial=False,
         ))
 
-    add("image", IMAGE_TITLE,
-        payload=image_payload(((216, 225, 209), (159, 184, 160), (106, 145, 129), (31, 73, 58)), 640, 425, "FOREST TRAIL"),
-        name="forest-trail.png", mime="image/png", ocr="FOREST TRAIL",
-        note="大雨過後，沿著步道慢慢走。 Follow the ridge after the rain.")
-    add("image", "Trail gathering",
-        payload=image_payload(((244, 226, 189), (219, 187, 131), (166, 130, 92), (91, 60, 43)), 640, 330, "NORTH GATE"),
-        name="north-gate.png", mime="image/png", ocr="NORTH GATE")
+    def synthetic(file, title, ocr):
+        add("image", title, payload=(Path(__file__).parent / "fixtures" / (file + ".png")).read_bytes(),
+            name=file+".png", mime="image/png", ocr=ocr)
+    synthetic("ticket", IMAGE_TITLE, "台北到花蓮 2027/02/06 08:35 第 3 車 18 A")
+    synthetic("poster", "河岸放映", "週末短片節 02.06 17:30 自由入場")
+    add("text", "週六的行李", value="相機、充電線、兩卷底片。出門前先去市場買早餐。")
+    synthetic("chat", "北門集合", "車票訂好了嗎？ 訂好了，週六早上出發。")
+    synthetic("notice", "社區大廳整修期間出入口與無障礙通行動線調整通知", "週五上午九點起，請改走西側出入口。")
     add("url", LINK_TITLE, value="https://example.com/field-guide")
     add("pdf", PDF_TITLE, payload=pdf_payload(), name="field-notes.pdf", mime="application/pdf",
         ocr="FIELD NOTES\nLeave only footprints.\nBring water, a rain shell, and a small map.\nMeet at the north gate.")
@@ -309,10 +263,12 @@ def write_review_backup(path):
                  "Pack a small map, enough water and a field notebook. 雨後山路帶著泥土與草木的氣息。\n")
     add("file", TEXT_TITLE, payload=(f"{TEXT_TITLE}\n" + paragraph * 340).encode(),
         name="captured-text.txt", mime="text/plain")
-    add("image", "Ridge lookout",
-        payload=image_payload(((225, 229, 220), (140, 161, 146), (64, 102, 88), (31, 73, 58)), 640, 355, ""),
-        name="ridge.png", mime="image/png")
-
+    add("text", "", value="記得在出發前把備用鑰匙交給阿晴。")
+    add("url", "住宿確認", value="https://example.org/booking/123")
+    add("text", "相機保固", value="民國116年10月12日到期")
+    add("text", "讀書會", value="明天 19:30，二樓的小客廳。")
+    add("text", "週末行程", value="2027-02-06 10:00 車站寄放行李。")
+    add("text", "山行紀錄", value=paragraph * 40)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as backup:
         backup.writestr("manifest.json", json.dumps({"schemaVersion": 3, "recordCount": len(records)}))
         backup.writestr("collections.jsonl", json.dumps({"id": COLLECTION_ID, "name": COLLECTION_TITLE}, ensure_ascii=False) + "\n")
@@ -527,14 +483,24 @@ def review(apk, output, device):
     if "Override" in size or "Override" in density:
         raise RuntimeError(f"The reviewer requires a clean device profile, not an override: {size}; {density}")
     prepare_review_fixture()
+    editorial_only = os.getenv("EDITORIAL_ONLY") == "true"
 
     def initialize_library():
         shell("pm", "clear", PACKAGE)
         zh_tw()
         start_app()
+        if os.getenv("GLASS_REVIEW") == "true":
+            save("intro", "開始設定", "略過")
+            tap_reachable("開始設定")
+            save("intro-setup", "設定您的收件匣", "儲存設定並進入收件匣")
+            shell("input", "keyevent", "KEYCODE_BACK")
+        elif os.getenv("INBOX_ONLY") != "true" and not editorial_only:
+            save("intro", "略過")
         tap_label("略過")
         wait_labels("收件匣", "設定")
         tap_label("設定")
+        if os.getenv("INBOX_ONLY") != "true" and not editorial_only:
+            save("settings", "匯出 ZIP")
         select_review_archive()
         tap_label("還原")
         tap_label("收件匣")
@@ -551,7 +517,7 @@ def review(apk, output, device):
                 "profile": device,
                 "native_display_size": size,
                 "native_density": density,
-                "scope": "Home, Detail, and Capture only, in Traditional Chinese (Taiwan). "
+                "scope": "Home, Detail, Capture and library destinations, in Traditional Chinese (Taiwan). "
                          "Each device boots on its own native AOSP emulator profile.",
                 "fixtures": "Original procedural art, PDF, URL and long text imported using the public backup format.",
                 "system_anr_recoveries": SYSTEM_ANR_REPAIRS,
@@ -565,8 +531,53 @@ def review(apk, output, device):
         captures.append(capture(output, f"{prefix}-{name}", band, orientation, *labels))
         metadata()
 
+    prefix = f"{device}-light-font100"
     theme(False)
     initialize_library()
+    if os.getenv("GLASS_REVIEW") == "true" and device == "phone":
+        def chrome_is(tier):
+            return any(node.get("resource-id") == f"enfold-chrome-{tier}"
+                       for node in find_nodes(snapshot(), PACKAGE))
+
+        prefix = "phone-light-glass"
+        poll("opaque navigation before opting in", lambda: chrome_is("flat"))
+        save("flat", IMAGE_TITLE, "設定")
+        tap_label("設定")
+        tap_reachable("自適應玻璃", exact=False)
+        tap_label("收件匣")
+        poll("adaptive glass navigation after opting in", lambda: chrome_is("glass"))
+        save("home", IMAGE_TITLE, "設定")
+        swipe_fraction(0.50, 0.68, 0.50, 0.36)
+        save("scrolled", "設定", "收進 Enfold")
+        shell("dumpsys", "battery", "unplug")
+        try:
+            poll("simulated battery undocked", lambda: "mIsPowered=false" in shell("dumpsys", "power"))
+            shell("cmd", "power", "set-mode", "1")
+            poll("battery saver really enabled",
+                 lambda: "mSettingBatterySaverEnabled=true" in shell("dumpsys", "power"))
+            poll("glass falls back to opaque navigation", lambda: chrome_is("flat"))
+            save("battery-saver", "設定", "收進 Enfold")
+        finally:
+            shell("cmd", "power", "set-mode", "0")
+            shell("dumpsys", "battery", "reset")
+        poll("adaptive glass restored after disabling battery saver", lambda: chrome_is("glass"))
+        tap_label("設定")
+        tap_reachable("自適應玻璃", exact=False)
+        tap_label("收件匣")
+        swipe_fraction(0.50, 0.36, 0.50, 0.84)
+    if os.getenv("SETTINGS_REVIEW") == "true":
+        prefix = f"{device}-light-settings"
+        tap_label("設定")
+        tap_reachable("匯出 ZIP", direction="up", tap=False)
+        save("backup", "匯出 ZIP")
+        tap_reachable("裝置端處理", exact=False)
+        tap_reachable("辨識全部", exact=False, tap=False)
+        tap_reachable("辨識佇列", tap=False)
+        save("processing", "辨識佇列")
+        tap_reachable("收藏庫與捷徑", exact=False)
+        tap_reachable("儲存空間", tap=False)
+        save("library", "儲存空間")
+        tap_label("收件匣")
     for dark in (False, True):
         for scale in ("1.0", "2.0"):
             font = "200" if scale == "2.0" else "100"
@@ -578,7 +589,12 @@ def review(apk, output, device):
             set_font_scale(scale)
             start_app()
             wait_labels(IMAGE_TITLE, "收件匣", "收進 Enfold")
-            save("home", IMAGE_TITLE, "收件匣", "收進 Enfold")
+            home_labels = (IMAGE_TITLE, "收件匣", "收進 Enfold")
+            if editorial_only:
+                home_labels += ("最新收藏",)
+            save("home", *home_labels)
+            if os.getenv("INBOX_ONLY") == "true":
+                return
             tap_label(IMAGE_TITLE, exact=False)
             save("detail", IMAGE_TITLE, "返回")
             tap_label("返回")
@@ -606,6 +622,14 @@ def review(apk, output, device):
             shell("input", "keyevent", "KEYCODE_BACK")
             start_app()
             wait_labels(IMAGE_TITLE, "收進 Enfold")
+            if not editorial_only and not dark and scale == "1.0":
+                tap_label("收藏集")
+                save("collections", COLLECTION_TITLE)
+                tap_label("設定")
+                tap_reachable("垃圾桶")
+                save("trash", "垃圾桶")
+                tap_label("收件匣")
+                wait_labels(IMAGE_TITLE, "收進 Enfold")
             if device == "phone" and not dark and scale == "1.0":
                 try:
                     record_motion(output)
