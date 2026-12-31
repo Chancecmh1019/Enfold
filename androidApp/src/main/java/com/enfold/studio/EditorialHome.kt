@@ -71,7 +71,6 @@ internal fun EditorialHome(
                         else -> R.string.inbox_no_actions
                     }), Modifier.weight(1f).semantics { heading() },
                         style = if (short) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displaySmall)
-                    if (!busy) WallIconAction(R.drawable.ic_wall_add, R.string.inbox_add_short, add)
                 }
             }
             if (!short) item("review-summary", span = StaggeredGridItemSpan.FullLine) {
