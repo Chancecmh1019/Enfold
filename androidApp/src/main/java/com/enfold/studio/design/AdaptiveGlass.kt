@@ -125,6 +125,7 @@ internal fun Modifier.enfoldGlass(
     val layer = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Unspecified) }
     val blurPx = with(LocalDensity.current) { 8.dp.toPx() }
+    val bendPx = with(LocalDensity.current) { 3.dp.toPx() }
     val frosted = remember(blurPx) { BlurEffect(blurPx, blurPx, TileMode.Clamp) }
     val lens = remember(source.tier) {
         if (source.tier == GlassTier.Liquid && Build.VERSION.SDK_INT >= 33) {
@@ -144,7 +145,7 @@ internal fun Modifier.enfoldGlass(
                     translate(margin - offset.x, margin - offset.y) { drawLayer(source.layer) }
                 }
                 layer.renderEffect = if (Build.VERSION.SDK_INT >= 33 && lens != null && movement() < 0.02f)
-                    lens.render(size.width, size.height, margin.toFloat(), blurPx) ?: frosted
+                    lens.render(size.width, size.height, margin.toFloat(), blurPx, bendPx) ?: frosted
                 else frosted
                 translate(-margin.toFloat(), -margin.toFloat()) { drawLayer(layer) }
             } else {
@@ -187,25 +188,25 @@ private class Lens {
             float distance = length(radial);
             float rim = smoothstep(r * 0.53, r, distance);
             float2 bend = radial / max(distance, 1.0) * rim * rim * strength;
-            float2 uv = p - bend;
-            float2 delta = float2(strength * 0.29, 0.0);
-            half4 filtered = content.eval(uv) * 0.4;
-            filtered += (content.eval(uv + delta) + content.eval(uv - delta)
-                + content.eval(uv + delta.yx) + content.eval(uv - delta.yx)) * 0.15;
-            return filtered;
+            return content.eval(p - bend);
         }
         """.trimIndent(),
     )
     private var effect: androidx.compose.ui.graphics.RenderEffect? = null
     private var previous = emptyList<Float>()
 
-    fun render(width: Float, height: Float, padding: Float, bend: Float): androidx.compose.ui.graphics.RenderEffect? {
-        val current = listOf(width, height, padding, bend)
+    fun render(width: Float, height: Float, padding: Float, blur: Float, bend: Float): androidx.compose.ui.graphics.RenderEffect? {
+        val current = listOf(width, height, padding, blur, bend)
         if (current != previous) {
             shader.setFloatUniform("dimensions", width, height)
             shader.setFloatUniform("margin", padding)
             shader.setFloatUniform("strength", bend)
-            effect = runCatching { RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect() }.getOrNull()
+            effect = runCatching {
+                // Blur before bending once. Sparse offset samples of sharp text produce visible duplicate edges.
+                val backdropBlur = RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP)
+                val lens = RenderEffect.createRuntimeShaderEffect(shader, "content")
+                RenderEffect.createChainEffect(lens, backdropBlur).asComposeRenderEffect()
+            }.getOrNull()
             previous = current
         }
         return effect
