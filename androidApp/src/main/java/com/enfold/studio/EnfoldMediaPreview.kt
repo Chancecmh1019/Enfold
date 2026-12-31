@@ -269,7 +269,7 @@ internal fun EnfoldMediaColor(file: File, kind: String): androidx.compose.ui.gra
             }
         }
     }
-    value
+    color
 }
 
 private val MediaColors = LruCache<MediaRequest, androidx.compose.ui.graphics.Color>(96)
