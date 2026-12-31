@@ -47,4 +47,4 @@ private val EnfoldTypography = Typography(
 
 internal fun enfoldTypography(): Typography = EnfoldTypography
 
-internal fun navigationCaption(): TextStyle = role(10, -0.24f, 500)
+internal fun navigationCaption(): TextStyle = role(11, -0.12f, 500)

@@ -12,6 +12,7 @@ import java.time.format.FormatStyle
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -226,6 +227,10 @@ internal fun EnfoldScreen(
             exportIds = if (id == null) arrayListOf() else arrayListOf(id)
         }
         fun navigate(next: Destination) {
+            if (next == Destination.Settings && destination == Destination.Settings) {
+                settingsPage = null
+                return
+            }
             selected?.let(model::flushDetailEdit)
             confirming = false
             if (next != destination) {
@@ -916,7 +921,8 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
         .padding(horizontal = Editorial.edge, vertical = EnfoldDesign.small),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
         Surface(Modifier.weight(1f), shape = EnfoldDesign.pill,
-            color = if (glass) Color.Transparent else colors.surface,
+            color = if (glass) Color.Transparent else colors.surfaceContainerHigh,
+            border = if (glass) null else BorderStroke(1.dp, colors.outlineVariant),
             shadowElevation = if (glass) 0.dp else 2.dp) {
             val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline, { 0f }, { Offset.Unspecified }) else Modifier
             Row(material.selectableGroup().padding(EnfoldDesign.tiny)) {
@@ -951,14 +957,15 @@ private fun DestinationRail(
 @Composable
 private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val largeType = LocalDensity.current.fontScale >= 1.6f
     Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
         shape = EnfoldDesign.pill, color = if (selected) scheme.primaryContainer else Color.Transparent,
         contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant) {
-        Column(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 8.dp),
+        Column(Modifier.heightIn(min = if (largeType) 64.dp else 48.dp).padding(horizontal = 2.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(24.dp))
-            Text(stringResource(destination.label), style = navigationCaption(),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(stringResource(destination.label), style = navigationCaption(), maxLines = 2,
+                overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }

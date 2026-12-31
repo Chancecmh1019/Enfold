@@ -576,6 +576,12 @@ def review(apk, output, device):
         index_after = locate("備份")
         if index_after != index:
             raise RuntimeError(f"Settings index moved after back: {index} -> {index_after}")
+        tap_reachable("裝置端處理")
+        wait_labels("辨識佇列")
+        tap_label("設定")
+        reselect_index = locate("備份")
+        if reselect_index != index:
+            raise RuntimeError(f"Settings tab reselect moved its index: {index} -> {reselect_index}")
         tap_label("收件匣")
         wait_labels(IMAGE_TITLE, "收進 Enfold")
         tap_label("收藏集")
@@ -634,12 +640,24 @@ def review(apk, output, device):
             shell("cmd", "power", "set-mode", "0")
             shell("dumpsys", "battery", "reset")
         poll("glass recovered after power saver", lambda: chrome("glass"))
+        prefix = "phone-interaction-dark-font200"
+        set_font_scale("2.0")
+        start_app()
+        wait_labels("收件匣", "收藏集", "設定", "收進 Enfold")
+        save("inbox", "收件匣", "收藏集", "設定", "收進 Enfold")
+        w, h = png_dimensions(adb("exec-out", "screencap", "-p", binary=True))
+        large_tabs = [locate(label) for label in ("收件匣", "收藏集", "設定")]
+        if any(not (0 <= x1 < x2 <= w and 0 <= y1 < y2 <= h) for x1, y1, x2, y2 in large_tabs):
+            raise RuntimeError(f"Large navigation labels outside the viewport: {large_tabs}")
+        tap_label("收進 Enfold")
+        save("capture", "文字或連結")
+        shell("input", "keyevent", "KEYCODE_BACK")
         (output / "interaction-evidence.json").write_text(json.dumps({
             "capture_order": [newest, second], "settings_index_before": index,
-            "settings_index_after": index_after, "inbox_anchor": check,
+            "settings_index_after": index_after, "settings_tab_reselect": reselect_index, "inbox_anchor": check,
             "anchor_before": before, "anchor_after": after, "light_tab_bounds": light_chrome,
             "dark_tab_before": dark_chrome_a, "dark_tab_after": dark_chrome_b,
-            "power_save_flat_tab_bounds": flat,
+            "power_save_flat_tab_bounds": flat, "font_scale_200_tab_bounds": large_tabs,
         }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         return
     if final_review:
