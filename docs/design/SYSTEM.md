@@ -105,3 +105,8 @@ and centers as one unit. The standard band is 304 dp; it expands at large
 type. Add uses a rounded six-sided face with a fixed hit region. Only its
 surface rolls with consumed vertical scroll, and the same shape clips the
 glass when the hardware backdrop renderer is active.
+
+The compact navigation pill accepts horizontal drags, independent of the
+Add control and vertical content scroll. A completed drag crosses at most
+one destination; it does not wrap at the ends. Inactive tabs clear their
+highlight immediately, so neither a tap nor a swipe briefly lights two tabs.

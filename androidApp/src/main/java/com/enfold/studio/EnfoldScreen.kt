@@ -26,6 +26,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -51,6 +53,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -985,6 +990,32 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
     modifier: Modifier = Modifier, glass: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val maxBand = if (LocalDensity.current.fontScale >= 1.6f) 350.dp else 304.dp
+    val current by rememberUpdatedState(if (selected == Destination.Trash) Destination.Settings else selected)
+    val move by rememberUpdatedState(navigate)
+    val layoutDirection = LocalLayoutDirection.current
+    val switchTab = Modifier.pointerInput(layoutDirection) {
+        var travel = 0f
+        val threshold = 36.dp.toPx()
+        detectHorizontalDragGestures(
+            onDragStart = { travel = 0f },
+            onDragCancel = { travel = 0f },
+            onDragEnd = {
+                val index = PrimaryDestinations.indexOf(current)
+                val signed = if (layoutDirection == LayoutDirection.Rtl) -travel else travel
+                if (index >= 0) {
+                    val step = when {
+                        signed < -threshold -> 1
+                        signed > threshold -> -1
+                        else -> 0
+                    }
+                    if (step != 0) PrimaryDestinations.getOrNull(index + step)?.let(move)
+                }
+            },
+        ) { change, amount ->
+            change.consume()
+            travel += amount
+        }
+    }
     Box(modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }
         .padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small),
         contentAlignment = Alignment.Center) {
@@ -995,7 +1026,7 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
                 border = if (glass) null else BorderStroke(1.dp, colors.outlineVariant),
                 shadowElevation = if (glass) 0.dp else 2.dp) {
                 val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline, { 0f }) else Modifier
-                Row(material.selectableGroup().padding(EnfoldDesign.tiny)) {
+                Row(material.then(switchTab).selectableGroup().padding(EnfoldDesign.tiny)) {
                     PrimaryDestinations.forEach { destination ->
                         val active = destination == selected ||
                             (selected == Destination.Trash && destination == Destination.Settings)
@@ -1029,16 +1060,19 @@ private fun DestinationRail(
 private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val largeType = LocalDensity.current.fontScale >= 1.6f
-    val indicator by animateColorAsState(
-        if (selected) scheme.primaryContainer else Color.Transparent,
-        animationSpec = ReferenceMotion.reveal(), label = "Navigation selection",
+    val selection by animateFloatAsState(
+        if (selected) 1f else 0f, animationSpec = ReferenceMotion.reveal(), label = "Navigation selection",
     )
+    val indicator = if (selected) scheme.primaryContainer.copy(alpha = selection) else Color.Transparent
     Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
         shape = EnfoldDesign.pill, color = indicator,
         contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant) {
         Column(Modifier.heightIn(min = if (largeType) 64.dp else 48.dp).padding(horizontal = 2.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(24.dp))
+            Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(24.dp)
+                .graphicsLayer {
+                    translationY = if (selected) (1f - selection) * 3.dp.toPx() else 0f
+                })
             Text(stringResource(destination.label), style = navigationCaption(), maxLines = 2,
                 overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
