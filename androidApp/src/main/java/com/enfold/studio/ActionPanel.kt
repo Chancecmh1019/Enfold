@@ -51,17 +51,8 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
     var confirm by remember { mutableStateOf(false) }
     val excluded = disabled || zone == "private"
     val valid = !state.busy && (expires.isBlank() || runCatching { LocalDate.parse(expires) }.isSuccess)
-    val localDate = runCatching { LocalDate.parse(date) }.getOrNull()
-    val start = runCatching {
-        val local = requireNotNull(localDate)
-        require(local.year in 1..9999)
-        if (allDay) local.atStartOfDay(ZoneOffset.UTC) else {
-            val dt = local.atTime(LocalTime.parse(time))
-            require(zoneId.rules.getValidOffsets(dt).size == 1)
-            dt.atZone(zoneId)
-        }
-    }.getOrNull()
     val candidate = CalendarProposal(subject, date, time, allDay, weekly, zoneId.id)
+    val start = candidate.resolvedStart()
     val sources by produceState<List<Capture>?>(null, model, state.rows, state.busy, row.id) {
         value = null
         try {
@@ -144,7 +135,12 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
                     .map { (other, data) -> other to data.savedEvent() }
                 val reported = reviewConflicts(candidate, eligible.map { it.second }).toSet()
                 eligible.filter { it.second in reported }.forEach { (other, event) ->
-                    Text(stringResource(R.string.conflict, other.title, event.date, event.time))
+                    val eventTime = when {
+                        event.allDay -> stringResource(R.string.all_day)
+                        event.time.isBlank() -> ""
+                        else -> "${event.time} ${event.zone}"
+                    }
+                    Text(stringResource(R.string.conflict, other.title, event.date, eventTime))
                 }
             }
             if (start == null) Text(stringResource(R.string.fill_ambiguous))

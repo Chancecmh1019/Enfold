@@ -90,7 +90,6 @@ internal fun EnfoldScreen(
         val snackbar = remember { SnackbarHostState() }
         val copiedMessage = stringResource(R.string.copied_text)
         val scope = rememberCoroutineScope()
-        FocusDigest(state, snackbar)
         val statusText = when {
             (state.writing || state.encryptedImport != null) && state.error -> null
             state.status != null -> stringResource(state.status!!)
@@ -167,6 +166,8 @@ internal fun EnfoldScreen(
             destination == Destination.Inbox -> inboxDetail
             else -> false
         }
+        FocusDigest(state, snackbar, destination == Destination.Inbox && !detailOpen &&
+            !searching && !selectingExport && !comparing && !adding && !confirming)
         val visibleRows = remember(state.rows, state.trash, inTrash) {
             if (state.trash == inTrash) state.rows.filter { it.trashed == inTrash } else emptyList()
         }

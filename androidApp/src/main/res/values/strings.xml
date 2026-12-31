@@ -158,6 +158,10 @@
     <string name="memory_empty">Open a capture to pin it or create a draft.</string>
     <string name="matched_field">Match in %1$s</string>
     <string name="models">Offline models</string>
+    <string name="verify_model">Verify installed file</string>
+    <string name="model_index_error">The manifest or file size is invalid. Remove and re-import the package.</string>
+    <string name="model_integrity_error">File verification failed. Remove and re-import the package from a trusted source.</string>
+    <string name="model_size_bytes">%1$,d bytes</string>
     <string name="hash_ok">Checksum verified. Compatibility is untested.</string>
     <string name="package_error">Check the model, expected checksum, duplicates and free space.</string>
     <string name="memory_report">RAM available %1$d of %2$d MiB · Disk free %3$d MiB</string>
@@ -206,13 +210,17 @@
     <string name="unknown">Unknown</string>
     <string name="mark_unknown">Mark unknown</string>
     <string name="focus_title">Daily focus</string>
-    <string name="focus_rule">When you next open the inbox after this local hour, show a count of matching drafts once per day. No background alarm.</string>
     <string name="focus_hour">Local hour (0–23)</string>
     <string name="focus_enable">Show daily count</string>
-    <string name="focus_preview">Test · %1$d unfinished drafts</string>
-    <string name="focus_digest">%1$d drafts need review</string>
     <string name="focus_history">Last shown · %1$s</string>
     <string name="history">Raw recognition and previous versions</string>
     <string name="calendar_duplicate">Enfold has already opened the calendar for this event. Check for a duplicate before continuing.</string>
     <string name="calendar_open_again">Open calendar again</string>
+    <string name="focus_rule">On your first visit to the inbox after the selected local hour, show a count of matching items. A count is shown at most once a day. No background alarm.</string>
+    <string name="focus_trigger">Condition</string>
+    <string name="focus_trigger_drafts">Drafts to review</string>
+    <string name="focus_trigger_expired">Expired items</string>
+    <string name="focus_trigger_ocr_failed">Failed recognition</string>
+    <string name="focus_preview_count">Preview: %1$d matching items</string>
+    <string name="focus_digest_count">%1$d items · %2$s</string>
 </resources>

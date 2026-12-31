@@ -20,9 +20,13 @@ internal enum class Template(val label: Int, val columns: List<String>) {
     Meeting(R.string.meeting, listOf("date", "email", "phone", "address")),
 }
 
+internal fun Capture.allowsComparison(): Boolean =
+    !trashed && !excluded &&
+        runCatching { reviewData(review).optString("zone", "personal") != "private" }.getOrDefault(false)
+
 internal suspend fun compare(rows: List<Capture>, template: Template): List<List<CompareCell>> =
     RuleEngine().use { engine ->
-        rows.filterNot { it.excluded || it.trashed }.map { row ->
+        rows.filter(Capture::allowsComparison).map { row ->
             val result = engine.run(row) as? Decision.Evidence
             template.columns.map { name ->
                 CompareCell(row.id, name, result?.facts?.singleOrNull { it.type == name })
@@ -40,14 +44,33 @@ internal fun tableCsv(rows: List<List<CompareCell>>, ignored: Set<CompareCell>):
     }
 }
 
+internal class ComparisonExport(
+    captures: List<Capture>,
+    table: List<List<CompareCell>>,
+    ignored: Set<CompareCell>,
+) {
+    private val sources = table.map { row -> captures.first { it.id == row.first().source } }
+    private val content = tableCsv(table, ignored)
+
+    suspend fun validatedCsv(find: suspend (String) -> Capture?): String {
+        for (source in sources) {
+            val latest = find(source.id)
+            check(latest != null && latest.allowsComparison() && latest.evidence() == source.evidence()) {
+                "A comparison source changed or is no longer eligible"
+            }
+        }
+        return content
+    }
+}
+
 @Composable
 internal fun Comparison(rows: List<Capture>, model: CaptureModel, close: () -> Unit, open: (String) -> Unit) {
     var template by remember { mutableStateOf(Template.Ticket) }
     var ignored by remember(rows, template) { mutableStateOf(emptySet<CompareCell>()) }
     var selected by remember(rows, template) { mutableStateOf<CompareCell?>(null) }
-    var snapshot by remember { mutableStateOf<String?>(null) }
+    var snapshot by remember { mutableStateOf<ComparisonExport?>(null) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
-        if (uri != null) snapshot?.let { model.csv(uri, it) } ?: model.platformFailure(R.string.export_restart)
+        if (uri != null) snapshot?.let { model.exportComparison(uri, it) } ?: model.platformFailure(R.string.export_restart)
         snapshot = null
     }
     val table by key(rows, template) {
@@ -86,7 +109,7 @@ internal fun Comparison(rows: List<Capture>, model: CaptureModel, close: () -> U
             }
         }
         WallAction(R.string.read_csv, {
-            snapshot = tableCsv(table, ignored)
+            snapshot = ComparisonExport(rows, table, ignored)
             exporter.launch("Enfold-comparison.csv")
         }, table.isNotEmpty())
         WallAction(R.string.close, close)

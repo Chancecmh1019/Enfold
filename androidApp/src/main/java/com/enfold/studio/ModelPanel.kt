@@ -11,51 +11,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
-import java.io.InputStream
-import java.security.MessageDigest
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import kotlinx.coroutines.*
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONObject
-
-internal val heavyJob = Mutex()
-internal class ModelFiles(private val root: File) {
-    fun packages() = root.listFiles().orEmpty().filter { SHA.matches(it.name) && it.isDirectory }
-        .sortedByDescending { it.lastModified() }
-
-    suspend fun install(input: InputStream, checksum: String, identity: String): File {
-        require(SHA.matches(checksum) && identity.isNotBlank())
-        check(root.isDirectory || root.mkdirs())
-        val stage = Files.createTempDirectory(root.toPath(), ".pending-").toFile()
-        try {
-            val md = MessageDigest.getInstance("SHA-256")
-            var size = 0L
-            File(stage, "package").outputStream().use { out ->
-                val buffer = ByteArray(65536)
-                while (true) {
-                    currentCoroutineContext().ensureActive()
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    size += count
-                    require(size <= 2147483648L && root.usableSpace > 33554432L)
-                    md.update(buffer, 0, count)
-                    out.write(buffer, 0, count)
-                }
-                out.fd.sync()
-            }
-            require(size > 0 && md.digest().hex() == checksum)
-            val target = File(root, checksum)
-            require(!target.exists())
-            val meta = JSONObject().put("version", 1).put("identity", identity)
-                .put("sha256", checksum).put("bytes", size).put("network", false)
-            File(stage, "manifest.json").writeText(meta.toString())
-            Files.move(stage.toPath(), target.toPath(), ATOMIC_MOVE)
-            return target
-        } finally { stage.deleteRecursively() }
-    }
-}
 
 @Composable
 internal fun ModelPanel() {
@@ -70,7 +27,9 @@ internal fun ModelPanel() {
     var message by remember { mutableIntStateOf(0) }
     var job by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
-    val files by produceState(emptyList<File>(), refresh) { value = withContext(Dispatchers.IO) { models.packages() } }
+    val files by produceState(emptyList<ModelFiles.Entry>(), refresh) {
+        value = withContext(Dispatchers.IO) { models.entries() }
+    }
     val memory = remember(refresh) {
         ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
     }
@@ -102,8 +61,30 @@ internal fun ModelPanel() {
             WallAction(R.string.cancel, { job?.cancel() })
         }
         if (message != 0) Text(stringResource(message))
-        files.forEach { file ->
-            Text(file.name + " · " + (File(file, "package").length() shr 20) + " MiB")
+        files.forEach { entry ->
+            val file = entry.directory
+            Text(entry.identity ?: stringResource(R.string.model_index_error))
+            Text(file.name)
+            entry.size?.let { Text(stringResource(R.string.model_size_bytes, it)) }
+            if (entry.indexed) {
+                WallAction(R.string.verify_model, {
+                    job = scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) {
+                                heavyJob.withLock { models.verifiedPayload(file) }
+                            }
+                            message = R.string.hash_ok
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            message = R.string.model_integrity_error
+                        } finally {
+                            refresh++
+                            job = null
+                        }
+                    }
+                }, job == null)
+            }
             TextButton(enabled = job == null, onClick = {
                 job = scope.launch {
                     val ok = withContext(Dispatchers.IO) { heavyJob.withLock { file.deleteRecursively() } }

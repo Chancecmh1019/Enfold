@@ -251,7 +251,8 @@ def write_review_backup(path):
     def synthetic(file, title, ocr):
         add("image", title, payload=(Path(__file__).parent / "fixtures" / (file + ".png")).read_bytes(),
             name=file+".png", mime="image/png", ocr=ocr)
-    synthetic("ticket", IMAGE_TITLE, "台北到花蓮 2027/02/06 08:35 第 3 車 18 A")
+    offline_ocr = os.getenv("OFFLINE_OCR") == "true"
+    synthetic("ticket", IMAGE_TITLE, None if offline_ocr else "台北到花蓮 2027/02/06 08:35 第 3 車 18 A")
     synthetic("poster", "河岸放映", "週末短片節 02.06 17:30 自由入場")
     add("text", "週六的行李", value="相機、充電線、兩卷底片。出門前先去市場買早餐。")
     synthetic("chat", "北門集合", "車票訂好了嗎？ 訂好了，週六早上出發。")
@@ -534,6 +535,39 @@ def review(apk, output, device):
     prefix = f"{device}-light-font100"
     theme(False)
     initialize_library()
+    if os.getenv("OFFLINE_OCR") == "true":
+        prefix = f"{device}-offline-ocr"
+        packages = shell("pm", "list", "packages")
+        if "package:com.google.android.gms" in packages.splitlines():
+            raise RuntimeError("Offline OCR smoke requires an AOSP image without Google Play services")
+        shell("cmd", "connectivity", "airplane-mode", "enable")
+        shell("svc", "wifi", "disable")
+        try:
+            poll("airplane mode confirmed", lambda: shell("settings", "get", "global", "airplane_mode_on").strip() == "1")
+            poll("Wi-Fi disabled", lambda: shell("settings", "get", "global", "wifi_on").strip() == "0")
+            tap_label(IMAGE_TITLE, exact=False)
+            tap_reachable("辨識文字", exact=True)
+            def recognized_ticket():
+                tree = snapshot()
+                for node in find_nodes(tree, PACKAGE):
+                    for value in labels_of(node):
+                        if "08:35" in value and "花蓮" in value:
+                            return tree
+                return None
+            poll("bundled OCR reads the synthetic ticket offline", recognized_ticket, seconds=120)
+            save("result", IMAGE_TITLE, "修正辨識文字")
+            (output / "offline-ocr.json").write_text(json.dumps({
+                "fixture": "Synthetic PNG with OCR fields empty on import",
+                "airplane_mode": True,
+                "wifi": False,
+                "google_play_services": False,
+                "observed_tokens": ["08:35", "花蓮"],
+            }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            print("Bundled OCR passed on an AOSP emulator in airplane mode without Google Play services.",
+                  flush=True)
+        finally:
+            shell("cmd", "connectivity", "airplane-mode", "disable")
+        return
     if os.getenv("GLASS_REVIEW") == "true" and device == "phone":
         def chrome_is(tier):
             return any(node.get("resource-id") == f"enfold-chrome-{tier}"

@@ -21,6 +21,65 @@ class EngineTest {
         assertEquals(hash, files.packages().single().name)
     }
 
+    @Test fun installedModelRejectsAnIncompleteOrInconsistentManifest() = runBlocking {
+        val data = "synthetic".toByteArray()
+        val hash = MessageDigest.getInstance("SHA-256").digest(data).hex()
+        val files = ModelFiles(temp.newFolder())
+        val folder = files.install(data.inputStream(), hash, "test")
+        val manifest = folder.resolve("manifest.json")
+        val original = manifest.readText()
+        val variants = listOf(
+            original.replace("\"version\":1", "\"version\":2"),
+            original.replace("\"bytes\":9", "\"bytes\":8"),
+            original.replace("\"network\":false", "\"network\":true"),
+            original.replace(hash, "0".repeat(64)),
+            "{",
+        )
+        variants.forEach { invalid ->
+            assertNotEquals(original, invalid)
+            manifest.writeText(invalid)
+            assertTrue(files.packages().isEmpty())
+        }
+        manifest.delete()
+        assertTrue(files.packages().isEmpty())
+        manifest.writeText(original)
+        assertEquals(folder, files.packages().single())
+    }
+
+    @Test fun explicitVerificationDetectsSameSizeCorruption() = runBlocking {
+        val data = "synthetic".toByteArray()
+        val hash = MessageDigest.getInstance("SHA-256").digest(data).hex()
+        val files = ModelFiles(temp.newFolder())
+        val folder = files.install(data.inputStream(), hash, "test")
+        val payload = folder.resolve("package")
+        assertEquals(payload, files.verifiedPayload(folder))
+        payload.writeBytes(data.reversedArray())
+        assertEquals(listOf(folder), files.packages())
+        assertTrue(runCatching { files.verifiedPayload(folder) }.isFailure)
+        assertEquals(data.size.toLong(), payload.length())
+    }
+
+    @Test fun contradictoryManifestIsRejectedBeforeUnpacking() = runBlocking {
+        val bytes = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(bytes).use { out ->
+            for (path in listOf("am/final.mdl", "conf/mfcc.conf")) {
+                out.putNextEntry(java.util.zip.ZipEntry(path))
+                out.write(42)
+            }
+        }
+        val data = bytes.toByteArray()
+        val hash = MessageDigest.getInstance("SHA-256").digest(data).hex()
+        val files = ModelFiles(temp.newFolder())
+        val folder = files.install(data.inputStream(), hash, "test")
+        val stage = temp.newFolder()
+        assertEquals(stage, unpackModel(folder, stage))
+        val manifest = folder.resolve("manifest.json")
+        manifest.writeText(manifest.readText().replace(hash, "1".repeat(64)))
+        val rejected = temp.newFolder()
+        assertTrue(runCatching { unpackModel(folder, rejected) }.isFailure)
+        assertTrue(rejected.listFiles().orEmpty().isEmpty())
+    }
+
     @Test fun wavAndTraversalGuards() = runBlocking {
         val header = wavHeader(32000)
         assertEquals(44, header.size)

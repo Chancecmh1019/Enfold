@@ -10,7 +10,6 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.security.MessageDigest
 import java.util.zip.ZipInputStream
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -89,18 +88,7 @@ internal class Microphone(private val context: Context) {
 }
 
 internal suspend fun unpackModel(packageDir: File, temp: File): File {
-    val file = File(packageDir, "package")
-    val digest = MessageDigest.getInstance("SHA-256")
-    file.inputStream().use { input ->
-        val buffer = ByteArray(65536)
-        while (true) {
-            currentCoroutineContext().ensureActive()
-            val n = input.read(buffer)
-            if (n < 0) break
-            digest.update(buffer, 0, n)
-        }
-    }
-    require(digest.digest().hex() == packageDir.name)
+    val file = ModelFiles(requireNotNull(packageDir.parentFile)).verifiedPayload(packageDir)
     var size = 0L
     var entries = 0
     ZipInputStream(file.inputStream().buffered()).use { zip ->

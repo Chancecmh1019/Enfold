@@ -454,6 +454,12 @@ internal class CaptureStore(
         changed()
     }
 
+    suspend fun writeComparison(snapshot: ComparisonExport, open: () -> OutputStream) = lock.withLock {
+        // Re-check at write time: privacy or evidence may have changed while the picker was open.
+        val content = snapshot.validatedCsv(records::find)
+        open().use { it.write(content.toByteArray()) }
+    }
+
     suspend fun readable(out: OutputStream, format: Readable) = lock.withLock {
         ReadableWriter(out, format).use { writer ->
             var cursor = ""
@@ -582,6 +588,7 @@ internal class CaptureStore(
     private suspend fun importStagedLocked(
         spool: File, historySpool: File, staged: Map<String, File>, library: CollectionBackup,
     ): ImportResult {
+        val newAssets = linkedSetOf<String>()
         try {
             var imported = 0L
             var skipped = 0L
@@ -604,6 +611,9 @@ internal class CaptureStore(
                                     val digest = MessageDigest.getInstance("SHA-256")
                                     current.inputStream().use { transfer(it, NullOutput, MAX_ASSET, digest) }
                                     require(digest.digest().hex() == hash) { "Existing asset checksum mismatch" }
+                                } else {
+                                    // Track before publish: the move may succeed even if directory sync fails.
+                                    newAssets.add(hash)
                                 }
                                 publish(tmp, hash)
                             }
@@ -632,9 +642,20 @@ internal class CaptureStore(
             }
             if (imported > 0 || library.collections.isNotEmpty()) changed()
             return ImportResult(imported, skipped)
-        } catch (e: Exception) {
-            withContext(NonCancellable) { runCatching { reclaim() } }
-            throw e
+        } catch (failure: Throwable) {
+            // Room has unwound the transaction. Remove only files created by this restore,
+            // keeping originals for any rows that still reference them.
+            if (newAssets.isNotEmpty()) withContext(NonCancellable) {
+                runCatching {
+                    val referenced = records.assetHashes().toHashSet()
+                    var removed = false
+                    for (hash in newAssets) {
+                        if (hash !in referenced && asset(hash).delete()) removed = true
+                    }
+                    if (removed) syncDirectory(assets)
+                }
+            }
+            throw failure
         }
     }
 }

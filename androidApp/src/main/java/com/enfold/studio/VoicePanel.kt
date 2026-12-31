@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
@@ -79,7 +81,9 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
     })
     if (!row.allowsTranscription()) return
     val data = remember(row.review) { reviewData(row.review) }
-    val files = remember { ModelFiles(File(context.filesDir, "models")).packages() }
+    val files by produceState(emptyList<File>(), context.filesDir) {
+        value = withContext(Dispatchers.IO) { ModelFiles(File(context.filesDir, "models")).packages() }
+    }
     val preferences = remember { context.getSharedPreferences("voice", 0) }
     var terms by remember { mutableStateOf(preferences.getString("terms", "").orEmpty()) }
     val drafts by model.voice.drafts.collectAsState()

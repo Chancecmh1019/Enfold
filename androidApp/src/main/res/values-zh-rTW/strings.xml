@@ -158,6 +158,10 @@
     <string name="memory_empty">開啟項目以釘選或建立草稿。</string>
     <string name="matched_field">符合欄位 · %1$s</string>
     <string name="models">離線模型</string>
+    <string name="verify_model">驗證已匯入的檔案</string>
+    <string name="model_index_error">清單或檔案大小不符。請移除後重新匯入套件。</string>
+    <string name="model_integrity_error">檔案驗證失敗。請移除套件，再從可信來源重新匯入。</string>
+    <string name="model_size_bytes">%1$,d 位元組</string>
     <string name="hash_ok">雜湊核對成功，尚未驗證相容性。</string>
     <string name="package_error">請檢查模型、預期雜湊、是否重複與可用空間。</string>
     <string name="memory_report">可用記憶體 %1$d / %2$d MiB · 可用儲存空間 %3$d MiB</string>
@@ -206,13 +210,17 @@
     <string name="unknown">未知</string>
     <string name="mark_unknown">標記為未知</string>
     <string name="focus_title">每日焦點</string>
-    <string name="focus_rule">每天指定時間後第一次開啟收件匣時顯示一次符合條件的草稿數量。未設定背景鬧鐘。</string>
     <string name="focus_hour">本地小時（0–23）</string>
     <string name="focus_enable">每日顯示數量</string>
-    <string name="focus_preview">測試 · %1$d 筆未完成草稿</string>
-    <string name="focus_digest">有 %1$d 筆草稿待核對</string>
     <string name="focus_history">上次顯示 · %1$s</string>
     <string name="history">原始辨識與歷次版本</string>
     <string name="calendar_duplicate">Enfold 已為這個事件開啟過行事曆。繼續前請確認是否已建立相同事件。</string>
     <string name="calendar_open_again">再次開啟行事曆</string>
+    <string name="focus_rule">每天到了指定的本地時間後，第一次打開收件匣時統計符合條件的項目。每天最多顯示一次，不會在背景設定鬧鐘。</string>
+    <string name="focus_trigger">篩選條件</string>
+    <string name="focus_trigger_drafts">待檢視草稿</string>
+    <string name="focus_trigger_expired">已過期項目</string>
+    <string name="focus_trigger_ocr_failed">辨識失敗</string>
+    <string name="focus_preview_count">預覽：%1$d 筆符合條件</string>
+    <string name="focus_digest_count">%1$d 筆 · %2$s</string>
 </resources>

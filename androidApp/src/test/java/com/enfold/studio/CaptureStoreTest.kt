@@ -437,6 +437,55 @@ class CaptureStoreTest {
         assertEquals(listOf(ManualCollection(empty, "Empty collection")), emptyDestination.library().collections)
     }
 
+    @Test fun interruptedRestoreRollsBackPublishedAssetsAndCanBeRetried() = runBlocking {
+        val (_, sourceRows, source) = fixture()
+        source.capture(listOf(file("already present"), file("new restore asset")))
+        val (shared, incoming) = sourceRows.rows.values.toList()
+        val collection = source.createCollection("Restored collection")
+        source.setCollectionItem(collection, incoming.id, true)
+        val bytes = ByteArrayOutputStream().also { source.export(it) }.toByteArray()
+
+        val root = temporary.newFolder()
+        val records = MemoryRecords()
+        val interruption = AssertionError("Simulated failure after restoring collection membership")
+        var interrupt = true
+        val failingRecords = object : Records by records {
+            override suspend fun putCollectionItem(item: CollectionItem) {
+                records.putCollectionItem(item)
+                if (interrupt) throw interruption
+            }
+        }
+        val destination = CaptureStore(root, failingRecords) {}
+        destination.capture(listOf(file("already present")))
+        val before = records.rows.toMap()
+        val stableRevision = destination.changes.value
+        val sharedAsset = destination.asset(checkNotNull(shared.asset))
+        val incomingAsset = destination.asset(checkNotNull(incoming.asset))
+
+        val preview = destination.prepareRestore(bytes.inputStream())
+        assertEquals(2L, preview.preview.itemCount)
+        assertFalse(incomingAsset.exists())
+        assertSame(interruption, runCatching { destination.importPrepared(preview) }.exceptionOrNull())
+        assertEquals(before, records.rows)
+        assertTrue(destination.library().collections.isEmpty())
+        assertTrue(destination.library().items.isEmpty())
+        assertEquals(stableRevision, destination.changes.value)
+        assertEquals("already present", sharedAsset.readText())
+        assertFalse("Failed restore must not leave its published asset behind", incomingAsset.exists())
+        assertTrue(File(root, "staging").listFiles().orEmpty().isEmpty())
+        assertTrue(runCatching { destination.importPrepared(preview) }.exceptionOrNull() is IllegalStateException)
+
+        interrupt = false
+        destination.prepareRestore(bytes.inputStream()).use { retry ->
+            assertEquals(ImportResult(2, 0), destination.importPrepared(retry))
+        }
+        assertEquals(before + sourceRows.rows, records.rows)
+        assertEquals(source.library(), destination.library())
+        assertEquals("new restore asset", incomingAsset.readText())
+        assertEquals("already present", sharedAsset.readText())
+        assertTrue(File(root, "staging").listFiles().orEmpty().isEmpty())
+    }
+
     @Test fun restorePreviewCountsVerifiedContentWithoutChangingLibraryBeforeConfirmation() = runBlocking {
         val (_, original, source) = fixture()
         val (root, copied, destination) = fixture()
