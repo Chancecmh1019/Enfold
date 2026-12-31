@@ -1,5 +1,8 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.EnfoldTextButton
+
 import android.content.Intent
 import android.provider.CalendarContract
 import androidx.compose.foundation.layout.*
@@ -151,9 +154,9 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
             WallAction(R.string.calendar_review, { confirm = true }, valid && start != null && subject.isNotBlank())
         }
         FlowRow {
-            Button(onClick = { persist(if (excluded) "" else "draft") }, enabled = valid) { Text(stringResource(R.string.save)) }
-            if (!excluded) TextButton(onClick = { persist("rejected") }, enabled = valid) { Text(stringResource(R.string.reject)) }
-            TextButton(onClick = { opened = false }) { Text(stringResource(R.string.cancel)) }
+            EnfoldButton(onClick = { persist(if (excluded) "" else "draft") }, enabled = valid) { Text(stringResource(R.string.save)) }
+            if (!excluded) EnfoldTextButton(onClick = { persist("rejected") }, enabled = valid) { Text(stringResource(R.string.reject)) }
+            EnfoldTextButton(onClick = { opened = false }) { Text(stringResource(R.string.cancel)) }
         }
         audit.forEach { savedAudit ->
             val item = JSONObject(savedAudit.payload)
@@ -195,7 +198,7 @@ private fun InferredDateOption(proposal: ProposedDate?, date: String, confirm: (
     if (!proposal.requiresYearConfirmation || proposedDate.toString() == date) return
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
-    TextButton(onClick = { confirm(proposedDate.toString()) }) {
+    EnfoldTextButton(onClick = { confirm(proposedDate.toString()) }) {
         Text(stringResource(R.string.confirm_inferred_date, proposedDate.format(formatter)))
     }
 }

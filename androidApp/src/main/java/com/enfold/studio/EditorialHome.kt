@@ -118,6 +118,7 @@ internal fun EditorialHome(
                     InboxKind.entries.forEach { type ->
                         val selected = kind == type
                         Surface(selected = selected, onClick = { kind = type }, shape = EnfoldDesign.pill,
+                            modifier = Modifier.controlFinish(EnfoldDesign.pill),
                             color = if (selected) colors.onSurface else colors.surfaceContainerHigh,
                             contentColor = if (selected) colors.surface else colors.onSurface) {
                             Box(Modifier.heightIn(min = 48.dp).padding(horizontal = EnfoldDesign.large,
@@ -137,10 +138,10 @@ internal fun EditorialHome(
                         style = MaterialTheme.typography.titleLarge)
                     if (rows.isEmpty()) {
                         Text(stringResource(R.string.quick_capture_empty), color = colors.onSurfaceVariant)
-                        Button(onClick = note, shape = EnfoldDesign.pill) {
+                        EnfoldButton(onClick = note, shape = EnfoldDesign.pill) {
                             Text(stringResource(R.string.quick_capture_note))
                         }
-                        TextButton(onClick = add) { Text(stringResource(R.string.capture_wall)) }
+                        EnfoldTextButton(onClick = add) { Text(stringResource(R.string.capture_wall)) }
                     }
                 }
             }

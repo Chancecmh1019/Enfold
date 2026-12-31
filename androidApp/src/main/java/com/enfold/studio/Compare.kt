@@ -1,5 +1,7 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldTextButton
+
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -73,11 +75,11 @@ internal fun Comparison(rows: List<Capture>, model: CaptureModel, close: () -> U
             table.forEach { line ->
                 val source = rows.first { it.id == line.first().source }
                 Row {
-                    TextButton({ open(source.id) }, Modifier.width(148.dp)) {
+                    EnfoldTextButton({ open(source.id) }, Modifier.width(148.dp)) {
                         Text(source.title.ifBlank { stringResource(R.string.untitled) }, maxLines = 3)
                     }
                     line.forEach { cell ->
-                        TextButton({ selected = cell }, Modifier.width(148.dp)) {
+                        EnfoldTextButton({ selected = cell }, Modifier.width(148.dp)) {
                             Text(cell.fact?.value?.takeUnless { cell in ignored } ?: stringResource(R.string.unknown), maxLines = 3)
                         }
                     }

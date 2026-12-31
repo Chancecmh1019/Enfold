@@ -1,5 +1,7 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldTextButton
+
 import android.annotation.TargetApi
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -114,14 +116,14 @@ internal fun EnfoldMediaPreview(
     }
     if (showPageControls && pages > 1) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(enabled = preview != null && page > 0, onClick = { page-- }) {
+            EnfoldTextButton(enabled = preview != null && page > 0, onClick = { page-- }) {
                 Text(stringResource(R.string.previous_page))
             }
             Text(
                 stringResource(R.string.page_number, page + 1, pages),
                 modifier = Modifier.padding(top = 12.dp),
             )
-            TextButton(enabled = preview != null && page + 1 < pages, onClick = { page++ }) {
+            EnfoldTextButton(enabled = preview != null && page + 1 < pages, onClick = { page++ }) {
                 Text(stringResource(R.string.next_page))
             }
         }

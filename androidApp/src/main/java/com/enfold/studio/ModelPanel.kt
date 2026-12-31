@@ -1,5 +1,7 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldTextButton
+
 import android.app.ActivityManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -104,7 +106,7 @@ internal fun ModelPanel() {
         if (message != 0) Text(stringResource(message))
         files.forEach { file ->
             Text(file.name + " · " + (File(file, "package").length() shr 20) + " MiB")
-            TextButton(enabled = job == null, onClick = {
+            EnfoldTextButton(enabled = job == null, onClick = {
                 job = scope.launch {
                     val ok = withContext(Dispatchers.IO) { heavyJob.withLock { file.deleteRecursively() } }
                     message = if (ok) R.string.deleted else R.string.operation_error
@@ -120,7 +122,7 @@ internal fun ModelPanel() {
 @Composable
 internal fun ExtractPanel(row: Capture) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = !open }) { Text(stringResource(R.string.inspect_facts)) }
+    EnfoldTextButton(onClick = { open = !open }) { Text(stringResource(R.string.inspect_facts)) }
     if (open) {
         val decision by produceState<Decision?>(null, row) {
             value = withContext(Dispatchers.Default) { RuleEngine().use { it.run(row) } }

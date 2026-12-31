@@ -146,8 +146,11 @@ internal fun EnfoldTheme(dynamic: Boolean, content: @Composable () -> Unit) {
         if (dark) dynamicDarkColorScheme(context).withNeutralDarkSurfaces() else dynamicLightColorScheme(context)
     } else if (dark) EnfoldDesign.dark else EnfoldDesign.light
     val canvas = androidx.compose.animation.animateColorAsState(colors.background, label = "Canvas")
-    MaterialExpressiveTheme(colorScheme = colors.copy(background = canvas.value),
-        motionScheme = MotionScheme.standard(), typography = enfoldTypography(), content = content)
+    val tier = glassTier(enabled = true)
+    androidx.compose.runtime.CompositionLocalProvider(LocalControlGlass provides tier) {
+        MaterialExpressiveTheme(colorScheme = colors.copy(background = canvas.value),
+            motionScheme = MotionScheme.standard(), typography = enfoldTypography(), content = content)
+    }
 }
 
 internal fun appearancePreferences(context: Context) =

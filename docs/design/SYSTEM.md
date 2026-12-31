@@ -79,3 +79,16 @@ When the inbox is shown in a single pane, capture details open in a tall
 Material bottom sheet above the still-mounted grid. The close button, swipe
 dismissal and system Back share the existing edit-flush close path. The
 expanded and split foldable detail layouts still open in their own pane.
+
+The detail action row trades width between the pressed button and its immediate
+neighbors, inspired by the reference's connected press handling but implemented
+in Compose. At increased font sizes the vertical group does not change layout.
+The bottom Add control rotates its asymmetric shell in response to consumed
+vertical scroll; its glyph, label, and touch target remain stationary. It does
+not spin while idle. The shared button rim is a painted finish, not a claim of
+refraction: only controls with a captured backdrop use the navigation lens.
+
+Filled, toned, outlined, text and icon Material buttons use shared app
+adapters for the interaction finish. Platform controls and destructive
+semantics remain unchanged; power saver, high contrast and unsupported
+devices retain the solid Material controls. The finish never blurs text.

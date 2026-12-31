@@ -1,5 +1,8 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.EnfoldTextButton
+
 import com.enfold.studio.design.EnfoldDesign
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
@@ -56,8 +59,8 @@ internal fun RestorePreviewDialog(preview: RestorePreview, busy: Boolean, dismis
         StorageLine(R.string.restore_content_size, Formatter.formatFileSize(context, preview.contentBytes))
         StorageLine(R.string.storage_originals, Formatter.formatFileSize(context, preview.assetBytes))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy, onClick = confirm) { Text(stringResource(R.string.restore)) }
-            TextButton(enabled = !busy, onClick = dismiss) { Text(stringResource(R.string.cancel)) }
+            EnfoldButton(enabled = !busy, onClick = confirm) { Text(stringResource(R.string.restore)) }
+            EnfoldTextButton(enabled = !busy, onClick = dismiss) { Text(stringResource(R.string.cancel)) }
         }
     }
 }

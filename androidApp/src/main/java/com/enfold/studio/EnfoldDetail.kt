@@ -1,6 +1,11 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldTextButton
+
 import com.enfold.studio.design.WallIconAction
+import com.enfold.studio.design.controlFinish
+import com.enfold.studio.design.rememberConnectedControls
+import androidx.compose.foundation.interaction.MutableInteractionSource
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -294,13 +299,14 @@ private fun DetailActions(
                 }
             }
         } else {
+            val (sources, weights) = rememberConnectedControls(actions.map { if (it.dominant) 1.4f else 1f })
             Row(horizontalArrangement = Arrangement.spacedBy(DetailDesign.actionGap), verticalAlignment = Alignment.CenterVertically) {
                 actions.forEachIndexed { index, action ->
                     val start = if (index == 0) Editorial.outer else Editorial.inner
                     val end = if (index == actions.lastIndex) Editorial.outer else Editorial.inner
-                    DetailActionButton(action, busy, Modifier.weight(if (action.dominant) 1.4f else 1f),
-                        if (action.dominant) RoundedCornerShape(Editorial.outer) else
-                            RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end))
+                    DetailActionButton(action, busy, Modifier.weight(weights[index]),
+                        RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end),
+                        interaction = sources[index])
                 }
             }
         }
@@ -308,10 +314,15 @@ private fun DetailActions(
 }
 
 @Composable
-private fun DetailActionButton(action: DetailAction, busy: Boolean, modifier: Modifier, shape: RoundedCornerShape) {
+private fun DetailActionButton(
+    action: DetailAction, busy: Boolean, modifier: Modifier, shape: RoundedCornerShape,
+    interaction: MutableInteractionSource? = null,
+) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        onClick = action.click, enabled = !busy, modifier = modifier.heightIn(min = DetailDesign.actionHeight),
+        onClick = action.click, enabled = !busy,
+        interactionSource = interaction,
+        modifier = modifier.heightIn(min = DetailDesign.actionHeight).controlFinish(shape, interaction, !busy),
         shape = shape,
         color = if (action.dominant) colors.primaryContainer else colors.secondaryContainer,
         contentColor = if (action.dominant) colors.onPrimaryContainer else colors.onSecondaryContainer,
@@ -358,7 +369,7 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
         value = if (history) model.ocrVersions(row.id, offset, pageSize + 1) else emptyList()
     }
     if (row.ocrText != null || row.ocrCorrection != null || history) {
-        TextButton(onClick = { history = !history; offset = 0 }) { Text(stringResource(R.string.history)) }
+        EnfoldTextButton(onClick = { history = !history; offset = 0 }) { Text(stringResource(R.string.history)) }
     }
     if (history) {
         if (offset == 0) row.ocrText?.let { SelectionContainer { Text(it) } }
@@ -372,8 +383,8 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
             SelectionContainer { Text(version.text) }
         }
         if (offset > 0 || versions.size > pageSize) Row {
-            if (offset > 0) TextButton(onClick = { offset -= pageSize }) { Text(stringResource(R.string.previous_page)) }
-            if (versions.size > pageSize) TextButton(onClick = { offset += pageSize }) { Text(stringResource(R.string.next_page)) }
+            if (offset > 0) EnfoldTextButton(onClick = { offset -= pageSize }) { Text(stringResource(R.string.previous_page)) }
+            if (versions.size > pageSize) EnfoldTextButton(onClick = { offset += pageSize }) { Text(stringResource(R.string.next_page)) }
         }
     }
     val status = when (row.ocrState) {
@@ -402,7 +413,7 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
         recognized?.let { value -> SelectionContainer { Text(value) } }
         if (!row.trashed) FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
             if (recognized != null && row.ocrState == "queued") {
-                TextButton(enabled = !busy, onClick = { model.cancelOcr(row.id) }) {
+                EnfoldTextButton(enabled = !busy, onClick = { model.cancelOcr(row.id) }) {
                     Text(stringResource(R.string.ocr_cancel))
                 }
             }
@@ -448,10 +459,10 @@ private fun TextAttachment(file: File) {
         else -> {
             androidx.compose.foundation.text.selection.SelectionContainer { Text(page.first) }
             if (offset > 0 || page.second) FlowRow {
-                TextButton(enabled = offset > 0, onClick = { offset -= chunkSize }) {
+                EnfoldTextButton(enabled = offset > 0, onClick = { offset -= chunkSize }) {
                     Text(stringResource(R.string.previous_page))
                 }
-                TextButton(enabled = page.second, onClick = { offset += chunkSize }) {
+                EnfoldTextButton(enabled = page.second, onClick = { offset += chunkSize }) {
                     Text(stringResource(R.string.next_page))
                 }
             }

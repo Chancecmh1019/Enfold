@@ -30,13 +30,13 @@ internal fun EnfoldIntro(onDismiss: () -> Unit, onFirstNote: () -> Unit, onResto
                     Text(stringResource(R.string.intro_headline), style = MaterialTheme.typography.headlineSmall)
                     Text(stringResource(R.string.intro_body), color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyLarge)
-                    Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth(), shape = ReferenceChrome.control) {
+                    EnfoldButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth(), shape = ReferenceChrome.control) {
                         Text(stringResource(R.string.intro_enter_inbox))
                     }
-                    OutlinedButton(onClick = onFirstNote, modifier = Modifier.fillMaxWidth(), shape = ReferenceChrome.control) {
+                    EnfoldOutlinedButton(onClick = onFirstNote, modifier = Modifier.fillMaxWidth(), shape = ReferenceChrome.control) {
                         Text(stringResource(R.string.intro_first_note))
                     }
-                    TextButton(onClick = onRestore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_zip)) }
+                    EnfoldTextButton(onClick = onRestore, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_zip)) }
                 }
                 if (wide) {
                     Row(Modifier.widthIn(max = 920.dp).fillMaxWidth().verticalScroll(rememberScrollState())

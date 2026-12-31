@@ -26,7 +26,7 @@ internal fun QuickCapturePanel(enabled: Boolean, onNote: () -> Unit, onPhoto: ()
                 Text(stringResource(R.string.quick_capture_heading), Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 val primary: @Composable (Modifier) -> Unit = { m ->
-                    Button(onClick = onNote, enabled = enabled, shape = EnfoldDesign.card,
+                    EnfoldButton(onClick = onNote, enabled = enabled, shape = EnfoldDesign.card,
                         modifier = m.heightIn(min = 52.dp), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
                         Icon(painterResource(R.drawable.ic_widget_text), null, Modifier.size(20.dp))
                         Spacer(Modifier.width(EnfoldDesign.small))
@@ -55,7 +55,7 @@ internal fun QuickCapturePanel(enabled: Boolean, onNote: () -> Unit, onPhoto: ()
 
 @Composable
 private fun QuickCaptureSecondary(label: Int, icon: Int, enabled: Boolean, modifier: Modifier, run: () -> Unit) {
-    FilledTonalButton(onClick = run, enabled = enabled, shape = EnfoldDesign.card,
+    EnfoldFilledTonalButton(onClick = run, enabled = enabled, shape = EnfoldDesign.card,
         modifier = modifier.heightIn(min = 52.dp),
         contentPadding = PaddingValues(horizontal = EnfoldDesign.tiny, vertical = EnfoldDesign.small)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally,

@@ -1,11 +1,12 @@
 package com.enfold.studio.design
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -32,9 +33,11 @@ internal fun EnfoldTooltip(label: String, content: @Composable () -> Unit) {
 @Composable
 internal fun WallIconAction(icon: Int, label: Int, action: () -> Unit) {
     val description = stringResource(label)
+    val interaction = remember { MutableInteractionSource() }
     EnfoldTooltip(description) {
         CompositionLocalProvider(LocalRippleConfiguration provides null) {
-            FilledTonalIconButton(onClick = action, modifier = Modifier.size(ReferenceChrome.target), shape = CircleShape) {
+            EnfoldFilledTonalIconButton(onClick = action, modifier = Modifier.size(ReferenceChrome.target),
+                shape = CircleShape, interactionSource = interaction) {
                 Icon(painterResource(icon), contentDescription = description)
             }
         }

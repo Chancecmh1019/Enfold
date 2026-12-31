@@ -85,7 +85,7 @@ internal fun QuickNoteOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         EnfoldTooltip(voiceLabel) {
-                            IconButton(enabled = !busy, onClick = { keyboard?.hide(); onVoice() }) {
+                            EnfoldIconButton(enabled = !busy, onClick = { keyboard?.hide(); onVoice() }) {
                                 Icon(painterResource(R.drawable.ic_mic), voiceLabel)
                             }
                         }
@@ -108,7 +108,7 @@ internal fun QuickNoteOverlay(
                             },
                         )
                         EnfoldTooltip(saveLabel) {
-                            FilledIconButton(
+                            EnfoldFilledIconButton(
                                 enabled = value.isNotBlank() && !busy,
                                 onClick = onSave,
                                 modifier = Modifier.size(48.dp).testTag("quick_note_save"),
@@ -125,7 +125,7 @@ internal fun QuickNoteOverlay(
                         Text(error, Modifier.padding(EnfoldDesign.medium), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                TextButton(enabled = !busy, onClick = onDismiss,
+                EnfoldTextButton(enabled = !busy, onClick = onDismiss,
                     colors = ButtonDefaults.textButtonColors(contentColor = EnfoldDesign.dark.onSurface)) {
                     Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge)
                 }

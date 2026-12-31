@@ -1,5 +1,8 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.EnfoldTextButton
+
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.WallIconAction
 import androidx.compose.foundation.layout.*
@@ -62,7 +65,7 @@ internal fun CollectionPicker(
                         }
                     }
                 }
-                TextButton(onClick = dismiss, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.done)) }
+                EnfoldTextButton(onClick = dismiss, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.done)) }
             }
         }
     }
@@ -91,13 +94,13 @@ internal fun BackupPasswordDialog(
         if (failure != null) Text(stringResource(failure), color = MaterialTheme.colorScheme.error)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-            Button(enabled = valid && !busy, onClick = {
+            EnfoldButton(enabled = valid && !busy, onClick = {
                 val submitted = password.toCharArray()
                 password = ""
                 confirm = ""
                 submit(submitted)
             }) { Text(stringResource(title)) }
-            TextButton(enabled = !busy, onClick = dismiss) { Text(stringResource(R.string.cancel)) }
+            EnfoldTextButton(enabled = !busy, onClick = dismiss) { Text(stringResource(R.string.cancel)) }
         }
     }
 }

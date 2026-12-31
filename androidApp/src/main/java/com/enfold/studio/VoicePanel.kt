@@ -1,5 +1,10 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.EnfoldOutlinedButton
+import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.design.EnfoldFilledTonalIconButton
+
 import android.Manifest
 import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,7 +52,7 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
             }
             Text(stringResource(R.string.mic_notice), color = colors.onSurfaceVariant)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = { model.mic.stop(); dismiss() }, shape = EnfoldDesign.pill,
+                EnfoldButton(onClick = { model.mic.stop(); dismiss() }, shape = EnfoldDesign.pill,
                     colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
                     Text(stringResource(R.string.finish_audio))
                 }
@@ -112,7 +117,7 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
             Text(stringResource(R.string.voice), modifier = Modifier.weight(1f),
                 style = MaterialTheme.typography.titleMedium)
             EnfoldTooltip(playbackLabel) {
-                FilledTonalIconButton(onClick = togglePlayback) {
+                EnfoldFilledTonalIconButton(onClick = togglePlayback) {
                     Icon(painterResource(if (player == null) R.drawable.ic_voice_play else R.drawable.ic_voice_stop),
                         contentDescription = playbackLabel)
                 }
@@ -150,11 +155,11 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
             ))
         EditLine(terms, R.string.dictionary) { terms = it }
         FlowRow {
-            TextButton(onClick = { preferences.edit().putString("terms", terms).apply() }) {
+            EnfoldTextButton(onClick = { preferences.edit().putString("terms", terms).apply() }) {
                 Text(stringResource(R.string.save_terms))
             }
             terms.split(',', '，').filter { it.isNotBlank() }.forEach { word ->
-                TextButton(onClick = { model.voice.edit(row.id, (corrected + word.trim()).take(MAX_TEXT)) }) { Text(word) }
+                EnfoldTextButton(onClick = { model.voice.edit(row.id, (corrected + word.trim()).take(MAX_TEXT)) }) { Text(word) }
             }
         }
         WallAction(R.string.save, { model.saveTranscript(row.id) }, !status.busy && row.id in drafts)
@@ -163,7 +168,7 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
 
 @Composable
 private fun WallActionWithHash(hash: String, enabled: Boolean, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, enabled = enabled) {
+    EnfoldOutlinedButton(onClick = onClick, enabled = enabled) {
         Text(stringResource(R.string.transcribe_with, hash.take(12)))
     }
 }
