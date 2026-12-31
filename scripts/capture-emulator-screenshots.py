@@ -535,19 +535,32 @@ def review(apk, output, device):
     theme(False)
     initialize_library()
     if os.getenv("GLASS_REVIEW") == "true" and device == "phone":
+        def chrome_is(tier):
+            return any(node.get("resource-id") == f"enfold-chrome-{tier}"
+                       for node in find_nodes(snapshot(), PACKAGE))
+
         prefix = "phone-light-glass"
+        poll("opaque navigation before opting in", lambda: chrome_is("flat"))
         save("flat", IMAGE_TITLE, "設定")
         tap_label("設定")
         tap_reachable("自適應玻璃", exact=False)
         tap_label("收件匣")
+        poll("adaptive glass navigation after opting in", lambda: chrome_is("glass"))
         save("home", IMAGE_TITLE, "設定")
         swipe_fraction(0.50, 0.68, 0.50, 0.36)
         save("scrolled", "設定", "收進 Enfold")
-        shell("cmd", "power", "set-mode", "1")
+        shell("dumpsys", "battery", "unplug")
         try:
+            poll("simulated battery undocked", lambda: "mIsPowered=false" in shell("dumpsys", "power"))
+            shell("cmd", "power", "set-mode", "1")
+            poll("battery saver really enabled",
+                 lambda: "mSettingBatterySaverEnabled=true" in shell("dumpsys", "power"))
+            poll("glass falls back to opaque navigation", lambda: chrome_is("flat"))
             save("battery-saver", "設定", "收進 Enfold")
         finally:
             shell("cmd", "power", "set-mode", "0")
+            shell("dumpsys", "battery", "reset")
+        poll("adaptive glass restored after disabling battery saver", lambda: chrome_is("glass"))
         tap_label("設定")
         tap_reachable("自適應玻璃", exact=False)
         tap_label("收件匣")
@@ -555,6 +568,7 @@ def review(apk, output, device):
     if os.getenv("SETTINGS_REVIEW") == "true":
         prefix = f"{device}-light-settings"
         tap_label("設定")
+        tap_reachable("匯出 ZIP", direction="up", tap=False)
         save("backup", "匯出 ZIP")
         tap_reachable("裝置端處理", exact=False)
         tap_reachable("辨識全部", exact=False, tap=False)

@@ -14,6 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
@@ -939,7 +941,8 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
     val touches = remember { MutableInteractionSource() }
     val pressed by touches.collectIsPressedAsState()
     val movement by animateFloatAsState(if (glass && pressed) 1f else 0f, Editorial.settle(), label = "Chrome press")
-    Row(modifier.fillMaxWidth().padding(horizontal = Editorial.edge, vertical = 8.dp),
+    Row(modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }
+        .padding(horizontal = Editorial.edge, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Surface(Modifier.weight(1f).graphicsLayer {
             val fraction = movement.coerceIn(0f, 1f)
@@ -951,9 +954,11 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
             val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline) { movement } else Modifier
             Row(material.selectableGroup().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 PrimaryDestinations.forEach { destination ->
-                    DestinationItem(destination, destination == selected ||
-                        (selected == Destination.Trash && destination == Destination.Settings),
-                        { navigate(destination) }, Modifier.weight(1f), touches)
+                    val active = destination == selected ||
+                        (selected == Destination.Trash && destination == Destination.Settings)
+                    val anchor = if (active) Modifier.testTag(if (glass) "enfold-chrome-glass" else "enfold-chrome-flat")
+                        else Modifier
+                    DestinationItem(destination, active, { navigate(destination) }, Modifier.weight(1f).then(anchor), touches)
                 }
             }
         }
