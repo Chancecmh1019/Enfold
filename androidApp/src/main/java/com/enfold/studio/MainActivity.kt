@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -31,6 +32,18 @@ class MainActivity : ComponentActivity() {
     private var introVisible by mutableStateOf(false)
     private var pendingWebLink by mutableStateOf<String?>(null)
     private var pendingPhoto: File? = null
+    private val welcomeRestore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            finishIntro()
+            model.inspectBackup(uri)
+        }
+    }
+
+    private fun finishIntro() {
+        introPreferences.edit().putBoolean(INTRO_SEEN, true).apply()
+        introVisible = false
+    }
+
     private val cameraLauncher = registerForActivityResult(EnfoldTakePhoto()) { saved ->
         val output = pendingPhoto ?: return@registerForActivityResult
         pendingPhoto = null
@@ -63,7 +76,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val fold by folds.collectAsState(initial = null)
-            EnfoldScreen(model, fold, onTakePhoto = ::takePhoto, onShare = ::share)
+            if (introVisible) {
+                EnfoldIntro(onDismiss = ::finishIntro, onFirstNote = {
+                    finishIntro()
+                    model.openDraft()
+                }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
+            } else {
+                EnfoldScreen(model, fold, onTakePhoto = ::takePhoto, onShare = ::share)
+            }
             pendingWebLink?.let { url ->
                 EnfoldTheme(introPreferences.getBoolean(DYNAMIC_COLOR, false)) {
                     ConfirmWebLink(
@@ -74,14 +94,6 @@ class MainActivity : ComponentActivity() {
                             model.saveViewedLink(url)
                         },
                     )
-                }
-            }
-            if (introVisible) {
-                EnfoldTheme(introPreferences.getBoolean(DYNAMIC_COLOR, false)) {
-                    EnfoldIntro {
-                        introVisible = false
-                        introPreferences.edit().putBoolean(INTRO_SEEN, true).apply()
-                    }
                 }
             }
         }

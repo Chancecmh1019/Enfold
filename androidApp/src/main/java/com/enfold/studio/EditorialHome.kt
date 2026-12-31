@@ -1,13 +1,20 @@
 package com.enfold.studio
 
 import android.text.format.DateFormat
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -21,8 +28,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-internal val LocalCaptureShared = compositionLocalOf<@Composable (String) -> Modifier> { { Modifier } }
-
 @Composable
 internal fun EditorialHome(
     rows: List<Capture>, model: CaptureModel, grid: LazyStaggeredGridState,
@@ -35,13 +40,26 @@ internal fun EditorialHome(
     val shortDate = remember(locale, today) {
         today.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "MMMMdEEEE"), locale))
     }
-    val collapseThresholdPx = with(androidx.compose.ui.platform.LocalDensity.current) { Editorial.collapseOffset.roundToPx() }
-    val collapsed by remember(grid, short, collapseThresholdPx) {
-        derivedStateOf { short || grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > collapseThresholdPx }
+    val range = with(androidx.compose.ui.platform.LocalDensity.current) {
+        (ReferenceChrome.openHeader - ReferenceChrome.compactHeader).roundToPx()
     }
+    var collapsedFraction by rememberSaveable { mutableFloatStateOf(0f) }
+    val scrollTracker = remember(grid, range) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (range > 0 && consumed.y != 0f) {
+                    collapsedFraction = if (grid.firstVisibleItemIndex == 0 && grid.firstVisibleItemScrollOffset == 0) 0f
+                    else (collapsedFraction - consumed.y / range).coerceIn(0f, 1f)
+                }
+                return Offset.Zero
+            }
+        }
+    }
+    val expansion = if (short) 0f else 1f - collapsedFraction
+    val collapsed = expansion <= 0f
     val colors = MaterialTheme.colorScheme
     val fontScale = config.fontScale
-    val shared = LocalCaptureShared.current
+    val floatingInset = LocalFloatingChromeInset.current
     var actions by remember { mutableStateOf(false) }
     val featured = rows.firstOrNull()
     val recent = remember(rows) { rows.drop(1).take(Editorial.recentCount) }
@@ -51,18 +69,28 @@ internal fun EditorialHome(
             .toInt().coerceIn(if (fontScale >= 1.7f || maxWidth < 340.dp) 1 else 2, 6)
         Column(Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxSize()) {
             Column(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge)
-                .animateContentSize(Editorial.settle())
                 .padding(top = if (short) EnfoldDesign.tiny else EnfoldDesign.small, bottom = EnfoldDesign.tiny)) {
                 androidx.compose.animation.AnimatedVisibility(!collapsed) { Text(shortDate, color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.labelLarge) }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = if (collapsed) Alignment.CenterVertically else Alignment.Bottom,
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+                    val shrink = (ReferenceChrome.compactTitle.value + (ReferenceChrome.openTitle.value -
+                        ReferenceChrome.compactTitle.value) * expansion) / ReferenceChrome.openTitle.value
                     Text(
                         stringResource(R.string.inbox),
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                        style = if (collapsed) MaterialTheme.typography.titleLarge
-                        else MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                            .then(if (collapsed) Modifier else Modifier.layout { measurable, bounds ->
+                                val glyphs = measurable.measure(bounds)
+                                layout(glyphs.width, (glyphs.height * shrink).toInt()) { glyphs.placeRelative(0, 0) }
+                            }.graphicsLayer {
+                                transformOrigin = TransformOrigin(0f, 0f)
+                                scaleX = shrink
+                                scaleY = shrink
+                            }),
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = if (collapsed) ReferenceChrome.compactTitle else ReferenceChrome.openTitle,
+                        ),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     WallIconAction(R.drawable.ic_wall_search, R.string.editorial_search, openSearch)
                     Box {
@@ -80,9 +108,9 @@ internal fun EditorialHome(
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(columns),
-                state = grid, modifier = Modifier.weight(1f),
+                state = grid, modifier = Modifier.weight(1f).nestedScroll(scrollTracker),
                 contentPadding = PaddingValues(start = Editorial.edge, end = Editorial.edge,
-                    top = EnfoldDesign.small, bottom = Editorial.section),
+                    top = EnfoldDesign.small, bottom = Editorial.section + floatingInset),
                 horizontalArrangement = Arrangement.spacedBy(Editorial.gap), verticalItemSpacing = Editorial.gap,
             ) {
                 if (rows.isEmpty() && !busy) {
@@ -92,18 +120,19 @@ internal fun EditorialHome(
                     item("latest-heading", span = StaggeredGridItemSpan.FullLine) { HomeSection(R.string.editorial_latest) }
                     item(featured.id, span = StaggeredGridItemSpan.FullLine, contentType = "featured") {
                         CaptureCard(featured, model, featured.id == activeId,
-                            featured = true, shared = shared(featured.id),
+                            featured = true,
                             longPress = { selectForExport(featured.id) }) { open(featured.id) }
                     }
                 }
                 if (recent.isNotEmpty()) {
                     item("recent-heading", span = StaggeredGridItemSpan.FullLine) { HomeSection(R.string.editorial_recent) }
                     item("recent-group", span = StaggeredGridItemSpan.FullLine) {
-                        Column(verticalArrangement = Arrangement.spacedBy(Editorial.join)) {
+                        Column {
                             recent.forEachIndexed { index, row ->
+                                if (index > 0) HorizontalDivider(thickness = ReferenceChrome.divider, color = colors.outlineVariant)
                                 key(row.id) {
                                     RecentCapture(row, row.id == activeId, index, recent.lastIndex,
-                                        shared(row.id), { selectForExport(row.id) }) { open(row.id) }
+                                        { selectForExport(row.id) }) { open(row.id) }
                                 }
                             }
                         }
@@ -114,7 +143,7 @@ internal fun EditorialHome(
                 }
                 items(archive, key = { it.id }, contentType = { it.kind }) { row ->
                     CaptureCard(row, model, row.id == activeId,
-                        modifier = Modifier.animateItem(), shared = shared(row.id), longPress = { selectForExport(row.id) }) { open(row.id) }
+                        modifier = Modifier.animateItem(), longPress = { selectForExport(row.id) }) { open(row.id) }
                 }
             }
         }
@@ -129,7 +158,7 @@ private fun HomeSection(label: Int) {
 
 @Composable
 private fun RecentCapture(
-    row: Capture, active: Boolean, index: Int, last: Int, shared: Modifier,
+    row: Capture, active: Boolean, index: Int, last: Int,
     onLongClick: () -> Unit, open: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -141,15 +170,15 @@ private fun RecentCapture(
     }
     val shape = Editorial.rowShape(index, last)
     Surface(
-        modifier = Modifier.fillMaxWidth().then(if (row.canRecognize()) Modifier else shared)
-            .enfoldPress(Editorial.outer, restShape = shape, onLongClick = onLongClick, onClick = open),
+        modifier = Modifier.fillMaxWidth().then(capturePageAnchor(row.id, Editorial.outer))
+            .enfoldPress(Editorial.outer, restShape = shape, keepsShape = true, onLongClick = onLongClick, onClick = open),
         shape = shape,
         color = if (active) colors.primaryContainer else colors.surfaceContainerLow,
         contentColor = if (active) colors.onPrimaryContainer else colors.onSurface,
     ) {
-        Row(Modifier.heightIn(min = Editorial.rowMinHeight).padding(EnfoldDesign.medium),
+        Row(Modifier.heightIn(min = ReferenceChrome.target).padding(horizontal = ReferenceChrome.rowHorizontal, vertical = ReferenceChrome.rowVertical),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+            horizontalArrangement = Arrangement.spacedBy(ReferenceChrome.rowIconGap)) {
             Icon(painterResource(icon), contentDescription = null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
                 Text(row.title.ifBlank { stringResource(R.string.untitled) },
@@ -159,7 +188,7 @@ private fun RecentCapture(
                 if (row.expired()) Text(stringResource(R.string.stale), style = MaterialTheme.typography.labelMedium,
                     color = if (active) colors.onPrimaryContainer else colors.error)
             }
-            Icon(painterResource(R.drawable.ic_editorial_forward), contentDescription = null)
+            Icon(painterResource(R.drawable.ic_editorial_forward), contentDescription = null, modifier = Modifier.size(ReferenceChrome.chevron))
         }
     }
 }
