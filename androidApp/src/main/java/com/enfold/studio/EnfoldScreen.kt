@@ -729,13 +729,31 @@ internal fun EnfoldScreen(
         }
         if (state.writing) {
             ScrollDialog(stringResource(R.string.add_text), model::closeDraft, allowDismiss = { !state.busy }) {
-                OutlinedTextField(state.draft, model::changeDraft, enabled = !state.busy,
-                    modifier = Modifier.fillMaxWidth(),
+                val colors = MaterialTheme.colorScheme
+                val draftError = state.error || state.draftWriteFailed
+                val errorMessage = when {
+                    state.draftWriteFailed -> stringResource(R.string.draft_write_failed)
+                    state.error -> state.status?.let { stringResource(it) }
+                    else -> null
+                }
+                TextField(state.draft, model::changeDraft, enabled = !state.busy,
+                    modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.input,
                     label = { Text(stringResource(R.string.text_or_link)) }, minLines = 2, maxLines = 5,
-                    isError = state.error || state.draftWriteFailed, supportingText = {
-                        if (state.draftWriteFailed) Text(stringResource(R.string.draft_write_failed))
-                        else if (state.error) state.status?.let { Text(stringResource(it)) }
-                    })
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = colors.surfaceContainerHighest,
+                        unfocusedContainerColor = colors.surfaceContainerHigh,
+                        disabledContainerColor = colors.surfaceContainerHigh,
+                        errorContainerColor = colors.errorContainer,
+                        errorTextColor = colors.onErrorContainer,
+                        errorLabelColor = colors.onErrorContainer,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent,
+                        errorIndicatorColor = Color.Transparent,
+                    ),
+                    isError = draftError,
+                    supportingText = errorMessage?.let { message -> { Text(message) } },
+                )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = state.draft.isNotBlank() && !state.busy, onClick = model::saveDraft) {
                         Text(stringResource(R.string.save))

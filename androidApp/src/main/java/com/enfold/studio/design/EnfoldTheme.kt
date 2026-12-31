@@ -17,6 +17,7 @@ internal object EnfoldDesign {
     val large = 16.dp
     val section = 24.dp
     val card = RoundedCornerShape(28.dp)
+    val input = RoundedCornerShape(20.dp)
     val pill = RoundedCornerShape(50)
     val sheet = RoundedCornerShape(topStart = 40.dp, topEnd = 40.dp)
 
