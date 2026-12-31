@@ -113,6 +113,19 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         file.delete()
     }
 
+    val voice = VoiceWork(viewModelScope, store, { audio, packageDir ->
+        transcribe(audio, packageDir, app.cacheDir)
+    }) { issue ->
+        platformFailure(if (issue == VoiceIssue.Unavailable) R.string.asr_unavailable else R.string.asr_error)
+    }
+
+    fun saveTranscript(id: String) {
+        val draft = voice.drafts.value[id] ?: return
+        action(R.string.saved, failure = R.string.asr_unavailable, onSuccess = { voice.clearSavedDraft(id, draft) }) {
+            check(store.saveTranscript(id, draft.text))
+        }
+    }
+
     fun cameraPhoto(file: File) = action(R.string.saved) {
         try {
             require(file.isFile && file.length() in 1..MAX_ASSET)
@@ -152,8 +165,17 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun edit(id: String, title: String, note: String) =
         debounceDetailEdit(EditKey(id, ocr = false)) { store.edit(id, title, note) }
 
-    fun correctOcr(id: String, text: String) =
-        debounceDetailEdit(EditKey(id, ocr = true)) { store.correctOcr(id, text) }
+    fun correctOcr(id: String, text: String, sessionId: String) =
+        debounceDetailEdit(EditKey(id, ocr = true)) { store.correctOcr(id, text, sessionId) }
+
+    suspend fun ocrVersions(id: String, offset: Int = 0, limit: Int = 16): List<OcrVersion> =
+        withContext(Dispatchers.IO) { store.ocrVersions(id, offset, limit) }
+
+    suspend fun reviewAudit(id: String, offset: Int = 0, limit: Int = 32): List<ReviewAudit> =
+        withContext(Dispatchers.IO) { store.reviewAudit(id, offset, limit) }
+
+    suspend fun hasCalendarHandoff(eventKey: String): Boolean =
+        withContext(Dispatchers.IO) { store.hasCalendarHandoff(eventKey) }
 
     private fun debounceDetailEdit(key: EditKey, work: suspend () -> Unit) {
         detailEdits[key] = work

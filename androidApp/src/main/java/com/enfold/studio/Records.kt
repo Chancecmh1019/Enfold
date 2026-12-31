@@ -60,6 +60,19 @@ data class ManualCollection(@PrimaryKey val id: String, val name: String)
 )
 data class CollectionItem(val collectionId: String, val captureId: String)
 
+@Entity(primaryKeys = ["captureId", "position"], indices = [Index("captureId", "id", unique = true)],
+    foreignKeys = [ForeignKey(entity = Capture::class, parentColumns = ["id"],
+        childColumns = ["captureId"], onDelete = ForeignKey.CASCADE)])
+data class OcrVersion(
+    val captureId: String, val position: Long, val id: String, val text: String,
+    val manual: Boolean, val recordedAt: String,
+)
+
+@Entity(primaryKeys = ["captureId", "position"],
+    foreignKeys = [ForeignKey(entity = Capture::class, parentColumns = ["id"],
+        childColumns = ["captureId"], onDelete = ForeignKey.CASCADE)])
+data class ReviewAudit(val captureId: String, val position: Long, val payload: String)
+
 interface Records : CaptureQueries {
     suspend fun <T> atomically(work: suspend () -> T): T
 }
@@ -89,6 +102,15 @@ interface CaptureQueries {
         return pending.size
     }
     suspend fun writeReview(id: String, review: String, excluded: Boolean): Unit = error("Reviews unavailable")
+    suspend fun ocrVersions(captureId: String, offset: Int, limit: Int): List<OcrVersion>
+    suspend fun reviewAudit(captureId: String, offset: Int, limit: Int): List<ReviewAudit>
+    suspend fun ocrVersionsAfter(captureId: String, position: Long): List<OcrVersion>
+    suspend fun reviewAuditAfter(captureId: String, position: Long): List<ReviewAudit>
+    suspend fun lastOcrVersionPosition(captureId: String): Long
+    suspend fun lastReviewAuditPosition(captureId: String): Long
+    suspend fun hasOcrVersion(captureId: String, id: String): Boolean
+    suspend fun putOcrVersion(version: OcrVersion)
+    suspend fun putReviewAudit(entries: List<ReviewAudit>)
     suspend fun updateOcr(row: Capture)
     suspend fun count(): Long
     suspend fun pageAfter(id: String): List<Capture>
@@ -172,6 +194,31 @@ abstract class CaptureDao : CaptureQueries {
         }
     }
 
+    @Query("SELECT * FROM OcrVersion WHERE captureId = :captureId ORDER BY position DESC LIMIT :limit OFFSET :offset")
+    abstract override suspend fun ocrVersions(captureId: String, offset: Int, limit: Int): List<OcrVersion>
+
+    @Query("SELECT * FROM ReviewAudit WHERE captureId = :captureId ORDER BY position DESC LIMIT :limit OFFSET :offset")
+    abstract override suspend fun reviewAudit(captureId: String, offset: Int, limit: Int): List<ReviewAudit>
+
+    @Query("SELECT * FROM OcrVersion WHERE captureId = :captureId AND position > :position ORDER BY position LIMIT 16")
+    abstract override suspend fun ocrVersionsAfter(captureId: String, position: Long): List<OcrVersion>
+
+    @Query("SELECT * FROM ReviewAudit WHERE captureId = :captureId AND position > :position ORDER BY position LIMIT 16")
+    abstract override suspend fun reviewAuditAfter(captureId: String, position: Long): List<ReviewAudit>
+
+    @Query("SELECT COALESCE(MAX(position), 0) FROM OcrVersion WHERE captureId = :captureId")
+    abstract override suspend fun lastOcrVersionPosition(captureId: String): Long
+
+    @Query("SELECT COALESCE(MAX(position), 0) FROM ReviewAudit WHERE captureId = :captureId")
+    abstract override suspend fun lastReviewAuditPosition(captureId: String): Long
+
+    @Query("SELECT EXISTS(SELECT 1 FROM OcrVersion WHERE captureId = :captureId AND id = :id)")
+    abstract override suspend fun hasOcrVersion(captureId: String, id: String): Boolean
+
+    @Insert abstract override suspend fun putOcrVersion(version: OcrVersion)
+
+    @Insert abstract override suspend fun putReviewAudit(entries: List<ReviewAudit>)
+
     @Query("UPDATE Capture SET ocrText = :text, ocrCorrection = :correction, ocrState = :state, ocrTicket = :ticket, ocrAttempts = :attempts, ocrPartial = :partial WHERE id = :id")
     protected abstract suspend fun writeOcr(id: String, text: String?, correction: String?, state: String, ticket: String?,
         attempts: Int, partial: Boolean)
@@ -234,7 +281,52 @@ internal val MIGRATION_4_5 = Migration(4, 5) { connection ->
     connection.execSQL("ALTER TABLE Capture ADD COLUMN excluded INTEGER NOT NULL DEFAULT 0")
 }
 
-@Database(entities = [Capture::class, SearchGram::class, ManualCollection::class, CollectionItem::class], version = 5, exportSchema = true)
+internal val MIGRATION_5_6 = Migration(5, 6) { connection ->
+    connection.execSQL("CREATE TABLE OcrVersion (captureId TEXT NOT NULL, position INTEGER NOT NULL, id TEXT NOT NULL, text TEXT NOT NULL, manual INTEGER NOT NULL, recordedAt TEXT NOT NULL, PRIMARY KEY(captureId, position), FOREIGN KEY(captureId) REFERENCES Capture(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+    connection.execSQL("CREATE UNIQUE INDEX index_OcrVersion_captureId_id ON OcrVersion(captureId, id)")
+    connection.execSQL("CREATE TABLE ReviewAudit (captureId TEXT NOT NULL, position INTEGER NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(captureId, position), FOREIGN KEY(captureId) REFERENCES Capture(id) ON UPDATE NO ACTION ON DELETE CASCADE)")
+    var cursor = ""
+    while (true) {
+        val page = connection.prepare("SELECT id, review FROM Capture WHERE id > ? AND review <> '{}' ORDER BY id LIMIT 16").use { query ->
+            query.bindText(1, cursor)
+            buildList { while (query.step()) add(query.getText(0) to query.getText(1)) }
+        }
+        if (page.isEmpty()) break
+        for ((id, review) in page) {
+            val parts = splitCaptureHistory(id, review)
+            parts.versions.forEach { entry ->
+                connection.prepare("INSERT INTO OcrVersion(captureId,position,id,text,manual,recordedAt) VALUES (?,?,?,?,?,?)").use {
+                    it.bindText(1, id)
+                    it.bindLong(2, entry.position)
+                    it.bindText(3, entry.id)
+                    it.bindText(4, entry.text)
+                    it.bindLong(5, if (entry.manual) 1L else 0L)
+                    it.bindText(6, entry.recordedAt)
+                    it.step()
+                }
+            }
+            parts.audit.forEach { entry ->
+                connection.prepare("INSERT INTO ReviewAudit(captureId,position,payload) VALUES (?,?,?)").use {
+                    it.bindText(1, id)
+                    it.bindLong(2, entry.position)
+                    it.bindText(3, entry.payload)
+                    it.step()
+                }
+            }
+            if (parts.review != review) connection.prepare("UPDATE Capture SET review = ? WHERE id = ?").use {
+                it.bindText(1, parts.review)
+                it.bindText(2, id)
+                it.step()
+            }
+        }
+        cursor = page.last().first
+    }
+}
+
+@Database(
+    entities = [Capture::class, SearchGram::class, ManualCollection::class, CollectionItem::class,
+        OcrVersion::class, ReviewAudit::class], version = 6, exportSchema = true,
+)
 abstract class CaptureDatabase : RoomDatabase() {
     abstract fun records(): CaptureDao
 
@@ -242,7 +334,7 @@ abstract class CaptureDatabase : RoomDatabase() {
         fun open(context: Context): CaptureDatabase =
             Room.databaseBuilder<CaptureDatabase>(context, context.getDatabasePath("enfold.db").absolutePath)
                 .setDriver(BundledSQLiteDriver())
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
     }

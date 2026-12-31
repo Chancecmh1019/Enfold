@@ -215,24 +215,36 @@ schema, capture format, nor backup format changes in M2.3.
 
 ## Review branch upgrade
 
-Room 4 to 5 adds per-capture review JSON and a non-null excluded flag. ZIP 4
-preserves both, including private items for deliberate manual recovery. ZIP
-1–3 default to empty reviews. Review is limited to 262144 UTF-16 units.
+Room 4 to 5 adds per-capture review JSON and a non-null excluded flag. Room 6
+takes OCR version history and action audit entries out of the bounded review
+JSON. The 5-to-6 migration preserves the embedded entries; corrections append
+at most one earlier value per edit session rather than per autosave.
+ZIP 5 includes the separate histories in `ocr-versions.jsonl` and `review-audit.jsonl`. Imports still accept ZIP 1 through 4
+and move the embedded entries on import. Backup is separate from the
+database migration; take a verified pre-upgrade backup. Older Android builds
+cannot open a Room 6 database or import a ZIP 5 archive. The desktop snapshot
+reader remains ZIP 4 only. This integrity branch does not expand desktop or MCP access.
+
 An excluded record cannot start new OCR. Setting it invalidates an active
 ticket. Exclusion cannot undo recognition already performed. Privacy zones are
 processing controls, not separate encrypted storage. The original remains in
-the inbox and in manual backups. Plain outputs can be read by their recipient.
-Calendar confirmation logs an intent to hand off, never proof of insertion.
-Dates are relative to the source capture day in the current time zone. A
-second time or ambiguous local DST offset requires user input. Recheck zone,
-recurrence and duplicates in the receiving calendar.
+the inbox and manual backups. Plain outputs can be read by their recipient.
+Dates are relative to the source capture day. Several distinct dates or times
+are not prefilled. A contextual month and day with no year is labelled inferred
+and needs confirmation. Recheck zone, recurrence and duplicates in the
+receiving calendar.
 
-Use a verified pre-upgrade backup before switching versions. No database
-downgrade or ZIP 4 compatibility with old readers is provided.
+Conflict suggestions use all eligible captures, independent of the current
+search. Enfold records a handoff only if Android accepted the open request;
+this does not prove a calendar entry was saved. A prior identical handoff
+warns before opening again. Enfold does not read calendar events or require
+calendar permissions.
 
 ## Voice
 
-Foreground activity only. AudioRecord writes PCM16 mono WAV at 16 kHz,
+Foreground activity only. A configuration change does not send the
+microphone stop signal; leaving the app still does. AudioRecord writes
+PCM16 mono WAV at 16 kHz,
 capped at 20 minutes. Failed saves retain a recoverable app-private draft.
 The capture uses existing file records. Choose a trusted Vosk model ZIP with
 a digest obtained independently. Under Settings enter its identity, license
@@ -240,10 +252,14 @@ and SHA-256, then choose it in SAF. In a saved recording select the matching
 digest. Extraction is temporary and bounded to 1 GiB. Only native Enfold
 WAV layout is supported for transcription. Recognition text and edited
 transcript are separate review fields. No IME, model, or Internet access.
-Taiwanese accuracy, device recording and native recognition remain unverified.
+Recognition and unsaved transcript drafts belong to the activity ViewModel,
+not the detail composition. A draft survives navigation and configuration
+changes while the ViewModel lives, not process death. Recognition patches
+only its own fields in the latest eligible capture, preserving newer review
+changes and manual transcript corrections. Trashing or excluding the item
+before completion prevents the recognition write. Taiwanese accuracy, device
+recording and native recognition remain unverified.
 
-Review history retains previous OCR values inside the bounded review object.
-A change beyond the limit fails instead of silently evicting old history.
 The active transcript participates in the search index. The original audio
 and recognition remain separate. Reference offsets in Android comparisons
 are inclusive UTF-16 ranges. CSV includes the source ID. Only single matches

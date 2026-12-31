@@ -147,6 +147,8 @@
     <string name="repeat_week">Repeat every week</string>
     <string name="all_day">All day</string>
     <string name="conflict">Check another source · %1$s · %2$s %3$s</string>
+    <string name="confirm_inferred_date">Use %1$s with the inferred year</string>
+    <string name="multiple_date_time_options">Several dates or times were found. Enter the intended date and time.</string>
     <string name="fill_ambiguous">Enter an unambiguous date and time or select all day.</string>
     <string name="calendar_review">Review calendar draft</string>
     <string name="reject">Reject</string>
@@ -177,6 +179,7 @@
     <string name="play_audio">Play audio</string>
     <string name="stop_audio">Stop playback</string>
     <string name="asr_hint">Offline transcription requires an imported Vosk model ZIP and a 16 kHz mono recording. Import a trusted model in Settings.</string>
+    <string name="asr_unavailable">The recording is no longer available for transcription or editing.</string>
     <string name="asr_error">Could not transcribe. Check audio format, model and free space. The recording is intact.</string>
     <string name="transcript">Edited transcript</string>
     <string name="dictionary">Personal terms, comma separated</string>
@@ -210,4 +213,6 @@
     <string name="focus_digest">%1$d drafts need review</string>
     <string name="focus_history">Last shown · %1$s</string>
     <string name="history">Raw recognition and previous versions</string>
+    <string name="calendar_duplicate">Enfold has already opened the calendar for this event. Check for a duplicate before continuing.</string>
+    <string name="calendar_open_again">Open calendar again</string>
 </resources>

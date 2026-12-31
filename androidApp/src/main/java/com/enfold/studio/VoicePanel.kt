@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
-import kotlinx.coroutines.*
 
 @Composable
 internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
@@ -78,36 +77,25 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
             }
         }
     })
-    if (row.trashed || row.excluded || row.mime != "audio/wav") return
+    if (!row.allowsTranscription()) return
     val data = remember(row.review) { reviewData(row.review) }
     val files = remember { ModelFiles(File(context.filesDir, "models")).packages() }
     val preferences = remember { context.getSharedPreferences("voice", 0) }
     var terms by remember { mutableStateOf(preferences.getString("terms", "").orEmpty()) }
-    var corrected by remember(row.id, row.review) { mutableStateOf(data.optString("transcript", data.optString("asr"))) }
-    var job by remember { mutableStateOf<Job?>(null) }
-    val scope = rememberCoroutineScope()
+    val drafts by model.voice.drafts.collectAsState()
+    val active by model.voice.active.collectAsState()
+    val corrected = drafts[row.id]?.text ?: data.optString("transcript", data.optString("asr"))
     val status by model.state.collectAsState()
     Text(stringResource(R.string.asr_hint))
-    if (job != null) {
+    if (row.id in active) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
-        WallAction(R.string.cancel, { job?.cancel() })
+        WallAction(R.string.cancel, { model.voice.cancel(row.id) })
     } else if (!data.has("asr")) files.forEach { file ->
-        WallActionWithHash(file.name, !status.busy) {
-            job = scope.launch {
-                try {
-                    val raw = transcribe(audio, file, context.cacheDir)
-                    val updated = reviewData(row.review).put("asr", raw).put("asrModel", file.name)
-                    model.review(row, updated.toString(), false)
-                } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { model.platformFailure(R.string.asr_error) }
-                catch (_: OutOfMemoryError) { model.platformFailure(R.string.asr_error) }
-                finally { job = null }
-            }
-        }
+        WallActionWithHash(file.name, !status.busy) { model.voice.start(row.id, file) }
     }
     if (data.has("asr")) {
         Text(data.optString("asr"))
-        OutlinedTextField(corrected, { if (it.length <= 32768) corrected = it },
+        OutlinedTextField(corrected, { model.voice.edit(row.id, it) },
             label = { Text(stringResource(R.string.transcript)) }, modifier = Modifier.fillMaxWidth())
         EditLine(terms, R.string.dictionary) { terms = it }
         FlowRow {
@@ -115,12 +103,10 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
                 Text(stringResource(R.string.save_terms))
             }
             terms.split(',', '，').filter { it.isNotBlank() }.forEach { word ->
-                TextButton(onClick = { corrected = (corrected + word.trim()).take(32768) }) { Text(word) }
+                TextButton(onClick = { model.voice.edit(row.id, (corrected + word.trim()).take(MAX_TEXT)) }) { Text(word) }
             }
         }
-        WallAction(R.string.save, {
-            model.review(row, reviewData(row.review).put("transcript", corrected).toString(), false)
-        }, !status.busy)
+        WallAction(R.string.save, { model.saveTranscript(row.id) }, !status.busy && row.id in drafts)
     }
 }
 

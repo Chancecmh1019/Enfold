@@ -284,54 +284,137 @@ internal class CaptureStore(
         if (it.ocrState == "queued") it.copy(ocrState = "cancelled", ocrTicket = null) else it
     }
 
-    suspend fun completeOcr(id: String, ticket: String, text: String?, partial: Boolean = false) = changeOcr(id) {
-        if (it.ocrTicket != ticket || it.ocrState != "queued") it
-        else if (text == null) it.copy(ocrState = "failed", ocrTicket = null)
-        else {
-            require(text.length <= MAX_OCR)
-            it.copy(ocrState = "done", ocrText = text, ocrTicket = null, ocrPartial = partial)
+    suspend fun completeOcr(id: String, ticket: String, text: String?, partial: Boolean = false) =
+        changeOcr(id, preserveRecognition = true) {
+            if (it.ocrTicket != ticket || it.ocrState != "queued") it
+            else if (text == null) it.copy(ocrState = "failed", ocrTicket = null)
+            else {
+                require(text.length <= MAX_OCR)
+                it.copy(ocrState = "done", ocrText = text, ocrTicket = null, ocrPartial = partial)
+            }
         }
+
+    suspend fun correctOcr(id: String, text: String, sessionId: String = UUID.randomUUID().toString()) =
+        changeOcr(id, editSession = sessionId) {
+            require(text.length <= MAX_OCR)
+            require(UUID.fromString(sessionId).toString() == sessionId)
+            if (it.canRecognize() && !it.trashed) it.copy(ocrCorrection = text) else it
+        }
+
+    suspend fun ocrVersions(id: String, offset: Int, limit: Int): List<OcrVersion> = lock.withLock {
+        require(offset >= 0 && limit in 1..64)
+        records.ocrVersions(id, offset, limit)
     }
 
-    suspend fun correctOcr(id: String, text: String) = changeOcr(id) {
-        require(text.length <= MAX_OCR)
-        if (it.canRecognize() && !it.trashed) it.copy(ocrCorrection = text) else it
+    suspend fun reviewAudit(id: String, offset: Int, limit: Int): List<ReviewAudit> = lock.withLock {
+        require(offset >= 0 && limit in 1..64)
+        records.reviewAudit(id, offset, limit)
     }
 
-    private suspend fun changeOcr(id: String, transform: (Capture) -> Capture) = lock.withLock {
+    suspend fun hasCalendarHandoff(eventKey: String): Boolean = lock.withLock {
+        for (row in records.list(false)) {
+            if (row.excluded || reviewData(row.review).optString("zone") == "private") continue
+            var cursor = 0L
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val entries = records.reviewAuditAfter(row.id, cursor)
+                if (entries.isEmpty()) break
+                if (entries.any { entry ->
+                    val payload = org.json.JSONObject(entry.payload)
+                    payload.optString("destination") == "calendar-insert" &&
+                        payload.optString("decision") == "confirmed" &&
+                        payload.optJSONArray("event")?.toString() == eventKey
+                }) return@withLock true
+                cursor = entries.last().position
+            }
+        }
+        false
+    }
+
+    private suspend fun changeOcr(
+        id: String, editSession: String? = null, preserveRecognition: Boolean = false,
+        transform: (Capture) -> Capture,
+    ) = lock.withLock {
         val old = records.find(id) ?: return@withLock
         val revised = transform(old)
-        if (old != revised) {
-            val manual = old.ocrCorrection != revised.ocrCorrection
-            val prior = if (manual) old.ocrCorrection else old.ocrText.takeIf { it != revised.ocrText }
-            if (prior == null) records.updateOcr(revised) else {
-                val data = reviewData(old.review)
-                val history = data.optJSONArray("versions") ?: org.json.JSONArray()
-                history.put(org.json.JSONObject().put("text", prior).put("manual", manual)
-                    .put("time", java.time.Instant.now().toString()))
-                val review = data.put("versions", history).toString()
-                require(review.length <= MAX_REVIEW)
-                records.atomically {
-                    records.updateOcr(revised)
-                    records.writeReview(id, review, old.excluded)
-                }
+        if (old == revised) return@withLock
+        records.atomically {
+            val prior = when {
+                editSession != null && !records.hasOcrVersion(id, editSession) -> old.searchableOcr().orEmpty()
+                preserveRecognition && old.ocrText != revised.ocrText -> old.ocrText
+                else -> null
             }
-            changed()
+            if (prior != null) records.putOcrVersion(OcrVersion(
+                id, records.lastOcrVersionPosition(id) + 1, editSession ?: UUID.randomUUID().toString(),
+                prior, editSession != null, java.time.Instant.now().toString(),
+            ))
+            records.updateOcr(revised)
         }
+        changed()
     }
 
     suspend fun saveReview(source: Capture, review: String, excluded: Boolean) = lock.withLock {
-        val data = reviewData(review)
-        require(excluded || data.optString("zone") != "private")
+        val parts = splitCaptureHistory(source.id, review)
+        require(parts.versions.isEmpty()) { "OCR revisions are not review metadata" }
+        require(excluded || reviewData(parts.review).optString("zone") != "private")
+        require(parts.audit.all { it.payload.length <= MAX_REVIEW })
         records.atomically {
             val current = requireNotNull(records.find(source.id))
-            check(!current.trashed && current.review == source.review && current.searchableOcr() == source.searchableOcr())
+            check(!current.trashed)
+            if (!excluded) check(current.searchableOcr() == source.searchableOcr())
+            val metadata = mergeReviewWithoutChangingVoice(source.review, current.review, parts.review)
+            reviewData(metadata)
             if (excluded && current.ocrState == "queued") {
                 records.updateOcr(current.copy(ocrTicket = null, ocrState = "cancelled"))
             }
-            records.writeReview(source.id, review, excluded)
+            if (parts.audit.isNotEmpty()) {
+                val last = records.lastReviewAuditPosition(source.id)
+                records.putReviewAudit(parts.audit.map { it.copy(position = last + it.position) })
+            }
+            records.writeReview(source.id, metadata, excluded)
         }
         changed()
+    }
+
+    suspend fun transcriptionSource(id: String): String? = lock.withLock {
+        records.find(id)?.takeIf(Capture::allowsTranscription)?.asset
+    }
+
+    suspend fun saveRecognition(id: String, original: String, text: String, model: String): Boolean {
+        require(text.isNotBlank() && text.length <= MAX_TEXT && SHA.matches(model))
+        return patchVoiceReview(id, original) { data ->
+            if (data.has("asr")) false else {
+                data.put("asr", text).put("asrModel", model)
+                true
+            }
+        }
+    }
+
+    suspend fun saveTranscript(id: String, text: String): Boolean {
+        require(text.length <= MAX_TEXT)
+        return patchVoiceReview(id) { data ->
+            if (!data.has("asr")) false else {
+                data.put("transcript", text)
+                true
+            }
+        }
+    }
+
+    private suspend fun patchVoiceReview(
+        id: String, original: String? = null, patch: (org.json.JSONObject) -> Boolean,
+    ): Boolean = lock.withLock {
+        val saved = records.atomically {
+            val row = records.find(id) ?: return@atomically false
+            if (!row.allowsTranscription() || original != null && row.asset != original) return@atomically false
+            val data = reviewData(row.review)
+            if (!patch(data)) return@atomically false
+            val updated = data.toString()
+            require(updated.length <= MAX_REVIEW)
+            records.writeReview(id, updated, row.excluded)
+            true
+        }
+        if (saved) changed()
+        saved
     }
 
     suspend fun saveOriginal(out: OutputStream, hash: String) = lock.withLock {
@@ -389,7 +472,8 @@ internal class CaptureStore(
     suspend fun export(out: OutputStream, scope: BackupScope) = lock.withLock {
         if (scope == BackupScope.All) {
             Archive.write(out, records.count(), records::pageAfter, ::asset,
-                CollectionBackup(records.collections(), records.collectionItems()))
+                CollectionBackup(records.collections(), records.collectionItems()),
+                records::ocrVersionsAfter, records::reviewAuditAfter)
             return@withLock
         }
 
@@ -419,7 +503,7 @@ internal class CaptureStore(
             val found = ids.binarySearch(cursor)
             val start = if (found >= 0) found + 1 else -found - 1
             ids.subList(start, start + minOf(32, ids.size - start)).map { checkNotNull(records.find(it)) }
-        }, ::asset, scopedLibrary)
+        }, ::asset, scopedLibrary, records::ocrVersionsAfter, records::reviewAuditAfter)
     }
 
     suspend fun prepareRestore(input: InputStream, password: CharArray? = null): PreparedRestore = lock.withLock {
@@ -446,8 +530,15 @@ internal class CaptureStore(
     private suspend fun stageRestoreLocked(input: InputStream): PreparedRestore {
         val staged = linkedMapOf<String, File>()
         val spool = File.createTempFile("records-", ".part", staging)
+        val historySpool = try {
+            File.createTempFile("history-", ".part", staging)
+        } catch (error: Exception) {
+            spool.delete()
+            throw error
+        }
         fun cleanup() {
             spool.delete()
+            historySpool.delete()
             staged.values.forEach { it.delete() }
         }
         try {
@@ -456,27 +547,31 @@ internal class CaptureStore(
             var assetBytes = 0L
             var contentBytes = 0L
             val library = spool.outputStream().use { output ->
-                val checked = spaceChecked(output).buffered()
-                val collectionBackup = Archive.read(input, checked, onRecord = { row ->
-                    currentCoroutineContext().ensureActive()
-                    count++
-                    if (records.exists(row.id)) duplicates++
-                }, onEntrySize = { contentBytes = Math.addExact(contentBytes, it) }) { hash, stream, declared ->
-                    if (declared >= 0) ensureSpace(declared)
-                    val (tmp, actual) = stage(stream, MAX_ASSET, importing = true)
-                    staged[hash] = tmp
-                    require(hash == actual) { "Asset checksum mismatch" }
-                    assetBytes += tmp.length()
+                historySpool.outputStream().use { historyOutput ->
+                    val checked = spaceChecked(output).buffered()
+                    val history = spaceChecked(historyOutput).buffered()
+                    val collectionBackup = Archive.read(input, checked, history, onRecord = { row ->
+                        currentCoroutineContext().ensureActive()
+                        count++
+                        if (records.exists(row.id)) duplicates++
+                    }, onEntrySize = { contentBytes = Math.addExact(contentBytes, it) }) { hash, stream, declared ->
+                        if (declared >= 0) ensureSpace(declared)
+                        val (tmp, actual) = stage(stream, MAX_ASSET, importing = true)
+                        staged[hash] = tmp
+                        require(hash == actual) { "Asset checksum mismatch" }
+                        assetBytes += tmp.length()
+                    }
+                    checked.flush()
+                    history.flush()
+                    collectionBackup
                 }
-                checked.flush()
-                collectionBackup
             }
             val existingCollections = records.collections().mapTo(hashSetOf(), ManualCollection::id)
             val preview = RestorePreview(count, library.collections.size.toLong(), duplicates,
                 library.collections.count { it.id in existingCollections }.toLong(), assetBytes,
                 contentBytes)
             return PreparedRestore(preview, this, ::cleanup) {
-                lock.withLock { importStagedLocked(spool, staged, library) }
+                lock.withLock { importStagedLocked(spool, historySpool, staged, library) }
             }
         } catch (e: Throwable) {
             cleanup()
@@ -485,7 +580,7 @@ internal class CaptureStore(
     }
 
     private suspend fun importStagedLocked(
-        spool: File, staged: Map<String, File>, library: CollectionBackup,
+        spool: File, historySpool: File, staged: Map<String, File>, library: CollectionBackup,
     ): ImportResult {
         try {
             var imported = 0L
@@ -495,6 +590,7 @@ internal class CaptureStore(
             records.atomically {
                 val batch = ArrayList<Capture>(32)
                 val published = hashSetOf<String>()
+                val importedIds = hashSetOf<String>()
                 spool.inputStream().use { rows ->
                     Archive.forEachRecord(rows) { row ->
                         if (records.exists(row.id)) {
@@ -511,6 +607,7 @@ internal class CaptureStore(
                                 }
                                 publish(tmp, hash)
                             }
+                            importedIds += row.id
                             batch += row
                             imported++
                             if (batch.size == 32) {
@@ -521,6 +618,12 @@ internal class CaptureStore(
                     }
                 }
                 if (batch.isNotEmpty()) records.insert(batch)
+                historySpool.inputStream().use { history ->
+                    Archive.forEachHistory(history,
+                        onVersion = { if (it.captureId in importedIds) records.putOcrVersion(it) },
+                        onAudit = { if (it.captureId in importedIds) records.putReviewAudit(listOf(it)) },
+                    )
+                }
                 val existingCollections = records.collections().mapTo(hashSetOf()) { it.id }
                 val importedCollections = library.collections.filterNot { it.id in existingCollections }
                 importedCollections.forEach { records.putCollection(it) }
