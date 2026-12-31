@@ -1,4 +1,4 @@
-package com.enfold.studio
+package com.enfold.studio.design
 
 import android.content.Context
 import android.os.Build

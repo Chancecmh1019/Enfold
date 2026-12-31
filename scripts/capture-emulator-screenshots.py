@@ -49,11 +49,14 @@ def shell(*args):
     return adb("shell", shlex.join(str(arg) for arg in args))
 
 
-def display(width, height, density, rotation=0):
+def set_orientation(orientation):
+    # Use the AVD's physical profile. Never override display size or density.
     shell("cmd", "window", "user-rotation", "lock", "0")
-    shell("wm", "size", f"{width}x{height}")
-    shell("wm", "density", density)
-    shell("cmd", "window", "user-rotation", "lock", rotation)
+    try:
+        poll("requested native orientation", lambda: f"-{orientation}-" in config(), seconds=8)
+    except RuntimeError:
+        shell("cmd", "window", "user-rotation", "lock", "1")
+        poll("requested orientation after rotating the AVD", lambda: f"-{orientation}-" in config())
 
 
 def resumed(package):
@@ -182,7 +185,8 @@ def swipe_fraction(start_x, start_y, end_x, end_y, duration=430):
 
 def tap_reachable(label, *, direction="down", position=0.5):
     for _ in range(5):
-        nodes = matching(snapshot(), (label,), PACKAGE)
+        nodes = poll("scrollable app window", snapshot, seconds=15)
+        nodes = matching(nodes, (label,), PACKAGE)
         for node in sorted(nodes, key=lambda item: item.get("clickable") != "true"):
             if click_node(node):
                 return
@@ -380,7 +384,7 @@ def width_dp(qualifiers):
     return int(match.group(1)) if match else None
 
 
-def capture(output, name, width_band, orientation, *labels, launcher=False):
+def capture(output, name, width_band, orientation, *labels):
     min_dp, max_dp = width_band
 
     def configuration_ready():
@@ -392,11 +396,11 @@ def capture(output, name, width_band, orientation, *labels, launcher=False):
     def ready():
         if close_system_anr():
             return False
-        if launcher:
-            return resumed(LAUNCHER) and widget_visible()
         return where_is_app() and has_labels(raw_snapshot(), *labels)
 
     poll(f"unblocked and ready screen for {name}: {labels!r}", ready)
+    # Accessibility can arrive before the transition or decoded preview settles.
+    time.sleep(0.8)
     image = adb("exec-out", "screencap", "-p", binary=True)
     width, height = png_dimensions(image)
     if (width > height) != (orientation == "land"):
@@ -408,6 +412,7 @@ def capture(output, name, width_band, orientation, *labels, launcher=False):
         "pixels": [width, height],
         "width_dp": width_dp(qualifiers),
         "configuration": qualifiers.splitlines()[0],
+        "avd": adb("emu", "avd", "name").splitlines()[0],
         "app_locale": shell("cmd", "locale", "get-app-locales", PACKAGE, "--user", "0"),
         "font_scale": shell("settings", "get", "system", "font_scale"),
         "theme": "dark" if "-night-" in qualifiers else "light",
@@ -459,53 +464,50 @@ def zh_tw():
         raise RuntimeError(f"Traditional Chinese app locale could not be set: {locale}")
 
 
-WIDGET_LABELS = ("Enfold", "新增文字", "拍照")
+def set_font_scale(scale):
+    shell("settings", "put", "system", "font_scale", scale)
+    poll(f"system font scale {scale}", lambda: shell("settings", "get", "system", "font_scale") == scale)
 
 
-def widget_visible():
-    # Resource IDs and displayed labels come from the live launcher hierarchy, not a preview image.
-    tree = snapshot()
-    nodes = [node for node in tree.iter("node") if node.get("package") in {LAUNCHER, PACKAGE}]
-    if all(any(part in value for node in nodes for value in labels_of(node)) for part in WIDGET_LABELS):
-        return tree
-    return None
+def record_motion(output):
+    """Optionally record the live hero-to-detail transition in a real Android window."""
+    tree = wait_labels(IMAGE_TITLE, "收件匣")
+    candidates = matching(tree, (IMAGE_TITLE,), PACKAGE, exact=False)
+    if not candidates:
+        raise RuntimeError("The hero was not available for motion capture")
+    target = next((node for node in candidates if node.get("clickable") == "true"), candidates[0])
+    target_file = output / "phone-light-motion.mp4"
+    remote = "/sdcard/enfold-m4a-motion.mp4"
+    with subprocess.Popen(
+        ["adb", "shell", "screenrecord", "--size", "540x1200", "--time-limit", "10", remote],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+    ) as recording:
+        try:
+            time.sleep(1.0)
+            if not click_node(target):
+                raise RuntimeError("The hero had no tappable bounds during motion capture")
+            time.sleep(2.0)
+            shell("input", "keyevent", "KEYCODE_BACK")
+            time.sleep(1.8)
+            if not click_node(target):
+                raise RuntimeError("The hero could not be reopened during motion capture")
+            _, stderr = recording.communicate(timeout=15)
+            if recording.returncode != 0:
+                raise RuntimeError(f"Android screenrecord exited {recording.returncode}: {stderr!r}")
+            adb("pull", remote, str(target_file))
+            if target_file.stat().st_size < 1024:
+                raise RuntimeError("Android screenrecord did not return a usable file")
+            shell("input", "keyevent", "KEYCODE_BACK")
+            wait_labels(IMAGE_TITLE, "收件匣")
+        finally:
+            if recording.poll() is None:
+                recording.kill()
+                recording.communicate()
+            shell("rm", "-f", remote)
+    start_app()
 
 
-def pin_widget():
-    tap_label("設定")
-    # A portrait Settings list may require scrolling past Storage.
-    tap_reachable("新增擷取小工具")
-    accepted = (
-        "Add to Home screen", "Add automatically", "Add", "新增至主畫面", "自動新增", "新增",
-    )
-
-    def system_confirmation():
-        tree = snapshot()
-        # Never tap any app control or a generic button outside the system launcher.
-        choices = {label.casefold() for label in accepted}
-        for node in find_nodes(tree, LAUNCHER):
-            if node.get("clickable") == "true" and any(value.casefold() in choices for value in labels_of(node)):
-                if click_node(node):
-                    return True
-        return False
-
-    poll("system launcher pin confirmation", system_confirmation, seconds=45)
-    go_home()
-    poll("real Enfold AppWidget on the launcher", widget_visible, seconds=40)
-    widget_dump = shell("dumpsys", "appwidget")
-    if not re.search(r"provider=.*com\.enfold\.studio/[^}\n]*CaptureWidget", widget_dump) or LAUNCHER not in widget_dump:
-        raise RuntimeError("AppWidget service did not show the Enfold provider and launcher host")
-
-
-def capture_intake(save):
-    # Resolve via an actual Android VIEW intent limited to Enfold, never the web or a mock.
-    url = "https://example.org/enfold"
-    shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url, "-p", PACKAGE)
-    save("save-link-confirmation", "儲存連結？", url, "取消")
-    tap_label("取消")
-
-
-def review(apk, output):
+def review(apk, output, device):
     adb("wait-for-device")
     if not adb("get-serialno").startswith("emulator-") or "1" not in {
         shell("getprop", "ro.kernel.qemu"), shell("getprop", "ro.boot.qemu")
@@ -514,132 +516,116 @@ def review(apk, output):
     ensure_boot_ready()
     adb("install", "-r", apk, timeout=180)
     shell("settings", "put", "system", "accelerometer_rotation", "0")
-    shell("settings", "put", "system", "font_scale", "1.0")
+    set_font_scale("1.0")
+    band, orientation = {
+        "phone": ((0, 600), "port"),
+        "tablet": ((840, 5000), "land"),
+    }[device]
+    set_orientation(orientation)
+    density = shell("wm", "density")
+    size = shell("wm", "size")
+    if "Override" in size or "Override" in density:
+        raise RuntimeError(f"The reviewer requires a clean device profile, not an override: {size}; {density}")
     prepare_review_fixture()
 
-    layouts = (
-        ("phone-light", (900, 1600, 360), (0, 600), "port", False),
-        ("phone-dark", (900, 1600, 360), (0, 600), "port", True),
-        ("tablet-light", (1440, 1000, 200), (840, 5000), "land", False),
-        ("tablet-dark", (1440, 1000, 200), (840, 5000), "land", True),
-    )
+    def initialize_library():
+        shell("pm", "clear", PACKAGE)
+        zh_tw()
+        start_app()
+        tap_label("略過")
+        wait_labels("收件匣", "設定")
+        tap_label("設定")
+        select_review_archive()
+        tap_label("還原")
+        tap_label("收件匣")
+        wait_labels(IMAGE_TITLE, "收進 Enfold")
+
     captures = []
+    record_status = "not requested on the tablet AVD" if device == "tablet" else "not recorded"
 
     def metadata():
         (output / "capture-metadata.json").write_text(
             json.dumps({
                 "sdk": shell("getprop", "ro.build.version.sdk"),
                 "launcher": LAUNCHER,
-                "scope": "AOSP Android emulator visual review in Traditional Chinese (Taiwan). "
-                         "Phone and tablet are viewport simulations, not physical devices.",
-                "fixtures": "Procedural art, original one-page PDF, example.com link, long text, and "
-                            "one collection loaded through the public schema 3 backup format.",
+                "profile": device,
+                "native_display_size": size,
+                "native_density": density,
+                "scope": "Home, Detail, and Capture only, in Traditional Chinese (Taiwan). "
+                         "Each device boots on its own native AOSP emulator profile.",
+                "fixtures": "Original procedural art, PDF, URL and long text imported using the public backup format.",
                 "system_anr_recoveries": SYSTEM_ANR_REPAIRS,
+                "motion": record_status,
                 "review_matrix": captures,
             }, ensure_ascii=False, indent=2) + "\n",
             encoding="utf-8",
         )
 
-    def save(name, *labels, launcher=False):
-        captures.append(capture(output, f"{prefix}-{name}", band, orientation, *labels, launcher=launcher))
+    def save(name, *labels):
+        captures.append(capture(output, f"{prefix}-{name}", band, orientation, *labels))
         metadata()
 
-    # Reset only the test app on the isolated emulator to verify first-run visuals in every layout.
-    # Install the real widget after the last reset so the same home-screen object survives resize.
-    for prefix, geometry, band, orientation, dark in layouts:
-        print(f"Capturing {prefix}", flush=True)
-        shell("pm", "clear", PACKAGE)
-        zh_tw()
-        display(*geometry)
-        theme(dark)
-        start_app()
-        save("intro", "歡迎使用 Enfold", "略過", "開始使用")
-        tap_label("略過")
-        wait_labels("收件匣", "設定")
-
-        tap_label("設定")
-        select_review_archive()
-        save("restore-preview", *RESTORE_LABELS)
-        tap_label("還原")
-        tap_label("收件匣")
-        save("inbox", IMAGE_TITLE, "全部")
-        tap_label("收進 Enfold")
-        save("capture-sheet", "文字或連結", "相片", "拍照", "匯入備份")
-        shell("input", "keyevent", "KEYCODE_BACK")
-
-        tap_label("選取匯出")
-        tap_label(IMAGE_TITLE)
-        save("select-items-to-export", IMAGE_TITLE, "匯出所選項目（1）")
-        tap_label("匯出所選項目（1）")
-        save("selected-export-options", "匯出所選內容", "只包含所選擷取項目", "匯出 ZIP", "匯出加密備份")
-        tap_label("取消")
-        tap_label("取消")
-
-        tap_label("時間軸")
-        save("timeline", IMAGE_TITLE, "時間軸", "月")
-        tap_label("卡片")
-
-        tap_label("收藏集")
-        save("collections", COLLECTION_TITLE, "新增收藏集")
-        tap_label(COLLECTION_TITLE)
-        save("collection-detail", COLLECTION_TITLE, IMAGE_TITLE, "加入項目", "匯出收藏集")
-        tap_label("匯出收藏集")
-        save("collection-export-options", "匯出所選內容", "包含這個收藏集", "匯出 ZIP", "匯出加密備份")
-        tap_label("取消")
-        tap_label("加入項目")
-        save("collection-picker", IMAGE_TITLE, "完成")
-        tap_label("完成")
-
-        tap_label("設定")
-        save("settings", "設定", "備份", "匯出 ZIP")
-        # Check the loaded breakdown, not just the Settings header or a loading frame.
-        storage_labels = ("儲存空間", "原始附件", "資料庫與搜尋索引", "暫存檔")
-        for _ in range(4):
-            if has_labels(snapshot(), *storage_labels):
-                break
-            swipe_fraction(0.5, 0.73, 0.5, 0.49)
-            time.sleep(0.35)
-        save("settings-storage", *storage_labels)
-        tap_reachable("匯出加密備份", direction="up")
-        save("backup-password", "備份密碼", "確認密碼")
-        shell("input", "keyevent", "KEYCODE_BACK")
-
-        select_review_archive()
-        save("restore-preview-duplicates", *RESTORE_LABELS)
-        tap_label("取消")
-        tap_label("收件匣")
-        capture_intake(save)
-
-    # Place the actual widget through Android's launcher confirmation. Keep the installed app
-    # populated: widget shots must contain actions only, not any of the fixture titles.
-    first_widget = True
-    for prefix, geometry, band, orientation, dark in reversed(layouts):
-        display(*geometry)
-        theme(dark)
-        go_home()
-        if first_widget or not widget_visible():
-            # Launcher profiles can have separate workspaces after a large resize.
-            # Pin through the real Android confirmation on that workspace when necessary.
+    theme(False)
+    initialize_library()
+    for dark in (False, True):
+        for scale in ("1.0", "2.0"):
+            font = "200" if scale == "2.0" else "100"
+            prefix = f"{device}-{'dark' if dark else 'light'}-font{font}"
+            print(f"Capturing {prefix}", flush=True)
+            # Reset navigation, not the fixture or the emulator, between theme/font changes.
+            shell("am", "force-stop", PACKAGE)
+            theme(dark)
+            set_font_scale(scale)
             start_app()
-            pin_widget()
-            first_widget = False
-        tree = poll("widget after layout and theme update", widget_visible)
-        for title in (IMAGE_TITLE, PDF_TITLE, LINK_TITLE, TEXT_TITLE, COLLECTION_TITLE):
-            if matching(tree, (title,), exact=False):
-                raise RuntimeError(f"Fixture content appeared in launcher widget: {title}")
-        save("widget", *WIDGET_LABELS, launcher=True)
-
+            wait_labels(IMAGE_TITLE, "收件匣", "收進 Enfold")
+            save("home", IMAGE_TITLE, "收件匣", "收進 Enfold")
+            tap_label(IMAGE_TITLE, exact=False)
+            save("detail", IMAGE_TITLE, "返回")
+            tap_label("返回")
+            wait_labels(IMAGE_TITLE, "收進 Enfold")
+            tap_label("收進 Enfold")
+            save("capture-sheet", "文字或連結", "相片")
+            # Prove the formerly clipped action can be reached and actually opens SAF.
+            # At larger font scales, record the scrolled sheet too when necessary.
+            tree = poll("capture sheet", snapshot)
+            for _ in range(5):
+                if matching(tree, ("匯入備份",), PACKAGE):
+                    break
+                swipe_fraction(0.50, 0.79, 0.50, 0.46)
+                tree = poll("scrolled capture sheet", snapshot)
+            import_buttons = matching(tree, ("匯入備份",), PACKAGE)
+            if not import_buttons:
+                raise RuntimeError(f"Import tile is unreachable in {prefix}")
+            if not has_labels(tree, "相片", "文字或連結"):
+                save("capture-sheet-import", "匯入備份")
+            tap_label("匯入備份")
+            poll("document picker after tapping Import backup",
+                 lambda: not where_is_app() and any(
+                     resumed(package) for package in {"com.android.documentsui", "com.google.android.documentsui"}
+                 ))
+            shell("input", "keyevent", "KEYCODE_BACK")
+            start_app()
+            wait_labels(IMAGE_TITLE, "收進 Enfold")
+            if device == "phone" and not dark and scale == "1.0":
+                try:
+                    record_motion(output)
+                    record_status = "phone-light-motion.mp4 (tap, back key, tap; not a predictive gesture)"
+                except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+                    (output / "phone-light-motion.mp4").unlink(missing_ok=True)
+                    record_status = f"optional Android screen recording unavailable: {error!r}"
+                    print(record_status, flush=True)
+                metadata()
     metadata()
 
 
 def main():
-    if len(sys.argv) != 3:
-        raise SystemExit("Usage: capture-emulator-screenshots.py APK OUTPUT_DIRECTORY")
+    if len(sys.argv) != 4 or sys.argv[3] not in {"phone", "tablet"}:
+        raise SystemExit("Usage: capture-emulator-screenshots.py APK OUTPUT_DIRECTORY {phone|tablet}")
     apk = Path(sys.argv[1]).resolve(strict=True)
     output = Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
     try:
-        review(str(apk), output)
+        review(str(apk), output, sys.argv[3])
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         for filename, action in (
@@ -647,7 +633,6 @@ def main():
             ("failure-logcat.txt", lambda: adb("logcat", "-d", "-t", "300").encode()),
             ("failure-window.txt", lambda: shell("dumpsys", "window", "windows").encode()),
             ("failure-activity.txt", lambda: shell("dumpsys", "activity", "activities").encode()),
-            ("failure-widgets.txt", lambda: shell("dumpsys", "appwidget").encode()),
         ):
             try:
                 (output / filename).write_bytes(action())

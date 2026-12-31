@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldDesign
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items

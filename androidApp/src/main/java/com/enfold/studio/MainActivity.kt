@@ -1,5 +1,8 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldTheme
+import com.enfold.studio.design.DYNAMIC_COLOR
+import com.enfold.studio.design.appearancePreferences
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity

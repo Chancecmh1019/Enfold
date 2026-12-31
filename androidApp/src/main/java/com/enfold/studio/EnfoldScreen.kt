@@ -1,10 +1,7 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.*
 import android.os.Build
-import android.content.ClipData
-import android.content.ClipboardManager
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.staggeredgrid.*
 import androidx.compose.ui.text.style.TextOverflow
 import java.time.Instant
@@ -12,13 +9,16 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.*
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
+import kotlinx.coroutines.CancellationException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -53,11 +54,9 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.window.core.layout.WindowSizeClass
 import androidx.window.core.layout.computeWindowSizeClass
 import androidx.window.layout.FoldingFeature
-import java.io.File
-import java.text.DateFormat
-import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 
 private enum class Destination(val label: Int, val icon: Int) {
@@ -66,6 +65,8 @@ private enum class Destination(val label: Int, val icon: Int) {
     Trash(R.string.trash, R.drawable.ic_nav_trash),
     Settings(R.string.settings, R.drawable.ic_nav_settings),
 }
+
+private val PrimaryDestinations = listOf(Destination.Inbox, Destination.Collections, Destination.Settings)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -94,6 +95,7 @@ internal fun EnfoldScreen(
             }
         }
         val paneState = rememberSaveableStateHolder()
+        val homeScroll = rememberLazyStaggeredGridState()
         val inboxScroll = rememberLazyStaggeredGridState()
         val trashScroll = rememberLazyStaggeredGridState()
         val timelineScroll = rememberLazyStaggeredGridState()
@@ -101,6 +103,8 @@ internal fun EnfoldScreen(
         val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         val dayStyle = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale) }
         val zone = ZoneId.systemDefault()
+        var searching by rememberSaveable { mutableStateOf(false) }
+        var addingMembership by rememberSaveable { mutableStateOf<String?>(null) }
         var timeline by rememberSaveable { mutableStateOf(false) }
         var collectionId by rememberSaveable { mutableStateOf<String?>(null) }
         var collectionCaptureId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -161,7 +165,8 @@ internal fun EnfoldScreen(
         var lastSelectedRow by remember(selected, destination) { mutableStateOf<Capture?>(null) }
         val currentRow = visibleRows.firstOrNull { it.id == selected }
         SideEffect { if (currentRow != null) lastSelectedRow = currentRow }
-        val selectedRow = if (detailOpen) currentRow ?: lastSelectedRow else null
+        val detailRow = currentRow ?: lastSelectedRow
+        val selectedRow = if (detailOpen) detailRow else null
 
         fun closeDetail() {
             selected?.let(model::flushDetailEdit)
@@ -189,10 +194,31 @@ internal fun EnfoldScreen(
             collectionId = null
             collectionCaptureId = null
         }
+        fun beginSearch() {
+            closeDetail()
+            searching = true
+            searchFocus = true
+        }
+        fun closeSearch() {
+            searching = false
+            searchFocus = false
+            timeline = false
+            inboxFilter = CaptureFilter.All
+            model.query("")
+        }
+        fun startSelection(id: String?) {
+            closeDetail()
+            selectingExport = true
+            exportIds = if (id == null) arrayListOf() else arrayListOf(id)
+        }
         fun navigate(next: Destination) {
             selected?.let(model::flushDetailEdit)
             confirming = false
-            if (next != destination) endSelection()
+            if (next != destination) {
+                endSelection()
+                if (destination == Destination.Inbox) closeSearch()
+                if (next == Destination.Trash || destination == Destination.Trash) model.query("")
+            }
             if (next != destination && (inCollections || next == Destination.Collections)) model.query("")
             destination = next
             if (next != Destination.Settings) model.showTrash(next == Destination.Trash)
@@ -221,15 +247,22 @@ internal fun EnfoldScreen(
         val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
             if (it != null) model.inspectBackup(it)
         }
-        BackHandler(selectingExport || destination != Destination.Inbox || detailOpen) {
+        BackHandler(selectingExport || destination != Destination.Inbox || detailOpen || searching) {
             when {
                 selectingExport -> endSelection()
                 detailOpen -> closeDetail()
                 inCollections && collection != null -> closeCollection()
+                inTrash -> navigate(Destination.Settings)
+                searching && destination == Destination.Inbox -> closeSearch()
                 else -> navigate(Destination.Inbox)
             }
         }
-        val listing: @Composable (Int, Boolean, Boolean) -> Unit = { columns, short, showBrand ->
+        val listing: @Composable (Int, Boolean, Boolean) -> Unit = listing@{ columns, short, showBrand ->
+            if (destination == Destination.Inbox && !searching && !selectingExport) {
+                EditorialHome(matching, model, homeScroll, columns, short, state.busy,
+                    selectedRow?.id, ::select, ::startSelection, ::beginSearch, { adding = true })
+                return@listing
+            }
             val groupedMode = destination == Destination.Inbox && timeline
             val scrollState = when {
                 inTrash -> trashScroll
@@ -284,10 +317,16 @@ internal fun EnfoldScreen(
                                 }
                             }
                         } else {
-                            if ((showBrand && !short) || inTrash) PaneTitle(if (inTrash) R.string.trash else R.string.app_name, short)
-                            SearchPill(state.query, model::query, Modifier.focusRequester(requester))
-                            WallFilters(filter, filter == CaptureFilter.File || visibleRows.any(CaptureFilter.File::accepts)) {
-                                if (inTrash) trashFilter = it else inboxFilter = it
+                            if (inTrash || searching) Row(verticalAlignment = Alignment.CenterVertically) {
+                                WallIconAction(R.drawable.ic_wall_back, R.string.back,
+                                    { if (inTrash) navigate(Destination.Settings) else closeSearch() })
+                                PaneTitle(if (inTrash) R.string.trash else R.string.editorial_search, short)
+                            } else if (showBrand && !short) PaneTitle(R.string.inbox, short)
+                            if (inTrash || searching) {
+                                SearchPill(state.query, model::query, Modifier.focusRequester(requester))
+                                WallFilters(filter, filter == CaptureFilter.File || visibleRows.any(CaptureFilter.File::accepts)) {
+                                    if (inTrash) trashFilter = it else inboxFilter = it
+                                }
                             }
                             if (!inTrash) {
                                 if (selectingExport) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -298,10 +337,17 @@ internal fun EnfoldScreen(
                                 } else FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(selected = !timeline, onClick = { timeline = false }, label = { Text(stringResource(R.string.cards)) })
                                     FilterChip(selected = timeline, onClick = { timeline = true }, label = { Text(stringResource(R.string.timeline)) })
-                                    TextButton(enabled = matching.isNotEmpty() && !state.busy, onClick = {
-                                        closeDetail()
-                                        selectingExport = true
-                                    }) { Text(stringResource(R.string.select_for_export)) }
+                                    Box {
+                                        var searchMenu by remember { mutableStateOf(false) }
+                                        WallIconAction(R.drawable.ic_wall_more, R.string.more, { searchMenu = true })
+                                        DropdownMenu(searchMenu, { searchMenu = false }) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.select_for_export)) },
+                                                enabled = matching.isNotEmpty() && !state.busy,
+                                                onClick = { searchMenu = false; startSelection(null) },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -363,20 +409,25 @@ internal fun EnfoldScreen(
             }
         }
         val detail: @Composable (Boolean) -> Unit = { short ->
-            if (selectedRow != null) {
-                paneState.SaveableStateProvider("detail/$inTrash/${selectedRow.id}") {
-                    Detail(selectedRow, model, state, short, ::closeDetail, { confirming = true }, onShare,
-                        export = { exportChoice = BackupScope.Items(setOf(selectedRow.id)) },
+            if (detailRow != null) {
+                val shared = LocalCaptureShared.current
+                paneState.SaveableStateProvider("detail/$inTrash/${detailRow.id}") {
+                    Detail(detailRow, model, state, short, ::closeDetail, { confirming = true }, onShare,
+                        export = { exportChoice = BackupScope.Items(setOf(detailRow.id)) },
                         removeFromCollection = collection?.takeIf { inCollections }?.let { current ->
                             {
                                 closeDetail()
-                                model.setCollectionItem(current.id, selectedRow.id, false)
+                                model.setCollectionItem(current.id, detailRow.id, false)
                             }
-                        }) {
-                        if (Build.VERSION.SDK_INT < 33) scope.launch {
-                            snackbar.showSnackbar(copiedMessage, duration = SnackbarDuration.Short)
-                        }
-                    }
+                        },
+                        copied = {
+                            if (Build.VERSION.SDK_INT < 33) scope.launch {
+                                snackbar.showSnackbar(copiedMessage, duration = SnackbarDuration.Short)
+                            }
+                        },
+                        sharedPreview = shared(detailRow.id),
+                        addToCollection = if (!detailRow.trashed) ({ addingMembership = detailRow.id }) else null,
+                    )
                 }
             } else {
                 Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -423,6 +474,12 @@ internal fun EnfoldScreen(
                             }
                         }
                     }
+                    OutlinedButton(onClick = { navigate(Destination.Trash) }) {
+                        Icon(painterResource(R.drawable.ic_nav_trash), contentDescription = null,
+                            modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.trash))
+                    }
                     StoragePanel(model, state.rows, state.busy)
                     if (captureWidgetPinSupported(context)) OutlinedButton(onClick = {
                         if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
@@ -439,49 +496,87 @@ internal fun EnfoldScreen(
                 false
             } else when (event.key) {
                 Key.F -> {
-                    if (destination == Destination.Settings || inCollections) { navigate(Destination.Inbox); inboxDetail = false }
-                    else closeDetail()
-                    searchFocus = true
+                    if (destination == Destination.Trash) {
+                        closeDetail()
+                        searchFocus = true
+                    } else {
+                        if (destination != Destination.Inbox) { navigate(Destination.Inbox); inboxDetail = false }
+                        beginSearch()
+                    }
                     true
                 }
                 Key.N -> if (!state.busy && destination == Destination.Inbox) { model.openDraft(); true } else false
                 else -> false
             }
         }) {
-            AdaptivePanes(fold, destination, ::navigate, selectedRow != null, listing, detail, settings,
-                add = { adding = true }, addEnabled = !state.busy, snackbar = snackbar)
+            val panes: @Composable () -> Unit = {
+                AdaptivePanes(fold, destination, ::navigate, selectedRow != null, listing, detail, settings,
+                    add = { adding = true }, addEnabled = !state.busy, snackbar = snackbar,
+                    closeDetail = ::closeDetail, sharedScene = !searching && !selectingExport,
+                    canPredict = !adding && !state.writing && !privacy && !confirming && addingMembership == null)
+            }
+            if (destination == Destination.Inbox) EnfoldEditorialTheme(dynamic) {
+                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) { panes() }
+            } else panes()
         }
         if (adding) {
-            ModalBottomSheet(onDismissRequest = { adding = false }, shape = EnfoldDesign.sheet,
-                containerColor = MaterialTheme.colorScheme.background, sheetMaxWidth = 540.dp) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(start = EnfoldDesign.large, end = EnfoldDesign.large, bottom = EnfoldDesign.section),
-                    verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                    Text(stringResource(R.string.capture_wall), style = MaterialTheme.typography.titleLarge)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                        AddTile(R.string.text_or_link, R.string.capture_text_desc, Modifier.weight(1f)) {
-                            adding = false; model.openDraft()
+            EnfoldEditorialTheme(dynamic) {
+                ModalBottomSheet(
+                    onDismissRequest = { adding = false }, shape = EnfoldDesign.sheet,
+                    sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+                    containerColor = MaterialTheme.colorScheme.background, sheetMaxWidth = 580.dp,
+                ) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge)) {
+                        val single = LocalDensity.current.fontScale >= 1.6f || maxWidth < 320.dp
+                        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.capture_wall), style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.semantics { heading() })
+                            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val text: () -> Unit = { adding = false; model.openDraft() }
+                                val photo: () -> Unit = {
+                                    adding = false
+                                    photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                }
+                                val file: () -> Unit = { adding = false; files.launch(arrayOf("*/*")) }
+                                val camera: () -> Unit = { adding = false; onTakePhoto() }
+                                if (single) {
+                                    AddTile(R.string.text_or_link, R.string.capture_text_desc, Modifier.fillMaxWidth(), text)
+                                    AddTile(R.string.capture_photo, R.string.capture_photo_desc, Modifier.fillMaxWidth(), photo)
+                                    AddTile(R.string.capture_file, R.string.capture_file_desc, Modifier.fillMaxWidth(), file)
+                                    AddTile(R.string.take_photo, R.string.take_photo_desc, Modifier.fillMaxWidth(), camera)
+                                } else {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        AddTile(R.string.text_or_link, R.string.capture_text_desc, Modifier.weight(1f), text)
+                                        AddTile(R.string.capture_photo, R.string.capture_photo_desc, Modifier.weight(1f), photo)
+                                    }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        AddTile(R.string.capture_file, R.string.capture_file_desc, Modifier.weight(1f), file)
+                                        AddTile(R.string.take_photo, R.string.take_photo_desc, Modifier.weight(1f), camera)
+                                    }
+                                }
+                            }
+                            AddTile(R.string.capture_import, R.string.capture_import_desc, Modifier.fillMaxWidth()) {
+                                adding = false; importer.launch(arrayOf("application/zip", "application/octet-stream"))
+                            }
                         }
-                        AddTile(R.string.capture_photo, R.string.capture_photo_desc, Modifier.weight(1f)) {
-                            adding = false
-                            photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                        AddTile(R.string.capture_file, R.string.capture_file_desc, Modifier.weight(1f)) {
-                            adding = false; files.launch(arrayOf("*/*"))
-                        }
-                        AddTile(R.string.take_photo, R.string.take_photo_desc, Modifier.weight(1f)) {
-                            adding = false; onTakePhoto()
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                        AddTile(R.string.capture_import, R.string.capture_import_desc, Modifier.weight(1f)) {
-                            adding = false; importer.launch(arrayOf("application/zip", "application/octet-stream"))
-                        }
-                        Spacer(Modifier.weight(1f))
                     }
                 }
+            }
+        }
+        addingMembership?.let { captureId ->
+            ScrollDialog(stringResource(R.string.collections), { addingMembership = null }) {
+                if (state.library.collections.isEmpty()) Text(stringResource(R.string.no_collections))
+                state.library.collections.forEach { entry ->
+                    val included = state.library.items.any { it.collectionId == entry.id && it.captureId == captureId }
+                    OutlinedButton(
+                        enabled = !included && !state.busy,
+                        onClick = { model.setCollectionItem(entry.id, captureId, true); addingMembership = null },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text(entry.name) }
+                }
+                TextButton(onClick = { addingMembership = null }) { Text(stringResource(R.string.cancel)) }
             }
         }
         val editingCollection = collectionEditor
@@ -617,6 +712,7 @@ private fun AdaptivePanes(
     hasSelection: Boolean, listing: @Composable (Int, Boolean, Boolean) -> Unit,
     detail: @Composable (Boolean) -> Unit, settings: @Composable (Boolean) -> Unit,
     add: () -> Unit, addEnabled: Boolean, snackbar: SnackbarHostState,
+    closeDetail: () -> Unit, sharedScene: Boolean, canPredict: Boolean,
 ) {
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
@@ -691,6 +787,10 @@ private fun AdaptivePanes(
                                     color = MaterialTheme.colorScheme.surfaceContainer) { detail(short) }
                             }
                         }
+                        destination == Destination.Inbox && sharedScene -> {
+                            CompactEditorialScene(hasSelection, canPredict, closeDetail,
+                                home = { listing(gridColumns, short, !useRail) }, detail = { detail(short) })
+                        }
                         hasSelection -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                             Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) { detail(short) }
                         }
@@ -732,17 +832,19 @@ private fun PaneTitle(label: Int, short: Boolean) {
 
 @Composable
 private fun DestinationBar(selected: Destination, navigate: (Destination) -> Unit, add: () -> Unit, enabled: Boolean) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
-        horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-        if (selected == Destination.Inbox) AddButton(60.dp, add, enabled)
-        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.pill,
-            color = MaterialTheme.colorScheme.surface, shadowElevation = 5.dp) {
-            Row(Modifier.selectableGroup().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Destination.entries.forEach { destination ->
-                    DestinationItem(destination, destination == selected, { navigate(destination) }, Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(Modifier.weight(1f), shape = EnfoldDesign.pill,
+            color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+            Row(Modifier.selectableGroup().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                PrimaryDestinations.forEach { destination ->
+                    DestinationItem(destination, destination == selected ||
+                        (selected == Destination.Trash && destination == Destination.Settings),
+                        { navigate(destination) }, Modifier.weight(1f))
                 }
             }
         }
+        if (selected == Destination.Inbox) AddButton(54.dp, add, enabled)
     }
 }
 
@@ -755,8 +857,8 @@ private fun DestinationRail(
         .padding(horizontal = 4.dp, vertical = if (short) EnfoldDesign.small else EnfoldDesign.section),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
         if (selected == Destination.Inbox) AddButton(if (short) 48.dp else 56.dp, add, enabled)
-        Destination.entries.forEach { destination ->
-            DestinationItem(destination, destination == selected, { navigate(destination) }, Modifier.fillMaxWidth())
+        PrimaryDestinations.forEach { destination ->
+            DestinationItem(destination, destination == selected || (selected == Destination.Trash && destination == Destination.Settings), { navigate(destination) }, Modifier.fillMaxWidth())
         }
     }
 }
@@ -765,8 +867,8 @@ private fun DestinationRail(
 private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
-        shape = EnfoldDesign.pill, color = if (selected) scheme.primary else scheme.secondaryContainer,
-        contentColor = if (selected) scheme.onPrimary else scheme.onSecondaryContainer) {
+        shape = EnfoldDesign.pill, color = if (selected) scheme.primaryContainer else Color.Transparent,
+        contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant) {
         Column(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 5.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(18.dp))
@@ -779,8 +881,9 @@ private fun DestinationItem(destination: Destination, selected: Boolean, onClick
 @Composable
 private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean) {
     val label = stringResource(R.string.capture_wall)
-    Surface(onClick = add, enabled = enabled, modifier = Modifier.size(size).semantics { contentDescription = label },
-        shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.primary,
+    Surface(modifier = Modifier.size(size).semantics { contentDescription = label }
+        .enfoldPress(23.dp, enabled = enabled, onClick = add),
+        shape = Editorial.addShape, color = MaterialTheme.colorScheme.primary,
         contentColor = MaterialTheme.colorScheme.onPrimary, shadowElevation = 5.dp) {
         Box(contentAlignment = Alignment.Center) {
             Icon(painterResource(R.drawable.ic_wall_add), contentDescription = null, modifier = Modifier.size(26.dp))
@@ -791,7 +894,7 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean) {
 @Composable
 private fun AddTile(title: Int, desc: Int, modifier: Modifier, onClick: () -> Unit) {
     Surface(onClick = onClick, modifier = modifier, shape = EnfoldDesign.card) {
-        Column(Modifier.heightIn(min = 96.dp).padding(EnfoldDesign.large),
+        Column(Modifier.heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.Center) {
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(stringResource(desc), style = MaterialTheme.typography.bodySmall,
@@ -818,217 +921,46 @@ internal fun ScrollDialog(title: String, dismiss: () -> Unit, content: @Composab
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun CaptureMetadata(row: Capture) {
-    val kind = stringResource(kindLabel(row))
-    val source = stringResource(when (row.source) {
-        "share" -> R.string.source_share
-        "photo" -> R.string.choose_photo
-        "camera" -> R.string.source_camera
-        "file" -> R.string.choose_file
-        else -> R.string.add_text
-    })
-    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-    val date = remember(row.created, locale) { DateFormat.getDateTimeInstance(
-        DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(row.created)) }
-    Text(stringResource(R.string.metadata, kind, source, date), style = MaterialTheme.typography.bodySmall)
-}
-
-@Composable
-private fun Detail(
-    row: Capture, model: CaptureModel, state: InboxState, short: Boolean,
-    back: () -> Unit, confirm: () -> Unit, share: (Capture) -> Unit, export: () -> Unit,
-    removeFromCollection: (() -> Unit)?, copied: () -> Unit,
+private fun CompactEditorialScene(
+    open: Boolean, canPredict: Boolean, close: () -> Unit,
+    home: @Composable () -> Unit, detail: @Composable () -> Unit,
 ) {
-    val busy = state.busy
-    var title by rememberSaveable(row.id) { mutableStateOf(row.title) }
-    var note by rememberSaveable(row.id) { mutableStateOf(row.note) }
-    var menu by remember { mutableStateOf(false) }
-    var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
-    val attachment = row.asset?.let(model::asset)
-    val previewable = attachment != null && row.canRecognize()
-    val enter = remember(row.id) { Animatable(0f) }
-    LaunchedEffect(row.id) { enter.animateTo(1f, tween(180)) }
-    val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
-    }
-    fun edit(newTitle: String, newNote: String) {
-        title = newTitle
-        note = newNote
-        model.edit(row.id, newTitle, newNote)
-    }
-    Column(Modifier.fillMaxSize().graphicsLayer {
-        alpha = 0.83f + (enter.value * 0.17f)
-        translationY = (1f - enter.value) * 8.dp.toPx()
-    }.verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth()) {
-            if (previewable && attachment != null) {
-                EnfoldMediaPreview(attachment, row.kind, row.name, Modifier.fillMaxWidth().height(if (short) 208.dp else 330.dp),
-                    large = true, contentScale = ContentScale.Fit)
-            }
-            Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                WallIconAction(R.drawable.ic_wall_back, R.string.back, back)
-                Box {
-                    WallIconAction(R.drawable.ic_wall_more, R.string.more, { menu = true })
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.detail_edit_title)) }, onClick = {
-                            menu = false; titleEditor = true
-                        })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.share_capture)) }, enabled = !busy,
-                            onClick = { menu = false; share(row) })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.export_this_capture)) }, enabled = !busy,
-                            onClick = { menu = false; export() })
-                        if (removeFromCollection != null) DropdownMenuItem(
-                            text = { Text(stringResource(R.string.remove_from_collection)) }, enabled = !busy,
-                            onClick = { menu = false; removeFromCollection() },
-                        )
-                        if (row.asset != null) DropdownMenuItem(text = { Text(stringResource(R.string.save_original)) },
-                            enabled = !busy, onClick = { menu = false; saveOriginal.launch(row.name ?: "attachment") })
-                        if (row.trashed) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.restore)) }, enabled = !busy,
-                                onClick = { menu = false; back(); model.restore(row.id) })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.delete_forever)) }, enabled = !busy,
-                                onClick = { menu = false; confirm() })
-                        } else DropdownMenuItem(text = { Text(stringResource(R.string.move_to_trash)) }, enabled = !busy,
-                            onClick = { menu = false; back(); model.trash(row.id) })
-                    }
+    val seek = remember { SeekableTransitionState(open) }
+    val transition = rememberTransition(seek, label = "Editorial capture transition")
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(open) { seek.animateTo(open) }
+    PredictiveBackHandler(enabled = open && canPredict) { events ->
+        try {
+            events.collect {
+                if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    seek.seekTo(it.progress.coerceIn(0f, 1f), targetState = false)
                 }
             }
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large,
-            vertical = if (short) EnfoldDesign.small else EnfoldDesign.section),
-            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-            Text(title.ifBlank { stringResource(R.string.untitled) }, style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold)
-            CaptureMetadata(row)
-            if (row.text != null || (row.name != null && !previewable) || row.isTextAttachment()) {
-                Surface(shape = EnfoldDesign.card, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                        Text(stringResource(R.string.original), style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary)
-                        row.text?.let { SelectionContainer { Text(it) } }
-                        if (!row.isTextAttachment()) row.name?.let { Text(it) }
-                        if (row.isTextAttachment() && attachment != null) TextAttachment(attachment)
-                    }
-                }
-            }
-            if (row.canRecognize()) Surface(shape = EnfoldDesign.card, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                    OcrPanel(row, model, busy, copied)
-                }
-            }
-            Surface(shape = EnfoldDesign.card, modifier = Modifier.fillMaxWidth()) {
-                OutlinedTextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
-                    modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
-                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.surface),
-                    label = { Text(stringResource(R.string.note)) },
-                    placeholder = { Text(stringResource(R.string.detail_note_hint)) }, minLines = 2)
-            }
+            close()
+        } catch (cancelled: CancellationException) {
+            scope.launch { seek.animateTo(true) }
+            throw cancelled
         }
     }
-    if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {
-        OutlinedTextField(title, { if (it.length <= 255) edit(it, note) }, modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.title)) })
-        WallAction(R.string.close, { model.flushDetailEdit(row.id); titleEditor = false })
-    }
-}
-
-@Composable
-private fun TextAttachment(file: File) {
-    val chunkSize = 8192
-    var offset by rememberSaveable(file.name) { mutableIntStateOf(0) }
-    val result by produceState<Result<Pair<String, Boolean>>?>(null, file, offset) {
-        value = null
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                file.bufferedReader().use { reader ->
-                    check(reader.skip(offset.toLong()) == offset.toLong())
-                    val text = CharArray(chunkSize)
-                    var length = 0
-                    while (length < text.size) {
-                        val read = reader.read(text, length, text.size - length)
-                        if (read < 0) break
-                        length += read
-                    }
-                    val next = reader.read()
-                    val start = if (offset > 0 && length > 0 && text[0].isLowSurrogate()) 1 else 0
-                    val suffix = if (length > start && text[length - 1].isHighSurrogate() &&
-                        next >= 0 && next.toChar().isLowSurrogate()) next.toChar().toString() else ""
-                    (String(text, start, length - start) + suffix) to (next != -1)
+    SharedTransitionLayout(Modifier.fillMaxSize()) {
+        transition.AnimatedContent(transitionSpec = {
+            fadeIn(Editorial.settle()) togetherWith fadeOut(Editorial.settle())
+        }) { showing ->
+            val visibility = this
+            val shared: @Composable (String) -> Modifier = { id ->
+                with(this@SharedTransitionLayout) {
+                    Modifier.sharedBounds(
+                        sharedContentState = rememberSharedContentState(id),
+                        animatedVisibilityScope = visibility,
+                        boundsTransform = BoundsTransform { _, _ -> Editorial.settle() },
+                    )
                 }
             }
-        }
-    }
-    val page = result?.getOrNull()
-    when {
-        result == null -> CircularProgressIndicator(Modifier.size(28.dp))
-        page == null -> Text(stringResource(R.string.preview_error))
-        else -> {
-            androidx.compose.foundation.text.selection.SelectionContainer { Text(page.first) }
-            if (offset > 0 || page.second) FlowRow {
-                TextButton(enabled = offset > 0, onClick = { offset -= chunkSize }) {
-                    Text(stringResource(R.string.previous_page))
-                }
-                TextButton(enabled = page.second, onClick = { offset += chunkSize }) {
-                    Text(stringResource(R.string.next_page))
-                }
+            CompositionLocalProvider(LocalCaptureShared provides shared) {
+                if (showing) detail() else home()
             }
-        }
-    }
-}
-
-@Composable
-private fun OcrPanel(row: Capture, model: CaptureModel, busy: Boolean, copied: () -> Unit) {
-    var editing by rememberSaveable(row.id) { mutableStateOf(false) }
-    var correction by rememberSaveable(row.id) { mutableStateOf("") }
-    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
-    Text(stringResource(R.string.ocr_heading), style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary)
-    if (row.searchableOcr().isNullOrBlank() || row.ocrState != "done" || row.ocrCorrection != null) Text(stringResource(when (row.ocrState) {
-        "queued" -> R.string.ocr_pending
-        "cancelled" -> R.string.ocr_cancelled
-        "failed" -> R.string.ocr_failed
-        "done" -> if (row.searchableOcr().isNullOrEmpty()) R.string.ocr_empty else if (row.ocrCorrection != null)
-            R.string.ocr_corrected else R.string.ocr_completed
-        else -> R.string.ocr_idle
-    }))
-    if (row.ocrPartial) Text(stringResource(R.string.ocr_partial))
-    if (editing) {
-        OutlinedTextField(correction, {
-            if (it.length <= MAX_OCR) {
-                correction = it
-                model.correctOcr(row.id, it)
-            }
-        }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
-            label = { Text(stringResource(R.string.ocr_edit)) })
-        WallAction(R.string.close, onClick = {
-            model.flushDetailEdit(row.id)
-            editing = false
-        })
-    } else {
-        row.searchableOcr()?.takeIf(String::isNotEmpty)?.let { text ->
-            androidx.compose.foundation.text.selection.SelectionContainer { Text(text) }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.searchableOcr()?.takeIf { it.isNotBlank() }?.let { text ->
-                val label = stringResource(R.string.ocr_heading)
-                WallAction(R.string.copy_text, { clipboard.setPrimaryClip(ClipData.newPlainText(label, text)); copied() })
-            }
-            if (row.trashed) return@FlowRow
-            if (row.ocrState == "queued") {
-                TextButton(enabled = !busy, onClick = { model.cancelOcr(row.id) }) {
-                    Text(stringResource(R.string.ocr_cancel))
-                }
-            } else {
-                TextButton(enabled = !busy, onClick = { model.queueOcr(row.id) }) {
-                    Text(stringResource(if (row.ocrState == "idle") R.string.ocr_run else R.string.ocr_retry))
-                }
-            }
-            WallAction(R.string.ocr_edit, enabled = !busy, onClick = {
-                correction = row.searchableOcr().orEmpty()
-                editing = true
-            })
         }
     }
 }

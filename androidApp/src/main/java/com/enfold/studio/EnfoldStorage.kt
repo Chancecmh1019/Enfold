@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldDesign
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*

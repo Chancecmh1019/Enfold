@@ -437,3 +437,17 @@ standard-speed motion, and scrolling performance were not measured.
 | M3-R01 | Library/capture items outside the approved scope | Not started: approved screen capture, supported OEM gestures and additional device entry points. |
 | M3-R02 | Portable library refinements outside the approved scope | Not started: original-only/Markdown/CSV exports and large-volume cross-device checks. |
 | M3-R03 | Other remaining library and recovery work | Partial: detailed job queue, richer provenance/sensitivity controls, search ranking, broader edge-state and physical-device coverage. Word-level and mixed-language semantic retrieval are later work, not M3 features. |
+
+### M4a scoped rebuild
+
+| ID | Requirement | Status |
+| --- | --- | --- |
+| M4a-01 | Editorial Inbox with a collapsing date and headline, latest capture, connected recent group, and staggered older captures | Implemented; visual verification is tracked in the emulator workflow. |
+| M4a-02 | Content-tonal Detail, original preview, and connected primary and secondary actions | Implemented; visual verification is tracked in the emulator workflow. |
+| M4a-03 | Search owns filters and timeline options; selection uses long-press or overflow. Primary destinations are Inbox, Collections, and Settings; Trash remains inside Settings. | Implemented. |
+| M4a-04 | Shared Home-to-Detail bounds and gesture-progress back on single-pane Inbox. Tablet uses a persistent library pane; separating folds keep content clear of the hinge. | Implemented; real foldable and predictive gesture verification remain open. |
+| M4a-05 | Expanded capture sheet with a reachable import entry at larger font scales | Implemented; the emulator workflow opens the system picker from the import control. |
+
+M4a does not restyle Collections, Settings, Trash, or Intro, change storage,
+backup formats, or schemas, or advance other M4 milestones. The Android
+app retains its bundled Noto Serif type and the permanent no-emoji rule.

@@ -1,5 +1,6 @@
-package com.enfold.studio
+package com.enfold.studio.design
 
+import com.enfold.studio.R
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font

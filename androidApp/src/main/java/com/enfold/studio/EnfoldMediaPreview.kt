@@ -254,3 +254,70 @@ private fun decodeModernImage(file: File, maxEdge: Int): Bitmap =
             )
         }
     }
+
+/** Cache an accent per immutable original. A small sample never scans the full-size preview. */
+@Composable
+internal fun EnfoldMediaColor(file: File, kind: String): androidx.compose.ui.graphics.Color? = key(file, kind) {
+    val request = MediaRequest(file, kind, 0, 640)
+    val color by produceState(MediaColors.get(request)) {
+        if (value == null) {
+            val bitmap = (MediaPreviews.cached(request) ?: MediaPreviews.load(request)).bitmap
+            if (bitmap != null) {
+                value = withContext(Dispatchers.Default) {
+                    sampleMediaAccent(bitmap).also { MediaColors.put(request, it) }
+                }
+            }
+        }
+    }
+    value
+}
+
+private val MediaColors = LruCache<MediaRequest, androidx.compose.ui.graphics.Color>(96)
+
+private fun sampleMediaAccent(bitmap: Bitmap): androidx.compose.ui.graphics.Color {
+    val bucketWeight = FloatArray(18)
+    val bucketRed = FloatArray(18)
+    val bucketGreen = FloatArray(18)
+    val bucketBlue = FloatArray(18)
+    val hsv = FloatArray(3)
+    var neutralRed = 0f
+    var neutralGreen = 0f
+    var neutralBlue = 0f
+    var neutralWeight = 0f
+    for (row in 0 until 12) for (column in 0 until 12) {
+        val x = ((2L * column + 1) * bitmap.width / 24).toInt()
+        val y = ((2L * row + 1) * bitmap.height / 24).toInt()
+        val pixel = bitmap.getPixel(x, y)
+        val opacity = android.graphics.Color.alpha(pixel) / 255f
+        if (opacity < 0.4f) continue
+        val red = android.graphics.Color.red(pixel) / 255f
+        val green = android.graphics.Color.green(pixel) / 255f
+        val blue = android.graphics.Color.blue(pixel) / 255f
+        neutralRed += red * opacity
+        neutralGreen += green * opacity
+        neutralBlue += blue * opacity
+        neutralWeight += opacity
+        android.graphics.Color.colorToHSV(pixel, hsv)
+        if (hsv[1] < 0.16f || hsv[2] < 0.11f) continue
+        val bucket = (hsv[0] / 20f).toInt().coerceIn(0, 17)
+        // A PDF's white paper should not drown out its more distinctive printed ink.
+        val weight = opacity * hsv[1] * hsv[2]
+        bucketWeight[bucket] += weight
+        bucketRed[bucket] += red * weight
+        bucketGreen[bucket] += green * weight
+        bucketBlue[bucket] += blue * weight
+    }
+    val strongest = bucketWeight.indices.maxBy { bucketWeight[it] }
+    val weight = bucketWeight[strongest]
+    if (weight >= 0.7f) return androidx.compose.ui.graphics.Color(
+        (bucketRed[strongest] / weight).coerceIn(0f, 1f),
+        (bucketGreen[strongest] / weight).coerceIn(0f, 1f),
+        (bucketBlue[strongest] / weight).coerceIn(0f, 1f),
+    )
+    if (neutralWeight > 0f) return androidx.compose.ui.graphics.Color(
+        (neutralRed / neutralWeight).coerceIn(0f, 1f),
+        (neutralGreen / neutralWeight).coerceIn(0f, 1f),
+        (neutralBlue / neutralWeight).coerceIn(0f, 1f),
+    )
+    return androidx.compose.ui.graphics.Color(0xFF50685B)
+}

@@ -9,6 +9,14 @@ permissions:
 jobs:
   screenshots:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: phone
+            profile: pixel_6
+          - device: tablet
+            profile: pixel_c
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -34,24 +42,28 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           sudo udevadm settle
           test -r /dev/kvm && test -w /dev/kvm
-      - name: Capture Enfold on the AOSP review device
+      - name: Capture Enfold on a dedicated AOSP ${{ matrix.device }} AVD
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
           target: default
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ matrix.profile }}
           ram-size: 3072M
           cores: 2
           emulator-boot-timeout: 420
           disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
-          disable-animations: true
-          script: python3 scripts/capture-emulator-screenshots.py androidApp/build/outputs/apk/debug/androidApp-debug.apk build/emulator-screenshots
+          disable-animations: false
+          script: >-
+            python3 scripts/capture-emulator-screenshots.py
+            androidApp/build/outputs/apk/debug/androidApp-debug.apk
+            build/emulator-screenshots
+            ${{ matrix.device }}
       - name: Upload screenshots for visual review
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Enfold-M3.1-emulator-screenshots
+          name: Enfold-M4a-${{ matrix.device }}-screenshots
           path: build/emulator-screenshots/
           if-no-files-found: error

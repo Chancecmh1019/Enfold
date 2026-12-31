@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldDesign
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
