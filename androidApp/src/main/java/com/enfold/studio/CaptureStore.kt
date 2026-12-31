@@ -211,7 +211,7 @@ internal class CaptureStore(
         (candidates + textAttachments).distinctBy(Capture::id).filter { row ->
             row.fields().any { q in SearchText.normalize(it) } ||
                 (row.isTextAttachment() && row.asset?.let { asset(it).containsText(q) } == true)
-        }.sortedWith(compareByDescending<Capture> { it.created }.thenByDescending { it.id })
+        }.sortedWith(compareByDescending<Capture> { it.rank(q) }.thenByDescending { it.created }.thenByDescending { it.id })
     }
 
     private suspend fun File.containsText(query: String): Boolean = try {

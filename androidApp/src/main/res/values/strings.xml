@@ -154,4 +154,16 @@
     <string name="external_confirm">Send these fields to the calendar editor? Save there to finish. Check for duplicates before saving.</string>
     <string name="calendar_open">Open Calendar</string>
     <string name="memory_empty">Open a capture to pin it or create a draft.</string>
+    <string name="matched_field">Match in %1$s</string>
+    <string name="models">Offline models</string>
+    <string name="hash_ok">Checksum verified. Compatibility is untested.</string>
+    <string name="package_error">Check the model, expected checksum, duplicates and free space.</string>
+    <string name="memory_report">RAM available %1$d of %2$d MiB · Disk free %3$d MiB</string>
+    <string name="model_guidance">Rules work without models. Only import trusted files with a separately verified checksum. A digest is not a license or safety check. Use small models on low-memory devices.</string>
+    <string name="model_identity">Publisher, model, version and license</string>
+    <string name="checksum">Expected SHA-256</string>
+    <string name="add_model">Verify and import file</string>
+    <string name="remove_model">Delete this model</string>
+    <string name="inspect_facts">Check extracted spans</string>
+    <string name="no_facts">No supported evidence found</string>
 </resources>

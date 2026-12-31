@@ -10,6 +10,8 @@ Owner authorized continuous A–H implementation on roadmap-complete. The tables
 
 * C. Action drafts, user confirmation audit, pinning, privacy exclusions and expiry. Room 5 / ZIP 4. See SPEC for fallback and disclosure. No new permission.
 
+* D. Literal span extraction and field ranking, SAF model staging, synthetic T1–T6 harness. No model benchmark or generative engine claim. No schema change.
+
 ## How to use this document
 
 This is an English requirements and status map for the V4.0 planning baseline,

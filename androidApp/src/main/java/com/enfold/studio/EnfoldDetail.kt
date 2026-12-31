@@ -139,6 +139,7 @@ internal fun Detail(
                         Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                             DetailMetadata(row)
                             if (!row.trashed) ReviewPanel(row, model, state)
+                            if (!row.trashed && !row.excluded) ExtractPanel(row)
                             DetailActions(
                                 row, model, state.busy, copyable != null, copy, { share(row) },
                                 addToCollection.takeUnless { row.trashed },

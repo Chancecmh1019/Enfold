@@ -401,14 +401,14 @@ internal fun EnfoldScreen(
                         items(rows, key = { it.id }, contentType = { it.kind }) { row ->
                             CaptureCard(row, model,
                                 if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
-                                selecting = selectingExport, onClick = {
+                                selecting = selectingExport, query = state.query, onClick = {
                                     if (selectingExport) toggleExport(row.id) else select(row.id)
                                 })
                         }
                     } else items(matching, key = { it.id }, contentType = { it.kind }) { row ->
                         CaptureCard(row, model,
                                 if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
-                                selecting = selectingExport, onClick = {
+                                selecting = selectingExport, query = state.query, onClick = {
                                     if (selectingExport) toggleExport(row.id) else select(row.id)
                                 })
                     }
@@ -490,6 +490,7 @@ internal fun EnfoldScreen(
                     WallAction(R.string.review_source, { center = true })
                     OutlinedButton(onClick = { queue = true }) { Text(stringResource(R.string.queue)) }
                     ReadablePanel(model, state.busy)
+                    ModelPanel()
                     StoragePanel(model, state.rows, state.busy)
                     if (captureWidgetPinSupported(context)) OutlinedButton(onClick = {
                         if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)

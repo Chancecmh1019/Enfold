@@ -154,4 +154,16 @@
     <string name="external_confirm">將這些欄位送至行事曆編輯器？請先檢查重複項目，再於行事曆儲存。</string>
     <string name="calendar_open">開啟行事曆</string>
     <string name="memory_empty">開啟項目以釘選或建立草稿。</string>
+    <string name="matched_field">符合欄位 · %1$s</string>
+    <string name="models">離線模型</string>
+    <string name="hash_ok">雜湊核對成功，尚未驗證相容性。</string>
+    <string name="package_error">請檢查模型、預期雜湊、是否重複與可用空間。</string>
+    <string name="memory_report">可用記憶體 %1$d / %2$d MiB · 可用儲存空間 %3$d MiB</string>
+    <string name="model_guidance">規則不需模型。僅匯入可信來源且已另行核對雜湊的檔案。雜湊無法驗證授權或安全性。低記憶體裝置建議選小型模型。</string>
+    <string name="model_identity">發行者、模型、版本及授權</string>
+    <string name="checksum">預期 SHA-256</string>
+    <string name="add_model">驗證並匯入檔案</string>
+    <string name="remove_model">刪除此模型</string>
+    <string name="inspect_facts">檢視擷取片段</string>
+    <string name="no_facts">未找到可確認的資料</string>
 </resources>
