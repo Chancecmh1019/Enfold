@@ -514,24 +514,24 @@ internal fun EnfoldScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.trash))
                     }
-                    WallAction(R.string.review_source, { center = true })
-                    OutlinedButton(onClick = { queue = true }) { Text(stringResource(R.string.queue)) }
-                    ReadablePanel(model, state.busy)
-                    ModelPanel()
-                    Connections(model)
-                    FocusRules(state.rows)
-                    StoragePanel(model, state.rows, state.busy)
-                    if (captureWidgetPinSupported(context)) OutlinedButton(onClick = {
-                        if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
-                    }) { Text(stringResource(R.string.add_capture_widget)) }
-                    OutlinedButton(enabled = !state.busy, onClick = model::recognizeAll) {
-                        Text(stringResource(R.string.ocr_all))
+                    SettingsGroup(R.string.settings_processing, R.string.settings_processing_summary, R.drawable.ic_editorial_document) {
+                        WallAction(R.string.review_source, { center = true })
+                        WallAction(R.string.queue, { queue = true })
+                        WallAction(R.string.ocr_all, model::recognizeAll, !state.busy)
+                        ModelPanel()
                     }
-                    Surface(Modifier.fillMaxWidth().animateContentSize(), shape = EnfoldDesign.card) {
-                        Column(Modifier.padding(12.dp)) {
-                            TextButton(onClick = { privacy = !privacy }) { Text(stringResource(R.string.privacy_policy)) }
-                            if (privacy) PolicyText()
-                        }
+                    SettingsGroup(R.string.settings_library, R.string.settings_library_summary, R.drawable.ic_nav_collections) {
+                        ReadablePanel(model, state.busy)
+                        FocusRules(state.rows)
+                        if (captureWidgetPinSupported(context)) WallAction(R.string.add_capture_widget, {
+                            if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
+                        })
+                        StoragePanel(model, state.rows, state.busy)
+                    }
+                    SettingsGroup(R.string.settings_privacy_connections, R.string.settings_privacy_summary, R.drawable.ic_nav_settings) {
+                        Connections(model)
+                        TextButton(onClick = { privacy = !privacy }) { Text(stringResource(R.string.privacy_policy)) }
+                        if (privacy) PolicyText()
                     }
                 }
             }
