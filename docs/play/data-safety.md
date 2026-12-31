@@ -61,3 +61,7 @@ collection with the final form, and align the privacy policy with the result.
 
 Official references: [Play Data safety guide](https://support.google.com/googleplay/android-developer/answer/10787469)
 and [User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311).
+
+Review branch delta. RECORD_AUDIO is requested at Start only. Review
+Vosk/JNA native components, audio handling, manual export and Calendar
+handoff before any Play submission. The M2.1 rows above are historical.

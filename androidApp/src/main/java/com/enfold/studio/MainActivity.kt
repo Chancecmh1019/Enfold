@@ -156,6 +156,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        model.mic.stop()
         model.flushDraft()
         model.flushDetailEdits()
         super.onStop()

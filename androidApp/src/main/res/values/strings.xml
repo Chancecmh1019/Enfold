@@ -166,4 +166,20 @@
     <string name="remove_model">Delete this model</string>
     <string name="inspect_facts">Check extracted spans</string>
     <string name="no_facts">No supported evidence found</string>
+    <string name="voice">Voice note</string>
+    <string name="mic_notice">Recording stops and saves when you leave the app or after 20 minutes. Only record with consent.</string>
+    <string name="mic_failed">Recording interrupted. Reopen Voice note to recover available audio.</string>
+    <string name="live_recording">Recording · %1$d s</string>
+    <string name="finish_audio">Stop and save</string>
+    <string name="start_audio">Start recording</string>
+    <string name="recover_audio">Save interrupted recording</string>
+    <string name="no_mic">Microphone unavailable. You can still capture files or text.</string>
+    <string name="play_audio">Play audio</string>
+    <string name="stop_audio">Stop playback</string>
+    <string name="asr_hint">Offline transcription requires an imported Vosk model ZIP and a 16 kHz mono recording. Import a trusted model in Settings.</string>
+    <string name="asr_error">Could not transcribe. Check audio format, model and free space. The recording is intact.</string>
+    <string name="transcript">Edited transcript</string>
+    <string name="dictionary">Personal terms, comma separated</string>
+    <string name="save_terms">Save terms</string>
+    <string name="transcribe_with">Transcribe with %1$s</string>
 </resources>

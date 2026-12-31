@@ -138,6 +138,7 @@ internal fun Detail(
                     val material: @Composable (Modifier) -> Unit = { modifier ->
                         Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                             DetailMetadata(row)
+                            if (row.asset != null && row.mime?.startsWith("audio/") == true) VoicePanel(row, model)
                             if (!row.trashed) ReviewPanel(row, model, state)
                             if (!row.trashed && !row.excluded) ExtractPanel(row)
                             DetailActions(

@@ -231,3 +231,15 @@ recurrence and duplicates in the receiving calendar.
 
 Use a verified pre-upgrade backup before switching versions. No database
 downgrade or ZIP 4 compatibility with old readers is provided.
+
+## Voice
+
+Foreground activity only. AudioRecord writes PCM16 mono WAV at 16 kHz,
+capped at 20 minutes. Failed saves retain a recoverable app-private draft.
+The capture uses existing file records. Choose a trusted Vosk model ZIP with
+a digest obtained independently. Under Settings enter its identity, license
+and SHA-256, then choose it in SAF. In a saved recording select the matching
+digest. Extraction is temporary and bounded to 1 GiB. Only native Enfold
+WAV layout is supported for transcription. Recognition text and edited
+transcript are separate review fields. No IME, model, or Internet access.
+Taiwanese accuracy, device recording and native recognition remain unverified.

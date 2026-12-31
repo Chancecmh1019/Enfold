@@ -21,6 +21,22 @@ class EngineTest {
         assertEquals(hash, files.packages().single().name)
     }
 
+    @Test fun wavAndTraversalGuards() = runBlocking {
+        val header = wavHeader(32000)
+        assertEquals(44, header.size)
+        assertEquals(32000, java.nio.ByteBuffer.wrap(header).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(40))
+        val bytes = java.io.ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(bytes).use {
+            it.putNextEntry(java.util.zip.ZipEntry("../outside"))
+            it.write(42)
+        }
+        val hash = MessageDigest.getInstance("SHA-256").digest(bytes.toByteArray()).hex()
+        val installed = ModelFiles(temp.newFolder()).install(bytes.toByteArray().inputStream(), hash, "test")
+        val stage = temp.newFolder()
+        assertTrue(runCatching { unpackModel(installed, stage) }.isFailure)
+        assertFalse(java.io.File(stage.parentFile, "outside").exists())
+    }
+
     @Test fun extractedValuesAreLiteralAndExcludedItemsAbstain() = runBlocking {
         val text = "課程 NT$500 連絡 demo@example.org"
         val row = Capture("test", "text", "entry", 0, "", "", text, null, null, null)

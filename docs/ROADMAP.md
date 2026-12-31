@@ -12,6 +12,8 @@ Owner authorized continuous A–H implementation on roadmap-complete. The tables
 
 * D. Literal span extraction and field ranking, SAF model staging, synthetic T1–T6 harness. No model benchmark or generative engine claim. No schema change.
 
+* E. Optional RECORD_AUDIO, PCM recording, playback and Vosk/JNA transcription. Device, ASR and accuracy unverified. No new schema, no bundled ASR model. See NOTICE.
+
 ## How to use this document
 
 This is an English requirements and status map for the V4.0 planning baseline,

@@ -96,6 +96,21 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         store.capture(uris.map { resolver.fileInput(it, source) })
     }
 
+    val mic = Microphone(app)
+    fun record() = mic.begin(viewModelScope) { file ->
+        if (file == null) platformFailure(R.string.mic_failed) else saveVoice(file)
+    }
+
+    fun saveVoice(file: File) = action(R.string.saved) {
+        require(!mic.busy && file.length() > 44)
+        java.io.RandomAccessFile(file, "rw").use {
+            it.write(wavHeader((it.length() - 44).toInt()))
+            it.fd.sync()
+        }
+        store.capture(listOf(CaptureInput("file", "entry", name = file.name, mime = "audio/wav") { file.inputStream() }))
+        file.delete()
+    }
+
     fun cameraPhoto(file: File) = action(R.string.saved) {
         try {
             require(file.isFile && file.length() in 1..MAX_ASSET)

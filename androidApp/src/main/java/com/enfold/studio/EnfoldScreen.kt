@@ -130,6 +130,7 @@ internal fun EnfoldScreen(
         var trashId by rememberSaveable { mutableStateOf<String?>(null) }
         var inboxDetail by rememberSaveable { mutableStateOf(false) }
         var trashDetail by rememberSaveable { mutableStateOf(false) }
+        var voice by rememberSaveable { mutableStateOf(false) }
         var adding by rememberSaveable { mutableStateOf(false) }
         var confirming by rememberSaveable { mutableStateOf(false) }
         var center by rememberSaveable { mutableStateOf(false) }
@@ -566,6 +567,7 @@ internal fun EnfoldScreen(
             }
             WallAction(R.string.close, { queue = false })
         }
+        if (voice) Recording(model) { voice = false }
         if (adding) {
             key("capture") {
                 ModalBottomSheet(
@@ -581,6 +583,10 @@ internal fun EnfoldScreen(
                                 modifier = Modifier.semantics { heading() })
                             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                AddTile(R.string.voice, R.string.mic_notice, Modifier.fillMaxWidth()) {
+                                    adding = false
+                                    voice = true
+                                }
                                 val text: () -> Unit = { adding = false; model.openDraft() }
                                 val photo: () -> Unit = {
                                     adding = false
@@ -939,6 +945,7 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean) {
 private fun AddTile(title: Int, desc: Int, modifier: Modifier, onClick: () -> Unit) {
     val secondary = title == R.string.capture_import
     val icon = when (title) {
+        R.string.voice -> R.drawable.ic_mic
         R.string.capture_photo -> R.drawable.ic_photo
         R.string.take_photo -> R.drawable.ic_take_photo
         R.string.capture_file -> R.drawable.ic_editorial_document
