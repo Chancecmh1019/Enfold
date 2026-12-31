@@ -1,0 +1,166 @@
+package com.enfold.studio
+
+import android.net.Uri
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import java.text.DateFormat
+import java.util.Calendar
+import java.util.Date
+
+internal enum class CaptureFilter(val label: Int) {
+    All(R.string.filter_all), Image(R.string.kind_image), Link(R.string.kind_link),
+    Text(R.string.kind_text), Pdf(R.string.kind_pdf), File(R.string.kind_file);
+
+    fun accepts(row: Capture): Boolean = when (this) {
+        All -> true
+        Image -> row.kind == "image"
+        Link -> row.kind == "url"
+        Text -> row.kind == "text" || row.isTextAttachment()
+        Pdf -> row.kind == "pdf"
+        File -> row.kind == "file" && !row.isTextAttachment()
+    }
+}
+
+@Composable
+internal fun SearchPill(value: String, change: (String) -> Unit, modifier: Modifier) {
+    val label = stringResource(R.string.search_wall)
+    val scheme = MaterialTheme.colorScheme
+    Surface(shape = EnfoldDesign.pill, color = scheme.surface, modifier = Modifier.fillMaxWidth()) {
+        BasicTextField(value, change, modifier = modifier.semantics { contentDescription = label },
+            singleLine = true, textStyle = MaterialTheme.typography.bodyMedium.copy(color = scheme.onSurface),
+            cursorBrush = SolidColor(scheme.primary), decorationBox = { input ->
+                Row(Modifier.heightIn(min = 52.dp).padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.medium),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                    Icon(painterResource(R.drawable.ic_wall_search), contentDescription = null,
+                        modifier = Modifier.size(18.dp), tint = scheme.onSurfaceVariant)
+                    Box(Modifier.weight(1f)) {
+                        if (value.isEmpty()) Text(label, color = scheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        input()
+                    }
+                }
+            })
+    }
+}
+
+@Composable
+internal fun WallFilters(selected: CaptureFilter, showFiles: Boolean, select: (CaptureFilter) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        CaptureFilter.entries.filter { showFiles || it != CaptureFilter.File }.forEach { filter ->
+            val active = selected == filter
+            Surface(selected = active, onClick = { select(filter) }, shape = EnfoldDesign.pill,
+                color = if (active) scheme.primary else scheme.secondaryContainer,
+                contentColor = if (active) scheme.onPrimary else scheme.onSecondaryContainer) {
+                Box(Modifier.heightIn(min = 48.dp)
+                    .padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small), contentAlignment = Alignment.Center) {
+                    Text(stringResource(filter.label), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val file = row.asset?.let(model::asset)
+    val linked = remember(row.text) {
+        row.text?.let { runCatching { Uri.parse(it.trim()).host }.getOrNull() }
+    }
+    val attachmentPreview = if (row.isTextAttachment() && file != null) EnfoldTextPreview(file) else null
+    val recognized = row.searchableOcr()?.takeIf(String::isNotBlank)
+    val preview = when {
+        row.kind == "url" -> linked ?: row.text
+        recognized != null -> recognized
+        row.isTextAttachment() -> attachmentPreview
+        row.text != null -> row.text
+        else -> row.note.takeIf(String::isNotBlank) ?: row.name?.takeUnless { it == row.title }
+    }
+    Surface(selected = active, onClick = onClick, shape = EnfoldDesign.card,
+        modifier = Modifier.fillMaxWidth(), color = if (active) scheme.primaryContainer else scheme.surface) {
+        Column {
+            if (file != null && row.canRecognize()) {
+                EnfoldMediaPreview(file, row.kind, row.name,
+                    Modifier.fillMaxWidth().height(if (row.kind == "pdf") 84.dp else 120.dp),
+                    contentScale = if (row.kind == "pdf") ContentScale.Fit else ContentScale.Crop)
+            }
+            Column(Modifier.padding(EnfoldDesign.medium), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(row.title.ifBlank { stringResource(R.string.untitled) },
+                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                preview?.takeIf(String::isNotBlank)?.let {
+                    Text(it.take(768), style = MaterialTheme.typography.bodySmall,
+                        color = if (row.kind == "url") scheme.primary else scheme.onSurfaceVariant,
+                        maxLines = if (row.kind == "url") 2 else 4, overflow = TextOverflow.Ellipsis)
+                }
+                Text(stringResource(R.string.wall_meta, stringResource(kindLabel(row)), wallDate(row.created)),
+                    modifier = Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+internal fun kindLabel(row: Capture): Int = when (row.kind) {
+    "url" -> R.string.kind_link
+    "image" -> R.string.kind_image
+    "pdf" -> R.string.kind_pdf
+    "file" -> if (row.isTextAttachment()) R.string.kind_text else R.string.kind_file
+    else -> R.string.kind_text
+}
+
+@Composable
+private fun wallDate(created: Long): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val today = Calendar.getInstance()
+    val yesterday = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+    val time = Calendar.getInstance().apply { timeInMillis = created }
+    fun sameDay(other: Calendar) = time.get(Calendar.YEAR) == other.get(Calendar.YEAR) &&
+        time.get(Calendar.DAY_OF_YEAR) == other.get(Calendar.DAY_OF_YEAR)
+    return when {
+        sameDay(today) -> stringResource(R.string.wall_today)
+        sameDay(yesterday) -> stringResource(R.string.wall_yesterday)
+        else -> remember(created, locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(created)) }
+    }
+}
+
+@Composable
+internal fun WallAction(label: Int, onClick: () -> Unit, enabled: Boolean = true) {
+    val scheme = MaterialTheme.colorScheme
+    FilledTonalButton(onClick = onClick, enabled = enabled, shape = EnfoldDesign.pill,
+        contentPadding = PaddingValues(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.secondaryContainer,
+            contentColor = scheme.onSecondaryContainer)) { Text(stringResource(label)) }
+}
+
+@Composable
+internal fun WallEmpty(title: Int, capture: (() -> Unit)?) {
+    Column(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.section, horizontal = EnfoldDesign.large),
+        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleLarge,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (capture != null) {
+            Text(stringResource(R.string.wall_empty_hint), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            WallAction(R.string.capture, capture)
+        }
+    }
+}

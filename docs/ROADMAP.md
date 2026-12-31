@@ -385,3 +385,18 @@ historical product/security decision is separate from implementation status.
 | R18 | Short foreground save, cancellable staged work, no always-on mic or claim of precise WorkManager timing (04/10). | **Partial** | M2.1/M6–M9 |
 | R19 | Document data/UI contracts, threat model, evidence, cost and release limits iteratively (SEC-03/REL-04). | **Partial** | Every milestone |
 | R20 | Preserve product IDs, N proposals and G01–G18 evidence; benchmark after development instead of inflating priorities. | **Done** for roadmap tracking, not future feature/test execution. | Every milestone |
+
+### M2.3 design pass (before M3)
+
+| ID | Requirement | Status | Evidence |
+| --- | --- | --- | --- |
+| UI-M23-01 | Brand light/dark palettes, optional dynamic color, permanent bundled Noto Serif | done | `EnfoldTheme.kt`, existing `EnfoldTypography.kt`, Appearance in Settings |
+| UI-M23-02 | Responsive card wall, real capture filters, separate destination state | done | `EnfoldScreen.kt`, `EnfoldWall.kt` |
+| UI-M23-03 | Local image, first PDF page, URL host, and original or OCR text previews | done | `EnfoldMediaPreview.kt`, `EnfoldWall.kt` |
+| UI-M23-04 | Floating Add, capture sheet, media-first details, copy/correct OCR, autosave title and note, transient feedback | done | `EnfoldScreen.kt`, `CaptureModel.kt` |
+| UI-M23-05 | Visual review in light/dark at phone and tablet widths, with representative originals | partial | Existing manual emulator workflow; see its run for an actual result |
+
+The mock's illustrated sample captures are not app assets. Native bars,
+natural-aspect document previews, and responsive overflow take precedence
+over the fixed mock canvas. The timeline, manual collections, and other
+M3 features are not part of this pass.

@@ -10,6 +10,8 @@ import androidx.lifecycle.viewModelScope
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -25,6 +27,9 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(InboxState(draft = drafts.snapshot.value?.text.orEmpty()))
     val state = _state.asStateFlow()
     private var pending = 0
+    private data class DetailEdit(val title: String, val note: String)
+    private val detailEdits = mutableMapOf<String, DetailEdit>()
+    private val detailJobs = mutableMapOf<String, Job>()
     private var searchJob: kotlinx.coroutines.Job? = null
 
     init {
@@ -95,7 +100,30 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         refresh()
     }
 
-    fun edit(id: String, title: String, note: String) = action(R.string.saved) { store.edit(id, title, note) }
+    fun edit(id: String, title: String, note: String) {
+        detailEdits[id] = DetailEdit(title, note)
+        detailJobs.remove(id)?.cancel()
+        detailJobs[id] = viewModelScope.launch {
+            delay(350)
+            flushDetailEdit(id)
+        }
+    }
+
+    fun flushDetailEdit(id: String) {
+        val edit = detailEdits.remove(id) ?: return
+        detailJobs.remove(id)?.cancel()
+        // action serializes writes; the last edit always runs after an older in-flight edit.
+        action { store.edit(id, edit.title, edit.note) }
+    }
+
+    fun flushDetailEdits() = detailEdits.keys.toList().forEach(::flushDetailEdit)
+
+    fun dismissNotice(presented: InboxState) {
+        val latest = _state.value
+        if (latest.status == presented.status && latest.error == presented.error &&
+            latest.importResult == presented.importResult && latest.ocrQueuedCount == presented.ocrQueuedCount
+        ) _state.value = latest.copy(status = null, error = false, importResult = null, ocrQueuedCount = null)
+    }
     fun trash(id: String) = action(R.string.moved_to_trash) { store.trash(id, true) }
     fun restore(id: String) = action(R.string.restored) { store.trash(id, false) }
     fun delete(id: String) = action(R.string.deleted) { store.destroy(id) }

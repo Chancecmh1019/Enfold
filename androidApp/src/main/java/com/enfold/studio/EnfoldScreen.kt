@@ -1,22 +1,22 @@
 package com.enfold.studio
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.pdf.PdfRenderer
 import android.os.Build
-import android.os.ParcelFileDescriptor
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.lazy.staggeredgrid.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -34,14 +34,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -52,28 +50,45 @@ import androidx.window.layout.FoldingFeature
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Destination(val label: Int, val icon: Int) {
-    Inbox(R.string.inbox, R.drawable.ic_nav_inbox),
-    Trash(R.string.trash, R.drawable.ic_nav_trash),
-    Settings(R.string.settings, R.drawable.ic_nav_settings),
+private enum class Destination(val label: Int) {
+    Inbox(R.string.inbox),
+    Trash(R.string.trash),
+    Settings(R.string.settings),
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
-    val scheme = if (Build.VERSION.SDK_INT >= 31) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else if (dark) darkColorScheme() else lightColorScheme()
-    MaterialTheme(colorScheme = scheme, typography = enfoldTypography()) {
+    val preferences = remember(context) { appearancePreferences(context) }
+    var dynamic by remember { mutableStateOf(preferences.getBoolean(DYNAMIC_COLOR, false)) }
+    EnfoldTheme(dynamic) {
         val state by model.state.collectAsState()
+        val snackbar = remember { SnackbarHostState() }
+        val copiedMessage = stringResource(R.string.copied_text)
+        val scope = rememberCoroutineScope()
+        val statusText = when {
+            state.writing && state.error -> null
+            state.status != null -> stringResource(state.status!!)
+            state.importResult != null -> state.importResult!!.let { stringResource(R.string.imported_counts, it.imported, it.skipped) }
+            state.ocrQueuedCount != null -> stringResource(R.string.ocr_queue_count, state.ocrQueuedCount!!)
+            else -> null
+        }
+        LaunchedEffect(statusText) {
+            if (statusText != null) {
+                snackbar.showSnackbar(statusText, duration = if (state.error) SnackbarDuration.Long else SnackbarDuration.Short)
+                model.dismissNotice(state)
+            }
+        }
         val paneState = rememberSaveableStateHolder()
-        val inboxScroll = rememberLazyGridState()
-        val trashScroll = rememberLazyGridState()
+        val inboxScroll = rememberLazyStaggeredGridState()
+        val trashScroll = rememberLazyStaggeredGridState()
+        var inboxFilter by rememberSaveable { mutableStateOf(CaptureFilter.All) }
+        var trashFilter by rememberSaveable { mutableStateOf(CaptureFilter.All) }
         var destination by rememberSaveable { mutableStateOf(Destination.Inbox) }
         var inboxId by rememberSaveable { mutableStateOf<String?>(null) }
         var trashId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -86,14 +101,22 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
         val inTrash = destination == Destination.Trash
         val selected = if (inTrash) trashId else inboxId
         val detailOpen = if (inTrash) trashDetail else inboxDetail
-        val visibleRows = if (state.trash == inTrash) state.rows.filter { it.trashed == inTrash } else emptyList()
-        val selectedRow = visibleRows.firstOrNull { it.id == selected && detailOpen }
+        val visibleRows = remember(state.rows, state.trash, inTrash) {
+            if (state.trash == inTrash) state.rows.filter { it.trashed == inTrash } else emptyList()
+        }
+        val filter = if (inTrash) trashFilter else inboxFilter
+        val matching = remember(visibleRows, filter) { visibleRows.filter(filter::accepts) }
+        var lastSelectedRow by remember(selected, destination) { mutableStateOf<Capture?>(null) }
+        val currentRow = visibleRows.firstOrNull { it.id == selected }
+        SideEffect { if (currentRow != null) lastSelectedRow = currentRow }
+        val selectedRow = if (detailOpen) currentRow ?: lastSelectedRow else null
 
         fun closeDetail() {
+            selected?.let(model::flushDetailEdit)
             if (inTrash) trashDetail = false else inboxDetail = false
         }
         fun select(id: String) {
-            if (id != selected) selected?.let { paneState.removeState("detail/$inTrash/$it") }
+            if (id != selected) selected?.let { model.flushDetailEdit(it) }
             if (inTrash) {
                 trashId = id
                 trashDetail = true
@@ -103,6 +126,7 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
             }
         }
         fun navigate(next: Destination) {
+            selected?.let(model::flushDetailEdit)
             confirming = false
             destination = next
             if (next != Destination.Settings) model.showTrash(next == Destination.Trash)
@@ -128,7 +152,7 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
         val listing: @Composable (Int, Boolean) -> Unit = { columns, short ->
             val scrollState = if (inTrash) trashScroll else inboxScroll
             val requester = remember { FocusRequester() }
-            LaunchedEffect(searchFocus) {
+            LaunchedEffect(searchFocus, filter) {
                 if (searchFocus) {
                     scrollState.scrollToItem(0)
                     withFrameNanos { }
@@ -136,55 +160,51 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
                     searchFocus = false
                 }
             }
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(columns),
                 state = scrollState,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = if (short) 6.dp else 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = EnfoldDesign.large, vertical = if (short) 4.dp else EnfoldDesign.section),
+                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+                verticalItemSpacing = EnfoldDesign.medium,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                item("header", span = { GridItemSpan(maxLineSpan) }) {
-                    Column(verticalArrangement = Arrangement.spacedBy(if (short) 3.dp else 8.dp)) {
-                        PaneTitle(destination.label, short)
-                        CaptureStatus(state)
-                        OutlinedTextField(state.query, model::query, singleLine = true,
-                            modifier = Modifier.fillMaxWidth().focusRequester(requester),
-                            label = { Text(stringResource(R.string.search_short)) })
-                        if (!inTrash) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { adding = true }, enabled = !state.busy) { Text(stringResource(R.string.capture)) }
-                            TextButton(onClick = model::recognizeAll, enabled = !state.busy) {
-                                Text(stringResource(R.string.ocr_all))
-                            }
+                item("header", span = StaggeredGridItemSpan.FullLine) {
+                    Column(verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else EnfoldDesign.medium)) {
+                        if (!short || inTrash) PaneTitle(if (inTrash) R.string.trash else R.string.app_name, short)
+                        SearchPill(state.query, model::query, Modifier.focusRequester(requester))
+                        WallFilters(filter, filter == CaptureFilter.File || visibleRows.any(CaptureFilter.File::accepts)) {
+                            if (inTrash) trashFilter = it else inboxFilter = it
                         }
-                        if (visibleRows.isEmpty() && !state.busy) Text(stringResource(
-                            if (state.query.isNotBlank()) R.string.no_matches
-                            else if (inTrash) R.string.empty_trash else R.string.empty_inbox),
-                            Modifier.padding(vertical = 12.dp))
+                        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                 }
-                items(visibleRows, key = { it.id }) { row ->
-                    val active = selectedRow?.id == row.id
-                    Surface(
-                        selected = active, onClick = { select(row.id) },
-                        modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
-                        color = if (active) MaterialTheme.colorScheme.secondaryContainer
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                    ) {
-                        Column(Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(row.title.ifBlank { stringResource(R.string.untitled) },
-                                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            CaptureMetadata(row)
-                        }
+                if (matching.isEmpty() && !state.busy) {
+                    item("empty", span = StaggeredGridItemSpan.FullLine) {
+                        WallEmpty(
+                            title = when {
+                                filter != CaptureFilter.All && visibleRows.isNotEmpty() -> R.string.wall_no_filter_match
+                                state.query.isNotBlank() -> R.string.no_matches
+                                inTrash -> R.string.empty_trash
+                                else -> R.string.wall_empty_title
+                            },
+                            capture = if (!inTrash && visibleRows.isEmpty() && state.query.isBlank())
+                                ({ adding = true }) else null,
+                        )
                     }
+                }
+                items(matching, key = { it.id }, contentType = { it.kind }) { row ->
+                    CaptureCard(row, model, selectedRow?.id == row.id, onClick = { select(row.id) })
                 }
             }
         }
         val detail: @Composable (Boolean) -> Unit = { short ->
             if (selectedRow != null) {
                 paneState.SaveableStateProvider("detail/$inTrash/${selectedRow.id}") {
-                    Detail(selectedRow, model, state, short, ::closeDetail, { confirming = true })
+                    Detail(selectedRow, model, state, short, ::closeDetail, { confirming = true }) {
+                        if (Build.VERSION.SDK_INT < 33) scope.launch {
+                            snackbar.showSnackbar(copiedMessage, duration = SnackbarDuration.Short)
+                        }
+                    }
                 }
             } else {
                 Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
@@ -198,9 +218,9 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
                     .padding(horizontal = 16.dp, vertical = if (short) 8.dp else 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     PaneTitle(R.string.settings, short)
-                    CaptureStatus(state)
-                    Surface(shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Surface(shape = EnfoldDesign.card,
+                        color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(R.string.backups), style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(R.string.backup_summary), style = MaterialTheme.typography.bodyMedium)
@@ -213,11 +233,29 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
                             }
                         }
                     }
+                    Surface(shape = EnfoldDesign.card, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(EnfoldDesign.large)) {
+                            Text(stringResource(R.string.appearance), style = MaterialTheme.typography.titleMedium)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).padding(end = EnfoldDesign.small)) {
+                                    Text(stringResource(R.string.dynamic_color))
+                                    Text(stringResource(if (Build.VERSION.SDK_INT >= 31)
+                                        R.string.dynamic_color_desc else R.string.dynamic_color_unavailable),
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(checked = dynamic, enabled = Build.VERSION.SDK_INT >= 31,
+                                    onCheckedChange = { dynamic = it; preferences.edit().putBoolean(DYNAMIC_COLOR, it).apply() })
+                            }
+                        }
+                    }
+                    OutlinedButton(enabled = !state.busy, onClick = model::recognizeAll) {
+                        Text(stringResource(R.string.ocr_all))
+                    }
                     OutlinedButton(onClick = { privacy = true }) { Text(stringResource(R.string.privacy_policy)) }
                 }
             }
         }
-        Surface(Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || adding || state.writing || privacy || confirming) {
                 false
             } else when (event.key) {
@@ -231,17 +269,34 @@ internal fun EnfoldScreen(model: CaptureModel, fold: FoldingFeature?) {
                 else -> false
             }
         }) {
-            AdaptivePanes(fold, destination, ::navigate, selectedRow != null, listing, detail, settings)
+            AdaptivePanes(fold, destination, ::navigate, selectedRow != null, listing, detail, settings,
+                add = { adding = true }, addEnabled = !state.busy, snackbar = snackbar)
         }
         if (adding) {
-            ScrollDialog(stringResource(R.string.capture), { adding = false }) {
-                TextButton(onClick = { adding = false; model.openDraft() }) { Text(stringResource(R.string.add_text)) }
-                TextButton(onClick = {
-                    adding = false
-                    photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }) { Text(stringResource(R.string.choose_photo)) }
-                TextButton(onClick = { adding = false; files.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.choose_file)) }
-                TextButton(onClick = { adding = false }) { Text(stringResource(R.string.cancel)) }
+            ModalBottomSheet(onDismissRequest = { adding = false }, shape = EnfoldDesign.sheet,
+                containerColor = MaterialTheme.colorScheme.background, sheetMaxWidth = 540.dp) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                    .padding(start = EnfoldDesign.large, end = EnfoldDesign.large, bottom = EnfoldDesign.section),
+                    verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                    Text(stringResource(R.string.capture_wall), style = MaterialTheme.typography.titleLarge)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                        AddTile(R.string.text_or_link, R.string.capture_text_desc, Modifier.weight(1f)) {
+                            adding = false; model.openDraft()
+                        }
+                        AddTile(R.string.capture_photo, R.string.capture_photo_desc, Modifier.weight(1f)) {
+                            adding = false
+                            photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                        AddTile(R.string.capture_file, R.string.capture_file_desc, Modifier.weight(1f)) {
+                            adding = false; files.launch(arrayOf("*/*"))
+                        }
+                        AddTile(R.string.capture_import, R.string.capture_import_desc, Modifier.weight(1f)) {
+                            adding = false; importer.launch(arrayOf("application/zip", "application/octet-stream"))
+                        }
+                    }
+                }
             }
         }
         if (state.writing) {
@@ -301,6 +356,7 @@ private fun AdaptivePanes(
     fold: FoldingFeature?, destination: Destination, navigate: (Destination) -> Unit,
     hasSelection: Boolean, listing: @Composable (Int, Boolean) -> Unit,
     detail: @Composable (Boolean) -> Unit, settings: @Composable (Boolean) -> Unit,
+    add: () -> Unit, addEnabled: Boolean, snackbar: SnackbarHostState,
 ) {
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
@@ -315,7 +371,7 @@ private fun AdaptivePanes(
         val rail = classes.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
         val expanded = classes.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
         val short = !classes.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
-        val railWidth = if (short) 68.dp else 88.dp
+        val railWidth = if (short) 72.dp else 96.dp
         val bounds = fold?.bounds
         val vertical = fold?.orientation == FoldingFeature.Orientation.VERTICAL && bounds != null
         val horizontal = fold?.orientation == FoldingFeature.Orientation.HORIZONTAL && bounds != null
@@ -331,13 +387,18 @@ private fun AdaptivePanes(
 
         if (splitPanes) {
             Row(Modifier.offset(y = contentTop).height(contentHeight).fillMaxWidth()) {
-                DestinationRail(destination, short, railWidth, navigate)
+                DestinationRail(destination, short, railWidth, navigate, add, addEnabled)
                 Box(Modifier.width(splitStart - railWidth).fillMaxHeight(), contentAlignment = Alignment.TopEnd) {
-                    Box(Modifier.widthIn(max = 380.dp).fillMaxSize()) { listing(1, short) }
+                    Box(Modifier.widthIn(max = 740.dp).fillMaxSize()) {
+                        listing(if (splitStart - railWidth >= 300.dp) 2 else 1, short)
+                    }
                 }
                 if (splitEnd > splitStart) Spacer(Modifier.width(splitEnd - splitStart)) else VerticalDivider()
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                    Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) { detail(short) }
+                    Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) {
+                        detail(short)
+                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(EnfoldDesign.large))
+                    }
                 }
             }
         } else {
@@ -349,10 +410,10 @@ private fun AdaptivePanes(
             }
             Box(Modifier.offset(x = if (onRight) splitEnd else 0.dp, y = contentTop)
                 .size(contentWidth, contentHeight)) {
-                val useRail = rail && contentWidth >= railWidth + 240.dp
+                val useRail = (rail || short) && contentWidth >= railWidth + 240.dp
                 val usableWidth = contentWidth - if (useRail) railWidth else 0.dp
                 val listDetail = expanded && usableWidth >= 640.dp && destination != Destination.Settings
-                val gridColumns = if (rail && usableWidth >= 470.dp && !short) 2 else if (rail && usableWidth >= 500.dp) 2 else 1
+                val gridColumns = (usableWidth.value.toInt() / 185).coerceIn(2, 4)
                 val body: @Composable () -> Unit = {
                     when {
                         destination == Destination.Settings ->
@@ -360,14 +421,14 @@ private fun AdaptivePanes(
                                 Box(Modifier.widthIn(max = 700.dp).fillMaxSize()) { settings(short) }
                             }
                         listDetail -> {
-                            Row(Modifier.widthIn(max = 1180.dp).fillMaxSize()) {
-                                Box(Modifier.width((usableWidth * 0.37f).coerceIn(255.dp, 370.dp)).fillMaxHeight()) {
-                                    listing(1, short)
+                            Row(Modifier.widthIn(max = 1440.dp).fillMaxSize()) {
+                                val detailWidth = (usableWidth * 0.36f).coerceIn(300.dp, 440.dp)
+                                val wallWidth = usableWidth - detailWidth
+                                Box(Modifier.weight(1f).fillMaxHeight()) {
+                                    listing((wallWidth.value.toInt() / 200).coerceIn(2, 4), short)
                                 }
-                                VerticalDivider()
-                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                                    Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) { detail(short) }
-                                }
+                                Surface(Modifier.width(detailWidth).fillMaxHeight(),
+                                    color = MaterialTheme.colorScheme.surfaceContainer) { detail(short) }
                             }
                         }
                         hasSelection -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -380,13 +441,21 @@ private fun AdaptivePanes(
                 }
                 if (useRail) {
                     Row(Modifier.fillMaxSize()) {
-                        DestinationRail(destination, short, railWidth, navigate)
-                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) { body() }
+                        DestinationRail(destination, short, railWidth, navigate, add, addEnabled)
+                        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                            body()
+                            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(EnfoldDesign.large))
+                        }
                     }
                 } else {
                     Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) { body() }
-                        DestinationBar(destination, short, navigate)
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            body()
+                            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = EnfoldDesign.large))
+                        }
+                        if (!hasSelection || destination == Destination.Settings) {
+                            DestinationBar(destination, navigate, add, addEnabled)
+                        }
                     }
                 }
             }
@@ -396,52 +465,76 @@ private fun AdaptivePanes(
 
 @Composable
 private fun PaneTitle(label: Int, short: Boolean) {
-    Text(stringResource(label), style = if (short) MaterialTheme.typography.titleLarge
-        else MaterialTheme.typography.headlineMedium)
+    Text(stringResource(label), Modifier.padding(start = 4.dp),
+        style = if (short) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineLarge,
+        fontWeight = FontWeight.Bold)
 }
 
 @Composable
-private fun DestinationBar(selected: Destination, short: Boolean, navigate: (Destination) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(Modifier.fillMaxWidth().selectableGroup().padding(vertical = if (short) 1.dp else 4.dp)) {
-            Destination.entries.forEach { destination ->
-                DestinationItem(destination, destination == selected, short, { navigate(destination) },
-                    Modifier.weight(1f))
+private fun DestinationBar(selected: Destination, navigate: (Destination) -> Unit, add: () -> Unit, enabled: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+        Surface(Modifier.weight(1f), shape = EnfoldDesign.pill,
+            color = MaterialTheme.colorScheme.surface, shadowElevation = 5.dp) {
+            Row(Modifier.selectableGroup().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Destination.entries.forEach { destination ->
+                    DestinationItem(destination, destination == selected, { navigate(destination) }, Modifier.weight(1f))
+                }
             }
         }
+        if (selected == Destination.Inbox) AddButton(64.dp, add, enabled)
     }
 }
 
 @Composable
 private fun DestinationRail(
     selected: Destination, short: Boolean, width: Dp, navigate: (Destination) -> Unit,
+    add: () -> Unit, enabled: Boolean,
 ) {
-    Surface(Modifier.width(width).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxSize().selectableGroup().verticalScroll(rememberScrollState())
-            .padding(vertical = if (short) 2.dp else 14.dp),
-            verticalArrangement = Arrangement.spacedBy(if (short) 1.dp else 8.dp)) {
-            Destination.entries.forEach { destination ->
-                DestinationItem(destination, destination == selected, short, { navigate(destination) }, Modifier.fillMaxWidth())
-            }
+    Column(Modifier.width(width).fillMaxHeight().selectableGroup().verticalScroll(rememberScrollState())
+        .padding(horizontal = 4.dp, vertical = if (short) EnfoldDesign.small else EnfoldDesign.section),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        if (selected == Destination.Inbox) AddButton(if (short) 48.dp else 56.dp, add, enabled)
+        Destination.entries.forEach { destination ->
+            DestinationItem(destination, destination == selected, { navigate(destination) }, Modifier.fillMaxWidth())
         }
     }
 }
 
 @Composable
-private fun DestinationItem(destination: Destination, selected: Boolean, short: Boolean,
-    onClick: () -> Unit, modifier: Modifier) {
-    Column(modifier.heightIn(min = 48.dp).selectable(selected, role = Role.Tab, onClick = onClick)
-        .padding(horizontal = 2.dp, vertical = if (short) 2.dp else 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Surface(shape = MaterialTheme.shapes.extraLarge,
-            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
-            Icon(painterResource(destination.icon), contentDescription = null,
-                modifier = Modifier.padding(horizontal = if (short) 9.dp else 14.dp, vertical = 3.dp)
-                    .size(if (short) 19.dp else 22.dp),
-                tint = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
+        shape = EnfoldDesign.pill, color = if (selected) scheme.primary else scheme.secondaryContainer,
+        contentColor = if (selected) scheme.onPrimary else scheme.onSecondaryContainer) {
+        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(destination.label), style = MaterialTheme.typography.labelMedium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
-        Text(stringResource(destination.label), style = if (short) MaterialTheme.typography.labelSmall
-            else MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+@Composable
+private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean) {
+    val label = stringResource(R.string.capture_wall)
+    Surface(onClick = add, enabled = enabled, modifier = Modifier.size(size).semantics { contentDescription = label },
+        shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary, shadowElevation = 5.dp) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(painterResource(R.drawable.ic_wall_add), contentDescription = null, modifier = Modifier.size(26.dp))
+        }
+    }
+}
+
+@Composable
+private fun AddTile(title: Int, desc: Int, modifier: Modifier, onClick: () -> Unit) {
+    Surface(onClick = onClick, modifier = modifier, shape = EnfoldDesign.card) {
+        Column(Modifier.heightIn(min = 96.dp).padding(EnfoldDesign.large),
+            verticalArrangement = Arrangement.Center) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(desc), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
@@ -464,31 +557,8 @@ private fun ScrollDialog(title: String, dismiss: () -> Unit, content: @Composabl
 }
 
 @Composable
-private fun CaptureStatus(state: InboxState) {
-    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-    state.ocrQueuedCount?.let {
-        Text(stringResource(R.string.ocr_queue_count, it), Modifier.padding(vertical = 8.dp),
-            color = MaterialTheme.colorScheme.primary)
-    }
-    state.importResult?.let {
-        Text(stringResource(R.string.imported_counts, it.imported, it.skipped),
-            Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.primary)
-    }
-    state.status?.let {
-        Text(stringResource(it), Modifier.padding(vertical = 8.dp),
-            color = if (state.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-    }
-}
-
-@Composable
 private fun CaptureMetadata(row: Capture) {
-    val kind = stringResource(when (row.kind) {
-        "url" -> R.string.kind_link
-        "image" -> R.string.kind_image
-        "pdf" -> R.string.kind_pdf
-        "file" -> R.string.kind_file
-        else -> R.string.kind_text
-    })
+    val kind = stringResource(kindLabel(row))
     val source = stringResource(when (row.source) {
         "share" -> R.string.source_share
         "photo" -> R.string.choose_photo
@@ -502,98 +572,95 @@ private fun CaptureMetadata(row: Capture) {
 }
 
 @Composable
-private fun Detail(row: Capture, model: CaptureModel, state: InboxState, short: Boolean, back: () -> Unit, confirm: () -> Unit) {
+private fun Detail(
+    row: Capture, model: CaptureModel, state: InboxState, short: Boolean,
+    back: () -> Unit, confirm: () -> Unit, copied: () -> Unit,
+) {
     val busy = state.busy
     var title by rememberSaveable(row.id) { mutableStateOf(row.title) }
     var note by rememberSaveable(row.id) { mutableStateOf(row.note) }
+    var menu by remember { mutableStateOf(false) }
+    var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
+    val attachment = row.asset?.let(model::asset)
+    val previewable = attachment != null && row.canRecognize()
+    val enter = remember(row.id) { Animatable(0f) }
+    LaunchedEffect(row.id) { enter.animateTo(1f, tween(180)) }
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = if (short) 4.dp else 12.dp),
-        verticalArrangement = Arrangement.spacedBy(if (short) 5.dp else 10.dp)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.Center) {
-            TextButton(onClick = back) { Text(stringResource(R.string.back)) }
-            Box(Modifier.padding(top = if (short) 10.dp else 7.dp)) { PaneTitle(R.string.detail, short) }
-        }
-        CaptureStatus(state)
-        CaptureMetadata(row)
-        Text(stringResource(R.string.original), style = MaterialTheme.typography.titleMedium)
-        row.text?.let { androidx.compose.foundation.text.selection.SelectionContainer { Text(it) } }
-        row.name?.let { Text(it) }
-        row.asset?.let { hash ->
-            if (row.kind == "image" || row.kind == "pdf") Attachment(model.asset(hash), row.kind, row.name)
-            if (row.isTextAttachment()) TextAttachment(model.asset(hash))
-            TextButton(enabled = !busy, onClick = { saveOriginal.launch(row.name ?: "attachment") }) {
-                Text(stringResource(R.string.save_original))
-            }
-        }
-        if (row.canRecognize()) OcrPanel(row, model, busy)
-        OutlinedTextField(title, { if (it.length <= 255) title = it }, label = { Text(stringResource(R.string.title)) },
-            modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(note, { if (it.length <= MAX_TEXT) note = it }, label = { Text(stringResource(R.string.note)) },
-            modifier = Modifier.fillMaxWidth(), minLines = 3)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { model.edit(row.id, title, note) }, enabled = !busy && (row.title != title || row.note != note)) {
-                Text(stringResource(R.string.save))
-            }
-            if (row.trashed) {
-                OutlinedButton(onClick = { back(); model.restore(row.id) }, enabled = !busy) { Text(stringResource(R.string.restore)) }
-                TextButton(onClick = confirm, enabled = !busy) { Text(stringResource(R.string.delete_forever)) }
-            } else {
-                TextButton(onClick = { back(); model.trash(row.id) }, enabled = !busy) { Text(stringResource(R.string.move_to_trash)) }
-            }
-        }
+    fun edit(newTitle: String, newNote: String) {
+        title = newTitle
+        note = newNote
+        model.edit(row.id, newTitle, newNote)
     }
-}
-
-private data class PageImage(val bitmap: Bitmap?, val pages: Int = 0, val loading: Boolean = false)
-
-@Composable
-private fun Attachment(file: File, kind: String, description: String?) {
-    var page by rememberSaveable(file.name) { mutableIntStateOf(0) }
-    val result by produceState(PageImage(null, loading = true), file, page, kind) {
-        value = PageImage(null, loading = true)
-        value = withContext(Dispatchers.IO) {
-            try {
-                if (kind == "pdf") {
-                    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-                        PdfRenderer(fd).use { renderer ->
-                            renderer.openPage(page).use { p ->
-                                val scale = minOf(1.0, 1200.0 / maxOf(p.width, p.height))
-                                val bitmap = Bitmap.createBitmap((p.width * scale).toInt().coerceAtLeast(1),
-                                    (p.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-                                bitmap.eraseColor(android.graphics.Color.WHITE)
-                                p.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                                PageImage(bitmap, renderer.pageCount)
-                            }
-                        }
+    Column(Modifier.fillMaxSize().graphicsLayer {
+        alpha = 0.83f + (enter.value * 0.17f)
+        translationY = (1f - enter.value) * 8.dp.toPx()
+    }.verticalScroll(rememberScrollState())) {
+        Box(Modifier.fillMaxWidth()) {
+            if (previewable && attachment != null) {
+                EnfoldMediaPreview(attachment, row.kind, row.name, Modifier.fillMaxWidth().height(if (short) 208.dp else 330.dp),
+                    large = true, contentScale = ContentScale.Fit)
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                WallAction(R.string.back, back)
+                Box {
+                    WallAction(R.string.more, { menu = true })
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.detail_edit_title)) }, onClick = {
+                            menu = false; titleEditor = true
+                        })
+                        if (row.asset != null) DropdownMenuItem(text = { Text(stringResource(R.string.save_original)) },
+                            enabled = !busy, onClick = { menu = false; saveOriginal.launch(row.name ?: "attachment") })
+                        if (row.trashed) {
+                            DropdownMenuItem(text = { Text(stringResource(R.string.restore)) }, enabled = !busy,
+                                onClick = { menu = false; back(); model.restore(row.id) })
+                            DropdownMenuItem(text = { Text(stringResource(R.string.delete_forever)) }, enabled = !busy,
+                                onClick = { menu = false; confirm() })
+                        } else DropdownMenuItem(text = { Text(stringResource(R.string.move_to_trash)) }, enabled = !busy,
+                            onClick = { menu = false; back(); model.trash(row.id) })
                     }
-                } else {
-                    val bounds = BitmapFactory.Options().also { it.inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(file.path, bounds)
-                    var sample = 1
-                    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 1600) sample *= 2
-                    PageImage(BitmapFactory.decodeFile(file.path, BitmapFactory.Options().also { it.inSampleSize = sample }))
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                PageImage(null)
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large,
+            vertical = if (short) EnfoldDesign.small else EnfoldDesign.section),
+            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+            Text(title.ifBlank { stringResource(R.string.untitled) }, style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold)
+            CaptureMetadata(row)
+            if (row.text != null || (row.name != null && !previewable) || row.isTextAttachment()) {
+                Surface(shape = EnfoldDesign.card, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                        Text(stringResource(R.string.original), style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary)
+                        row.text?.let { SelectionContainer { Text(it) } }
+                        if (!row.isTextAttachment()) row.name?.let { Text(it) }
+                        if (row.isTextAttachment() && attachment != null) TextAttachment(attachment)
+                    }
+                }
+            }
+            if (row.canRecognize()) Surface(shape = EnfoldDesign.card, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                    OcrPanel(row, model, busy, copied)
+                }
+            }
+            Surface(shape = EnfoldDesign.card, modifier = Modifier.fillMaxWidth()) {
+                OutlinedTextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
+                    modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
+                    colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.surface),
+                    label = { Text(stringResource(R.string.note)) },
+                    placeholder = { Text(stringResource(R.string.detail_note_hint)) }, minLines = 2)
             }
         }
     }
-    if (result.loading) CircularProgressIndicator(Modifier.size(28.dp))
-    else result.bitmap?.let {
-        Image(it.asImageBitmap(), contentDescription = description ?: stringResource(R.string.original),
-            modifier = Modifier.fillMaxWidth().heightIn(max = 640.dp))
-    } ?: Text(stringResource(R.string.preview_error))
-    if (result.pages > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(enabled = page > 0, onClick = { page-- }) { Text(stringResource(R.string.previous_page)) }
-        Text(stringResource(R.string.page_number, page + 1, result.pages), Modifier.padding(top = 12.dp))
-        TextButton(enabled = page + 1 < result.pages, onClick = { page++ }) { Text(stringResource(R.string.next_page)) }
+    if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {
+        OutlinedTextField(title, { if (it.length <= 255) edit(it, note) }, modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.title)) })
+        WallAction(R.string.close, { model.flushDetailEdit(row.id); titleEditor = false })
     }
 }
-
 
 @Composable
 private fun TextAttachment(file: File) {
@@ -640,11 +707,13 @@ private fun TextAttachment(file: File) {
 }
 
 @Composable
-private fun OcrPanel(row: Capture, model: CaptureModel, busy: Boolean) {
+private fun OcrPanel(row: Capture, model: CaptureModel, busy: Boolean, copied: () -> Unit) {
     var editing by rememberSaveable(row.id) { mutableStateOf(false) }
     var correction by rememberSaveable(row.id) { mutableStateOf("") }
-    Text(stringResource(R.string.ocr_heading), style = MaterialTheme.typography.titleMedium)
-    Text(stringResource(when (row.ocrState) {
+    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    Text(stringResource(R.string.ocr_heading), style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary)
+    if (row.searchableOcr().isNullOrBlank() || row.ocrState != "done" || row.ocrCorrection != null) Text(stringResource(when (row.ocrState) {
         "queued" -> R.string.ocr_pending
         "cancelled" -> R.string.ocr_cancelled
         "failed" -> R.string.ocr_failed
@@ -658,15 +727,19 @@ private fun OcrPanel(row: Capture, model: CaptureModel, busy: Boolean) {
             modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8, label = { Text(stringResource(R.string.ocr_edit)) })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = !busy, onClick = { model.correctOcr(row.id, correction); editing = false }) {
-                Text(stringResource(R.string.save))
+                Text(stringResource(R.string.close))
             }
-            TextButton(onClick = { editing = false }) { Text(stringResource(R.string.cancel)) }
         }
     } else {
         row.searchableOcr()?.takeIf(String::isNotEmpty)?.let { text ->
             androidx.compose.foundation.text.selection.SelectionContainer { Text(text) }
         }
-        if (!row.trashed) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.searchableOcr()?.takeIf { it.isNotBlank() }?.let { text ->
+                val label = stringResource(R.string.ocr_heading)
+                WallAction(R.string.copy_text, { clipboard.setPrimaryClip(ClipData.newPlainText(label, text)); copied() })
+            }
+            if (row.trashed) return@FlowRow
             if (row.ocrState == "queued") {
                 TextButton(enabled = !busy, onClick = { model.cancelOcr(row.id) }) {
                     Text(stringResource(R.string.ocr_cancel))
@@ -676,10 +749,10 @@ private fun OcrPanel(row: Capture, model: CaptureModel, busy: Boolean) {
                     Text(stringResource(if (row.ocrState == "idle") R.string.ocr_run else R.string.ocr_retry))
                 }
             }
-            TextButton(enabled = !busy, onClick = {
+            WallAction(R.string.ocr_edit, enabled = !busy, onClick = {
                 correction = row.searchableOcr().orEmpty()
                 editing = true
-            }) { Text(stringResource(R.string.ocr_edit)) }
+            })
         }
     }
 }

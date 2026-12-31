@@ -138,3 +138,22 @@ the supported manual backup format.
 - Visual verification uses the manual CI screenshot workflow after
   development, not a new automated test suite. A screenshot on an emulator
   is distinct from a physical foldable, API 26, or ChromeOS test.
+
+### M2.3 visual system
+
+The Inbox is a type-filterable staggered card wall. Compact widths use a
+floating destination dock and an Add action; medium and expanded widths
+retain the rail, with a bounded detail pane at expanded widths. Existing
+text, photo, file, and backup-import entry points are collected into a
+modal Add sheet. Cards and full-size previews come from local originals:
+image thumbnails, PDF page one, URL host, and local text or OCR excerpts.
+No remote link previews are requested. Preview decoding is off the UI
+thread, bounded, and cached in memory without writing derivative assets.
+
+The app defaults to the central Enfold light/dark brand palettes. Android
+12+ dynamic colors are opt-in under Settings. Corners, spacing, and the
+bundled Noto Serif typography are shared across surfaces. Detail title and
+note edits use debounced commits to the existing capture editor. Clipboard
+copy uses the effective OCR text and does not alter it. Feedback is
+transient; a new status is not permanent page content. Neither the Room
+schema, capture format, nor backup format changes in M2.3.

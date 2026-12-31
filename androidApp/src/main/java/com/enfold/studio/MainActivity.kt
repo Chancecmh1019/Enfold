@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         model.flushDraft()
+        model.flushDetailEdits()
         super.onStop()
     }
 
