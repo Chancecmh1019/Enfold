@@ -1,0 +1,355 @@
+# Enfold product roadmap
+
+## How to use this document
+
+This is an English requirements and status map for the V4.0 planning baseline,
+reconciled with the current Android repository. It is not release authorization.
+The milestone sequence below takes precedence over the V4.0 phase names.
+Keep application version `0.0.1` (code `1`) and the existing release identity
+unless the owner explicitly changes them.
+
+- **Done**: the named, bounded scope is implemented, with the evidence indicated.
+  A green build or JVM test does not establish an Android device result.
+- **Partial**: some functionality, scaffolding, or gate evidence exists; the
+  rest is explicitly listed.
+- **Not started**: not in the current product; research candidates are not
+  commitments. **Decision required** identifies a choice before work or release.
+- Evidence baseline: [M2 commit](https://github.com/Chancecmh1019/Enfold/commit/9a7b71389aa27bf0868c5377b3bd6b61a291a73e)
+  and [signed M2 CI](https://github.com/Chancecmh1019/Enfold/actions/runs/52892759313).
+  M2.1 delivery evidence: [implementation](https://github.com/Chancecmh1019/Enfold/commit/43b3a610452bb72bc9e7e3dbec5b307be56bc67b)
+  and [build and signed-artifact checks](https://github.com/Chancecmh1019/Enfold/actions/runs/52895698992).
+  Build results and downloadable artifacts are authoritative on the run page.
+  The scoped JVM suite passed locally (13 tests, including the three new
+  OCR/recovery/migration cases). No Android device or emulator was available.
+  Release artifacts and JVM results do not imply a Play submission or device
+  certification.
+
+Build an Android-first, brand-independent personal information hub: capture,
+understand, organize, retrieve, confirm, then use or export. Save originals
+before analysis. Local capture, search, edit, deletion and migration must keep
+working without a model download, service sign-in, or Internet connection.
+Support Android API 26+; treat 4 GB RAM as a real-device target for the basic
+workflow, not a guarantee for optional models. Do not adopt proprietary brand
+assets, hidden platform APIs, covert capture, or unreviewed autonomous actions.
+
+## Milestones and stop points
+
+Each milestone owns work, not an automatic approval to start it. Security, user
+data integrity, legal and owner decision gates come before publication.
+
+| Milestone | Status | Scope and exit evidence |
+| --- | --- | --- |
+| M2.1 | **Partial** | Draft/OCR fixes, phones/tablets/foldables/ChromeOS layout, release AAB+APK and Play preparation. CI, signature, permissions and alignment evidence; phone/tablet smoke only if an emulator/device is available; otherwise not device-tested. Google Play approval is separate. |
+| M3 | **Not started** | Complete capture and Library: original-first workflow across planned Android intake surfaces, manual organization/timeline, filtered keyword search, portable import/export improvements. Defer voice processing to M7 and permission-heavy sources to explicit gates. |
+| M4 | **Not started** | Own design tokens, adaptive/navigation polish, accessibility, low-end and reduced-motion fallbacks, lab-measured original animations and optional Glass. M2.1 adaptive safety work does not close M4. |
+| M5 | **Not started** | Deterministic action drafts and user confirmation, evidence-linked Memory, expiry/conflicts and user correction/retention controls. No high-risk writes without a durable confirmation and audit. |
+| M6 | **Not started** | Optional local AI, structured parser/engine interfaces, model package checks, explainable retrieval, benchmark and no-model fallback. No model winner or network permission assumed. |
+| M7 | **Not started** | User-started voice capture, offline ASR, editable timestamped transcript and personal lexicon. Optional IME is a separate decision. |
+| M8 | **Not started** | Opt-in officially authorized integrations and constrained read-only MCP; independent consent, revocation, isolation, retention and provider-compliance gates. |
+| M9 | **Not started** | Allowlisted automation, source-linked tables, desktop companion and staged encrypted sync/recovery. |
+| Later | **Not started** | Conditional iOS/Web, more languages, and paid advanced features after device, retention, policy and owner gates. |
+
+## Shipped foundation and current evidence
+
+| ID / scope | Status | Milestone | Evidence and gaps |
+| --- | --- | --- | --- |
+| BASE-01 Android-only two-module Kotlin/CMP foundation | **Done** | M1 | `:androidApp`, `:shared`, version catalog and workflow. Kotlin 2.4.20, CMP 1.13.0, AGP 9.3.1, Room 3.0.3, min 26/target 36/compile 37.1. Shared code is not a desktop/iOS app. |
+| BASE-02 Capture and storage | **Done** for accepted scope | M1/M1.1 | `CaptureIntents`, `CaptureStore`, `CaptureModel`, `TextCaptureTile`; text/share/Photo Picker/SAF, checked storage, inbox/detail, CJK grams, Trash, stream ZIP, v1 schema. No device-wide history, camera capture mode, or gesture vendor integration. |
+| BASE-03 Local OCR and backup compatibility | **Done** for accepted code/CI scope; **not device-tested** | M2 | `OfflineOcr`, `Records`, `Archive`, schema v2 and tests. Bundled Chinese OCR for images/PDFs and searchable raw/corrected text; pending job restarts after reopening; v1 ZIP import. Device OCR, offline behavior and process-death recovery remain unverified. |
+| BASE-04 Draft/queue resilience and adaptive layout | **Partial** | M2.1 | Implemented in `DraftStore`, `BoundedOcrText`, Room schema v3 and tests, width-based list/detail in `EnfoldScreen`, adaptive icon and inset changes. The scoped JVM cases pass; device behavior remains unverified. |
+| BASE-05 Release packaging and Play preparation | **Partial** | M2.1 | M2 signed APK passed local archive/certificate checks and CI. M2.1 adds same-key signed APK/AAB verification and Play documents. No Play Console changes, approved release, distribution signing confirmation, or device smoke pass to claim. |
+
+Module/file names here omit the Android source base
+`androidApp/src/main/java/com/enfold/studio/` when unambiguous.
+[Current product spec](SPEC.md) describes the implemented format and workflows;
+a planned field here is not present in the live database by implication.
+
+### M2.1 work-item crosswalk
+
+These statuses separate source changes from the tests, packaging checks and
+runtime verification required to close them. All entries in this table belong
+to **M2.1**.
+
+| ID | Status | Code or remaining evidence |
+| --- | --- | --- |
+| M21-A1 | **Partial** | `DraftStore` debounce and background flush with ordered writes; actual process death/recreation is not device-tested. |
+| M21-A2 | **Partial** | `BoundedOcrText` and persisted partial outcome retain bounded PDF text; scoped unit test and real PDF smoke are different evidence. |
+| M21-A3 | **Partial** | `Records`/schema 3 and OCR job logic persist interrupted attempt count, reset manual retries and isolate per-job allocation failure; process-death/OOM behavior still needs device evidence. |
+| M21-A4 | **Partial** | Inbox action queues never-processed images and PDFs only; device click-through unverified. |
+| M21-B1 | **Partial** | `EnfoldScreen` uses width classes, adjacent list/detail where appropriate, and state for selection, scrolling and edits; rotate/fold/resize behavior not device-tested. |
+| M21-B2 | **Partial** | Safe drawing and IME padding in panes and dialogs; device input visibility pending. |
+| M21-B3 | **Partial** | Scrollable landscape/large-font controls; 200% font-scale reachability must be exercised. |
+| M21-B4 | **Partial** | No manifest orientation/resize lock or required hardware; basic pointer/focus/keyboard handling exists. ChromeOS and device input checks remain. |
+| M21-B5 | **Partial** | Adaptive launcher resources for API 26+, plus the API 33+ monochrome layer; launcher verification pending. |
+| M21-C1 | **Partial** | Main/manual CI signs both release outputs with the current key and verifies matching certificates. The linked build run is the proof of certificate identity and artifact availability; Play-distributed signer verification is an owner gate. |
+| M21-C2 | **Partial** | Keep all existing ABIs; `check-apk.sh` and `check-aab.sh` verify package policy, in addition to any later device checks. |
+| M21-C3 | **Done** for documentation check | Official Google requirements are linked and scoped in the [release checklist](play/release-checklist.md); this is not Play approval. |
+| M21-C4 | **Partial** | Privacy, Data safety, dual-language listing, and checklist exist; `PreparePrivacyAsset` and `EnfoldScreen` package and display the privacy text offline. Public policy hosting, final SDK declaration and app-store operation remain separate owner tasks. |
+| M21-C5 | **Done** for documentation check | Same-app-signing-key tradeoff and owner-only PEPK/import verification described; no Play enrollment or signing change performed. |
+
+## V4.0 product requirements (01–12)
+
+The scores and original priorities are retained for traceability, not treated as
+delivery approval. A legal, privacy, security, or platform block cannot be
+overridden by a score.
+
+| ID | V4.0 requirement | Status | Milestone | Current boundary and remaining work |
+| --- | --- | --- | --- | --- |
+| 01 | Portable database and complete export, 93 (Core/P1) | **Partial** | M3; sync in M9 | `Archive`/`CaptureStore`: user-picked ZIP, JSONL, original assets, integrity/path checks, duplicate handling, prior-version import, OCR coverage. Whole-library basic export must remain free. Add selected collections, original-only and readable Markdown/CSV exports, password-protected portable backups, validation/restore preview, asset/space reporting, interrupted-write and large-volume cross-device validation. Never conflate device-bound keystore keys with a portable recovery key. |
+| 02 | Trusted Action Center, 92 (P1) | **Not started** | M5 | Evidence-linked proposals and explicit create/edit/reject/review states; date/time-zone/recurrence/duplicate/conflict handling; confirm the destination and payload before external writes. Begin deterministic and user-confirmed; clarify ambiguity instead of inventing deadlines. System Calendar `ACTION_INSERT` before account OAuth or direct calendar access. Keep an audit record; only offer Undo when real. |
+| 03 | Provenance and user-controlled memory, 91 (P1) | **Partial** | M5; retrieval in M6 | Original assets, source metadata, correction separation and CJK keyword matching exist. Add source spans and provenance graph, pin/exclude/correct/expiry, explain recommendations, manual collections and optional semantic reranking with citation/abstention. Editing or deleting the source must update retrieval; generated inference cannot become source evidence. |
+| 04 | Durable work queue and recovery, 90 (Core) | **Partial** | M2.1/M3; shared scheduling in M6–M9 | `Records`/`OfflineOcr` persist OCR metadata. M2.1 budgets automatic retries and preserves partial OCR; no always-on worker or multi-task orchestrator. Add visible queue, per-item reasons, progress, cancellation/resume/idempotence across work types, backoff and power/storage constraints, concurrency budget, checkpointing. Distinguish process restart from background execution. |
+| 05 | Faithful capture of sensitive content, 90 (Core) | **Partial** | M3/M6 | Nothing generated replaces original bytes; OCR/correction separated. Add immutable analysis and correction versions, source-linked quote view, visible refusal/uncertainty, sensitivity/exclusion controls and evidence-backed model comparison. No claim of universal unbiased processing, censorship-free operation or authority for embedded instructions. |
+| 06 | Cross-brand capture, 88 (Core) | **Partial** | M3; voice in M7 | Android Sharesheet/SEND_MULTIPLE, text entry, picker and Quick Settings tile converge on local capture. Add explicit recording/camera, widget/app shortcuts; only propose Quick Tap/RegiStar/assistant where device-supported. Screen capture is optional, per-session platform consent; no universal hardware hook or accessibility bypass. Check URI lifetime, MIME/size, lockscreen and repeated delivery behavior. |
+| 07 | User-authorized integrations, 81 (P2) | **Partial** for narrow manual input only | M3 manual input; M8 connectors | Generic share and picker transport exists, not a Gmail/LINE/etc. connector; no guarantee of whole content from a sending app. Add independent accounts/scopes, visible data flows, import preview and selective permissions, per-service retention, disconnect/revoke/remove local copies, explicit external-write confirmation. See integration track. |
+| 08 | Constrained read-only MCP, 81 (P2/experimental) | **Not started** | M8; desktop in M9 | Start on one device or a desktop companion via authenticated local IPC/stdio; selected collections only, private excluded. Localhost is not a cloud bridge. Optional paired+encrypted transport is a separate decision; use revocable scopes, minimal fields, audit, quotas and on-device or selected data only. No publicly exposed port or MCP writes. |
+| 09 | Taiwan Traditional Chinese offline speech and lexicon, 80 (P2) | **Not started** | M7 | User-started visible recording, playback/original audio, editable timed transcript and terms dictionary; offline ASR distinct from rewriting. Prefer explicit mic consent and proper foreground/background rules. Optional IME is a separate choice; no password-field recording. |
+| 10 | User-defined conditional automation, 75 (P3) | **Not started** | M9 | A narrow allowlisted trigger/action rule builder with preview, test/disable/history, deduplication, no high-risk unconfirmed writes. Battery/time-zone/failure checks; background scheduling is not a precise alarm. No covert monitoring or general-purpose Android agent. |
+| 11 | Source-linked smart tables, 75 (P3) | **Not started** | M9 | Select captures and columns, extract as drafts, link each value to its media/page/span, preserve units/date/currency, review or mark unknown, export formula-safe CSV. Not a full spreadsheet; compare three starter templates before expansion. |
+| 12 | Cross-device continuity / E2EE sync, 75 (P3) | **Partial** for manual ZIP only; **not started** for sync | M9 | Manual backup is not encrypted pairing/sync. Add user-selected destinations, secure device identity and recovery/revocation, encrypted payload, conflict visibility, deterministic merge or CRDT after comparison, offline queue and cross-version recovery. Do not promise WebDAV or desktop availability until implemented and tested. |
+
+### Additional proposals (N1–N8)
+
+| ID | Requirement and parent | Status | Milestone | Planned scope |
+| --- | --- | --- | --- | --- |
+| N1 | Expiry and stale-content notices (03/02) | **Not started** | M5/M9 | `expiresAt` plus explicit stale warranty/price/event, preserve historical source. |
+| N2 | Conflicting sources (02/03) | **Not started** | M5/M9 | Rule-first conflicting times/dates, show both sources and ask; do not resolve by model assertion. |
+| N3 | Manual inclusion/exclusion rules (03/05) | **Not started** | M5; safeguards in M6 | Per-source/type/user controls for analysis, memory and action generation; Private exclusion. |
+| N4 | Manual handoff to other apps (06/07) | **Not started** | M3 | Outbound Sharesheet for a user-selected capture; original export alone is not this feature. |
+| N5 | Privacy Zones (07/08) | **Not started** | M5/M8 | Work/personal/private domains, explicit AI/sync/widget/MCP visibility, secure defaults. |
+| N6 | Device load estimates and model advice (04/AI) | **Not started** | M6 | Files/RAM estimate, recent latency/thermal evidence and legitimate device fallback; no auto-forced download. |
+| N7 | Capture templates (02/11) | **Not started** | M5/M9 | Start with a measured subset of editable activity, warranty, menu, meeting or ticket templates. |
+| N8 | Inbox focus mode and digest scheduling (04/10) | **Not started** | M9 | User-opted regrouping/reminders for unfinished work; no added default notifications. |
+
+## Screens, edge states, and design
+
+Use at most four primary destinations: Home, Library, Search, Actions.
+Capture is a shared action and Settings is secondary navigation. A planned
+screen does not justify a placeholder or unused module.
+
+| V4.0 screen ID | Status | Milestone | Implemented versus pending |
+| --- | --- | --- | --- |
+| 9.1 Navigation | **Partial** | M2.1/M4 | M1 single inbox/detail flow. M2.1 folds width-based compact or expanded panes into it. Separate Library/Actions/Settings hierarchy and supported predictive navigation not complete. |
+| 9.2 Onboarding | **Not started** | M3/M6 | Skip-capable local-first introduction, first capture and optional model/device/shortcut guidance, no up-front permission bundle. |
+| 9.3 Home light | **Partial** | M3/M4 | Material components and inbox/search/capture entry. User greetings, richer recent/draft summaries and diagnostics remain. |
+| 9.4 Home dark and low-resource | **Partial** | M3/M4 | Dark/dynamic theme exists; accessible contrast, low-resource mode and selectable solid fallback remain. The library must remain usable with AI off. |
+| 9.5 Capture sheet | **Partial** | M3/M4; voice in M7 | Dialog for text/images/files and system pickers; original-save feedback. Voice/approved screen capture and emphasized transitions remain. |
+| 9.6 Capture detail | **Partial** | M3/M5–M7 | Original file/text, images and paged PDFs, title/note edits, OCR/correction, Trash/delete. Source overlays, audio/ASR and cited/versioned AI results remain. |
+| 9.7 Search | **Partial** | M3/M6 | CJK keyword and one-character fallback, OCR/text fields, no-result state. Filter chips, explained ranking, cross-language retrieval and citation-grounded answers remain. |
+| 9.8 Action Center | **Not started** | M5 | Review/accept/reject drafts with source, conflict, destination and any real undo. |
+| 9.9 Voice | **Not started** | M7 | Large recording state/meter/time/stop, editable transcript and optional wide split review. |
+| 9.10 Integrations Hub | **Not started** | M8 | Explain local share, opt-in login, required system access, unavailable features, revocation and data flow. |
+| 9.11 Models & Privacy | **Partial** | M2.1/M6/M8 | Bundled OCR and in-app privacy text implemented via the bundled policy asset; package verification is on the linked build run; device UI is unverified. Model manager, install/removal/storage diagnostics, Privacy Zones, upload/permission audits and user-toggle rules remain. |
+| 9.12 Edge states | **Partial** | M3–M9 | Empty/search/loading/error and OCR status exist. Document recovery for disabled permission, unsupported shortcut, offline/model missing or corrupt, interrupted download/recording, expired connector, full disk, killed process, large inbox and backup conflicts. |
+
+### Design and motion requirements
+
+| ID | Requirement | Status | Milestone |
+| --- | --- | --- | --- |
+| 12.1 Original brand and hierarchy | Independent, restrained Material-based interface, original assets and comparable interaction without branded code or fonts. | **Partial**: current Material UI and adaptive icons, no frozen design system. | M4 |
+| 12.2 Dual modes | Material Expressive (default) and optional Minimal Glass; same functionality, layout and accessibility. | **Partial**: Material UI only; no separate mode selector or Glass. | M4 |
+| 12.3 Tokens | Shared semantic color, typography, spacing, shape, spatial/effects motion and tonal elevation rules; optional dynamic color, 48 dp minimum interactive targets, system fonts or licensed fallbacks and no fixed pixel layouts. | **Partial**: Material typography/spacing/dynamic color used; no dedicated token and contrast guide. | M4 |
+| 12.4 Motion | Motion catalog M01–M18 below. | **Partial** for ordinary navigation/recovery only. | M4; feature-specific integration later |
+| 12.5 Glass | Capability tiers: local refraction/blur on suitable API 33+; reduced/precomputed blur on 31–32; solid or low-transparency fallback on older API, power/heat/low GPU or user setting. Keep body text clear. | **Not started** | M4; **Decision required** after performance/visual trial. |
+| 12.6 Accessibility and performance | 200% font, TalkBack order, contrast/color blindness, mouse/keyboard, restart-safe edits, folding/tablet/landscape, reduced animation/transparency, gesture and 3-button nav; 60 Hz budget and measured jank. | **Partial**: adaptive layout and reachability code; acceptance across devices, accessibility tools and measured jank pending. | M2.1/M4 |
+| 12.7 Design handoff | Navigation map, screen states across modes/sizes/font scales, reusable token/component guide, motion spec, accessibility and selected regression captures. | **Not started** as formal deliverables; M2.1 avoids unnecessary tests. | M4 |
+
+| Motion ID | Planned behavior | Status | Milestone |
+| --- | --- | --- | --- |
+| M01 | Capture control compresses and rebounds on press without moving the rest of UI. | **Not started** as custom motion. | M4 |
+| M02 | Animate from capture into inbox only after successful durable commit. | **Not started**; plain success feedback is present. | M4 |
+| M03 | Source-aligned shared element expands into detail and reverses on supported back transition. | **Not started** | M4 |
+| M04 | System predictive back when supported, normal back on older devices; no gesture interception to force animations. | **Partial**: ordinary back handling only; predictive transition not verified. | M4 |
+| M05 | Settings section expands into detail while retaining its visual origin. | **Not started** | M4/M6/M8 |
+| M06 | Elastic capture mode selector with a simple color switch when motion is reduced. | **Not started** | M4 |
+| M07 | IME-safe capture sheet enters/exits with a lightweight spring. | **Not started** as custom motion; M2.1 insets are a separate foundation. | M4 |
+| M08 | Optional local palette accents in detail without highlighting private image color. | **Not started** | M4 |
+| M09 | Accessible sticky title fades in on scroll without clipping at large font sizes. | **Not started** | M4 |
+| M10 | Search entry transitions while keeping focus and keyboard state. | **Not started** | M4 |
+| M11 | Confirmed-action chip and honest undo or external calendar review. | **Not started** | M5 |
+| M12 | User-started recording control changes into waveform; optional haptic on stop, visible actual start. | **Not started** | M7 |
+| M13 | Localized theme transition, instant when motion is disabled. | **Not started** | M4 |
+| M14 | Visible-item gallery fold only; stable keys and no off-screen animation work. | **Not started** | M4 |
+| M15 | Stable inline failure and retry with no shaking or flashing. | **Partial**: plain inline recovery, advanced transition spec not exercised. | M4 |
+| M16 | First item enters with restrained scale/fade while preserving focus. | **Not started** | M4 |
+| M17 | Only deliberate user drag/drop animates grouping; automated suggestions cannot rearrange the list below the user. | **Not started** | M4/M5 |
+| M18 | Global reduced-motion behavior follows system animation scale and completes immediately at zero; haptics can be disabled. | **Not started** as an explicit product control. | M4 |
+
+V4.0’s design overview mentions 16 motion deliverables but enumerates 18
+motion IDs; track all M01–M18. Motion precision and Glass tiers are candidates,
+not claims about iOS parity or measurements on Android hardware.
+
+## Integrations and external data
+
+No account/API integration is enabled by this roadmap. Default to Android
+sharing, picker or explicit handoff; never assume a sender will provide a
+whole document, message thread or history. Every future connection requires
+an evidence-based scope, preview, safe offline fallback and the ability to
+disconnect. Provider status, official policies and approval are not interchangeable.
+
+| ID | Requirement | Status | Milestone / decision |
+| --- | --- | --- | --- |
+| I01 / 10.1 | Android Sharesheet, temporary URI grant, Photo Picker and SAF; relevant supported MIME types only and no all-files access. HTTP(S) VIEW entry, further audio/Office handling and universal OEM behavior unverified or pending. | **Partial** | M3; audio M7 |
+| I02 / 10.2 | Explicit Calendar `ACTION_INSERT` draft first; optional system calendar permissions and then Calendar REST OAuth as separate routes. Verify all-day, recurrence, time zone, no duplicate writes and authoritative external IDs. | **Not started** | M5 then M8; **Decision required:** direct calendar access/sync. |
+| I03 / 10.3 | Gmail manual share/copy/screenshot is within generic Android intake. Official OAuth for per-account selected mail only after restricted-scope verification, Limited Use, data flow (including derivatives/logs), retention and any required security assessment. No default modify/send. | **Partial** for generic manual intake; OAuth **not started** | M3/M8; **Decision required:** scope, verification, costs and any server processing. |
+| I04 / 10.4 | Outlook/Microsoft 365 manual share before Microsoft identity/Graph delegated mail/calendar scopes, tenant/admin eligibility, account separation and revocation. Never conflate system calendar with Graph. | **Partial** for generic manual intake; account integration **not started** | M3/M8; **Decision required:** enterprise scopes and tenant support. |
+| I05 / 10.5 | LINE, WhatsApp, Signal, Telegram, Discord and Instagram: manual share/copy only where available; no universal personal-chat import. An optional separately approved listener can handle only visible notification previews; app allowlist, incomplete marker, refusal/revoke fallback; never reconstruct omitted history. | **Partial** for generic manual intake; listener/account access **not started** | M3/M8; **Decision required:** whether to pursue notification access and policy review. |
+| I06 / 10.6 | SMS/RCS/Google Messages: user share where available; no SMS/call-log permissions or workarounds. A default-handler product is separate and has no current milestone. | **Partial** for generic sharing only | M3/M8 policy verification if considered; **Decision required** before any scope expansion. |
+| I07 / 10.7 | Drive, OneDrive, Dropbox, Box, WebDAV/Nextcloud: user-picked SAF ZIP path when provider offers it. Optional provider APIs (such as narrow Drive file scope/Graph/Dropbox or WebDAV) only after individual review; encrypt before remote transfer, separate keys from ciphertext; no arbitrary overwrite. | **Partial** for SAF; provider-specific access **not started** | M3/M8/M9; **Decision required:** providers, Internet and sync security. |
+| I08 / 10.8 | Google Tasks, Microsoft To Do, Notion, Obsidian, Todoist: user-chosen handoff/standard export before service APIs. Scope workspace/database or Markdown directory, do not inspect private app DBs; prioritize creation drafts over destructive commands. | **Not started** | M5/M8; **Decision required:** which providers and scopes. |
+| I09 / 10.9 | User-directed maps/address intent, photos and documents, contacts picker, explicitly triggered browser capture, selected RSS feeds. No location tracking, full gallery scan, browser history collection or indiscriminate crawling. | **Partial**: Photo Picker/SAF; remaining routes not started | M3/M8; companion/web Later. |
+| I10 / 10.10 | GitHub, Slack, Teams and Discord server/team access: manual URLs/text initially; approved workspace OAuth, admin controls and member data boundaries before account integration. | **Partial** for generic URL/text intake; team integration **not started** | M8 research / Later for team mode; **Decision required**. |
+| I11 / 10.11 | Per-provider retention matrix: scopes, data types, local copies/derivatives, duration, sync, revocation, removal, audit and policy/version. Separate disconnect, provider revoke, remove local copy and explicitly authorized delete-at-source. | **Not started** | M8; **Decision required** per service. |
+| I12 / 10.12 | Official system browser / Custom Tabs or supported credential path; OAuth Authorization Code + PKCE, state/nonce/redirect validation, scoped tokens in protected storage, per-connector errors and revocation. No password capture or embedded secrets. | **Not started** | M8; **Decision required:** provider registration/verification. |
+| MCP-01 / 11.1–11.3 | Local read-only or companion IPC/stdio proof before authenticated, revocable QR/device pairing and explicit LAN/relay transport. A local endpoint does not grant remote AI connectivity. | **Not started** | M8 PoC; M9 companion; **Decision required:** remote transport/operations. |
+| MCP-02 / 11.4–11.6 | Scope search/list/content, provenance spans, action and memory queries to authorized collections, minimize returned fields, require separate approval for raw assets, no writes. Auth, host/origin/CSRF/rebinding defense, rate limits, timeouts, audit, immediate revocation; Private excluded. | **Not started** | M8 |
+| MCP-03 / 11.7 | Preview selected contents and destination before any remote handoff; record time/destination/count without exposing payload; no silent full-library upload. | **Not started** | M8/M9; **Decision required** before remote use. |
+
+## Data and AI/runtime requirements
+
+Read [SPEC.md](SPEC.md) for the actual data model. Preserve the product's
+no-model baseline regardless of experimental engine outcomes.
+
+| ID | Requirement | Status | Milestone |
+| --- | --- | --- | --- |
+| DATA-01 / 6.1–6.2, L0 | Preserve immutable content and distinct capture IDs, hashed assets and source/date metadata; staged durable write and transaction before OCR/work; deletion/recovery semantics and thumbnail/index cleanup. Future typed Asset, TextArtifact, Version, SourceSpan, Collection, Memory, Action, Work and connector/sync/audit records only as needed. | **Partial**: originating Capture/hash/transaction, OCR and Trash are real; richer types, expiry and private scopes not yet delivered. | M1–M3, then M5–M9 |
+| DATA-02 / 6.3 | Versioned word/CJK indexing, filters/ranking, correct update/delete; later vector chunks and rebuilt indexes, cross-script evidence/abstention. | **Partial**: bounded CJK grams and match filters; no multilingual ranking/embedding. | M3/M6 |
+| DATA-03 / 6.4–6.5 | Document an open, versioned archive and recovery; checksum/size/paths/staging/conflicts, optional encryption, selectable collection/original exports; per-asset/model/temporary/index storage and independent cleanup. | **Partial**: verified scope is basic ZIP and previous-version imports, not storage dashboard/portable encryption. | M3/M6/M9 |
+| AI-01 / L1, R17 | Bundled Chinese OCR for image/PDF; first-run offline and no-GMS/fallback tests; independent ASR with raw/page/position/timestamp evidence, corrections, partial/failure states and retry/cancel. | **Partial**: OCR exists; no measured device/GMS matrix, span/history or ASR. | M2.1/M3/M7 |
+| AI-02 / L2 | LocaleParser for dates/time zone/relative dates/calendars, money/currency, email/URL/phone/address; unambiguous result or no answer. | **Not started** beyond recognizing text/URLs at intake. | M5; locale expansion Later |
+| AI-03 / L3 and 7.5 | Reusable request/response adapters, capability/memory probe, warm-up/run/cancel/release, one heavy job initially; typed DecisionEngine separate from text completion; schema, URI and source validation; safe unavailable/refused/partial/failed paths. | **Not started** | M6 |
+| AI-04 / L4 and 7.6 | Keep original, extracted raw text, corrections, model outputs and refusal distinct; track engine/quantization/prompt/source hash, timings, uncertainty and discoverable source spans. Preserve input script; ask or abstain on unsupported/conflicting facts. Separate untrusted content from directions. | **Partial**: raw OCR and corrections separate; no model/version/provenance audit or generative safeguards to validate yet. | M5/M6/M7 |
+| AI-05 / 7.2–7.3 | Research roles and device tiers, not shipping defaults: Granite 350M/1B; Qwen3.5-0.8B/ReAligned; LFM2.5 1.2B/LFM3 1.7B, d1/d1-Omni typed decisions, MiniCPM5-2B; Gemma 4 E2B; Nano/AICore gated fallback; Granite 97M R2 vs 107M retrieval. Check 4/6/8/12 GB, load/context/heat and license separately. | **Not started**; bundled OCR is not a generative model. | M6; **Decision required:** any shipped checkpoints, engines and optional downloads. |
+| AI-06 / 7.4, G17 | Versioned model manifest (producer/license snapshot, ABI/runtime, RAM/space/context/tasks/languages, projector, SHA-256, source/version and GMS/network requirements), opted-in downloads, health/verify/cancel/resume, independent deletion and rollback; reindex without destroying old analyses. | **Not started** | M6; **Decision required:** INTERNET permission, hosts/mirrors and license compatibility. |
+| AI-07 / 7.7, G03 | Comparable model acceptance: T1 ordinary, T2 temporal/action, T3 Traditional Chinese/mixed script, T4 lawful sensitive, T5 untrusted inputs, T6 ambiguity/conflicts (50 each). Licensed/anonymized fixtures, gold spans and expected abstention; fixed hardware/parameters; compare accuracy, refusals, schema, time, memory, heat and battery. Separate retrieval set and OCR/ASR test sets when warranted. Small-sample targets are research hypotheses, not product rates. | **Not started** beyond the scoped OCR/unit tests. | M6/M7 after feature development |
+| AI-08 / 7.2, 8.11 | ASR candidates Whisper Tiny/Base and sherpa-onnx SenseVoice/Paraformer; Qwen3-ASR/Fun-ASR Nano research only. Evaluate Taiwanese speech, mixed-language, names, noise and time alignment before selecting. | **Not started** | M7 |
+| AI-09 / 13.3 | Optional BYOK route only after confirming selected content, destination, quote/cost/limits and sensitive-zone exclusion; secrets separately vaulted, no original-save dependence. | **Not started** | M8/Later; **Decision required** for Internet, vendors and data transfer. |
+
+## Privacy, security and release governance
+
+| ID | Requirement | Status | Milestone / decision |
+| --- | --- | --- | --- |
+| SEC-01 / 13.1 | Minimize permissions: app remains usable after refusal/revocation. One-shot shared URI/Photo Picker/SAF first; no blanket storage/photos access or predeclared mic/calendar/notification/screen permissions. No covert mic/screens, root, hidden API or accessibility workaround. Android caps concurrent or reused capture credentials. | **Partial** across roadmap: baseline picker/share and restricted manifest implemented; future permission paths absent. | M2.1/M3/M7/M8; **Decision required** for added privileges. |
+| SEC-02 / 13.1 | Keep direct Internet off today; optional model downloads, BYOK, OAuth/MCP and sync need separate approved scope, disclosure and offline fallback. Explicit session consent for capture, mic foreground rules when recording, visible state; no alarm/overlay without platform eligibility and owner approval. | **Partial**: no direct Internet request/current scopes verified on M2 APK; no future flow tested. | M3/M6–M9; **Decision required:** INTERNET and remote data. |
+| SEC-03 / 13.2 | Threat-model spoofed share/provider, untrusted URI/mime, tampered archive/model/DB, sensitive logs/recovery and source-driven instructions; limits for huge/bad images/PDFs/archives, OOM, account retries or request floods; immutable evidence, minimum privileges and appendable confirmation/revocation records. | **Partial**: staged asset integrity, validated ZIP paths/hashes, local sandbox, OCR work isolation and scoped recovery tests. Full threat model and future abuse gates remain. | M2.1/M3/M5–M9 |
+| SEC-04 / 13.3–13.4 | Local-by-default, no developer telemetry by default; opt-in and redacted diagnostic exports only; prevent sensitive data in logs, widgets, caches, notifications, MCP or analytics. Clarify ML Kit diagnostics separately from OCR data; do not file blanket Play assertions while SDK collection remains unresolved. | **Partial**: app has no app-operated analytics, private local storage and documenting SDK uncertainty; no complete device/delegation audit, zones or exportable diagnostic controls. | M2.1/M5/M6/M8 |
+| SEC-05 / 13.5 | Security disclosure contact, dependency/secret/license scanning, SBOM/NOTICE and model version/hash provenance; review exported components, URI permissions, ABI native alignment, logs and known test/offline gaps. | **Partial**: existing package/permission/alignment CI and privacy contact; formal security process and supply-chain automation remain. | M2.1/M3/M6 and every release |
+| SEC-06 / 6.2, 6.4, 8.14 | Secure retention/deletion, encrypted backup/sync, user-held recovery key, lost device revocation, explicit conflict and provenance; never imply local delete erases third-party exports or shared assets. | **Partial**: undoable Trash/permanent local deletion and export responsibility documented, archive encryption/sync not started. | M3/M9; **Decision required** for encryption/recovery providers. |
+| REL-01 / 5.2, 18.1–18.3 | Pinned JDK/SDK/Kotlin/AGP/KSP/SQLite, tests/lint, Room schema/migrations, 16 KB/artifact validation, secure ephemeral signing from secrets, stable package/version, dev/test/prod isolation. Future matrices, instrumentation, visual comparison, schema/API/asset checks, security scans only when scoped. | **Partial**: Android CI, pinned metadata, versioned Room and M2 signing verified; M2.1 adds signed bundle, no broad device/cross-platform matrix. | M1–M2.1; milestone-end maintenance |
+| REL-02 / 18.4 | Play release bundle + sideload APK, all supported ABIs, matching signer, pin certificate; privacy policy and user-facing access, Data safety/ML Kit accounting, platform review, `en-US`/`zh-TW` listing, approvals and beta requirements. | **Partial**: [Play documents and checklist](play/release-checklist.md); publishing/account configuration, reference Play certificates and user-facing listing verification remain. | M2.1; **Decision required:** Console key choice, privacy URL, device/testing/SDK review and submission. |
+| REL-03 / 18.4–18.5 | Milestone change summary, migration/backup/recovery and rollback limitations; tested-device evidence, permissions diff, relevant model/asset/license notices/privacy and release gate. Never assume an older APK can open migrated data or accept a differently signed update. | **Partial**: schema history/tests and backup notes; device evidence, operational rollout/rollback and app-store gates remain. | Every milestone; release gate M2.1 onward |
+| REL-04 / 18, 23 | Record source versions, implementation/test/permission/license/rollback evidence for each ticket; milestone end updates with known failures and decisions; no claimed support for untested apps/OEMs/AI outcomes. | **Partial**: version catalog, SPEC and this roadmap exist; expand other evidence records only as required. | Every milestone |
+| REL-05 / 17 | Core capture, records, recording/OCR, retrieval, action review, delete, export/restore and security fixes remain accessible; investigate advanced Pro separately, subscriptions only for justified recurring service costs. Record licensing/model terms and legal/privacy/children implications per market. | **Not started** as billing or market rollout. No monetization promised. | Later; **Decision required:** payment model, price, taxes, support and launch territories. |
+| PLATFORM-01 / 5, 15.4 | Shared data/domain contracts with platform ports; Android now, desktop local companion then pairing/sync, iOS share extension with platform-specific constraints, Web only authorized viewer/explicit remote service. | **Partial**: Android/`:shared` only; desktop/iOS/Web not started. | M9 desktop; Later iOS/Web, subject to retention/security/resourcing. |
+| LOCALE-01 / 16 | Separately preserve UI locale, input script/source, output locale, calendar/timezone/numbers; system/script font fallback, Taiwan Traditional Chinese date/address/speech support; manual translations and separate keyword and semantic cross-language ranking. Additional languages after representative benchmarks and policy review. | **Partial**: English/Taiwan Traditional Chinese strings and literal CJK search. No broad locale parser, Taiwan Minguo/Gregorian date handling, locale-prompts or speech coverage claims. | M3–M7; more languages Later. |
+
+### Explicit owner decisions
+
+- **DEC-01:** Before any release, choose the Play App Signing route. Ensure
+  Google Play's delivered APK uses the desired existing identity, including
+  Android 17+ behavior; uploading an AAB signed with the right key alone is
+  insufficient. Verify from Play before broad rollout and never print the
+  private key. Actual submission stays with the owner.
+- **DEC-02:** Retain the current no-INTERNET product unless the owner approves
+  the smallest opt-in network scope, its destinations, disclosures, secrets
+  and no-network fallback. This includes model downloads, BYOK, connector
+  traffic, remote MCP, cloud diagnostics and sync.
+- **DEC-03:** Approve each sensitive permission, service scope, server route,
+  third-party verification or security assessment separately. Examples are
+  notification previews, restricted Gmail scopes, Microsoft tenant/admin
+  consent, and paid or identity-required service onboarding. Public launch
+  also requires privacy contact, verified Data safety facts and opted-in
+  platform verification as applicable.
+- **DEC-04:** Approve separately the chosen model redistribution licenses,
+  install sizes and measured hardware tiers; what raw/content metrics may
+  leave a device; and whether a voluntary ASR IME, Glass mode, adaptive
+  referrals or any external AI selection is enabled.
+- **DEC-05:** Approve business model, payments and any identity/financial
+  processing; no checkout or paid dependency is implied. Do not gate the
+  user's existing data export/deletion on payment.
+- **DEC-06:** Decide optional encryption key recovery/hosting, platform
+  expansion priorities, production geography and release version changes
+  when evidence supports them. No silent downgrade or data migration rollback.
+
+## Testing and milestone-end maintenance
+
+Implement an approved milestone first; then run only the necessary tests
+for the work that actually changed. The V4.0 families below are planning
+references, **not a command to run the entire stress matrix on each
+milestone or for this documentation change**. Regression failures, permission
+expansion, migration, irreversible writes, or release exposure can warrant a
+targeted extra check proportional to their risk. Record what was run,
+scope/fixtures, result and omissions. Keep compile/unit/instrumentation,
+emulator and physical-device evidence separate.
+
+| Test ID | V4.0 acceptance family | Status and intended milestone |
+| --- | --- | --- |
+| G01 | Launch/UI, navigation/resource and cold-start budgets | **Partial**: normal CI only; M4 device data and release-relevant checks. |
+| G02 | Large data/index lifecycle, concurrency, delete/rebuild/migration | **Partial**: targeted search/migration coverage; M3 scoped load checks. |
+| G03 | Local AI accuracy, refusal, timing, cancellation and thermal/memory | **Not started**; M6. |
+| G04 | Recording/ASR, timestamps, interruption, mixed language/word error | **Not started**; M7. |
+| G05 | OCR, image/PDF sizes, corrupt input and fidelity | **Partial**: M2/M2.1 focused storage, retry and truncation; device/large portfolio checks pending. |
+| G06 | Android min API/new APIs, OEM/RAM/ABI, GMS, windowing and 16 KB runtime | **Partial**: build/ABI alignment not device certification; M2.1/M4 targeted smoke and later release validation. |
+| G07 | Permissions and lifecycle, denial, revocation, rotation, kills and relaunch | **Partial**: core safeguards, but process/device and optional-permission checks pending; M2.1/M3/M7/M8. |
+| G08 | Battery/thermal/peak memory and normal idle baselines | **Not started**; M4/M6/M7 only where effects or engines justify. |
+| G09 | Integrity, privacy/log exposure, untrusted imports/instructions, source validation | **Partial**: archive cases and least privilege; M3/M6/M8 relevant scoped checks. |
+| G10 | Fault/restore, corrupt backup, disk, migration, multi-device round trip | **Partial**: targeted v1 import, Room migration and content/backup round trip; M3/M9 for load, physical cross-device and conflict cases. |
+| G11 | License/version/terms, purchase/restore/refund/offline behavior | **Not started** as billing checks; M6 license verification and Later for payments. |
+| G12 | Real-user workflows and durability/retention | **Not started**; M2.1 or later scoped beta with consent before broad release. |
+| G13 | Connector auth/expiry/cross-account/retention and official approval | **Not started**; M8. |
+| G14 | MCP pairing/security, revocation, scopes, private exclusion | **Not started**; M8/M9. |
+| G15 | Design/accessibility/themes/motion/glass/jank across windows and font scale | **Partial**: adaptive code; runtime unverified; M2.1/M4. |
+| G16 | Desktop/iOS/Web platform sharing, sync and recovery | **Not started**; M9/Later. |
+| G17 | Model supply chain, interrupted installation, artifact identity and rollback | **Not started**; M6. |
+| G18 | Expiry/date/concurrency conflicts and original source fidelity | **Not started**; M5/M9. |
+
+For M2.1 specifically, add unit tests only for the OCR limit/partial
+behavior, automatic retry/interruption rules and Room migration. Retain
+existing short regression tests. Phone and tablet smoke: one each if a
+supported device or emulator is available; otherwise state **not
+device-tested**. A scoped smoke is not evidence for all foldables, ChromeOS,
+Android 8.0+ devices, 200% text, no-GMS or Play routing.
+
+**Stop release on a critical gate failure:** no successful commit may lose
+its original; no unauthorized off-device transfers, unconfirmed high-risk
+actions or serious permission bypass; no serious backup/encryption
+corruption; the default offline capture → read → search → export → restore
+path must work. Confirm licensing before shipping a connector/model. Performance
+and feature score averages never offset a P0. Treat the V4.0 example timing,
+load and retention targets as later measured objectives, not product claims.
+
+**At every milestone end:** update this roadmap even if the delivery is
+partial. Record its actual commit(s), CI/artifacts, affected requirement IDs,
+remaining work, exact available device or emulator results, known omissions,
+permission/data and archive/schema changes, user-visible behavior, applicable
+licenses, rollback/recovery compatibility, release blockers and owner
+decisions. Revalidate provider/policy facts only as needed for the milestone;
+do not start the next milestone merely because documentation was updated.
+
+### V4.0 decision trace (R01–R20)
+
+These IDs record the V4.0 constraints, not additional feature promises. A
+historical product/security decision is separate from implementation status.
+
+| ID | Constraint / cross-reference | Status | Milestone |
+| --- | --- | --- | --- |
+| R01 | Kotlin/CMP Android-first, independently pinned min/target/compile SDKs (BASE-01). | **Done** for Android foundation | M1 |
+| R02 | Require 16 KB build compatibility; do not infer runtime compliance from a deadline (M21-C2/G06). | **Partial** | M2.1/M4 |
+| R03 | Use a single Room stack and validate migrations; investigate desktop/iOS compatibility independently (REL-01). | **Partial**: Android Room 3 chosen; cross-platform comparison not claimed. | M1–M2.1/M9/Later |
+| R04 | Keep official Pixel feature availability distinct from third-party observations; verify OEM scope before marketing (06/G06). | **Partial** as evidence rule; no OEM support claim verified. | M3 |
+| R05 | Open Essential is a comparison baseline, not a tested drop-in app/engine/license substitute (06/AI-05). | **Not started** as independent device baseline. | M3/M6 |
+| R06 | Audit LFM Open License against proposed use/business rather than assuming Apache or unrestricted use (AI-05). | **Not started** for any release checkpoint. | M6 |
+| R07 | Liquid d1's typed extraction/uncertainty path is not a general chat model; measure supported Android runtime, not server speed extrapolation (AI-03). | **Not started** | M6 |
+| R08 | Measure model bias/faithfulness on correct variant, task and language; avoid extrapolating published small studies (AI-07). | **Not started** | M6 |
+| R09 | Preserve originals; separate extracted outputs and correction versions; value faithful organizing, not removal of safety (05/AI-04). | **Partial** | M2/M5–M7 |
+| R10 | Benchmark Granite 97M R2 vs 107M for Traditional Chinese retrieval before selecting (AI-05/07). | **Not started** | M6 |
+| R11 | Gate Gemini Nano/AICore features on actual runtime capability, quota and supported feature API (AI-05). | **Not started** | M6 |
+| R12 | Gmail restricted scope and any applicable server security assessment cannot be skipped (I03). | **Not started** as OAuth work. | M8 |
+| R13 | Do not use restricted Android SMS/call-log permissions or workaround listener access (I05/I06). | **Done** for absence of these privileges in current Android manifest; future listener not started. | M2.1/M8 |
+| R14 | Localhost is local; read-only constrained MCP first and no remote exposure until identity/encryption/revoke design (MCP-01–03). | **Not started** for MCP; no implemented server to expose. | M8/M9 |
+| R15 | Use format/visual references only; no MicroG native blob or GPL implementation reuse as product code (12.1/12.5). | **Done** for non-adoption in current checkout; Glass not started. | M2.1/M4 |
+| R16 | Original Material and optional Minimal Glass with common tokens and reduced-motion fallback (12.2). | **Partial** | M4 |
+| R17 | Bundled OCR first; approval for optional future downloads; test without GMS and offline on a device (AI-01). | **Partial** | M2/M2.1/M3 |
+| R18 | Short foreground save, cancellable staged work, no always-on mic or claim of precise WorkManager timing (04/10). | **Partial** | M2.1/M6–M9 |
+| R19 | Document data/UI contracts, threat model, evidence, cost and release limits iteratively (SEC-03/REL-04). | **Partial** | Every milestone |
+| R20 | Preserve product IDs, N proposals and G01–G18 evidence; benchmark after development instead of inflating priorities. | **Done** for roadmap tracking, not future feature/test execution. | Every milestone |
