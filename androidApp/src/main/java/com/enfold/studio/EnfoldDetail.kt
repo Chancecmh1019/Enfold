@@ -140,7 +140,10 @@ internal fun Detail(
                             DetailMetadata(row)
                             if (row.asset != null && row.mime?.startsWith("audio/") == true) VoicePanel(row, model)
                             if (!row.trashed) ReviewPanel(row, model, state)
-                            if (!row.trashed && !row.excluded) ExtractPanel(row)
+                            if (!row.trashed && !row.excluded) {
+                                ExtractPanel(row)
+                                if (row.evidence().isNotBlank()) MapHandoff(row)
+                            }
                             DetailActions(
                                 row, model, state.busy, copyable != null, copy, { share(row) },
                                 addToCollection.takeUnless { row.trashed },

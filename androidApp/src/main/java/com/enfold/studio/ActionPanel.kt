@@ -36,6 +36,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
     val suggestion = remember(row, zoneId) { if (row.excluded) null else row.proposal(zoneId) }
     var zone by rememberSaveable(row.id) { mutableStateOf(saved.optString("zone", "personal")) }
     var disabled by rememberSaveable(row.id) { mutableStateOf(row.excluded) }
+    var mcp by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("mcp")) }
     var pinned by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("pin")) }
     var expires by rememberSaveable(row.id) { mutableStateOf(saved.optString("expires")) }
     var date by rememberSaveable(row.id) { mutableStateOf(saved.optString("date", suggestion?.date?.toString().orEmpty())) }
@@ -57,7 +58,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
     }.getOrNull()
     fun persist(decision: String, then: () -> Unit = {}) {
         val next = JSONObject(row.review).put("zone", zone).put("pin", pinned && !excluded)
-            .put("expires", expires).put("subject", subject).put("date", date).put("time", time)
+            .put("mcp", mcp && !excluded).put("expires", expires).put("subject", subject).put("date", date).put("time", time)
             .put("allDay", allDay).put("weekly", weekly).put("timezone", zoneId.id).put("state", decision)
         val log = next.optJSONArray("audit") ?: JSONArray()
         log.put(JSONObject().put("at", Instant.now().toString()).put("decision", decision)
@@ -73,6 +74,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
                 }
         }
         ToggleLine(R.string.exclude_item, excluded, zone != "private") { disabled = it }
+        ToggleLine(R.string.allow_mcp, mcp && !excluded, !excluded) { mcp = it }
         ToggleLine(R.string.pin_memory, pinned && !excluded, !excluded) { pinned = it }
         EditLine(expires, R.string.expires_on) { expires = it }
         if (!excluded) {

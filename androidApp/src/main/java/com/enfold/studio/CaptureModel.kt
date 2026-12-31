@@ -61,6 +61,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun manual(value: String) = action(R.string.saved) { store.capture(listOf(textInput(value, "entry"))) }
+
     fun saveViewedLink(url: String) = action(R.string.saved) {
         store.capture(listOf(CaptureInput("url", "share", text = url)))
     }

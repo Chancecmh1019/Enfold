@@ -182,4 +182,12 @@
     <string name="dictionary">個人詞庫，以逗號分隔</string>
     <string name="save_terms">儲存詞庫</string>
     <string name="transcribe_with">以 %1$s 轉錄</string>
+    <string name="allow_mcp">允許桌面 MCP 從所選 ZIP 預覽標題與 240 個字元</string>
+    <string name="connections">手動整合</string>
+    <string name="connections_help">從瀏覽器、通訊或郵件應用程式分享，只擷取對方送出的內容。用系統檔案選擇器選取文件或加密備份。供應商可能自行同步。聯絡人會先預覽再儲存。目前未連結帳號。刪除本機副本需一併清除垃圾桶中的該項目。</string>
+    <string name="pick_number">預覽聯絡人電話</string>
+    <string name="map_check">核對地圖地址</string>
+    <string name="map_query">地址或地點</string>
+    <string name="map_help">只有上方文字會傳送給地圖應用程式。該應用程式可能使用網路。</string>
+    <string name="map_send">傳送至地圖</string>
 </resources>

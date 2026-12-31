@@ -14,6 +14,8 @@ Owner authorized continuous A–H implementation on roadmap-complete. The tables
 
 * E. Optional RECORD_AUDIO, PCM recording, playback and Vosk/JNA transcription. Device, ASR and accuracy unverified. No new schema, no bundled ASR model. See NOTICE.
 
+* F. Confirmed manual contacts/maps, integration boundaries and local scoped stdio MCP. See CONNECTIONS. No remote integrations or additional permissions.
+
 ## How to use this document
 
 This is an English requirements and status map for the V4.0 planning baseline,

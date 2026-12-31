@@ -492,6 +492,7 @@ internal fun EnfoldScreen(
                     OutlinedButton(onClick = { queue = true }) { Text(stringResource(R.string.queue)) }
                     ReadablePanel(model, state.busy)
                     ModelPanel()
+                    Connections(model)
                     StoragePanel(model, state.rows, state.busy)
                     if (captureWidgetPinSupported(context)) OutlinedButton(onClick = {
                         if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
