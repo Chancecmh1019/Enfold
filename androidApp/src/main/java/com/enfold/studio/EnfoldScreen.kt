@@ -282,7 +282,8 @@ internal fun EnfoldScreen(
         val listing: @Composable (Int, Boolean, Boolean) -> Unit = listing@{ columns, short, showBrand ->
             if (destination == Destination.Inbox && !searching && !selectingExport) {
                 EditorialHome(visibleRows, homeScroll, short, state.busy,
-                    selectedRow?.id, ::select, ::startSelection, ::beginSearch, { adding = true })
+                    selectedRow?.id, ::select, ::startSelection, ::beginSearch,
+                    note = model::openDraft, photo = onTakePhoto, voice = { voice = true })
                 return@listing
             }
             val groupedMode = destination == Destination.Inbox && timeline

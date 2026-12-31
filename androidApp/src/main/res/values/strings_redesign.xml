@@ -8,4 +8,7 @@
     <string name="intro_custom_appearance">Customize appearance</string>
     <string name="appearance_summary">Device colors and navigation material</string>
     <string name="backup_short_summary">Import or export a backup</string>
+    <string name="quick_capture_heading">Quick capture</string>
+    <string name="quick_capture_note">Write a note</string>
+    <string name="quick_capture_empty">What you save here will be sorted by date.</string>
 </resources>

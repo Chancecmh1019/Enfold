@@ -561,6 +561,12 @@ def review(apk, output, device):
         if not newest[1] < second[1]:
             raise RuntimeError("Newest fixture was not presented first")
         save("home", IMAGE_TITLE, "收件匣")
+        if os.getenv("ESSENTIAL_REVIEW") == "true":
+            save("quick-capture", "快速擷取", "寫筆記", "拍照", "語音筆記")
+            tap_label("寫筆記")
+            save("direct-note", "輸入文字", "文字或連結")
+            shell("input", "keyevent", "KEYCODE_BACK")
+            wait_labels("快速擷取", IMAGE_TITLE)
 
         tap_label("設定")
         index = locate("備份")

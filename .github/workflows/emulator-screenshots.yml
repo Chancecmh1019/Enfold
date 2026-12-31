@@ -9,6 +9,7 @@ on:
       - design/mornye-parity
       - design/final-zip
       - design/interaction-corrections
+      - design/essential-expressive
   workflow_dispatch:
     inputs:
       inbox_only:
@@ -25,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((inputs.inbox_only || github.ref_name == 'design/final-zip' || github.ref_name == 'design/interaction-corrections') && '[{"device":"phone","profile":"pixel_6"}]' || '[{"device":"phone","profile":"pixel_6"},{"device":"tablet","profile":"pixel_c"}]') }}
+        include: ${{ fromJSON((inputs.inbox_only || github.ref_name == 'design/final-zip' || github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive') && '[{"device":"phone","profile":"pixel_6"}]' || '[{"device":"phone","profile":"pixel_6"},{"device":"tablet","profile":"pixel_c"}]') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -65,7 +66,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
           disable-animations: false
           script: >-
-            INTERACTION_REVIEW=${{ github.ref_name == 'design/interaction-corrections' }}
+            ESSENTIAL_REVIEW=${{ github.ref_name == 'design/essential-expressive' }}
+            INTERACTION_REVIEW=${{ github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive' }}
             FINAL_ZIP_REVIEW=${{ github.ref_name == 'design/final-zip' }}
             INBOX_ONLY=${{ inputs.inbox_only || false }} EDITORIAL_ONLY=${{ github.event_name == 'push' }}
             GLASS_REVIEW=${{ github.ref_name == 'design/adaptive-glass' || github.ref_name == 'design/settings-groups' }}
@@ -81,7 +83,7 @@ jobs:
           path: build/emulator-screenshots/
           if-no-files-found: error
       - name: Upload the same APK used for final design screenshots
-        if: github.ref_name == 'design/final-zip' || github.ref_name == 'design/interaction-corrections'
+        if: github.ref_name == 'design/final-zip' || github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Enfold-0.0.1-ui-review-debug

@@ -28,7 +28,8 @@ internal fun chronologicalInbox(rows: List<Capture>): List<Capture> =
 @Composable
 internal fun EditorialHome(
     rows: List<Capture>, list: LazyListState, short: Boolean, busy: Boolean, activeId: String?,
-    open: (String) -> Unit, selectForExport: (String?) -> Unit, openSearch: () -> Unit, add: () -> Unit,
+    open: (String) -> Unit, selectForExport: (String?) -> Unit, openSearch: () -> Unit,
+    note: () -> Unit, photo: () -> Unit, voice: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val locale = LocalConfiguration.current.locales[0]
@@ -62,7 +63,13 @@ internal fun EditorialHome(
                 contentPadding = PaddingValues(start = Editorial.edge, end = Editorial.edge,
                     top = EnfoldDesign.small, bottom = Editorial.section + floatingInset),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                if (rows.isEmpty() && !busy) item("empty") { WallEmpty(R.string.wall_empty_title, add) }
+                item("quick-capture") { QuickCapturePanel(!busy, note, photo, voice) }
+                if (rows.isEmpty() && !busy) item("empty") { Column(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.section),
+                    verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                    Text(stringResource(R.string.wall_empty_title), style = MaterialTheme.typography.titleLarge)
+                    Text(stringResource(R.string.quick_capture_empty), color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium)
+                } }
                 days.forEach { (day, entries) ->
                     item("day/$day") {
                         Text(date.format(day), Modifier.padding(top = EnfoldDesign.medium, bottom = EnfoldDesign.tiny)

@@ -122,6 +122,7 @@ internal object EnfoldDesign {
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun EnfoldTheme(dynamic: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
@@ -130,7 +131,8 @@ internal fun EnfoldTheme(dynamic: Boolean, content: @Composable () -> Unit) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else if (dark) EnfoldDesign.dark else EnfoldDesign.light
     val canvas = androidx.compose.animation.animateColorAsState(colors.background, label = "Canvas")
-    MaterialTheme(colorScheme = colors.copy(background = canvas.value), typography = enfoldTypography(), content = content)
+    MaterialExpressiveTheme(colorScheme = colors.copy(background = canvas.value),
+        motionScheme = MotionScheme.standard(), typography = enfoldTypography(), content = content)
 }
 
 internal fun appearancePreferences(context: Context) =
