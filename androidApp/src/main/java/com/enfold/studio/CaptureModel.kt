@@ -139,7 +139,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(status = message, error = true, importResult = null, ocrQueuedCount = null)
     }
 
-    fun createCollection(name: String) = action {
+    fun createCollection(name: String, onCreated: () -> Unit = {}) = action(onSuccess = onCreated) {
         store.createCollection(name)
     }
     fun renameCollection(id: String, name: String) = action { store.renameCollection(id, name) }
@@ -147,6 +147,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun setCollectionItem(collectionId: String, captureId: String, included: Boolean) = action {
         store.setCollectionItem(collectionId, captureId, included)
     }
+
+    suspend fun trashedCaptures(): List<Capture> = withContext(Dispatchers.IO) { store.list(true, "") }
 
     suspend fun activeCaptures(): List<Capture> = withContext(Dispatchers.IO) { store.list(false, "") }
 

@@ -110,3 +110,15 @@ The compact navigation pill accepts horizontal drags, independent of the
 Add control and vertical content scroll. A completed drag crosses at most
 one destination; it does not wrap at the ends. Inactive tabs clear their
 highlight immediately, so neither a tap nor a swipe briefly lights two tabs.
+
+Detail editing, recognition history, action review, extracted facts and map
+handoff share one scrolling detail surface. The only explicit dismissal
+control is the fixed X in phone detail; the sheet still handles drag and
+system Back. External calendar/map actions require an explicit final button;
+map queries are entered by the user rather than guessed from the first line.
+
+Collections has a direct creation field. Settings uses non-navigating
+content cards, stacked on phones and balanced in unequal columns on wide
+screens. Backup, processing, focus, models, privacy and Trash controls
+are visible in place. System pickers, authenticated backup confirmation
+and permanent deletion confirmation are distinct safety boundaries.

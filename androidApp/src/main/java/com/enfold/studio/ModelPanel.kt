@@ -61,9 +61,6 @@ internal class ModelFiles(private val root: File) {
 
 @Composable
 internal fun ModelPanel() {
-    var open by remember { mutableStateOf(false) }
-    WallAction(R.string.models, { open = true })
-    if (!open) return
     val context = LocalContext.current
     val models = remember { ModelFiles(File(context.filesDir, "models")) }
     var sha by remember { mutableStateOf("") }
@@ -91,7 +88,7 @@ internal fun ModelPanel() {
             finally { job = null }
         }
     }
-    ScrollDialog(stringResource(R.string.models), { open = false }) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.memory_report, memory.availMem shr 20, memory.totalMem shr 20,
             context.filesDir.usableSpace shr 20))
         Text(stringResource(R.string.model_guidance))
@@ -115,15 +112,13 @@ internal fun ModelPanel() {
                 }
             }) { Text(stringResource(R.string.remove_model)) }
         }
-        WallAction(R.string.close, { open = false })
     }
 }
 
 @Composable
 internal fun ExtractPanel(row: Capture) {
-    var open by remember { mutableStateOf(false) }
-    EnfoldTextButton(onClick = { open = !open }) { Text(stringResource(R.string.inspect_facts)) }
-    if (open) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.inspect_facts), style = MaterialTheme.typography.titleMedium)
         val decision by produceState<Decision?>(null, row) {
             value = withContext(Dispatchers.Default) { RuleEngine().use { it.run(row) } }
         }

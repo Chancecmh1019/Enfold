@@ -565,6 +565,7 @@ def review(apk, output, device):
         ]
         if ordered_labels.index(IMAGE_TITLE) >= ordered_labels.index("河岸放映"):
             raise RuntimeError("Newest fixture was not first in accessibility traversal")
+        newest, second = locate(IMAGE_TITLE), locate("河岸放映")
         save("home", IMAGE_TITLE, "收件匣")
         if os.getenv("ESSENTIAL_REVIEW") == "true":
             tap_label("收進 Enfold")
@@ -575,24 +576,15 @@ def review(apk, output, device):
 
         tap_label("設定")
         index = locate("備份")
-        tree = snapshot()
-        if matching(tree, ("使用裝置色彩", "自適應玻璃", "辨識佇列"), PACKAGE):
-            raise RuntimeError("Settings index exposed removed switches or child-page actions")
         save("settings-index", "設定", "備份")
-        tap_reachable("裝置端處理")
-        save("settings-processing", "裝置端處理", "辨識佇列")
-        if matching(snapshot(), ("備份",), PACKAGE):
-            raise RuntimeError("Settings processing was expanded into the index")
-        shell("input", "keyevent", "KEYCODE_BACK")
+        tap_reachable("辨識佇列", tap=False)
+        save("settings-processing", "辨識佇列")
+        tap_reachable("備份", direction="up", tap=False)
         index_after = locate("備份")
-        if index_after != index:
-            raise RuntimeError(f"Settings index moved after back: {index} -> {index_after}")
-        tap_reachable("裝置端處理")
-        wait_labels("辨識佇列")
         tap_label("設定")
         reselect_index = locate("備份")
-        if reselect_index != index:
-            raise RuntimeError(f"Settings tab reselect moved its index: {index} -> {reselect_index}")
+        if reselect_index != index_after:
+            raise RuntimeError("Reselecting Settings moved the current position")
         tap_label("收件匣")
         wait_labels(IMAGE_TITLE, "收進 Enfold")
         tap_label("收藏集")
@@ -610,10 +602,8 @@ def review(apk, output, device):
             wait_labels(IMAGE_TITLE, "收進 Enfold")
             tap_label(IMAGE_TITLE, exact=False)
             wait_labels("辨識文字", "關閉")
-        tap_label("更多")
-        tap_label("整理工具")
-        save("detail-tools", "整理工具", "返回")
-        tap_label("返回")
+        tap_reachable("行動與記憶", tap=False)
+        save("detail-tools", "行動與記憶")
         shell("input", "keyevent", "KEYCODE_BACK")
         wait_labels(IMAGE_TITLE, "收進 Enfold")
         tap_label("收進 Enfold")
@@ -684,10 +674,8 @@ def review(apk, output, device):
         save("home", IMAGE_TITLE, "收件匣")
         tap_label(IMAGE_TITLE, exact=False)
         save("detail", IMAGE_TITLE, "辨識文字")
-        tap_label("更多")
-        tap_label("整理工具")
-        save("detail-tools", "整理工具", "返回")
-        tap_label("返回")
+        tap_reachable("行動與記憶", tap=False)
+        save("detail-tools", "行動與記憶")
         tap_reachable(IMAGE_TITLE, direction="up", tap=False)
         shell("input", "keyevent", "KEYCODE_BACK")
         wait_labels("收件匣", IMAGE_TITLE)
@@ -695,12 +683,8 @@ def review(apk, output, device):
         save("collections", COLLECTION_TITLE, "新增收藏集")
         tap_label("設定")
         save("settings", "設定", "備份")
-        if has_labels(snapshot(), "辨識佇列"):
-            raise RuntimeError("Settings index showed another page's commands")
-        tap_reachable("裝置端處理")
-        save("settings-processing", "裝置端處理", "辨識佇列")
-        tap_label("返回")
-        wait_labels("設定", "備份")
+        tap_reachable("辨識佇列", tap=False)
+        save("settings-processing", "辨識佇列")
         tap_label("收件匣")
         wait_labels("收件匣", IMAGE_TITLE)
         tap_label("收進 Enfold")
@@ -738,19 +722,12 @@ def review(apk, output, device):
     if os.getenv("SETTINGS_REVIEW") == "true":
         prefix = f"{device}-light-settings"
         tap_label("設定")
-        tap_reachable("備份")
-        tap_reachable("匯出 ZIP", direction="up", tap=False)
+        tap_reachable("匯出 ZIP", tap=False)
         save("backup", "匯出 ZIP")
-        tap_label("返回")
-        tap_reachable("裝置端處理", exact=False)
-        tap_reachable("辨識全部", exact=False, tap=False)
-        tap_reachable("辨識佇列", tap=False)
-        save("processing", "辨識佇列")
-        tap_label("返回")
-        tap_reachable("收藏庫與捷徑", exact=False)
         tap_reachable("儲存空間", tap=False)
         save("library", "儲存空間")
-        tap_label("返回")
+        tap_reachable("辨識佇列", tap=False)
+        save("processing", "辨識佇列")
         tap_label("收件匣")
     for dark in (False, True):
         for scale in ("1.0", "2.0"):

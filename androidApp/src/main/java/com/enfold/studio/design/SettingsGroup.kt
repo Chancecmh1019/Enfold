@@ -34,3 +34,30 @@ internal fun SettingsDestination(
         }
     }
 }
+
+/** A non-clickable settings group whose contents are directly operable. */
+@Composable
+internal fun SettingsContentCard(
+    title: Int, icon: Int, featured: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = EnfoldDesign.card, color = colors.surfaceContainer,
+        modifier = Modifier.fillMaxWidth().enfoldReveal(title)) {
+        Column(Modifier.padding(if (featured) EnfoldDesign.section else EnfoldDesign.large),
+            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                Surface(shape = CaptureWheelShape, color = colors.primaryContainer,
+                    contentColor = colors.onPrimaryContainer) {
+                    Box(Modifier.size(if (featured) 52.dp else 42.dp), contentAlignment = Alignment.Center) {
+                        Icon(painterResource(icon), null, Modifier.size(if (featured) 26.dp else 22.dp))
+                    }
+                }
+                Text(stringResource(title), style = if (featured) MaterialTheme.typography.headlineSmall
+                    else MaterialTheme.typography.titleLarge)
+            }
+            content()
+        }
+    }
+}

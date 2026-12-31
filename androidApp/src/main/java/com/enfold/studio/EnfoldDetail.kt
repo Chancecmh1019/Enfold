@@ -20,10 +20,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -38,8 +38,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.enfold.studio.design.DetailDesign
 import com.enfold.studio.design.Editorial
 import com.enfold.studio.design.EnfoldDesign
-import com.enfold.studio.design.SettingsDestination
-import androidx.activity.compose.BackHandler
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -59,9 +57,7 @@ internal fun Detail(
     var note by rememberSaveable(row.id) { mutableStateOf(row.note) }
     var menu by remember { mutableStateOf(false) }
     var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
-    var toolsOpen by rememberSaveable(row.id) { mutableStateOf(false) }
     val detailScroll = rememberScrollState()
-    val toolsState = rememberSaveableStateHolder()
     val attachment = row.asset?.let(model::asset)
     val media = attachment?.takeIf { row.canRecognize() }
     val seed = if (!row.excluded && media != null) EnfoldMediaColor(media, row.kind) else null
@@ -89,32 +85,6 @@ internal fun Detail(
     }
 
     MaterialTheme(colorScheme = colors) {
-        if (toolsOpen && !row.trashed) {
-            BackHandler { toolsOpen = false }
-            Surface(Modifier.fillMaxSize(), color = colors.background) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    Column(Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxSize()
-                        .verticalScroll(rememberScrollState()).padding(EnfoldDesign.large),
-                        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                            WallIconAction(R.drawable.ic_wall_back, R.string.back) { toolsOpen = false }
-                            Text(stringResource(R.string.detail_tools), Modifier.semantics { heading() },
-                                style = MaterialTheme.typography.headlineSmall)
-                        }
-                        Text(title, style = MaterialTheme.typography.titleMedium)
-                        toolsState.SaveableStateProvider("tools/" + row.id) {
-                            ReviewPanel(row, model, state)
-                            if (!row.excluded) {
-                                ExtractPanel(row)
-                                if (row.evidence().isNotBlank()) MapHandoff(row)
-                            }
-                        }
-                    }
-                }
-            }
-            return@MaterialTheme
-        }
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val split = !short && maxWidth >= DetailDesign.splitWidth && LocalDensity.current.fontScale < 1.55f
@@ -140,10 +110,6 @@ internal fun Detail(
                                 })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.export_this_capture)) },
                                     enabled = !state.busy, onClick = { menu = false; export() })
-                                if (!row.trashed) DropdownMenuItem(text = { Text(stringResource(R.string.detail_tools)) }, onClick = {
-                                    menu = false
-                                    toolsOpen = true
-                                })
                                 if (removeFromCollection != null) DropdownMenuItem(
                                     text = { Text(stringResource(R.string.remove_from_collection)) }, enabled = !state.busy,
                                     onClick = { menu = false; removeFromCollection() },
@@ -203,6 +169,15 @@ internal fun Detail(
                                     ),
                                     label = { Text(stringResource(R.string.note)) },
                                     placeholder = { Text(stringResource(R.string.detail_note_hint)) }, minLines = 2)
+                                if (!row.trashed) {
+                                    HorizontalDivider()
+                                    DetailLabel(stringResource(R.string.review_source))
+                                    ReviewPanel(row, model, state, inline = true)
+                                    if (!row.excluded && reviewData(row.review).optString("zone") != "private") {
+                                        ExtractPanel(row)
+                                        if (row.evidence().isNotBlank()) MapHandoff(row)
+                                    }
+                                }
                             }
                         }
                         if (split && showPreview) {
@@ -362,70 +337,71 @@ private fun DetailLabel(label: String) {
 
 @Composable
 private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
-    var editing by rememberSaveable(row.id) { mutableStateOf(false) }
-    var correction by rememberSaveable(row.id) { mutableStateOf("") }
+    val recognized = row.searchableOcr().orEmpty()
+    var correction by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     var session by rememberSaveable(row.id) { mutableStateOf("") }
-    val recognized = row.searchableOcr()?.takeIf { it.isNotBlank() }
-    DetailLabel(stringResource(R.string.ocr_heading))
-    var history by rememberSaveable(row.id) { mutableStateOf(false) }
-    var offset by rememberSaveable(row.id) { mutableStateOf(0) }
+    var focused by remember(row.id) { mutableStateOf(false) }
+    var offset by rememberSaveable(row.id) { mutableIntStateOf(0) }
     val pageSize = 4
-    val versions by produceState(emptyList<OcrVersion>(), row.id, history, offset, row.ocrCorrection, row.ocrText) {
-        value = if (history) model.ocrVersions(row.id, offset, pageSize + 1) else emptyList()
+    val versions by produceState(emptyList<OcrVersion>(), row.id, offset, row.ocrCorrection, row.ocrText) {
+        value = if (row.ocrText == null && row.ocrCorrection == null) emptyList()
+        else model.ocrVersions(row.id, offset, pageSize + 1)
     }
-
+    LaunchedEffect(recognized, focused) {
+        if (!focused && correction == recognized) correction = null
+    }
+    DetailLabel(stringResource(R.string.ocr_heading))
     val status = when (row.ocrState) {
         "queued" -> R.string.ocr_pending
         "cancelled" -> R.string.ocr_cancelled
         "failed" -> R.string.ocr_failed
-        "done" -> if (recognized == null) R.string.ocr_empty
-            else if (row.ocrCorrection != null) R.string.ocr_corrected else null
-        else -> R.string.ocr_idle
+        else -> if (recognized.isBlank()) R.string.ocr_empty else null
     }
     status?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
     if (row.ocrPartial) Text(stringResource(R.string.ocr_partial), style = MaterialTheme.typography.bodySmall)
-    if (editing) {
-        OutlinedTextField(correction, {
-            if (it.length <= MAX_OCR) {
-                correction = it
-                model.correctOcr(row.id, it, session)
-            }
-        }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
-            label = { Text(stringResource(R.string.ocr_edit)) })
-        WallAction(R.string.close, onClick = {
-            model.flushDetailEdit(row.id)
-            editing = false
-        })
-    } else {
-        recognized?.let { value -> SelectionContainer { Text(value) } }
-        if (!row.trashed) FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-            if (recognized != null && row.ocrState == "queued") {
-                EnfoldTextButton(enabled = !busy, onClick = { model.cancelOcr(row.id) }) {
-                    Text(stringResource(R.string.ocr_cancel))
+    if (!row.trashed) {
+        TextField(
+            value = correction ?: recognized,
+            onValueChange = {
+                if (it.length <= MAX_OCR) {
+                    if (session.isEmpty()) session = java.util.UUID.randomUUID().toString()
+                    correction = it
+                    model.correctOcr(row.id, it, session)
                 }
-            }
-            WallAction(R.string.ocr_edit, enabled = !busy, onClick = {
-                correction = row.searchableOcr().orEmpty()
-                session = java.util.UUID.randomUUID().toString()
-                editing = true
-            })
+            },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
+                if (focused && !focus.isFocused) {
+                    model.flushDetailEdit(row.id)
+                    session = ""
+                }
+                focused = focus.isFocused
+            },
+            minLines = 2,
+            maxLines = 10,
+            shape = EnfoldDesign.input,
+            label = { Text(stringResource(R.string.ocr_edit)) },
+            colors = TextFieldDefaults.colors(
+                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+            ),
+        )
+    } else if (recognized.isNotBlank()) SelectionContainer { Text(recognized) }
+    if (row.ocrText != null || versions.isNotEmpty()) {
+        DetailLabel(stringResource(R.string.history))
+        if (offset == 0) row.ocrText?.takeUnless { it == recognized }?.let { original ->
+            SelectionContainer { Text(original, style = MaterialTheme.typography.bodySmall) }
         }
-    }
-    if (!editing && (row.ocrText != null || row.ocrCorrection != null || history)) {
-        EnfoldTextButton(onClick = { history = !history; offset = 0 }) { Text(stringResource(R.string.history)) }
-    }
-    if (history) {
-        if (offset == 0) row.ocrText?.let { SelectionContainer { Text(it) } }
         for (version in versions.take(pageSize)) {
             val timestamp = runCatching {
                 java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
                     .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(version.recordedAt))
             }.getOrNull()
             val kind = stringResource(if (version.manual) R.string.ocr_edit else R.string.ocr_heading)
-            Text(listOfNotNull(timestamp, kind).joinToString(" · "))
-            SelectionContainer { Text(version.text) }
+            Text(listOfNotNull(timestamp, kind).joinToString(" · "), style = MaterialTheme.typography.labelMedium)
+            SelectionContainer { Text(version.text, style = MaterialTheme.typography.bodySmall) }
         }
-        if (offset > 0 || versions.size > pageSize) Row {
+        if (offset > 0 || versions.size > pageSize) FlowRow {
             if (offset > 0) EnfoldTextButton(onClick = { offset -= pageSize }) { Text(stringResource(R.string.previous_page)) }
             if (versions.size > pageSize) EnfoldTextButton(onClick = { offset += pageSize }) { Text(stringResource(R.string.next_page)) }
         }

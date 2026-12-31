@@ -38,13 +38,10 @@ internal fun FocusDigest(state: InboxState, snackbar: SnackbarHostState) {
 @Composable
 internal fun FocusRules(rows: List<Capture>) {
     val prefs = LocalContext.current.getSharedPreferences("focus", 0)
-    var open by remember { mutableStateOf(false) }
-    WallAction(R.string.focus_title, { open = true })
-    if (!open) return
     var hour by remember { mutableStateOf(prefs.getInt("hour", 9).toString()) }
     var kind by remember { mutableStateOf(prefs.getString("kind", null) ?: "All") }
     var enabled by remember { mutableStateOf(prefs.getBoolean("enabled", false)) }
-    ScrollDialog(stringResource(R.string.focus_title), { open = false }) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.focus_rule))
         ToggleLine(R.string.focus_enable, enabled) { enabled = it }
         EditLine(hour, R.string.focus_hour) { hour = it }
@@ -59,7 +56,6 @@ internal fun FocusRules(rows: List<Capture>) {
         prefs.getString("shown", null)?.let { Text(stringResource(R.string.focus_history, it + " · " + prefs.getInt("count", 0))) }
         WallAction(R.string.save, {
             prefs.edit().putBoolean("enabled", enabled).putInt("hour", hour.toInt()).putString("kind", kind).apply()
-            open = false
         }, (hour.toIntOrNull() ?: -1) in 0..23)
         WallAction(R.string.cancel, { open = false })
     }

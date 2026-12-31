@@ -26,7 +26,6 @@ internal data class RemoteRequest(val excerpt: String, val destination: String, 
 
 @Composable
 internal fun Connections(model: CaptureModel) {
-    var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var contact by remember { mutableStateOf<String?>(null) }
@@ -48,8 +47,9 @@ internal fun Connections(model: CaptureModel) {
             }
         }
     }
-    WallAction(R.string.connections, { open = true })
-    if (open) ScrollDialog(stringResource(R.string.connections), { open = false; contact = null }) {
+    androidx.compose.foundation.layout.Column(
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.enfold.studio.design.EnfoldDesign.small),
+    ) {
         Text(stringResource(R.string.connections_help))
         WallAction(R.string.pick_number, {
             runCatching { pick.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)) }
@@ -60,31 +60,24 @@ internal fun Connections(model: CaptureModel) {
             WallAction(R.string.save, {
                 model.manual(value)
                 contact = null
-                open = false
             })
         }
-        WallAction(R.string.close, { open = false; contact = null })
     }
 }
 
 @Composable
 internal fun MapHandoff(row: Capture) {
-    var query by remember { mutableStateOf<String?>(null) }
+    var query by androidx.compose.runtime.saveable.rememberSaveable(row.id) { mutableStateOf("") }
     val context = LocalContext.current
-    var failed by remember { mutableStateOf(false) }
-    WallAction(R.string.map_check, { query = row.evidence().take(160); failed = false })
-    query?.let { text ->
-        ScrollDialog(stringResource(R.string.map_check), { query = null }) {
-            EditLine(text, R.string.map_query) { query = it }
-            Text(stringResource(R.string.map_help))
-            if (failed) Text(stringResource(R.string.operation_error))
-            WallAction(R.string.map_send, {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(text))))
-                    query = null
-                }.onFailure { failed = true }
-            }, text.isNotBlank())
-            WallAction(R.string.cancel, { query = null })
-        }
-    }
+    var failed by remember(row.id) { mutableStateOf(false) }
+    Text(stringResource(R.string.map_check), style = MaterialTheme.typography.titleMedium)
+    EditLine(query, R.string.map_query) { query = it; failed = false }
+    Text(stringResource(R.string.map_help), style = MaterialTheme.typography.bodySmall)
+    if (failed) Text(stringResource(R.string.operation_error))
+    WallAction(R.string.map_send, {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query.trim()))))
+            failed = false
+        }.onFailure { failed = true }
+    }, query.isNotBlank())
 }

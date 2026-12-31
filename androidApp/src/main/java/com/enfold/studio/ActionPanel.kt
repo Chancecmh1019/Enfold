@@ -21,13 +21,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 @Composable
-internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
+internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, inline: Boolean = false) {
     val context = LocalContext.current
     val saved = remember(row.review) { reviewData(row.review) }
     var opened by rememberSaveable(row.id) { mutableStateOf(false) }
     val status = saved.optString("state")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        WallAction(R.string.review_source, { opened = true })
+        if (!inline) WallAction(R.string.review_source, { opened = true })
         if (row.expired()) Text(stringResource(R.string.stale))
         androidx.compose.animation.AnimatedVisibility(status.isNotEmpty()) {
             Text(stringResource(when (status) {
@@ -37,7 +37,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
             }), Modifier.padding(8.dp))
         }
     }
-    if (!opened) return
+    if (!opened && !inline) return
     val zoneId = ZoneId.systemDefault()
     val suggestion = remember(row, zoneId) { if (row.excluded) null else row.proposal(zoneId) }
     var zone by rememberSaveable(row.id) { mutableStateOf(saved.optString("zone", "personal")) }
@@ -82,9 +82,9 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
         optString("subject"), optString("date"), optString("time"), optBoolean("allDay"),
         optBoolean("weekly"), optString("timezone", zoneId.id),
     )
-    val duplicate by produceState<Boolean?>(null, confirm, candidate, sources) {
+    val duplicate by produceState<Boolean?>(null, confirm, inline, start, candidate, sources) {
         value = null
-        if (!confirm || sources == null) return@produceState
+        if ((!inline && !confirm) || start == null || sources == null) return@produceState
         val latestHandedOff = listOf(saved) + sources.orEmpty().map { reviewData(it.review) }
         val legacyKeys = latestHandedOff.filter { it.optString("state") == "confirmed" }
             .map { it.savedEvent().key() }
@@ -116,7 +116,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
         if (decision == "confirmed") entry.put("event", JSONArray(candidate.key()))
         model.review(row, next.put("audit", JSONArray().put(entry)).toString(), excluded) { opened = false }
     }
-    ScrollDialog(stringResource(R.string.review_source), { opened = false }) {
+    val fields: @Composable () -> Unit = {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("personal" to R.string.personal_zone, "work" to R.string.work_zone, "private" to R.string.private_zone)
                 .forEach { (id, label) ->
@@ -151,20 +151,22 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
                 }
             }
             if (start == null) Text(stringResource(R.string.fill_ambiguous))
-            WallAction(R.string.calendar_review, { confirm = true }, valid && start != null && subject.isNotBlank())
+            if (!inline) WallAction(R.string.calendar_review, { confirm = true }, valid && start != null && subject.isNotBlank())
         }
         FlowRow {
             EnfoldButton(onClick = { persist(if (excluded) "" else "draft") }, enabled = valid) { Text(stringResource(R.string.save)) }
             if (!excluded) EnfoldTextButton(onClick = { persist("rejected") }, enabled = valid) { Text(stringResource(R.string.reject)) }
-            EnfoldTextButton(onClick = { opened = false }) { Text(stringResource(R.string.cancel)) }
+            if (!inline) EnfoldTextButton(onClick = { opened = false }) { Text(stringResource(R.string.cancel)) }
         }
         audit.forEach { savedAudit ->
             val item = JSONObject(savedAudit.payload)
             Text(item.optString("at") + " · " + item.optString("decision"), style = MaterialTheme.typography.bodySmall)
         }
     }
-    if (confirm && start != null && !excluded) {
-        ScrollDialog(stringResource(R.string.calendar_review), { confirm = false }) {
+    if (inline) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { fields() }
+    else ScrollDialog(stringResource(R.string.review_source), { opened = false }) { fields() }
+    if ((inline || confirm) && start != null && !excluded) {
+        val external: @Composable () -> Unit = {
             Text(subject)
             Text(start.toString())
             Text(stringResource(if (allDay) R.string.all_day else R.string.calendar_time))
@@ -186,9 +188,11 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState) {
                 if (!openedCalendar) {
                     model.platformFailure(R.string.operation_error)
                 }
-            }, valid && duplicate != null)
-            WallAction(R.string.cancel, { confirm = false })
+            }, valid && subject.isNotBlank() && duplicate != null)
+            if (!inline) WallAction(R.string.cancel, { confirm = false })
         }
+        if (inline) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { external() }
+        else ScrollDialog(stringResource(R.string.calendar_review), { confirm = false }) { external() }
     }
 }
 
