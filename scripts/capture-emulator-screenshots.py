@@ -184,10 +184,10 @@ def swipe_fraction(start_x, start_y, end_x, end_y, duration=430):
     shell("input", "swipe", int(w * start_x), int(h * start_y), int(w * end_x), int(h * end_y), duration)
 
 
-def tap_reachable(label, *, direction="down", position=0.5):
+def tap_reachable(label, *, direction="down", position=0.5, exact=True):
     for _ in range(5):
         nodes = poll("scrollable app window", snapshot, seconds=15)
-        nodes = matching(nodes, (label,), PACKAGE)
+        nodes = matching(nodes, (label,), PACKAGE, exact)
         for node in sorted(nodes, key=lambda item: item.get("clickable") != "true"):
             if click_node(node):
                 return
@@ -487,7 +487,12 @@ def review(apk, output, device):
         shell("pm", "clear", PACKAGE)
         zh_tw()
         start_app()
-        if os.getenv("INBOX_ONLY") != "true" and not editorial_only:
+        if os.getenv("GLASS_REVIEW") == "true":
+            save("intro", "開始設定", "略過")
+            tap_reachable("開始設定")
+            save("intro-setup", "設定您的收件匣", "儲存設定並進入收件匣")
+            shell("input", "keyevent", "KEYCODE_BACK")
+        elif os.getenv("INBOX_ONLY") != "true" and not editorial_only:
             save("intro", "略過")
         tap_label("略過")
         wait_labels("收件匣", "設定")
@@ -527,6 +532,24 @@ def review(apk, output, device):
     prefix = f"{device}-light-font100"
     theme(False)
     initialize_library()
+    if os.getenv("GLASS_REVIEW") == "true" and device == "phone":
+        prefix = "phone-light-glass"
+        save("flat", IMAGE_TITLE, "設定")
+        tap_label("設定")
+        tap_reachable("自適應玻璃", exact=False)
+        tap_label("收件匣")
+        save("home", IMAGE_TITLE, "設定")
+        swipe_fraction(0.50, 0.68, 0.50, 0.36)
+        save("scrolled", "設定", "收進 Enfold")
+        shell("cmd", "power", "set-mode", "1")
+        try:
+            save("battery-saver", "設定", "收進 Enfold")
+        finally:
+            shell("cmd", "power", "set-mode", "0")
+        tap_label("設定")
+        tap_reachable("自適應玻璃", exact=False)
+        tap_label("收件匣")
+        swipe_fraction(0.50, 0.36, 0.50, 0.84)
     for dark in (False, True):
         for scale in ("1.0", "2.0"):
             font = "200" if scale == "2.0" else "100"

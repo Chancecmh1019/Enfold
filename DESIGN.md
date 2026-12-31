@@ -72,8 +72,9 @@ fallback and unchanged user content. Use vector icons.
 
 Content, editable fields and detail backgrounds are always opaque. Navigation
 chrome is the only initial candidate for frosted or refractive treatment.
-Only flat is implemented and enabled. A glass prototype must preserve a solid
-fallback, contrast, touch targets and text clarity; test real device frame
+Flat is the default. See `@docs/design/GLASS.md` for the optional, phone-only
+inbox experiment. Retain a solid fallback, contrast, touch targets and text
+clarity; test real device frame
 times and low-power behavior before enabling it. Do not label a tint or a
 generic blur as Liquid Glass.
 

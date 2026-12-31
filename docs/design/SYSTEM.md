@@ -5,6 +5,8 @@
 - `design/EnfoldTypography.kt`: bundled Latin and Taiwanese Traditional Chinese
   glyphs in a shared family; never substitute downloadable fonts.
 - `design/Editorial.kt`: spacing, connected corners, shape morph and spring.
+- `design/AdaptiveGlass.kt`: optional, bounded navigation-only backdrop capture,
+  original shader, display capability and power/contrast fallback.
 - `design/Controls.kt`: reusable icon-only controls and their accessible labels
   and tooltips.
 - `design/DetailPalette.kt`: local derived colors, contrast checks and fallback

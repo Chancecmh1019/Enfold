@@ -42,6 +42,7 @@ internal fun EditorialHome(
     val colors = MaterialTheme.colorScheme
     val fontScale = config.fontScale
     val shared = LocalCaptureShared.current
+    val floatingInset = LocalFloatingChromeInset.current
     var actions by remember { mutableStateOf(false) }
     val featured = rows.firstOrNull()
     val recent = remember(rows) { rows.drop(1).take(Editorial.recentCount) }
@@ -82,7 +83,7 @@ internal fun EditorialHome(
                 columns = StaggeredGridCells.Fixed(columns),
                 state = grid, modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(start = Editorial.edge, end = Editorial.edge,
-                    top = EnfoldDesign.small, bottom = Editorial.section),
+                    top = EnfoldDesign.small, bottom = Editorial.section + floatingInset),
                 horizontalArrangement = Arrangement.spacedBy(Editorial.gap), verticalItemSpacing = Editorial.gap,
             ) {
                 if (rows.isEmpty() && !busy) {

@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - design/editorial-system
+      - design/adaptive-glass
   workflow_dispatch:
     inputs:
       inbox_only:
@@ -60,7 +61,8 @@ jobs:
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
           disable-animations: false
           script: >-
-            INBOX_ONLY=${{ inputs.inbox_only || false }} EDITORIAL_ONLY=${{ github.event_name == 'push' }} python3 scripts/capture-emulator-screenshots.py
+            INBOX_ONLY=${{ inputs.inbox_only || false }} EDITORIAL_ONLY=${{ github.event_name == 'push' }}
+            GLASS_REVIEW=${{ github.ref_name == 'design/adaptive-glass' }} python3 scripts/capture-emulator-screenshots.py
             androidApp/build/outputs/apk/debug/androidApp-debug.apk
             build/emulator-screenshots
             ${{ matrix.device }}

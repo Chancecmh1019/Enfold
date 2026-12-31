@@ -9,6 +9,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
@@ -17,6 +19,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.rememberTransition
 import kotlinx.coroutines.CancellationException
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -25,6 +31,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -76,6 +83,7 @@ internal fun EnfoldScreen(
     val context = LocalContext.current
     val preferences = remember(context) { appearancePreferences(context) }
     var dynamic by remember { mutableStateOf(preferences.getBoolean(DYNAMIC_COLOR, false)) }
+    var glass by remember { mutableStateOf(preferences.getBoolean(ADAPTIVE_GLASS, false)) }
     EnfoldTheme(dynamic) {
         val state by model.state.collectAsState()
         val snackbar = remember { SnackbarHostState() }
@@ -485,6 +493,19 @@ internal fun EnfoldScreen(
                                 Switch(checked = dynamic, enabled = Build.VERSION.SDK_INT >= 31,
                                     onCheckedChange = { dynamic = it; preferences.edit().putBoolean(DYNAMIC_COLOR, it).apply() })
                             }
+                            Row(Modifier.fillMaxWidth().toggleable(value = glass, enabled = Build.VERSION.SDK_INT >= 31,
+                                role = Role.Switch, onValueChange = {
+                                    glass = it
+                                    preferences.edit().putBoolean(ADAPTIVE_GLASS, it).apply()
+                                }).padding(vertical = EnfoldDesign.small), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).padding(end = EnfoldDesign.small)) {
+                                    Text(stringResource(R.string.adaptive_glass))
+                                    Text(stringResource(if (Build.VERSION.SDK_INT >= 31)
+                                        R.string.adaptive_glass_desc else R.string.adaptive_glass_unavailable),
+                                        style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(checked = glass, enabled = Build.VERSION.SDK_INT >= 31, onCheckedChange = null)
+                            }
                         }
                     }
                     OutlinedButton(onClick = { navigate(Destination.Trash) }) {
@@ -537,6 +558,7 @@ internal fun EnfoldScreen(
                 AdaptivePanes(fold, destination, ::navigate, selectedRow != null, listing, detail, settings,
                     add = { adding = true }, addEnabled = !state.busy, snackbar = snackbar,
                     closeDetail = ::closeDetail, sharedScene = !searching && !selectingExport,
+                    glass = glass,
                     canPredict = !adding && !state.writing && !privacy && !confirming && addingMembership == null)
             }
             panes()
@@ -773,7 +795,7 @@ private fun AdaptivePanes(
     hasSelection: Boolean, listing: @Composable (Int, Boolean, Boolean) -> Unit,
     detail: @Composable (Boolean) -> Unit, settings: @Composable (Boolean) -> Unit,
     add: () -> Unit, addEnabled: Boolean, snackbar: SnackbarHostState,
-    closeDetail: () -> Unit, sharedScene: Boolean, canPredict: Boolean,
+    closeDetail: () -> Unit, sharedScene: Boolean, canPredict: Boolean, glass: Boolean,
 ) {
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
@@ -869,13 +891,32 @@ private fun AdaptivePanes(
                         }
                     }
                 } else {
-                    Column(Modifier.fillMaxSize()) {
-                        Box(Modifier.weight(1f).fillMaxWidth()) {
-                            body()
-                            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = EnfoldDesign.large))
+                    val tier = glassTier(glass && destination == Destination.Inbox && sharedScene &&
+                        !vertical && !horizontal)
+                    if (tier != GlassTier.Flat) {
+                        var barHeight by remember { mutableIntStateOf(0) }
+                        val bottom = if (hasSelection) 0.dp else with(density) { barHeight.toDp() }
+                        val background = MaterialTheme.colorScheme.background
+                        GlassScene(tier, backdrop = {
+                            Box(Modifier.fillMaxSize().background(background)) {
+                                CompositionLocalProvider(LocalFloatingChromeInset provides bottom) { body() }
+                            }
+                        }) {
+                            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
+                                .padding(start = EnfoldDesign.large, end = EnfoldDesign.large, bottom = bottom))
+                            if (!hasSelection) DestinationBar(destination, navigate, add, addEnabled,
+                                modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height },
+                                glass = true)
                         }
-                        if (!hasSelection || destination == Destination.Settings) {
-                            DestinationBar(destination, navigate, add, addEnabled)
+                    } else {
+                        Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f).fillMaxWidth()) {
+                                body()
+                                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = EnfoldDesign.large))
+                            }
+                            if (!hasSelection || destination == Destination.Settings) {
+                                DestinationBar(destination, navigate, add, addEnabled)
+                            }
                         }
                     }
                 }
@@ -892,16 +933,27 @@ private fun PaneTitle(label: Int, short: Boolean) {
 }
 
 @Composable
-private fun DestinationBar(selected: Destination, navigate: (Destination) -> Unit, add: () -> Unit, enabled: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge, vertical = 8.dp),
+private fun DestinationBar(selected: Destination, navigate: (Destination) -> Unit, add: () -> Unit, enabled: Boolean,
+    modifier: Modifier = Modifier, glass: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val touches = remember { MutableInteractionSource() }
+    val pressed by touches.collectIsPressedAsState()
+    val movement by animateFloatAsState(if (glass && pressed) 1f else 0f, Editorial.settle(), label = "Chrome press")
+    Row(modifier.fillMaxWidth().padding(horizontal = Editorial.edge, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(Modifier.weight(1f), shape = EnfoldDesign.pill,
-            color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
-            Row(Modifier.selectableGroup().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Surface(Modifier.weight(1f).graphicsLayer {
+            val fraction = movement.coerceIn(0f, 1f)
+            scaleX = 1f - 0.018f * fraction
+            scaleY = 1f + 0.025f * fraction
+        }, shape = EnfoldDesign.pill,
+            color = if (glass) Color.Transparent else colors.surface,
+            shadowElevation = if (glass) 0.dp else 2.dp) {
+            val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline) { movement } else Modifier
+            Row(material.selectableGroup().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 PrimaryDestinations.forEach { destination ->
                     DestinationItem(destination, destination == selected ||
                         (selected == Destination.Trash && destination == Destination.Settings),
-                        { navigate(destination) }, Modifier.weight(1f))
+                        { navigate(destination) }, Modifier.weight(1f), touches)
                 }
             }
         }
@@ -925,9 +977,13 @@ private fun DestinationRail(
 }
 
 @Composable
-private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier,
+    interactions: MutableInteractionSource? = null) {
     val scheme = MaterialTheme.colorScheme
-    Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
+    val action = if (interactions == null) Modifier.selectable(selected, role = Role.Tab, onClick = onClick)
+        else Modifier.selectable(selected, interactionSource = interactions, indication = ripple(),
+            role = Role.Tab, onClick = onClick)
+    Surface(modifier.clip(EnfoldDesign.pill).then(action),
         shape = EnfoldDesign.pill, color = if (selected) scheme.primary else Color.Transparent,
         contentColor = if (selected) scheme.onPrimary else scheme.onSurfaceVariant) {
         Column(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 8.dp),
