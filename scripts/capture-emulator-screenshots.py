@@ -589,16 +589,16 @@ def review(apk, output, device):
             # At larger font scales, record the scrolled sheet too when necessary.
             tree = poll("capture sheet", snapshot)
             for _ in range(5):
-                if matching(tree, ("匯入備份",), PACKAGE):
+                if matching(tree, ("匯入備份",), PACKAGE, exact=False):
                     break
                 swipe_fraction(0.50, 0.79, 0.50, 0.46)
                 tree = poll("scrolled capture sheet", snapshot)
-            import_buttons = matching(tree, ("匯入備份",), PACKAGE)
+            import_buttons = matching(tree, ("匯入備份",), PACKAGE, exact=False)
             if not import_buttons:
                 raise RuntimeError(f"Import tile is unreachable in {prefix}")
             if not has_labels(tree, "相片", "文字或連結"):
                 save("capture-sheet-import", "匯入備份")
-            tap_label("匯入備份")
+            tap_label("匯入備份", exact=False)
             poll("document picker after tapping Import backup",
                  lambda: not where_is_app() and any(
                      resumed(package) for package in {"com.android.documentsui", "com.google.android.documentsui"}

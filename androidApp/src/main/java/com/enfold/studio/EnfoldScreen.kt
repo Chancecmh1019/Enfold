@@ -867,8 +867,8 @@ private fun DestinationRail(
 private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
-        shape = EnfoldDesign.pill, color = if (selected) scheme.primaryContainer else Color.Transparent,
-        contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant) {
+        shape = EnfoldDesign.pill, color = if (selected) scheme.primary else Color.Transparent,
+        contentColor = if (selected) scheme.onPrimary else scheme.onSurfaceVariant) {
         Column(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 5.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(18.dp))

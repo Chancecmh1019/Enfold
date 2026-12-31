@@ -69,7 +69,16 @@ internal fun EditorialHome(
                         else MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold,
                     )
-                    WallIconAction(R.drawable.ic_wall_search, R.string.editorial_search, openSearch)
+                    if (collapsed || fontScale >= 1.6f) {
+                        WallIconAction(R.drawable.ic_wall_search, R.string.editorial_search, openSearch)
+                    } else {
+                        FilledTonalButton(onClick = openSearch, shape = EnfoldDesign.pill,
+                            colors = ButtonDefaults.filledTonalButtonColors(
+                                containerColor = colors.surface, contentColor = colors.onSurface,
+                            ), contentPadding = PaddingValues(horizontal = 15.dp, vertical = 8.dp)) {
+                            Text(stringResource(R.string.editorial_search))
+                        }
+                    }
                     Box {
                         WallIconAction(R.drawable.ic_wall_more, R.string.more, { actions = true })
                         DropdownMenu(actions, onDismissRequest = { actions = false }) {
@@ -192,7 +201,6 @@ private fun EditorialTile(
     val asset = row.asset?.let(model::asset)
     val colors = MaterialTheme.colorScheme
     val cover = asset != null && row.canRecognize()
-    val side = hero && LocalConfiguration.current.fontScale < 1.45f
     val host = remember(row.text) { row.text?.let { runCatching { Uri.parse(it.trim()).host }.getOrNull() } }
     val attachment = if (row.isTextAttachment() && asset != null) EnfoldTextPreview(asset) else null
     val excerpt = when {
@@ -206,7 +214,7 @@ private fun EditorialTile(
         excerpt?.takeIf(String::isNotBlank)?.let { value ->
             Text(value.take(384), style = MaterialTheme.typography.bodyMedium,
                 color = if (hero) colors.onPrimaryContainer else colors.onSurfaceVariant,
-                maxLines = if (side && cover) 2 else 3, overflow = TextOverflow.Ellipsis)
+                maxLines = if (hero) 2 else 3, overflow = TextOverflow.Ellipsis)
         }
     }
     Surface(Modifier.fillMaxWidth().then(shared)
@@ -214,18 +222,13 @@ private fun EditorialTile(
         color = if (hero || active) colors.primaryContainer else colors.surface,
         contentColor = if (hero || active) colors.onPrimaryContainer else colors.onSurface,
         shape = RoundedCornerShape(Editorial.outer)) {
-        if (side && cover && asset != null) Row(Modifier
-            .padding(14.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Editorial.gap)) {
-            Surface(Modifier.weight(0.82f).aspectRatio(1f), shape = RoundedCornerShape(16.dp),
-                color = colors.surfaceVariant) {
-                EnfoldMediaPreview(asset, row.kind, row.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) { info() }
-        } else Column {
-            if (cover && asset != null) EnfoldMediaPreview(asset, row.kind, row.name, Modifier.fillMaxWidth()
-                .aspectRatio(if (row.kind == "pdf") 1.35f else 1.58f), contentScale =
+        Column {
+            if (cover && asset != null) {
+                val media = if (hero) Modifier.fillMaxWidth().height(148.dp) else
+                    Modifier.fillMaxWidth().aspectRatio(if (row.kind == "pdf") 1.35f else 1.58f)
+                EnfoldMediaPreview(asset, row.kind, row.name, media, contentScale =
                     if (row.kind == "pdf") ContentScale.Fit else ContentScale.Crop)
+            }
             Column(Modifier.padding(if (hero) 20.dp else 14.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) { info() }
         }
