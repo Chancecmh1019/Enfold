@@ -2,4 +2,10 @@
     <string name="detail_tools">整理工具</string>
     <string name="detail_tools_summary">行動建議、提醒與擷取資訊</string>
     <string name="voice_desc">錄音並保存原始聲音</string>
+    <string name="inbox_add_short">新增</string>
+    <string name="appearance_reset">還原預設外觀</string>
+    <string name="intro_enter_inbox">進入收件匣</string>
+    <string name="intro_custom_appearance">自訂外觀</string>
+    <string name="appearance_summary">裝置配色與導覽列外觀</string>
+    <string name="backup_short_summary">匯入或匯出備份</string>
 </resources>

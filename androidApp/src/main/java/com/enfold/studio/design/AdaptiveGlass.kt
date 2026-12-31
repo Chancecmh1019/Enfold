@@ -52,8 +52,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
 
-internal const val ADAPTIVE_GLASS = "adaptive_glass"
-
 internal enum class GlassTier { Flat, Frosted, Liquid }
 
 private data class GlassSource(val layer: GraphicsLayer, val position: () -> Offset, val tier: GlassTier)
@@ -126,7 +124,7 @@ internal fun Modifier.enfoldGlass(
     val source = LocalGlassSource.current ?: return this
     val layer = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Unspecified) }
-    val blurPx = with(LocalDensity.current) { 5.dp.toPx() }
+    val blurPx = with(LocalDensity.current) { 8.dp.toPx() }
     val frosted = remember(blurPx) { BlurEffect(blurPx, blurPx, TileMode.Clamp) }
     val lens = remember(source.tier) {
         if (source.tier == GlassTier.Liquid && Build.VERSION.SDK_INT >= 33) {
@@ -152,7 +150,7 @@ internal fun Modifier.enfoldGlass(
             } else {
                 drawRect(surface)
             }
-            drawRect(surface.copy(alpha = if (surface.luminance() < 0.25f) 0.84f else 0.78f))
+            drawRect(surface.copy(alpha = if (surface.luminance() < 0.25f) 0.68f else 0.72f))
             val strength = movement().coerceIn(0f, 1f)
             if (strength > 0f && lightCenter != null) {
                 val focus = lightCenter().takeIf { it != Offset.Unspecified } ?: center
@@ -163,7 +161,7 @@ internal fun Modifier.enfoldGlass(
                 ))
             }
             drawPath(clip,
-                brush = Brush.verticalGradient(listOf(edge.copy(alpha = 0.45f), edge.copy(alpha = 0.12f))),
+                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), edge.copy(alpha = 0.18f))),
                 style = Stroke(width = 2.dp.toPx()))
         }
         // Foreground icons and text never traverse the shader.

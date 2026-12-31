@@ -299,6 +299,7 @@ RESTORE_LABELS = (
 
 
 def select_review_archive():
+    tap_reachable("備份", direction="up")
     tap_reachable("匯入備份", direction="up")
 
     def choose_archive():
@@ -317,7 +318,7 @@ def select_review_archive():
 
     poll("Android document picker and fixture", choose_archive, seconds=50)
     poll("Enfold foreground after choosing fixture", where_is_app)
-    if os.getenv("FINAL_ZIP_REVIEW") == "true":
+    if os.getenv("FINAL_ZIP_REVIEW") == "true" or os.getenv("INTERACTION_REVIEW") == "true":
         wait_labels("還原預覽")
     else:
         wait_labels(*RESTORE_LABELS)
@@ -487,29 +488,26 @@ def review(apk, output, device):
         raise RuntimeError(f"The reviewer requires a clean device profile, not an override: {size}; {density}")
     prepare_review_fixture()
     editorial_only = os.getenv("EDITORIAL_ONLY") == "true"
-    final_review = os.getenv("FINAL_ZIP_REVIEW") == "true"
+    interaction_review = os.getenv("INTERACTION_REVIEW") == "true"
+    final_review = os.getenv("FINAL_ZIP_REVIEW") == "true" or interaction_review
 
     def initialize_library():
         shell("pm", "clear", PACKAGE)
         zh_tw()
         start_app()
-        if os.getenv("GLASS_REVIEW") == "true":
-            save("intro", "開始設定", "略過")
-            tap_reachable("開始設定")
-            save("intro-setup", "設定您的收件匣", "儲存設定並進入收件匣")
-            shell("input", "keyevent", "KEYCODE_BACK")
-        elif os.getenv("INBOX_ONLY") != "true" and not editorial_only:
-            save("intro", "略過")
-        tap_label("略過")
+        if (os.getenv("INBOX_ONLY") != "true" and not editorial_only) or os.getenv("GLASS_REVIEW") == "true":
+            save("intro", "進入收件匣")
+        tap_label("進入收件匣")
         wait_labels("收件匣", "設定")
         tap_label("設定")
         if os.getenv("INBOX_ONLY") != "true" and not editorial_only:
-            save("settings", "匯出 ZIP")
+            save("settings", "備份", "裝置端處理")
         select_review_archive()
         if final_review:
             tap_reachable("還原")
         else:
             tap_label("還原")
+        tap_label("返回")
         tap_label("收件匣")
         wait_labels(IMAGE_TITLE, "收進 Enfold")
 
@@ -541,16 +539,129 @@ def review(apk, output, device):
     prefix = f"{device}-light-font100"
     theme(False)
     initialize_library()
+    if interaction_review:
+        def bounds(node):
+            values = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+            return values if len(values) == 4 and values[0] < values[2] and values[1] < values[3] else None
+
+        def locate(label):
+            def visible():
+                return next((value for n in matching(snapshot(), (label,), PACKAGE)
+                             if (value := bounds(n)) is not None), None)
+            return poll(f"visible bounds for {label}", visible)
+
+        def chrome(tier):
+            return next((value for n in find_nodes(snapshot(), PACKAGE)
+                         if n.get("resource-id") == f"enfold-chrome-{tier}"
+                         and (value := bounds(n)) is not None), None)
+
+        light_chrome = poll("glass is default on a clean profile", lambda: chrome("glass"))
+        newest = locate(IMAGE_TITLE)
+        second = locate("河岸放映")
+        if not newest[1] < second[1]:
+            raise RuntimeError("Newest fixture was not presented first")
+        save("home", IMAGE_TITLE, "收件匣")
+
+        tap_label("設定")
+        index = locate("備份")
+        tree = snapshot()
+        if matching(tree, ("使用裝置色彩", "自適應玻璃", "辨識佇列"), PACKAGE):
+            raise RuntimeError("Settings index exposed removed switches or child-page actions")
+        save("settings-index", "設定", "備份")
+        tap_reachable("裝置端處理")
+        save("settings-processing", "裝置端處理", "辨識佇列")
+        if matching(snapshot(), ("備份",), PACKAGE):
+            raise RuntimeError("Settings processing was expanded into the index")
+        shell("input", "keyevent", "KEYCODE_BACK")
+        index_after = locate("備份")
+        if index_after != index:
+            raise RuntimeError(f"Settings index moved after back: {index} -> {index_after}")
+        tap_label("收件匣")
+        wait_labels(IMAGE_TITLE, "收進 Enfold")
+        tap_label("收藏集")
+        save("collections", COLLECTION_TITLE, "新增收藏集")
+        tap_label("收件匣")
+        wait_labels(IMAGE_TITLE, "收進 Enfold")
+        tap_label(IMAGE_TITLE, exact=False)
+        save("detail", IMAGE_TITLE, "辨識文字")
+        tap_reachable("整理工具")
+        save("detail-tools", "整理工具", "返回")
+        tap_label("返回")
+        tap_reachable("整理工具", direction="down", tap=False)
+        shell("input", "keyevent", "KEYCODE_BACK")
+        wait_labels(IMAGE_TITLE, "收進 Enfold")
+        tap_label("收進 Enfold")
+        save("capture-bottom-sheet", "文字或連結", "相片")
+        if matching(snapshot(), ("匯入備份",), PACKAGE):
+            raise RuntimeError("Backup import appeared in the capture sheet")
+        shell("input", "keyevent", "KEYCODE_BACK")
+
+        # Change only scroll position, while probing the same navigation pixels.
+        prefix = "phone-interaction-dark"
+        theme(True)
+        start_app()
+        wait_labels(IMAGE_TITLE, "收進 Enfold")
+        dark_chrome_a = poll("dark default glass", lambda: chrome("glass"))
+        save("glass-a", IMAGE_TITLE, "收件匣")
+        swipe_fraction(0.50, 0.74, 0.50, 0.39, duration=650)
+        save("glass-b", "設定", "收進 Enfold")
+        dark_chrome_b = poll("dark glass after scroll", lambda: chrome("glass"))
+        if dark_chrome_a != dark_chrome_b:
+            raise RuntimeError("The glass navigation moved when the inbox scrolled")
+        check = next((label for label in (PDF_TITLE, LINK_TITLE, "北門集合", TEXT_TITLE, "住宿確認", "相機保固")
+                      if matching(snapshot(), (label,), PACKAGE)), None)
+        if not check:
+            raise RuntimeError("The scroll probe is missing all known records")
+        before = locate(check)
+        tap_label(check)
+        wait_labels(check, "返回")
+        # On the compact profile, navigation is hidden while details are open.
+        if matching(snapshot(), ("收件匣", "設定"), PACKAGE):
+            raise RuntimeError("Opening the row did not enter compact detail")
+        shell("input", "keyevent", "KEYCODE_BACK")
+        after = locate(check)
+        if abs(before[1] - after[1]) > 6:
+            raise RuntimeError(f"The inbox anchor moved after back: {before} -> {after}")
+        save("returned-to-scroll", check, "收件匣")
+
+        shell("dumpsys", "battery", "unplug")
+        try:
+            poll("simulated battery undocked", lambda: "mIsPowered=false" in shell("dumpsys", "power"))
+            shell("cmd", "power", "set-mode", "1")
+            flat = poll("battery saver solid navigation fallback", lambda: chrome("flat"))
+            save("battery-saver", "設定", "收進 Enfold")
+        finally:
+            shell("cmd", "power", "set-mode", "0")
+            shell("dumpsys", "battery", "reset")
+        poll("glass recovered after power saver", lambda: chrome("glass"))
+        (output / "interaction-evidence.json").write_text(json.dumps({
+            "capture_order": [newest, second], "settings_index_before": index,
+            "settings_index_after": index_after, "inbox_anchor": check,
+            "anchor_before": before, "anchor_after": after, "light_tab_bounds": light_chrome,
+            "dark_tab_before": dark_chrome_a, "dark_tab_after": dark_chrome_b,
+            "power_save_flat_tab_bounds": flat,
+        }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return
     if final_review:
         save("home", IMAGE_TITLE, "收件匣")
         tap_label(IMAGE_TITLE, exact=False)
         save("detail", IMAGE_TITLE, "辨識文字")
+        tap_reachable("整理工具")
+        save("detail-tools", "整理工具", "返回")
+        tap_label("返回")
+        tap_reachable(IMAGE_TITLE, direction="up", tap=False)
         tap_label("返回")
         wait_labels("收件匣", IMAGE_TITLE)
         tap_label("收藏集")
         save("collections", COLLECTION_TITLE, "新增收藏集")
         tap_label("設定")
         save("settings", "設定", "備份")
+        if has_labels(snapshot(), "辨識佇列"):
+            raise RuntimeError("Settings index showed another page's commands")
+        tap_reachable("裝置端處理")
+        save("settings-processing", "裝置端處理", "辨識佇列")
+        tap_label("返回")
+        wait_labels("設定", "備份")
         tap_label("收件匣")
         wait_labels("收件匣", IMAGE_TITLE)
         tap_label("收進 Enfold")
@@ -568,15 +679,10 @@ def review(apk, output, device):
                        for node in find_nodes(snapshot(), PACKAGE))
 
         prefix = "phone-light-glass"
-        poll("opaque navigation before opting in", lambda: chrome_is("flat"))
-        save("flat", IMAGE_TITLE, "設定")
-        tap_label("設定")
-        tap_reachable("自適應玻璃", exact=False)
-        tap_label("收件匣")
-        poll("adaptive glass navigation after opting in", lambda: chrome_is("glass"))
-        save("home", IMAGE_TITLE, "設定")
+        poll("adaptive glass navigation without configuring preferences", lambda: chrome_is("glass"))
+        save("default-glass", IMAGE_TITLE, "設定")
         swipe_fraction(0.50, 0.68, 0.50, 0.36)
-        save("scrolled", "設定", "收進 Enfold")
+        save("scrolled-glass", "設定", "收進 Enfold")
         shell("dumpsys", "battery", "unplug")
         try:
             poll("simulated battery undocked", lambda: "mIsPowered=false" in shell("dumpsys", "power"))
@@ -589,22 +695,23 @@ def review(apk, output, device):
             shell("cmd", "power", "set-mode", "0")
             shell("dumpsys", "battery", "reset")
         poll("adaptive glass restored after disabling battery saver", lambda: chrome_is("glass"))
-        tap_label("設定")
-        tap_reachable("自適應玻璃", exact=False)
-        tap_label("收件匣")
         swipe_fraction(0.50, 0.36, 0.50, 0.84)
     if os.getenv("SETTINGS_REVIEW") == "true":
         prefix = f"{device}-light-settings"
         tap_label("設定")
+        tap_reachable("備份")
         tap_reachable("匯出 ZIP", direction="up", tap=False)
         save("backup", "匯出 ZIP")
+        tap_label("返回")
         tap_reachable("裝置端處理", exact=False)
         tap_reachable("辨識全部", exact=False, tap=False)
         tap_reachable("辨識佇列", tap=False)
         save("processing", "辨識佇列")
+        tap_label("返回")
         tap_reachable("收藏庫與捷徑", exact=False)
         tap_reachable("儲存空間", tap=False)
         save("library", "儲存空間")
+        tap_label("返回")
         tap_label("收件匣")
     for dark in (False, True):
         for scale in ("1.0", "2.0"):
@@ -618,8 +725,6 @@ def review(apk, output, device):
             start_app()
             wait_labels(IMAGE_TITLE, "收件匣", "收進 Enfold")
             home_labels = (IMAGE_TITLE, "收件匣", "收進 Enfold")
-            if editorial_only:
-                home_labels += ("最新收藏",)
             save("home", *home_labels)
             if os.getenv("INBOX_ONLY") == "true":
                 return
@@ -629,26 +734,9 @@ def review(apk, output, device):
             wait_labels(IMAGE_TITLE, "收進 Enfold")
             tap_label("收進 Enfold")
             save("capture-sheet", "文字或連結", "相片")
-            # Prove the formerly clipped action can be reached and actually opens SAF.
-            # At larger font scales, record the scrolled sheet too when necessary.
-            tree = poll("capture sheet", snapshot)
-            for _ in range(5):
-                if matching(tree, ("匯入備份",), PACKAGE, exact=False):
-                    break
-                swipe_fraction(0.50, 0.79, 0.50, 0.46)
-                tree = poll("scrolled capture sheet", snapshot)
-            import_buttons = matching(tree, ("匯入備份",), PACKAGE, exact=False)
-            if not import_buttons:
-                raise RuntimeError(f"Import tile is unreachable in {prefix}")
-            if not has_labels(tree, "相片", "文字或連結"):
-                save("capture-sheet-import", "匯入備份")
-            tap_label("匯入備份", exact=False)
-            poll("document picker after tapping Import backup",
-                 lambda: not where_is_app() and any(
-                     resumed(package) for package in {"com.android.documentsui", "com.google.android.documentsui"}
-                 ))
+            if matching(snapshot(), ("匯入備份",), PACKAGE):
+                raise RuntimeError(f"Backup import appeared in the capture sheet in {prefix}")
             shell("input", "keyevent", "KEYCODE_BACK")
-            start_app()
             wait_labels(IMAGE_TITLE, "收進 Enfold")
             if not editorial_only and not dark and scale == "1.0":
                 tap_label("收藏集")

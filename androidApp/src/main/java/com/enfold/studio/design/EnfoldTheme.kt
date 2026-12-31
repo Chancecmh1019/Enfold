@@ -135,5 +135,3 @@ internal fun EnfoldTheme(dynamic: Boolean, content: @Composable () -> Unit) {
 
 internal fun appearancePreferences(context: Context) =
     context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
-
-internal const val DYNAMIC_COLOR = "dynamic_color"

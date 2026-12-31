@@ -1,19 +1,9 @@
 package com.enfold.studio
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import com.enfold.studio.design.*
 import android.os.Build
 import androidx.compose.foundation.lazy.staggeredgrid.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.text.style.TextOverflow
 import java.time.Instant
 import java.time.ZoneId
@@ -23,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.background
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -30,10 +21,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.CancellationException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -59,8 +46,6 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -83,6 +68,14 @@ private enum class Destination(val label: Int, val icon: Int) {
     Settings(R.string.settings, R.drawable.ic_nav_settings),
 }
 
+private enum class SettingsPage(val label: Int, val summary: Int, val icon: Int) {
+    Backup(R.string.backups, R.string.backup_short_summary, R.drawable.ic_restore),
+    Library(R.string.settings_library, R.string.settings_library_summary, R.drawable.ic_nav_collections),
+    Processing(R.string.settings_processing, R.string.settings_processing_summary, R.drawable.ic_editorial_document),
+    Privacy(R.string.settings_privacy_connections, R.string.settings_privacy_summary, R.drawable.ic_nav_settings),
+    PrivacyPolicy(R.string.privacy_policy, R.string.settings_privacy_summary, R.drawable.ic_editorial_document),
+}
+
 private val PrimaryDestinations = listOf(Destination.Inbox, Destination.Collections, Destination.Settings)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,10 +84,7 @@ internal fun EnfoldScreen(
     model: CaptureModel, fold: FoldingFeature?, onTakePhoto: () -> Unit, onShare: (Capture) -> Unit,
 ) {
     val context = LocalContext.current
-    val preferences = remember(context) { appearancePreferences(context) }
-    var dynamic by remember { mutableStateOf(preferences.getBoolean(DYNAMIC_COLOR, false)) }
-    var glass by remember { mutableStateOf(preferences.getBoolean(ADAPTIVE_GLASS, false)) }
-    EnfoldTheme(dynamic) {
+    EnfoldTheme(dynamic = true) {
         val state by model.state.collectAsState()
         val snackbar = remember { SnackbarHostState() }
         val copiedMessage = stringResource(R.string.copied_text)
@@ -114,7 +104,7 @@ internal fun EnfoldScreen(
             }
         }
         val paneState = rememberSaveableStateHolder()
-        val homeScroll = rememberLazyStaggeredGridState()
+        val homeScroll = rememberLazyListState()
         val inboxScroll = rememberLazyStaggeredGridState()
         val trashScroll = rememberLazyStaggeredGridState()
         val timelineScroll = rememberLazyStaggeredGridState()
@@ -156,7 +146,7 @@ internal fun EnfoldScreen(
         var confirming by rememberSaveable { mutableStateOf(false) }
         var center by rememberSaveable { mutableStateOf(false) }
         var queue by rememberSaveable { mutableStateOf(false) }
-        var privacy by rememberSaveable { mutableStateOf(false) }
+        var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
         var searchFocus by remember { mutableStateOf(false) }
         val inTrash = destination == Destination.Trash
         val inCollections = destination == Destination.Collections
@@ -239,7 +229,7 @@ internal fun EnfoldScreen(
             selected?.let(model::flushDetailEdit)
             confirming = false
             if (next != destination) {
-                privacy = false
+                if (destination != Destination.Trash) settingsPage = null
                 endSelection()
                 if (destination == Destination.Inbox) closeSearch()
                 if (next == Destination.Trash || destination == Destination.Trash) model.query("")
@@ -274,7 +264,8 @@ internal fun EnfoldScreen(
         }
         BackHandler(selectingExport || destination != Destination.Inbox || detailOpen || searching) {
             when {
-                privacy -> privacy = false
+                destination == Destination.Settings && settingsPage != null ->
+                    settingsPage = if (settingsPage == SettingsPage.PrivacyPolicy) SettingsPage.Privacy else null
                 selectingExport -> endSelection()
                 detailOpen -> closeDetail()
                 inCollections && collection != null -> closeCollection()
@@ -285,7 +276,7 @@ internal fun EnfoldScreen(
         }
         val listing: @Composable (Int, Boolean, Boolean) -> Unit = listing@{ columns, short, showBrand ->
             if (destination == Destination.Inbox && !searching && !selectingExport) {
-                EditorialHome(matching, model, homeScroll, short, state.busy,
+                EditorialHome(visibleRows, homeScroll, short, state.busy,
                     selectedRow?.id, ::select, ::startSelection, ::beginSearch, { adding = true })
                 return@listing
             }
@@ -308,7 +299,11 @@ internal fun EnfoldScreen(
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(if (groupedMode) 1 else columns),
                 state = scrollState,
-                contentPadding = PaddingValues(horizontal = EnfoldDesign.large, vertical = if (short) 4.dp else EnfoldDesign.section),
+                contentPadding = PaddingValues(
+                    start = EnfoldDesign.large, end = EnfoldDesign.large,
+                    top = if (short) EnfoldDesign.tiny else EnfoldDesign.section,
+                    bottom = EnfoldDesign.section + LocalFloatingChromeInset.current,
+                ),
                 horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
                 verticalItemSpacing = EnfoldDesign.medium,
                 modifier = Modifier.fillMaxSize(),
@@ -389,24 +384,23 @@ internal fun EnfoldScreen(
                     if (state.library.collections.isEmpty() && !state.busy) {
                         item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections, null) }
                     }
-                    items(state.library.collections, key = { "collection/" + it.id }) { entry ->
+                    items(state.library.collections, key = { "collection/" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { entry ->
                         Surface(onClick = { collectionId = entry.id; collectionDetail = false; collectionCaptureId = null },
                             shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surface,
                             modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                                val tone = MaterialTheme.colorScheme.let { listOf(it.primaryContainer to it.onPrimaryContainer,
-                                    it.tertiaryContainer to it.onTertiaryContainer,
-                                    it.secondaryContainer to it.onSecondaryContainer)[Math.floorMod(entry.id.hashCode(), 3)] }
-                                Surface(Modifier.fillMaxWidth().height(104.dp), shape = EnfoldDesign.card,
-                                    color = tone.first, contentColor = tone.second) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(painterResource(R.drawable.ic_nav_collections), null, Modifier.size(40.dp))
-                                    }
-                                }
-                                Text(entry.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(EnfoldDesign.large),
+                                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                Icon(painterResource(R.drawable.ic_nav_collections), null, Modifier.size(24.dp),
+                                    tint = MaterialTheme.colorScheme.primary)
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis)
                                     Text(stringResource(R.string.members_count, state.library.items.count { link ->
                                         link.collectionId == entry.id && visibleRows.any { it.id == link.captureId }
-                                    }), style = MaterialTheme.typography.bodyMedium)
+                                    }), style = MaterialTheme.typography.bodySmall)
+                                }
+                                Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(16.dp))
                             }
                         }
                     }
@@ -475,87 +469,61 @@ internal fun EnfoldScreen(
             }
         }
         val settings: @Composable (Boolean) -> Unit = { short ->
-            paneState.SaveableStateProvider("settings") {
+            val page = settingsPage
+            paneState.SaveableStateProvider("settings/" + (page?.name ?: "index")) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = if (short) 8.dp else 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PaneTitle(R.string.settings, short)
+                    .padding(horizontal = EnfoldDesign.large, vertical = if (short) EnfoldDesign.small else EnfoldDesign.large)
+                    .padding(bottom = LocalFloatingChromeInset.current),
+                    verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                    if (page == null) PaneTitle(R.string.settings, short) else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            WallIconAction(R.drawable.ic_wall_back, R.string.back) {
+                                settingsPage = if (page == SettingsPage.PrivacyPolicy) SettingsPage.Privacy else null
+                            }
+                            PaneTitle(page.label, short)
+                        }
+                    }
                     if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    Surface(shape = EnfoldDesign.card,
-                        color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.backups), style = MaterialTheme.typography.titleMedium)
+                    when (page) {
+                        null -> {
+                            SettingsPage.entries.filter { it != SettingsPage.PrivacyPolicy }.forEach { entry ->
+                                SettingsDestination(entry.label, entry.summary, entry.icon) { settingsPage = entry }
+                            }
+                            SettingsDestination(R.string.trash, icon = R.drawable.ic_nav_trash) { navigate(Destination.Trash) }
+                        }
+                        SettingsPage.Backup -> {
                             Text(stringResource(R.string.backup_summary), style = MaterialTheme.typography.bodyMedium)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { exportPlain(BackupScope.All) }, enabled = !state.busy) {
-                                    Text(stringResource(R.string.export_zip))
-                                }
-                                OutlinedButton(onClick = { encryptedScope = BackupScope.All }, enabled = !state.busy) {
-                                    Text(stringResource(R.string.export_encrypted))
-                                }
-                                OutlinedButton(onClick = { importer.launch(arrayOf("application/zip", "application/octet-stream")) },
-                                    enabled = !state.busy) { Text(stringResource(R.string.import_zip)) }
+                            SettingsDestination(R.string.import_zip, icon = R.drawable.ic_restore, enabled = !state.busy) {
+                                importer.launch(arrayOf("application/zip", "application/octet-stream"))
+                            }
+                            SettingsDestination(R.string.export_zip, enabled = !state.busy) { exportPlain(BackupScope.All) }
+                            SettingsDestination(R.string.export_encrypted, enabled = !state.busy) { encryptedScope = BackupScope.All }
+                        }
+                        SettingsPage.Processing -> {
+                            SettingsDestination(R.string.review_source) { center = true }
+                            SettingsDestination(R.string.queue) { queue = true }
+                            SettingsDestination(R.string.ocr_all, enabled = !state.busy, onClick = model::recognizeAll)
+                            ModelPanel()
+                        }
+                        SettingsPage.Library -> {
+                            StoragePanel(model, state.rows, state.busy)
+                            ReadablePanel(model, state.busy)
+                            FocusRules(state.rows)
+                            if (captureWidgetPinSupported(context)) SettingsDestination(R.string.add_capture_widget) {
+                                if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
                             }
                         }
-                    }
-                    Surface(shape = EnfoldDesign.card, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(EnfoldDesign.large)) {
-                            Text(stringResource(R.string.appearance), style = MaterialTheme.typography.titleMedium)
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f).padding(end = EnfoldDesign.small)) {
-                                    Text(stringResource(R.string.dynamic_color))
-                                    Text(stringResource(if (Build.VERSION.SDK_INT >= 31)
-                                        R.string.dynamic_color_desc else R.string.dynamic_color_unavailable),
-                                        style = MaterialTheme.typography.bodySmall)
-                                }
-                                Switch(checked = dynamic, enabled = Build.VERSION.SDK_INT >= 31,
-                                    onCheckedChange = { dynamic = it; preferences.edit().putBoolean(DYNAMIC_COLOR, it).apply() })
-                            }
-                            Row(Modifier.fillMaxWidth().toggleable(value = glass, enabled = Build.VERSION.SDK_INT >= 31,
-                                role = Role.Switch, onValueChange = {
-                                    glass = it
-                                    preferences.edit().putBoolean(ADAPTIVE_GLASS, it).apply()
-                                }).padding(vertical = EnfoldDesign.small), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f).padding(end = EnfoldDesign.small)) {
-                                    Text(stringResource(R.string.adaptive_glass))
-                                    Text(stringResource(if (Build.VERSION.SDK_INT >= 31)
-                                        R.string.adaptive_glass_desc else R.string.adaptive_glass_unavailable),
-                                        style = MaterialTheme.typography.bodySmall)
-                                }
-                                Switch(checked = glass, enabled = Build.VERSION.SDK_INT >= 31, onCheckedChange = null)
-                            }
+                        SettingsPage.Privacy -> {
+                            SettingsDestination(R.string.privacy_policy) { settingsPage = SettingsPage.PrivacyPolicy }
+                            Connections(model)
                         }
-                    }
-                    OutlinedButton(onClick = { navigate(Destination.Trash) }) {
-                        Icon(painterResource(R.drawable.ic_nav_trash), contentDescription = null,
-                            modifier = Modifier.size(24.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.trash))
-                    }
-                    SettingsGroup(R.string.settings_processing, R.string.settings_processing_summary, R.drawable.ic_editorial_document) {
-                        WallAction(R.string.review_source, { center = true })
-                        WallAction(R.string.queue, { queue = true })
-                        WallAction(R.string.ocr_all, model::recognizeAll, !state.busy)
-                        ModelPanel()
-                    }
-                    SettingsGroup(R.string.settings_library, R.string.settings_library_summary, R.drawable.ic_nav_collections) {
-                        ReadablePanel(model, state.busy)
-                        FocusRules(state.rows)
-                        if (captureWidgetPinSupported(context)) WallAction(R.string.add_capture_widget, {
-                            if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
-                        })
-                        StoragePanel(model, state.rows, state.busy)
-                    }
-                    SettingsGroup(R.string.settings_privacy_connections, R.string.settings_privacy_summary, R.drawable.ic_nav_settings) {
-                        Connections(model)
-                        TextButton(onClick = { privacy = !privacy }) { Text(stringResource(R.string.privacy_policy)) }
-                        if (privacy) PolicyText()
+                        SettingsPage.PrivacyPolicy -> PolicyText()
                     }
                 }
             }
         }
         Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || adding || state.writing || privacy || confirming) {
+            if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || adding || state.writing || settingsPage == SettingsPage.PrivacyPolicy || confirming) {
                 false
             } else when (event.key) {
                 Key.F -> {
@@ -574,10 +542,7 @@ internal fun EnfoldScreen(
         }) {
             val panes: @Composable () -> Unit = {
                 AdaptivePanes(fold, destination, ::navigate, selectedRow != null, listing, detail, settings,
-                    add = { adding = true }, addEnabled = !state.busy, snackbar = snackbar, captureId = selected,
-                    closeDetail = ::closeDetail, sharedScene = !searching && !selectingExport,
-                    glass = glass,
-                    canPredict = !adding && !state.writing && !privacy && !confirming && addingMembership == null)
+                    add = { adding = true }, addEnabled = !state.busy, snackbar = snackbar)
             }
             panes()
         }
@@ -757,7 +722,7 @@ internal fun EnfoldScreen(
             RestorePreviewDialog(it, state.busy, model::cancelRestore, model::confirmRestore)
         }
         if (state.writing) {
-            ScrollDialog(stringResource(R.string.add_text), model::closeDraft) {
+            ScrollDialog(stringResource(R.string.add_text), model::closeDraft, allowDismiss = { !state.busy }) {
                 OutlinedTextField(state.draft, model::changeDraft, enabled = !state.busy,
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.text_or_link)) }, minLines = 2, maxLines = 5,
@@ -809,30 +774,10 @@ private fun PolicyText() {
 @Composable
 private fun AdaptivePanes(
     fold: FoldingFeature?, destination: Destination, navigate: (Destination) -> Unit,
-    hasSelection: Boolean, rawListing: @Composable (Int, Boolean, Boolean) -> Unit,
-    detail: @Composable (Boolean) -> Unit, rawSettings: @Composable (Boolean) -> Unit,
-    add: () -> Unit, addEnabled: Boolean, snackbar: SnackbarHostState, captureId: String?,
-    closeDetail: () -> Unit, sharedScene: Boolean, canPredict: Boolean, glass: Boolean,
+    hasSelection: Boolean, listing: @Composable (Int, Boolean, Boolean) -> Unit,
+    detail: @Composable (Boolean) -> Unit, settings: @Composable (Boolean) -> Unit,
+    add: () -> Unit, addEnabled: Boolean, snackbar: SnackbarHostState,
 ) {
-    val order = if (destination == Destination.Trash) PrimaryDestinations.size else PrimaryDestinations.indexOf(destination)
-    var previous by remember { mutableStateOf(order) }
-    val enter = remember { Animatable(0f) }
-    LaunchedEffect(order) {
-        if (order != previous) {
-            val from = if (order > previous) 1f else -1f
-            previous = order
-            enter.snapTo(from)
-            enter.animateTo(0f, spring(dampingRatio = .82f, stiffness = 380f))
-        }
-    }
-    val move = Modifier.graphicsLayer {
-        translationX = enter.value * size.width * .18f
-        alpha = 1f - kotlin.math.abs(enter.value).coerceAtMost(1f) * .8f
-    }
-    val listing: @Composable (Int, Boolean, Boolean) -> Unit = { columns, short, brand ->
-        Box(move, propagateMinConstraints = true) { rawListing(columns, short, brand) }
-    }
-    val settings: @Composable (Boolean) -> Unit = { short -> Box(move, propagateMinConstraints = true) { rawSettings(short) } }
     val density = LocalDensity.current
     val window = LocalWindowInfo.current.containerSize
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -906,10 +851,6 @@ private fun AdaptivePanes(
                                     color = MaterialTheme.colorScheme.surfaceContainer) { detail(short) }
                             }
                         }
-                        destination == Destination.Inbox && sharedScene && !listDetail -> {
-                            CapturePageScene(hasSelection, captureId, canPredict, closeDetail,
-                                home = { listing(gridColumns, short, !useRail) }, detail = { detail(short) })
-                        }
                         hasSelection -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                             Box(Modifier.widthIn(max = 760.dp).fillMaxSize()) { detail(short) }
                         }
@@ -927,8 +868,7 @@ private fun AdaptivePanes(
                         }
                     }
                 } else {
-                    val tier = glassTier(glass && destination == Destination.Inbox && sharedScene &&
-                        !vertical && !horizontal)
+                    val tier = glassTier(!vertical && !horizontal)
                     if (tier != GlassTier.Flat) {
                         var barHeight by remember { mutableIntStateOf(0) }
                         val bottom = if (hasSelection) 0.dp else with(density) { barHeight.toDp() }
@@ -940,7 +880,7 @@ private fun AdaptivePanes(
                         }) {
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                                 .padding(start = EnfoldDesign.large, end = EnfoldDesign.large, bottom = bottom))
-                            if (!hasSelection) DestinationBar(destination, navigate, add, addEnabled,
+                            if (!hasSelection || destination == Destination.Settings) DestinationBar(destination, navigate, add, addEnabled,
                                 modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height },
                                 glass = true)
                         }
@@ -972,94 +912,20 @@ private fun PaneTitle(label: Int, short: Boolean) {
 private fun DestinationBar(selected: Destination, navigate: (Destination) -> Unit, add: () -> Unit, enabled: Boolean,
     modifier: Modifier = Modifier, glass: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    val touches = remember { MutableInteractionSource() }
-    val pressed by touches.collectIsPressedAsState()
-    val movement by animateFloatAsState(if (glass && pressed) 1f else 0f, ReferenceMotion.glass(), label = "Chrome press")
-    var point by remember { mutableStateOf(Offset.Unspecified) }
-    var pull by remember { mutableStateOf(Offset.Zero) }
-    val trace = if (!glass) Modifier else Modifier.pointerInput(Unit) {
-        awaitPointerEventScope {
-            var touch: androidx.compose.ui.input.pointer.PointerId? = null
-            var start = Offset.Zero
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                val tracked = event.changes.firstOrNull { it.id == touch }
-                if (tracked != null && tracked.pressed) {
-                    point = tracked.position
-                    pull = tracked.position - start
-                } else if (touch != null) {
-                    touch = null
-                    pull = Offset.Zero
-                } else {
-                    val down = event.changes.firstOrNull { it.pressed && !it.previousPressed }
-                    if (down != null) {
-                        touch = down.id
-                        start = down.position
-                        point = start
-                    }
-                }
-            }
-        }
-    }
     Row(modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }
-        .padding(horizontal = Editorial.edge, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(Modifier.weight(1f).then(trace).graphicsLayer {
-            val smallest = minOf(size.width, size.height)
-            val swell = (smallest * 0.10f).coerceIn(2.dp.toPx(), 5.dp.toPx()) * movement
-            if (smallest > 0f) {
-                val x = (pull.x / 40.dp.toPx()).coerceIn(-1f, 1f)
-                val y = (pull.y / 40.dp.toPx()).coerceIn(-1f, 1f)
-                val bias = movement.coerceAtLeast(0f)
-                scaleX = 1f + swell / size.width + (kotlin.math.abs(x) * .05f - kotlin.math.abs(y) * .025f) * bias
-                scaleY = 1f + swell / size.height + (kotlin.math.abs(y) * .05f - kotlin.math.abs(x) * .025f) * bias
-                translationX = x * 3.dp.toPx() * bias
-                translationY = y * 3.dp.toPx() * bias
-            }
-        }, shape = EnfoldDesign.pill,
+        .padding(horizontal = Editorial.edge, vertical = EnfoldDesign.small),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        Surface(Modifier.weight(1f), shape = EnfoldDesign.pill,
             color = if (glass) Color.Transparent else colors.surface,
             shadowElevation = if (glass) 0.dp else 2.dp) {
-            val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline, { movement }, { point }) else Modifier
-            val count = PrimaryDestinations.size
-            val index = PrimaryDestinations.indexOfFirst {
-                it == selected || (selected == Destination.Trash && it == Destination.Settings)
-            }.coerceAtLeast(0)
-            var drag by remember { mutableStateOf<Float?>(null) }
-            val position by animateFloatAsState(drag ?: index.toFloat(),
-                if (drag != null) snap() else spring(dampingRatio = .62f, stiffness = 420f), label = "Tab indicator")
-            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            val haptics = LocalHapticFeedback.current
-            val go by rememberUpdatedState(navigate)
-            val indicator = colors.primaryContainer
-            Row(material.selectableGroup().padding(6.dp)
-                .pointerInput(rtl, count) {
-                    fun slot(x: Float) = ((if (rtl) size.width - x else x) / (size.width.toFloat() / count) - .5f)
-                        .coerceIn(0f, count - 1f)
-                    detectHorizontalDragGestures(
-                        onDragStart = { drag = slot(it.x) },
-                        onDragEnd = { drag?.let { go(PrimaryDestinations[Math.round(it)]) }; drag = null },
-                        onDragCancel = { drag = null },
-                    ) { change, _ ->
-                        change.consume()
-                        val next = slot(change.position.x)
-                        if (Math.round(next) != Math.round(drag ?: next)) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        drag = next
-                    }
-                }
-                .drawBehind {
-                    val cell = size.width / count
-                    val stretch = kotlin.math.abs((drag ?: index.toFloat()) - position).coerceAtMost(1f)
-                    val width = cell * (1f + stretch * .35f)
-                    val start = cell * position - (width - cell) / 2f
-                    drawRoundRect(indicator, Offset(if (rtl) size.width - start - width else start, 0f),
-                        Size(width, size.height), CornerRadius(size.height / 2f))
-                }) {
+            val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline, { 0f }, { Offset.Unspecified }) else Modifier
+            Row(material.selectableGroup().padding(EnfoldDesign.tiny)) {
                 PrimaryDestinations.forEach { destination ->
                     val active = destination == selected ||
                         (selected == Destination.Trash && destination == Destination.Settings)
                     val anchor = if (active) Modifier.testTag(if (glass) "enfold-chrome-glass" else "enfold-chrome-flat")
                         else Modifier
-                    DestinationItem(destination, active, { navigate(destination) }, Modifier.weight(1f).then(anchor), touches, filled = false)
+                    DestinationItem(destination, active, { navigate(destination) }, Modifier.weight(1f).then(anchor))
                 }
             }
         }
@@ -1083,19 +949,14 @@ private fun DestinationRail(
 }
 
 @Composable
-private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier,
-    interactions: MutableInteractionSource? = null, filled: Boolean = true) {
-    val pop by animateFloatAsState(if (selected) 1.14f else 1f, spring(dampingRatio = .45f, stiffness = 500f), label = "Tab icon")
+private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
-    val action = if (interactions == null) Modifier.selectable(selected, role = Role.Tab, onClick = onClick)
-        else Modifier.selectable(selected, interactionSource = interactions, indication = ripple(),
-            role = Role.Tab, onClick = onClick)
-    Surface(modifier.clip(EnfoldDesign.pill).then(action),
-        shape = EnfoldDesign.pill, color = if (selected && filled) scheme.primaryContainer else Color.Transparent,
+    Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
+        shape = EnfoldDesign.pill, color = if (selected) scheme.primaryContainer else Color.Transparent,
         contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant) {
         Column(Modifier.heightIn(min = 48.dp).padding(horizontal = 2.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(24.dp).graphicsLayer { scaleX = pop; scaleY = pop })
+            Icon(painterResource(destination.icon), contentDescription = null, modifier = Modifier.size(24.dp))
             Text(stringResource(destination.label), style = navigationCaption(),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
@@ -1106,12 +967,13 @@ private fun DestinationItem(destination: Destination, selected: Boolean, onClick
 private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean) {
     val label = stringResource(R.string.capture_wall)
     EnfoldTooltip(label) {
-        Surface(modifier = Modifier.size(size).semantics { contentDescription = label }
-            .enfoldPress(23.dp, enabled = enabled, restShape = Editorial.addShape, onClick = add),
+        Surface(onClick = add, enabled = enabled, modifier = Modifier.size(size).semantics { contentDescription = label },
             shape = Editorial.addShape, color = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary, shadowElevation = 5.dp) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_wall_add), contentDescription = null, modifier = Modifier.size(26.dp))
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(painterResource(R.drawable.ic_wall_add), contentDescription = null, modifier = Modifier.size(24.dp))
+                if (size >= 56.dp) Text(stringResource(R.string.inbox_add_short), style = navigationCaption(),
+                    modifier = Modifier.clearAndSetSemantics { })
             }
         }
     }
@@ -1150,12 +1012,15 @@ private fun AddTile(title: Int, desc: Int, modifier: Modifier, onClick: () -> Un
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ScrollDialog(title: String, dismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
-    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = rememberCoroutineScope()
+internal fun ScrollDialog(
+    title: String, dismiss: () -> Unit, allowDismiss: () -> Boolean = { true },
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val allowed by rememberUpdatedState(allowDismiss)
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true,
+        confirmValueChange = { target -> target != SheetValue.Hidden || allowed() })
     ModalBottomSheet(
-        // A refused dismissal keeps this composed, so bring the sheet back.
-        onDismissRequest = { dismiss(); scope.launch { sheet.show() } },
+        onDismissRequest = { if (allowed()) dismiss() },
         sheetState = sheet, shape = EnfoldDesign.sheet,
     ) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())

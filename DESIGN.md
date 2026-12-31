@@ -46,12 +46,11 @@ components:
 
 ## Hierarchy
 
-The inbox is a reading surface, not a toolbar. A dated, collapsible heading
-opens onto the latest capture, at most three connected recent entries, and
-a mosaic of earlier captures. An item belongs to one group only. Give the
-leading item a quiet tint; let previews, not ornaments, fill the rest.
-Search owns filters and layout choices. Selection stays in overflow or on
-long press. Empty and busy states never masquerade as sample content.
+The inbox is a chronological reading surface. Use a stable newest-first list,
+grouped by date, with a visible type and time on every row. A capture appears
+once and retains the same visual treatment; do not promote the newest item to
+an oversized card. Use one whole-row tap to open; use long press for selection
+or the visible overflow action. Keep the page title fixed.
 
 On phones use one adaptive pane; on wider devices keep the rail and do not
 reserve detail space before a selection. Bound wide reading surfaces, avoid
@@ -72,10 +71,12 @@ fallback and unchanged user content. Use vector icons.
 
 Content, editable fields and detail backgrounds are always opaque. Navigation
 chrome is the only initial candidate for frosted or refractive treatment.
-Flat is the default. See `@docs/design/GLASS.md` for the optional, phone-only
-inbox experiment. Retain a solid fallback, contrast, touch targets and text
-clarity; test real device frame
-times and low-power behavior before enabling it. Do not label a tint or a
+Both device color and navigation glass are automatic; there are no appearance switches.
+Keep a solid navigation fallback when the device cannot render glass, flags low RAM,
+uses battery saving, or requests increased contrast. System wallpaper color is used
+where Android supports it; otherwise use the brand palette. Material renders only
+under the compact navigation controls, not through the foreground icons, the list
+or the detail surface. Real device optical and performance checks remain required. Do not label a tint or a
 generic blur as Liquid Glass.
 
 ## Lifecycle and motion
@@ -84,10 +85,9 @@ Use the OS-owned Android splash and a startup surface that matches the brand
 canvas. Do not insert a second splash route; existing onboarding remains
 separate. Dynamic wallpaper color may differ from the native startup surface.
 Read `@docs/design/MORNYE-PARITY.md` before changing reference-derived
-controls and motion. On compact phones, zoom the detail page from the selected
-capture; retain system Back, the finger-driven gesture, and reduced motion.
-Do not add a default bounce to ordinary rows. Glass controls have a separate
-spring and bounded deformation. Do not override Android animation scale.
+controls and motion. Open the selected capture without a zoom or page slide. Keep navigation
+selection stationary and tap-driven. Use platform sheet motion and block a
+busy sheet from dismissing rather than hiding and reopening it. Glass is stationary and automatic on eligible windows. Do not override Android animation scale.
 
 ## Review
 

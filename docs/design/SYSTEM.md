@@ -1,11 +1,11 @@
 # Enfold design system
 
 - `design/EnfoldTheme.kt`: shared Material color roles, editorial brand
-  defaults and optional platform dynamic color.
+  fallback and automatic platform dynamic color.
 - `design/EnfoldTypography.kt`: bundled Latin and Taiwanese Traditional Chinese
   glyphs in a shared family; never substitute downloadable fonts.
 - `design/Editorial.kt`: spacing, connected corners, shape morph and spring.
-- `design/AdaptiveGlass.kt`: optional, bounded navigation-only backdrop capture,
+- `design/AdaptiveGlass.kt`: automatic, bounded navigation-only backdrop capture,
   original shader, display capability and power/contrast fallback.
 - `design/Controls.kt`: reusable icon-only controls and their accessible labels
   and tooltips.
@@ -28,12 +28,18 @@ and the migrated source scope. A literal scanner cannot establish runtime
 contrast for every pair, platform motion settings, or whether a screen feels
 coherent. Screenshot inspection and device checks remain separate.
 
-Settings keeps appearance and backup controls visible, with related offline
-processing, library tools and privacy controls in separate disclosures.
-Trash stays directly reachable. Detail previews keep their original aspect
+Settings is a directory of full-width destinations. Backup, library, device
+processing and privacy each open a separate page. Returning restores the
+directory scroll state. Item-specific organization tools have a separate page
+and do not expand the details layout. Trash stays directly reachable. Detail previews keep their original aspect
 ratio and use a height-bounded fit so tall originals do not swallow actions.
 
 See [Mornye source correspondence](MORNYE-PARITY.md) for the pinned source
 lines, differences in widget engines, and the intentionally retained app
-identity. The compact capture zoom replaces the earlier shared-thumbnail
-crossfade on this draft.
+identity. For the interaction correction, Mornye's `_navigateTo` in
+[settings_tab.dart](https://github.com/mornyeapp/Mornye/blob/e5de828c6817eed08348026a3b7c891afc301d50/lib/screens/settings/settings_tab.dart#L647-L710)
+was the reference for navigation, not an expandable list of unrelated buttons.
+Its [album header](https://github.com/mornyeapp/Mornye/blob/e5de828c6817eed08348026a3b7c891afc301d50/lib/widgets/album_detail_header.dart)
+keeps art with real content and gives wider layouts a separate composition.
+Enfold uses original Compose components, not Dart source or artwork, and
+does not use zoom for opening captures.

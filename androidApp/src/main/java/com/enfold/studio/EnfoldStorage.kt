@@ -47,7 +47,7 @@ internal fun StoragePanel(model: CaptureModel, rows: List<Capture>, busy: Boolea
 @Composable
 internal fun RestorePreviewDialog(preview: RestorePreview, busy: Boolean, dismiss: () -> Unit, confirm: () -> Unit) {
     val context = LocalContext.current
-    ScrollDialog(stringResource(R.string.restore_preview), dismiss) {
+    ScrollDialog(stringResource(R.string.restore_preview), dismiss, allowDismiss = { !busy }) {
         Text(stringResource(R.string.restore_preview_note))
         StorageLine(R.string.restore_items, stringResource(R.string.restore_count, preview.itemCount))
         StorageLine(R.string.restore_collections, stringResource(R.string.restore_count, preview.collectionCount))

@@ -78,7 +78,7 @@ internal fun BackupPasswordDialog(
     var confirm by remember { mutableStateOf("") }
     val valid = if (exporting) password.length >= 12 && password == confirm else password.isNotEmpty()
     val title = if (exporting) R.string.export_encrypted else R.string.unlock_backup
-    ScrollDialog(stringResource(title), { if (!busy) dismiss() }) {
+    ScrollDialog(stringResource(title), dismiss, allowDismiss = { !busy }) {
         Text(stringResource(if (exporting) R.string.backup_password_warning else R.string.backup_password_import))
         OutlinedTextField(password, { if (it.length <= 1024) password = it },
             label = { Text(stringResource(R.string.backup_password)) }, singleLine = true, enabled = !busy,

@@ -1,7 +1,6 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldTheme
-import com.enfold.studio.design.DYNAMIC_COLOR
 import com.enfold.studio.design.appearancePreferences
 import android.content.Intent
 import android.os.Bundle
@@ -85,7 +84,7 @@ class MainActivity : ComponentActivity() {
                 EnfoldScreen(model, fold, onTakePhoto = ::takePhoto, onShare = ::share)
             }
             pendingWebLink?.let { url ->
-                EnfoldTheme(introPreferences.getBoolean(DYNAMIC_COLOR, false)) {
+                EnfoldTheme(dynamic = true) {
                     ConfirmWebLink(
                         url = url,
                         onCancel = { pendingWebLink = null },

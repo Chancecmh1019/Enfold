@@ -7,9 +7,6 @@ import android.content.ClipboardManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,10 +15,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -33,10 +30,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.DetailDesign
-import com.enfold.studio.design.pressed
 import com.enfold.studio.design.Editorial
 import com.enfold.studio.design.EnfoldDesign
-import com.enfold.studio.design.SettingsGroup
+import com.enfold.studio.design.SettingsDestination
+import androidx.activity.compose.BackHandler
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -55,18 +52,14 @@ internal fun Detail(
     var note by rememberSaveable(row.id) { mutableStateOf(row.note) }
     var menu by remember { mutableStateOf(false) }
     var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
+    var toolsOpen by rememberSaveable(row.id) { mutableStateOf(false) }
+    val detailScroll = rememberScrollState()
+    val toolsState = rememberSaveableStateHolder()
     val attachment = row.asset?.let(model::asset)
     val media = attachment?.takeIf { row.canRecognize() }
     val seed = if (!row.excluded && media != null) EnfoldMediaColor(media, row.kind) else null
     val base = MaterialTheme.colorScheme
-    val colorSeed = remember(row.kind, row.text, row.name, row.title) {
-        val source = (row.text ?: row.name ?: row.title).take(512)
-        val domain = if (row.kind == "url") Uri.parse(source).host else null
-        Color.hsl(Math.floorMod((domain ?: source).hashCode(), 360).toFloat(), 0.42f, 0.40f)
-    }
-    val colors = remember(base, seed, colorSeed, media, row.excluded) {
-        if (row.excluded) base else DetailDesign.colors(base, seed ?: if (media != null) base.primary else colorSeed)
-    }
+    val colors = remember(base, seed) { seed?.let { DetailDesign.colors(base, it) } ?: base }
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
     }
@@ -87,13 +80,39 @@ internal fun Detail(
     }
 
     MaterialTheme(colorScheme = colors) {
+        if (toolsOpen && !row.trashed) {
+            BackHandler { toolsOpen = false }
+            Surface(Modifier.fillMaxSize(), color = colors.background) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Column(Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxSize()
+                        .verticalScroll(rememberScrollState()).padding(EnfoldDesign.large),
+                        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                            WallIconAction(R.drawable.ic_wall_back, R.string.back) { toolsOpen = false }
+                            Text(stringResource(R.string.detail_tools), Modifier.semantics { heading() },
+                                style = MaterialTheme.typography.headlineSmall)
+                        }
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        toolsState.SaveableStateProvider("tools/" + row.id) {
+                            ReviewPanel(row, model, state)
+                            if (!row.excluded) {
+                                ExtractPanel(row)
+                                if (row.evidence().isNotBlank()) MapHandoff(row)
+                            }
+                        }
+                    }
+                }
+            }
+            return@MaterialTheme
+        }
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val split = !short && maxWidth >= DetailDesign.splitWidth && LocalDensity.current.fontScale < 1.55f
                 val inset = if (short) EnfoldDesign.medium else EnfoldDesign.large
                 Column(
                     Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxWidth().fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(detailScroll)
                         .padding(top = inset, bottom = EnfoldDesign.section),
                     verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large),
                 ) {
@@ -133,6 +152,7 @@ internal fun Detail(
                             }
                         }
                     }
+                    val showPreview = media != null || row.kind == "text" || row.kind == "url"
                     val preview: @Composable (Modifier) -> Unit = { modifier ->
                         DetailPreview(row, media, short, modifier, sharedPreview)
                     }
@@ -156,15 +176,9 @@ internal fun Detail(
                             if (row.canRecognize()) DetailSection {
                                 DetailOcr(row, model, state.busy)
                             }
-                            if (!row.trashed) key(row.id) {
-                                SettingsGroup(R.string.detail_tools, R.string.detail_tools_summary, R.drawable.ic_editorial_document) {
-                                    ReviewPanel(row, model, state)
-                                    if (!row.excluded) {
-                                        ExtractPanel(row)
-                                        if (row.evidence().isNotBlank()) MapHandoff(row)
-                                    }
-                                }
-                            }
+                            if (!row.trashed) SettingsDestination(
+                                R.string.detail_tools, R.string.detail_tools_summary, R.drawable.ic_editorial_document,
+                            ) { toolsOpen = true }
                             OutlinedTextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
                                 modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -175,13 +189,13 @@ internal fun Detail(
                                 placeholder = { Text(stringResource(R.string.detail_note_hint)) }, minLines = 2)
                         }
                     }
-                    if (split) {
+                    if (split && showPreview) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.section)) {
                             preview(Modifier.weight(1.1f))
                             material(Modifier.weight(1f))
                         }
                     } else {
-                        preview(Modifier.fillMaxWidth())
+                        if (showPreview) preview(Modifier.fillMaxWidth())
                         material(Modifier.fillMaxWidth())
                     }
                 }
@@ -203,7 +217,7 @@ private fun DetailPreview(row: Capture, media: File?, short: Boolean, modifier: 
             EnfoldMediaPreview(media, row.kind, row.name, Modifier.fillMaxWidth().then(sharedPreview),
                 large = true, contentScale = ContentScale.Fit,
                 previewHeightLimit = if (short) DetailDesign.shortPreviewHeight else DetailDesign.maxPreviewHeight)
-        } else {
+        } else if (row.kind == "text" || row.kind == "url") {
             Surface(
                 modifier = Modifier.fillMaxWidth().then(sharedPreview),
                 shape = shape, color = MaterialTheme.colorScheme.secondaryContainer,
@@ -262,12 +276,12 @@ private fun DetailActions(
     }
     val side = if (primary.label != R.string.m4a_detail_share) DetailAction(R.string.m4a_detail_share, click = share) else null
     val trailing = collect?.let { DetailAction(R.string.m4a_detail_collection, click = it) }
-    val actions = listOfNotNull(side, primary, trailing)
+    val actions = listOfNotNull(primary, side, trailing)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stack = LocalDensity.current.fontScale >= 1.55f || maxWidth < 300.dp
         if (stack) {
             Column(verticalArrangement = Arrangement.spacedBy(DetailDesign.actionGap)) {
-                listOfNotNull(primary, side, trailing).forEachIndexed { index, action ->
+                actions.forEachIndexed { index, action ->
                     val top = if (index == 0) Editorial.outer else Editorial.inner
                     val bottom = if (index == actions.lastIndex) Editorial.outer else Editorial.inner
                     DetailActionButton(action, busy, Modifier.fillMaxWidth(),
@@ -291,15 +305,9 @@ private fun DetailActions(
 @Composable
 private fun DetailActionButton(action: DetailAction, busy: Boolean, modifier: Modifier, shape: RoundedCornerShape) {
     val colors = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val progress by animateFloatAsState(
-        if (pressed) 1f else 0f, Editorial.settle(), label = "Detail press",
-    )
-    val motionShape = shape.pressed(progress)
     Surface(
         onClick = action.click, enabled = !busy, modifier = modifier.heightIn(min = DetailDesign.actionHeight),
-        shape = motionShape, interactionSource = interaction,
+        shape = shape,
         color = if (action.dominant) colors.primaryContainer else colors.secondaryContainer,
         contentColor = if (action.dominant) colors.onPrimaryContainer else colors.onSecondaryContainer,
     ) {
