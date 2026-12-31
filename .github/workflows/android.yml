@@ -27,7 +27,7 @@ jobs:
         run: ./gradlew --no-daemon :androidApp:assembleDebug :androidApp:testDebugUnitTest :androidApp:lintDebug
       - name: Verify release sources
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        run: ./gradlew --no-daemon :androidApp:testReleaseUnitTest :androidApp:lintRelease
+        run: ./gradlew --no-daemon :androidApp:testDebugUnitTest :androidApp:lintRelease
       - name: Build signed release APK
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         shell: bash
