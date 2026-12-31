@@ -277,7 +277,7 @@ internal class CaptureStore(
     }
 
     suspend fun queueOcr(id: String) = changeOcr(id) {
-        if (it.canRecognize() && !it.trashed && it.ocrState != "queued") it.queuedForOcr() else it
+        if (it.canRecognize() && !it.excluded && !it.trashed && it.ocrState != "queued") it.queuedForOcr() else it
     }
 
     suspend fun cancelOcr(id: String) = changeOcr(id) {
@@ -305,6 +305,20 @@ internal class CaptureStore(
             records.updateOcr(revised)
             changed()
         }
+    }
+
+    suspend fun saveReview(source: Capture, review: String, excluded: Boolean) = lock.withLock {
+        val data = reviewData(review)
+        require(excluded || data.optString("zone") != "private")
+        records.atomically {
+            val current = requireNotNull(records.find(source.id))
+            check(!current.trashed && current.review == source.review && current.searchableOcr() == source.searchableOcr())
+            if (excluded && current.ocrState == "queued") {
+                records.updateOcr(current.copy(ocrTicket = null, ocrState = "cancelled"))
+            }
+            records.writeReview(source.id, review, excluded)
+        }
+        changed()
     }
 
     suspend fun saveOriginal(out: OutputStream, hash: String) = lock.withLock {

@@ -214,3 +214,20 @@ schema, capture format, nor backup format changes in M2.3.
 - Settings reports byte sizes for unique originals, database/search index and
   temporary files, plus available device space. It is read-only; no new cleanup
   can delete originals.
+
+## Review branch upgrade
+
+Room 4 to 5 adds per-capture review JSON and a non-null excluded flag. ZIP 4
+preserves both, including private items for deliberate manual recovery. ZIP
+1–3 default to empty reviews. Review is limited to 262144 UTF-16 units.
+An excluded record cannot start new OCR. Setting it invalidates an active
+ticket. Exclusion cannot undo recognition already performed. Privacy zones are
+processing controls, not separate encrypted storage. The original remains in
+the inbox and in manual backups. Plain outputs can be read by their recipient.
+Calendar confirmation logs an intent to hand off, never proof of insertion.
+Dates are relative to the source capture day in the current time zone. A
+second time or ambiguous local DST offset requires user input. Recheck zone,
+recurrence and duplicates in the receiving calendar.
+
+Use a verified pre-upgrade backup before switching versions. No database
+downgrade or ZIP 4 compatibility with old readers is provided.

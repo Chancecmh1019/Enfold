@@ -20,7 +20,7 @@ internal data class CollectionBackup(
 internal object Archive {
     // A valid record fits even if every UTF-16 unit is JSON-escaped.
     // This bounds a malformed line, not the number of records in the archive.
-    private const val MAX_LINE = 6 * (2 * MAX_TEXT + 2 * MAX_OCR + 1024) + 4096
+    private const val MAX_LINE = 6 * (2 * MAX_TEXT + 2 * MAX_OCR + MAX_REVIEW + 1024) + 4096
     private const val MAX_MANIFEST_BYTES = 4096L
     private const val MANIFEST = "manifest.json"
     private const val RECORDS = "records.jsonl"
@@ -34,7 +34,7 @@ internal object Archive {
         val hashes = linkedSetOf<String>()
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
-            zip.write(JSONObject().put("schemaVersion", 3).put("recordCount", count).toString().toByteArray())
+            zip.write(JSONObject().put("schemaVersion", 4).put("recordCount", count).toString().toByteArray())
             zip.closeEntry()
             zip.putNextEntry(ZipEntry(RECORDS))
             var cursor = ""
@@ -130,8 +130,8 @@ internal object Archive {
         }
         val info = requireNotNull(manifest)
         val version = info.getInt("schemaVersion")
-        require(RECORDS in seen && version in 1..3 && info.getLong("recordCount") == ids.size.toLong())
-        require(if (version == 3) COLLECTIONS in seen && ITEMS in seen else COLLECTIONS !in seen && ITEMS !in seen)
+        require(RECORDS in seen && version in 1..4 && info.getLong("recordCount") == ids.size.toLong())
+        require(if (version >= 3) COLLECTIONS in seen && ITEMS in seen else COLLECTIONS !in seen && ITEMS !in seen)
         require(items.all { it.collectionId in collections && it.captureId in ids }) {
             "Collection membership refers to an absent record"
         }
@@ -172,6 +172,7 @@ internal object Archive {
         .put("ocrText", ocrText ?: JSONObject.NULL)
         .put("ocrCorrection", ocrCorrection ?: JSONObject.NULL)
         .put("ocrPartial", ocrPartial)
+        .put("review", review).put("excluded", excluded)
 
     private fun JSONObject.string(key: String, max: Int, nullable: Boolean = false): String? {
         val raw = get(key)
@@ -209,9 +210,13 @@ internal object Archive {
             it
         } else false
         require(!partial || ocrText != null)
+        val review = if (has("review")) requireNotNull(string("review", MAX_REVIEW)) else "{}"
+        val excluded = if (has("excluded")) get("excluded") as Boolean else false
+        val details = reviewData(review)
+        require(details.optString("zone") != "private" || excluded)
         return Capture(id, kind, source, created, string("title", 255)!!, string("note", MAX_TEXT)!!,
             text, string("name", 255, true), string("mime", 150, true), hash, trashed,
             ocrText = ocrText, ocrCorrection = ocrCorrection,
-            ocrState = if (ocrText != null) "done" else "idle", ocrPartial = partial)
+            ocrState = if (ocrText != null) "done" else "idle", ocrPartial = partial, review = review, excluded = excluded)
     }
 }

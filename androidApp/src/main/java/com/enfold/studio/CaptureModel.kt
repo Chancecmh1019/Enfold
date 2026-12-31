@@ -168,6 +168,9 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun trash(id: String) = action(R.string.moved_to_trash) { store.trash(id, true) }
     fun restore(id: String) = action(R.string.restored) { store.trash(id, false) }
     fun delete(id: String) = action(R.string.deleted) { store.destroy(id) }
+    fun review(row: Capture, data: String, excluded: Boolean, saved: () -> Unit = {}) =
+        action(R.string.saved, onSuccess = saved) { store.saveReview(row, data, excluded) }
+
     fun recognizeAll() {
         var count = 0
         action(onSuccess = { _state.value = _state.value.copy(ocrQueuedCount = count) }) {

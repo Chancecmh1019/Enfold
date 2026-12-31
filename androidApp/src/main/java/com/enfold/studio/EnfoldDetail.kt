@@ -56,7 +56,7 @@ internal fun Detail(
     var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
     val attachment = row.asset?.let(model::asset)
     val media = attachment?.takeIf { row.canRecognize() }
-    val seed = if (media != null) EnfoldMediaColor(media, row.kind) else null
+    val seed = if (!row.excluded && media != null) EnfoldMediaColor(media, row.kind) else null
     val base = MaterialTheme.colorScheme
     val colorSeed = remember(row.kind, row.text, row.name, row.title) {
         val source = (row.text ?: row.name ?: row.title).take(512)
@@ -64,7 +64,7 @@ internal fun Detail(
         Color.hsl(Math.floorMod((domain ?: source).hashCode(), 360).toFloat(), 0.42f, 0.40f)
     }
     val colors = remember(base, seed, colorSeed, media) {
-        DetailDesign.colors(base, seed ?: if (media != null) base.primary else colorSeed)
+        if (row.excluded) base else DetailDesign.colors(base, seed ?: if (media != null) base.primary else colorSeed)
     }
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
@@ -122,7 +122,7 @@ internal fun Detail(
                                     DropdownMenuItem(text = { Text(stringResource(R.string.delete_forever)) }, enabled = !state.busy,
                                         onClick = { menu = false; confirm() })
                                 } else {
-                                    if (recognized != null && row.canRecognize() && row.ocrState != "queued") {
+                                    if (!row.excluded && recognized != null && row.canRecognize() && row.ocrState != "queued") {
                                         DropdownMenuItem(text = { Text(stringResource(R.string.ocr_retry)) }, enabled = !state.busy,
                                             onClick = { menu = false; model.queueOcr(row.id) })
                                     }
@@ -138,6 +138,7 @@ internal fun Detail(
                     val material: @Composable (Modifier) -> Unit = { modifier ->
                         Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                             DetailMetadata(row)
+                            if (!row.trashed) ReviewPanel(row, model, state)
                             DetailActions(
                                 row, model, state.busy, copyable != null, copy, { share(row) },
                                 addToCollection.takeUnless { row.trashed },
@@ -239,7 +240,7 @@ private fun DetailActions(
     copy: () -> Unit, share: () -> Unit, collect: (() -> Unit)?,
 ) {
     val queued = row.canRecognize() && row.ocrState == "queued" && !row.trashed
-    val recognizable = row.canRecognize() && !row.trashed
+    val recognizable = !row.excluded && row.canRecognize() && !row.trashed
     val primary = when {
         hasText -> DetailAction(R.string.m4a_detail_copy, true, copy)
         queued -> DetailAction(R.string.ocr_cancel, true) { model.cancelOcr(row.id) }

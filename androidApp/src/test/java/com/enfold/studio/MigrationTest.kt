@@ -103,6 +103,20 @@ class MigrationTest {
         }
     }
 
+    @Test fun upgradeKeepsOcrAndDefaultsWithoutFabricatingReviews() = runBlocking {
+        BundledSQLiteDriver().open(":memory:").use { db ->
+            installSchema(db, 4)
+            db.execSQL("INSERT INTO Capture(id,kind,source,created,title,note,trashed,ocrText) VALUES ('old','image','photo',1,'T','N',0,'raw')")
+            MIGRATION_4_5.migrate(db)
+            db.prepare("SELECT ocrText, review, excluded FROM Capture").use {
+                assertTrue(it.step())
+                assertEquals("raw", it.getText(0))
+                assertEquals("{}", it.getText(1))
+                assertEquals(0L, it.getLong(2))
+            }
+        }
+    }
+
     private fun installSchema(connection: androidx.sqlite.SQLiteConnection, version: Int) {
         val schema = File(System.getProperty("enfold.schemas"), "com.enfold.studio.CaptureDatabase/$version.json")
         val entities = JSONObject(schema.readText()).getJSONObject("database").getJSONArray("entities")

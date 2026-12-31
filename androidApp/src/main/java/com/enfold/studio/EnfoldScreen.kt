@@ -132,6 +132,7 @@ internal fun EnfoldScreen(
         var trashDetail by rememberSaveable { mutableStateOf(false) }
         var adding by rememberSaveable { mutableStateOf(false) }
         var confirming by rememberSaveable { mutableStateOf(false) }
+        var center by rememberSaveable { mutableStateOf(false) }
         var queue by rememberSaveable { mutableStateOf(false) }
         var privacy by rememberSaveable { mutableStateOf(false) }
         var searchFocus by remember { mutableStateOf(false) }
@@ -486,6 +487,7 @@ internal fun EnfoldScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.trash))
                     }
+                    WallAction(R.string.review_source, { center = true })
                     OutlinedButton(onClick = { queue = true }) { Text(stringResource(R.string.queue)) }
                     ReadablePanel(model, state.busy)
                     StoragePanel(model, state.rows, state.busy)
@@ -530,8 +532,25 @@ internal fun EnfoldScreen(
             }
             panes()
         }
+        if (center) ScrollDialog(stringResource(R.string.review_source), { center = false }) {
+            val rows = state.rows.filter { !it.excluded && !it.trashed && it.review != "{}" }
+                .sortedByDescending { reviewData(it.review).optBoolean("pin") }
+            if (rows.isEmpty()) Text(stringResource(R.string.memory_empty))
+            for (item in rows) {
+                val data = reviewData(item.review)
+                TextButton(onClick = {
+                    center = false
+                    navigate(Destination.Inbox)
+                    select(item.id)
+                }) {
+                    Text(item.title.ifBlank { stringResource(R.string.untitled) } + " · " + data.optString("date"))
+                }
+                ReviewPanel(item, model, state)
+            }
+            WallAction(R.string.close, { center = false })
+        }
         if (queue) ScrollDialog(stringResource(R.string.queue), { queue = false }) {
-            val tasks = state.rows.filter { !it.trashed && it.canRecognize() && it.ocrState != "done" }
+            val tasks = state.rows.filter { !it.trashed && !it.excluded && it.canRecognize() && it.ocrState != "done" }
             Text(stringResource(R.string.queue_hint, tasks.count { it.ocrState == "queued" }))
             tasks.forEach { task ->
                 Text(task.title.ifBlank { stringResource(R.string.untitled) }, fontWeight = FontWeight.Bold)

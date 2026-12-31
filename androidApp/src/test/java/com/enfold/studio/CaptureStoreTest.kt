@@ -18,6 +18,9 @@ class CaptureStoreTest {
     @get:Rule val temporary = TemporaryFolder()
 
     internal class MemoryRecords : Records {
+        override suspend fun writeReview(id: String, review: String, excluded: Boolean) {
+            rows[id] = rows.getValue(id).copy(review = review, excluded = excluded)
+        }
         override suspend fun updateOcr(row: Capture) {
             rows[row.id] = row
             index[row.id] = row.grams().map(SearchGram::gram).toSet()
@@ -114,6 +117,49 @@ class CaptureStoreTest {
             }
             assertNull(zip.nextEntry)
         }
+    }
+
+    @Test fun reviewBackupRoundTripAndLegacyVersions() = runBlocking {
+        val (_, records, store) = fixture()
+        store.capture(listOf(CaptureInput("text", "entry", text = "明天 14:35")))
+        val item = records.rows.values.single()
+        store.saveReview(item, """{"zone":"private"}""", true)
+        assertTrue(runCatching { store.saveReview(item, "{}", false) }.isFailure)
+        val zip = ByteArrayOutputStream()
+        store.export(zip)
+        val (_, copy, target) = fixture()
+        target.import(zip.toByteArray().inputStream())
+        assertEquals(records.rows, copy.rows)
+        for (v in 2..3) {
+            val old = ByteArrayOutputStream()
+            ZipOutputStream(old).use { out ->
+                fun entry(name: String, data: String) {
+                    out.putNextEntry(ZipEntry(name))
+                    out.write(data.toByteArray())
+                    out.closeEntry()
+                }
+                entry("manifest.json", """{"schemaVersion":$v,"recordCount":1}""")
+                entry("records.jsonl", """{"id":"${item.id}","kind":"text","source":"entry","created":1,"title":"a","note":"","text":"saved","asset":null,"name":null,"mime":null,"trashed":false,"ocrText":null,"ocrCorrection":null}""")
+                if (v == 3) {
+                    entry("collections.jsonl", "")
+                    entry("collection-items.jsonl", "")
+                }
+            }
+            val (_, legacy, previous) = fixture()
+            previous.import(old.toByteArray().inputStream())
+            assertEquals("saved", legacy.rows.getValue(item.id).text)
+            assertEquals("{}", legacy.rows.getValue(item.id).review)
+        }
+    }
+
+    @Test fun localDatesRequireUnambiguousInput() {
+        val day = java.time.LocalDate.of(2026, 12, 31)
+        assertEquals(day.plusDays(1), LocaleParser.parse("明天 09:00", day).date)
+        assertEquals(day, LocaleParser.parse("民國115年12月31日", day).date)
+        assertEquals("14:30", LocaleParser.parse("明天下午2:30", day).time.toString())
+        assertNull(LocaleParser.parse("明天或後天", day).date)
+        assertNull(LocaleParser.parse("2026-02-29", day).date)
+        assertNull(LocaleParser.parse("tomorrow 2:00 PM", day).time)
     }
 
     private fun fixture(): Triple<File, MemoryRecords, CaptureStore> {

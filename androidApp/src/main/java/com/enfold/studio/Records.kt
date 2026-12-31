@@ -31,6 +31,8 @@ data class Capture(
     val ocrTicket: String? = null,
     @ColumnInfo(defaultValue = "0") val ocrAttempts: Int = 0,
     @ColumnInfo(defaultValue = "0") val ocrPartial: Boolean = false,
+    @ColumnInfo(defaultValue = "'{}'") val review: String = "{}",
+    @ColumnInfo(defaultValue = "0") val excluded: Boolean = false,
 ) {
     fun isTextAttachment() = kind == "file" && mime == "text/plain" && name == "captured-text.txt"
     fun canRecognize() = kind == "image" || kind == "pdf"
@@ -86,6 +88,7 @@ interface CaptureQueries {
         pending.forEach { updateOcr(it.copy(ocrState = "queued", ocrTicket = ticket, ocrAttempts = 0)) }
         return pending.size
     }
+    suspend fun writeReview(id: String, review: String, excluded: Boolean): Unit = error("Reviews unavailable")
     suspend fun updateOcr(row: Capture)
     suspend fun count(): Long
     suspend fun pageAfter(id: String): List<Capture>
@@ -152,8 +155,11 @@ abstract class CaptureDao : CaptureQueries {
     @Query("SELECT * FROM Capture WHERE ocrState = 'queued' AND trashed = 0 ORDER BY created, id LIMIT 1")
     abstract override suspend fun nextOcr(): Capture?
 
-    @Query("UPDATE Capture SET ocrState = 'queued', ocrTicket = :ticket, ocrAttempts = 0 WHERE trashed = 0 AND ocrState = 'idle' AND kind IN ('image', 'pdf')")
+    @Query("UPDATE Capture SET ocrState = 'queued', ocrTicket = :ticket, ocrAttempts = 0 WHERE trashed = 0 AND excluded = 0 AND ocrState = 'idle' AND kind IN ('image', 'pdf')")
     abstract override suspend fun queueUnprocessedOcr(ticket: String): Int
+
+    @Query("UPDATE Capture SET review = :review, excluded = :excluded WHERE id = :id")
+    abstract override suspend fun writeReview(id: String, review: String, excluded: Boolean)
 
     @Query("UPDATE Capture SET ocrText = :text, ocrCorrection = :correction, ocrState = :state, ocrTicket = :ticket, ocrAttempts = :attempts, ocrPartial = :partial WHERE id = :id")
     protected abstract suspend fun writeOcr(id: String, text: String?, correction: String?, state: String, ticket: String?,
@@ -212,7 +218,12 @@ internal val MIGRATION_3_4 = Migration(3, 4) { connection ->
     connection.execSQL("CREATE INDEX IF NOT EXISTS index_CollectionItem_captureId ON CollectionItem(captureId)")
 }
 
-@Database(entities = [Capture::class, SearchGram::class, ManualCollection::class, CollectionItem::class], version = 4, exportSchema = true)
+internal val MIGRATION_4_5 = Migration(4, 5) { connection ->
+    connection.execSQL("ALTER TABLE Capture ADD COLUMN review TEXT NOT NULL DEFAULT '{}'")
+    connection.execSQL("ALTER TABLE Capture ADD COLUMN excluded INTEGER NOT NULL DEFAULT 0")
+}
+
+@Database(entities = [Capture::class, SearchGram::class, ManualCollection::class, CollectionItem::class], version = 5, exportSchema = true)
 abstract class CaptureDatabase : RoomDatabase() {
     abstract fun records(): CaptureDao
 
@@ -220,7 +231,7 @@ abstract class CaptureDatabase : RoomDatabase() {
         fun open(context: Context): CaptureDatabase =
             Room.databaseBuilder<CaptureDatabase>(context, context.getDatabasePath("enfold.db").absolutePath)
                 .setDriver(BundledSQLiteDriver())
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
     }

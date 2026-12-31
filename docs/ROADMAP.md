@@ -8,6 +8,8 @@ Owner authorized continuous A–H implementation on roadmap-complete. The tables
 
 * B. Readable export, original-only ZIP, OCR queue controls and host verification. No permission, database or backup change. Physical lifecycle, OEM and Play evidence outstanding.
 
+* C. Action drafts, user confirmation audit, pinning, privacy exclusions and expiry. Room 5 / ZIP 4. See SPEC for fallback and disclosure. No new permission.
+
 ## How to use this document
 
 This is an English requirements and status map for the V4.0 planning baseline,

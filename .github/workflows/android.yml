@@ -30,6 +30,11 @@ jobs:
           stat --printf='Debug APK size: %s bytes\n' "$apk"
           unzip -lv "$apk" | grep -E 'font/.*ttf' || true
           bash scripts/check-apk.sh "$apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && github.ref == 'refs/heads/roadmap-complete'
+        with:
+          name: room-schemas
+          path: androidApp/schemas/
       - name: Verify release sources
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: ./gradlew --no-daemon :androidApp:testDebugUnitTest :androidApp:lintRelease
