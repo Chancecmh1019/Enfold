@@ -503,3 +503,14 @@ Focus digest and the home review summary use the same private-zone filter,
 even when a legacy record is missing the exclusion flag. The review list
 also omits private captures. This does not change the original records or
 implement background scheduling.
+
+### Compound local capture (06 / 09)
+
+Images and PDFs can now carry one original recording, without creating a
+second inbox row. The original media, OCR, editable note and optional audio
+remain independent. Audio uses existing local playback and eligible speech
+recognition; sharing the original keeps its existing behavior. This adds
+a nullable Room column (migration 6 to 7) and archive schema 6. Android
+still reads archives 1 to 5; older Enfold versions cannot read schema 6
+archives, and the desktop schema-4 reader is unchanged. Device capture
+gestures, physical recording tests and multi-attachment editing remain open.

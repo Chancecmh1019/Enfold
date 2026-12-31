@@ -33,8 +33,11 @@ data class Capture(
     @ColumnInfo(defaultValue = "0") val ocrPartial: Boolean = false,
     @ColumnInfo(defaultValue = "'{}'") val review: String = "{}",
     @ColumnInfo(defaultValue = "0") val excluded: Boolean = false,
+    val voiceAsset: String? = null,
 ) {
     fun isTextAttachment() = kind == "file" && mime == "text/plain" && name == "captured-text.txt"
+    fun assetReferences() = listOfNotNull(asset, voiceAsset).distinct()
+    fun voiceSource(): String? = voiceAsset ?: asset?.takeIf { mime == "audio/wav" }
     fun canRecognize() = kind == "image" || kind == "pdf"
     fun searchableOcr() = ocrCorrection ?: ocrText
     fun fields() = listOfNotNull(title, note, text, name, searchableOcr(), transcript())
@@ -115,6 +118,7 @@ interface CaptureQueries {
     suspend fun count(): Long
     suspend fun pageAfter(id: String): List<Capture>
     suspend fun assetHashes(): List<String>
+    suspend fun attachVoice(id: String, hash: String): Int
     suspend fun exists(id: String): Boolean
     suspend fun insert(rows: List<Capture>)
     suspend fun edit(id: String, title: String, note: String)
@@ -159,8 +163,11 @@ abstract class CaptureDao : CaptureQueries {
     @Query("SELECT * FROM Capture WHERE id > :id ORDER BY id LIMIT 32")
     abstract override suspend fun pageAfter(id: String): List<Capture>
 
-    @Query("SELECT DISTINCT asset FROM Capture WHERE asset IS NOT NULL")
+    @Query("SELECT asset FROM Capture WHERE asset IS NOT NULL UNION SELECT voiceAsset FROM Capture WHERE voiceAsset IS NOT NULL")
     abstract override suspend fun assetHashes(): List<String>
+
+    @Query("UPDATE Capture SET voiceAsset = :hash WHERE id = :id AND kind IN ('image', 'pdf') AND trashed = 0 AND voiceAsset IS NULL")
+    abstract override suspend fun attachVoice(id: String, hash: String): Int
 
     @Query("SELECT EXISTS(SELECT 1 FROM Capture WHERE id = :id)")
     abstract override suspend fun exists(id: String): Boolean
@@ -323,9 +330,13 @@ internal val MIGRATION_5_6 = Migration(5, 6) { connection ->
     }
 }
 
+internal val MIGRATION_6_7 = Migration(6, 7) { connection ->
+    connection.execSQL("ALTER TABLE Capture ADD COLUMN voiceAsset TEXT")
+}
+
 @Database(
     entities = [Capture::class, SearchGram::class, ManualCollection::class, CollectionItem::class,
-        OcrVersion::class, ReviewAudit::class], version = 6, exportSchema = true,
+        OcrVersion::class, ReviewAudit::class], version = 7, exportSchema = true,
 )
 abstract class CaptureDatabase : RoomDatabase() {
     abstract fun records(): CaptureDao
@@ -334,7 +345,7 @@ abstract class CaptureDatabase : RoomDatabase() {
         fun open(context: Context): CaptureDatabase =
             Room.databaseBuilder<CaptureDatabase>(context, context.getDatabasePath("enfold.db").absolutePath)
                 .setDriver(BundledSQLiteDriver())
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
     }

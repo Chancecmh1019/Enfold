@@ -85,7 +85,12 @@ class CaptureStoreTest {
         override suspend fun count() = rows.size.toLong()
         override suspend fun pageAfter(id: String) =
             rows.values.asSequence().filter { it.id > id }.sortedBy(Capture::id).take(32).toList()
-        override suspend fun assetHashes() = rows.values.mapNotNull(Capture::asset).distinct()
+        override suspend fun assetHashes() = rows.values.flatMap(Capture::assetReferences).distinct()
+        override suspend fun attachVoice(id: String, hash: String): Int {
+            val row = rows[id]?.takeIf { it.canRecognize() && !it.trashed && it.voiceAsset == null } ?: return 0
+            rows[id] = row.copy(voiceAsset = hash)
+            return 1
+        }
         override suspend fun exists(id: String) = id in rows
         override suspend fun <T> atomically(work: suspend () -> T): T {
             val previousOcrHistory = ocrHistory.toList()
@@ -209,6 +214,53 @@ class CaptureStoreTest {
 
     private fun file(content: String = "original bytes") =
         CaptureInput("file", "file", name = "臺灣備忘.txt", mime = "text/plain") { content.byteInputStream() }
+
+    @Test fun compoundCaptureKeepsOriginalOcrNoteAndVoiceThroughBackup() = runBlocking {
+        val (_, records, source) = fixture()
+        val original = byteArrayOf(1, 2, 3)
+        val voice = wavHeader(4) + byteArrayOf(9, 8, 7, 6)
+        source.capture(listOf(CaptureInput("image", "share", name = "screen.png", mime = "image/png") {
+            original.inputStream()
+        }))
+        val parent = records.rows.values.single()
+        source.edit(parent.id, "Screen", "A local note")
+        records.updateOcr(records.rows.getValue(parent.id).copy(ocrText = "Recognized text", ocrState = "done"))
+        source.attachVoice(parent.id, voice.inputStream())
+        val attached = records.rows.values.single()
+        assertArrayEquals(original, source.asset(requireNotNull(attached.asset)).readBytes())
+        assertArrayEquals(voice, source.asset(requireNotNull(attached.voiceAsset)).readBytes())
+        assertEquals(attached.voiceAsset, source.transcriptionSource(parent.id))
+        assertTrue(runCatching { source.attachVoice(parent.id, voice.inputStream()) }.isFailure)
+
+        val backup = ByteArrayOutputStream()
+        source.export(backup, BackupScope.Items(setOf(parent.id)))
+        val (_, restoredRecords, restored) = fixture()
+        restored.import(backup.toByteArray().inputStream())
+        val imported = restoredRecords.rows.values.single()
+        assertEquals("A local note", imported.note)
+        assertEquals("Recognized text", imported.ocrText)
+        assertEquals(attached.voiceAsset, imported.voiceAsset)
+        assertArrayEquals(voice, restored.asset(requireNotNull(imported.voiceAsset)).readBytes())
+        restored.destroy(parent.id)
+        assertFalse(restored.asset(requireNotNull(imported.voiceAsset)).exists())
+    }
+
+    @Test fun sharedVoiceBytesStayUntilTheLastParentIsRemoved() = runBlocking {
+        val (_, records, source) = fixture()
+        val voice = wavHeader(4) + byteArrayOf(5, 4, 3, 2)
+        source.capture(List(2) { n ->
+            CaptureInput("image", "share", name = "screen-$n.png") { byteArrayOf(n.toByte()).inputStream() }
+        })
+        val ids = records.rows.keys.toList()
+        ids.forEach { source.attachVoice(it, voice.inputStream()) }
+        val hash = records.rows.getValue(ids[1]).voiceAsset!!
+        source.destroy(ids[0])
+        assertArrayEquals(voice, source.asset(hash).readBytes())
+        source.trash(ids[1], true)
+        assertTrue(runCatching { source.attachVoice(ids[1], voice.inputStream()) }.isFailure)
+        source.destroy(ids[1])
+        assertFalse(source.asset(hash).exists())
+    }
 
     @Test fun interruptedSaveLeavesNoRecordOrPublishedAsset() = runBlocking {
         val (root, records, store) = fixture()

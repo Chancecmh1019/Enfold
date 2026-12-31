@@ -219,4 +219,5 @@
     <string name="capture_menu_shortcut">Quick capture</string>
     <string name="voice_starting">Preparing microphone…</string>
     <string name="voice_saving">Saving recording…</string>
+    <string name="attach_voice_note">Record an attached voice note</string>
 </resources>

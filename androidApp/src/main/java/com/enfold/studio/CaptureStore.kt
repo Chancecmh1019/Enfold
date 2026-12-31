@@ -202,6 +202,25 @@ internal class CaptureStore(
         }
     }
 
+    suspend fun attachVoice(id: String, input: InputStream) = lock.withLock {
+        val parent = requireNotNull(records.find(id)) { "Target capture is missing" }
+        require(parent.canRecognize() && !parent.trashed && parent.voiceAsset == null)
+        dirs()
+        val (tmp, hash) = stage(input, MAX_ASSET)
+        try {
+            publish(tmp, hash)
+            records.atomically {
+                check(records.attachVoice(id, hash) == 1) { "Target capture no longer accepts audio" }
+            }
+            changed()
+        } catch (error: Exception) {
+            runCatching { reclaim() }
+            throw error
+        } finally {
+            tmp.delete()
+        }
+    }
+
     suspend fun list(trash: Boolean, query: String): List<Capture> = lock.withLock {
         val q = SearchText.normalize(query.trim())
         if (q.isEmpty()) return@withLock records.list(trash)
@@ -377,7 +396,7 @@ internal class CaptureStore(
     }
 
     suspend fun transcriptionSource(id: String): String? = lock.withLock {
-        records.find(id)?.takeIf(Capture::allowsTranscription)?.asset
+        records.find(id)?.takeIf(Capture::allowsTranscription)?.voiceSource()
     }
 
     suspend fun saveRecognition(id: String, original: String, text: String, model: String): Boolean {
@@ -405,7 +424,7 @@ internal class CaptureStore(
     ): Boolean = lock.withLock {
         val saved = records.atomically {
             val row = records.find(id) ?: return@atomically false
-            if (!row.allowsTranscription() || original != null && row.asset != original) return@atomically false
+            if (!row.allowsTranscription() || original != null && row.voiceSource() != original) return@atomically false
             val data = reviewData(row.review)
             if (!patch(data)) return@atomically false
             val updated = data.toString()
@@ -596,8 +615,7 @@ internal class CaptureStore(
                         if (records.exists(row.id)) {
                             skipped++
                         } else {
-                            val hash = row.asset
-                            if (hash != null && published.add(hash)) {
+                            for (hash in row.assetReferences().filter(published::add)) {
                                 val tmp = staged.getValue(hash)
                                 val current = asset(hash)
                                 if (current.exists()) {

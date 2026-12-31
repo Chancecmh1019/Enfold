@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 
 @Composable
-internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
+internal fun Recording(model: CaptureModel, target: String? = null, dismiss: () -> Unit) {
     val mic by model.mic.state.collectAsState()
     val phase by model.voiceCapture.collectAsState()
     val context = LocalContext.current
@@ -37,13 +37,13 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
     var stopIssued by rememberSaveable { mutableStateOf(false) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         denied = !allowed
-        if (allowed) model.record()
+        if (allowed) model.record(target)
     }
     fun start() {
         denied = false
         stopIssued = false
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            model.record()
+            model.record(target)
         } else {
             permission.launch(Manifest.permission.RECORD_AUDIO)
         }
@@ -99,7 +99,7 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
             }
             drafts.forEach { draft ->
                 Text(draft.name)
-                WallAction(R.string.recover_audio, { model.saveVoice(draft) })
+                WallAction(R.string.recover_audio, { model.saveVoice(draft, target) })
             }
             WallAction(R.string.close, dismiss)
         }
@@ -109,7 +109,7 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
 @Composable
 internal fun VoicePanel(row: Capture, model: CaptureModel) {
     val context = LocalContext.current
-    val audio = model.asset(requireNotNull(row.asset))
+    val audio = model.asset(requireNotNull(row.voiceAsset ?: row.asset))
     var player by remember(row.id) { mutableStateOf<MediaPlayer?>(null) }
     DisposableEffect(row.id) {
         onDispose { player?.release(); player = null }

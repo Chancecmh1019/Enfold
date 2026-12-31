@@ -146,6 +146,12 @@ internal fun EnfoldScreen(
         var inboxDetail by rememberSaveable { mutableStateOf(false) }
         var trashDetail by rememberSaveable { mutableStateOf(false) }
         var voice by rememberSaveable { mutableStateOf(false) }
+        var voiceTarget by rememberSaveable { mutableStateOf<String?>(null) }
+        fun openVoice(target: String? = null) {
+            model.prepareVoiceCapture()
+            voiceTarget = target
+            voice = true
+        }
         var adding by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(captureMenuRequested, state.writing, voice, state.busy) {
             // External invocation opens a picker only; it never starts the camera or microphone.
@@ -484,6 +490,7 @@ internal fun EnfoldScreen(
                             }
                         },
                         addToCollection = if (!detailRow.trashed) ({ addingMembership = detailRow.id }) else null,
+                        addVoice = { openVoice(detailRow.id) },
                     )
                 }
             } else {
@@ -657,7 +664,7 @@ internal fun EnfoldScreen(
             }
             WallAction(R.string.close, { center = false })
         }
-        if (voice) Recording(model) { voice = false }
+        if (voice) Recording(model, voiceTarget) { voice = false; voiceTarget = null }
         if (adding) {
             key("capture") {
                 ModalBottomSheet(
@@ -689,7 +696,7 @@ internal fun EnfoldScreen(
                                 }
                                 val file: () -> Unit = { adding = false; files.launch(arrayOf("*/*")) }
                                 val camera: () -> Unit = { adding = false; onTakePhoto() }
-                                val record: () -> Unit = { adding = false; model.prepareVoiceCapture(); voice = true }
+                                val record: () -> Unit = { adding = false; openVoice() }
                                 if (single) {
                                     AddTile(R.string.text_or_link, Modifier.fillMaxWidth(), text)
                                     AddTile(R.string.voice, Modifier.fillMaxWidth(), record)
@@ -819,8 +826,7 @@ internal fun EnfoldScreen(
                 onSave = model::saveDraft,
                 onVoice = {
                     model.closeDraft()
-                    model.prepareVoiceCapture()
-                    voice = true
+                    openVoice()
                 },
             )
         }

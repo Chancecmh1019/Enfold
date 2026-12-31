@@ -219,4 +219,5 @@
     <string name="capture_menu_shortcut">快速擷取</string>
     <string name="voice_starting">正在準備麥克風…</string>
     <string name="voice_saving">正在儲存錄音…</string>
+    <string name="attach_voice_note">補錄語音筆記</string>
 </resources>

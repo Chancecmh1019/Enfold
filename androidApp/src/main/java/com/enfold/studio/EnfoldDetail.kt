@@ -52,6 +52,7 @@ internal fun Detail(
     sharedPreview: Modifier = Modifier,
     addToCollection: (() -> Unit)? = null,
     inSheet: Boolean = false,
+    addVoice: () -> Unit = {},
 ) {
     var title by rememberSaveable(row.id) { mutableStateOf(row.title) }
     var note by rememberSaveable(row.id) { mutableStateOf(row.note) }
@@ -144,7 +145,11 @@ internal fun Detail(
                         val material: @Composable (Modifier) -> Unit = { modifier ->
                             Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                                 DetailMetadata(row)
-                                if (row.asset != null && row.mime?.startsWith("audio/") == true) VoicePanel(row, model)
+                                if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
+                                    VoicePanel(row, model)
+                                } else if (row.canRecognize() && !row.trashed) {
+                                    WallAction(R.string.attach_voice_note, addVoice, !state.busy)
+                                }
                                 DetailActions(
                                     row, model, state.busy, copyable != null, copy, { share(row) },
                                     addToCollection.takeUnless { row.trashed },

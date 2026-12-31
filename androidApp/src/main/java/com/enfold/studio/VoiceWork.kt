@@ -17,7 +17,7 @@ internal enum class VoiceIssue { Unavailable, Failed }
 internal class TranscriptDraft(val text: String)
 
 internal fun Capture.allowsTranscription(): Boolean =
-    mime == "audio/wav" && asset != null && !trashed && !excluded &&
+    voiceSource() != null && !trashed && !excluded &&
         reviewData(review).optString("zone") != "private"
 
 /** The activity ViewModel owns these jobs and drafts across detail navigation and recreation. */

@@ -172,4 +172,18 @@ class MigrationTest {
             }
         }
     }
+    @Test fun migration6To7PreservesExistingCaptures() = runBlocking {
+        BundledSQLiteDriver().open(":memory:").use { db ->
+            installSchema(db, 6)
+            db.execSQL("INSERT INTO Capture(id,kind,source,created,title,note,asset,trashed) VALUES ('saved','image','photo',1,'T','N','original',0)")
+            MIGRATION_6_7.migrate(db)
+            db.prepare("SELECT note, asset, voiceAsset FROM Capture WHERE id = 'saved'").use {
+                assertTrue(it.step())
+                assertEquals("N", it.getText(0))
+                assertEquals("original", it.getText(1))
+                assertTrue(it.isNull(2))
+            }
+        }
+    }
+
 }
