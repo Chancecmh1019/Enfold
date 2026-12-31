@@ -32,8 +32,8 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="application/pdf"/>
             </intent-filter>
-            <!-- Do not declare BROWSABLE or request the browser role. -->
-            <intent-filter>
+            <!-- This is a targetable capture action, not a browsable deep link. Keep Enfold out of browser selection. -->
+            <intent-filter tools:ignore="AppLinkUrlError">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="http"/>
