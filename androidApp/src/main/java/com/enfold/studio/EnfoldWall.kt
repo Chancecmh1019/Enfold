@@ -79,7 +79,7 @@ internal fun WallFilters(selected: CaptureFilter, showFiles: Boolean, select: (C
 }
 
 @Composable
-internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, onClick: () -> Unit) {
+internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, selecting: Boolean = false, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val file = row.asset?.let(model::asset)
     val linked = remember(row.text) {
@@ -109,9 +109,13 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, onC
                 }
             }
             Column(Modifier.padding(EnfoldDesign.medium), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(row.title.ifBlank { stringResource(R.string.untitled) },
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(row.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f),
+                        style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (selecting) Checkbox(checked = active, onCheckedChange = null,
+                        modifier = Modifier.padding(start = EnfoldDesign.small))
+                }
                 preview?.takeIf(String::isNotBlank)?.let {
                     Text(it.take(768), style = MaterialTheme.typography.bodySmall,
                         color = if (row.kind == "url") scheme.primary else scheme.onSurfaceVariant,

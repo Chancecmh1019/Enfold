@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
     private val model: CaptureModel by viewModels()
     private val introPreferences by lazy { appearancePreferences(this) }
     private var introVisible by mutableStateOf(false)
+    private var pendingWebLink by mutableStateOf<String?>(null)
     private var pendingPhoto: File? = null
     private val cameraLauncher = registerForActivityResult(EnfoldTakePhoto()) { saved ->
         val output = pendingPhoto ?: return@registerForActivityResult
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingWebLink = savedInstanceState?.getString(PENDING_WEB_LINK)
         pendingPhoto = restoredCameraOutput(this, savedInstanceState?.getString(PENDING_PHOTO))
         val restoredPhotoName = pendingPhoto?.name
         lifecycleScope.launch(Dispatchers.IO) { cleanCameraOutputs(this@MainActivity, restoredPhotoName) }
@@ -59,6 +61,18 @@ class MainActivity : ComponentActivity() {
             }
             val fold by folds.collectAsState(initial = null)
             EnfoldScreen(model, fold, onTakePhoto = ::takePhoto, onShare = ::share)
+            pendingWebLink?.let { url ->
+                EnfoldTheme(introPreferences.getBoolean(DYNAMIC_COLOR, false)) {
+                    ConfirmWebLink(
+                        url = url,
+                        onCancel = { pendingWebLink = null },
+                        onSave = {
+                            pendingWebLink = null
+                            model.saveViewedLink(url)
+                        },
+                    )
+                }
+            }
             if (introVisible) {
                 EnfoldTheme(introPreferences.getBoolean(DYNAMIC_COLOR, false)) {
                     EnfoldIntro {
@@ -72,6 +86,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(PENDING_WEB_LINK, pendingWebLink)
         outState.putString(PENDING_PHOTO, pendingPhoto?.name)
         outState.putBoolean(INTRO_VISIBLE, introVisible)
         super.onSaveInstanceState(outState)
@@ -115,6 +130,12 @@ class MainActivity : ComponentActivity() {
 
     private fun dispatchCapture(incoming: Intent) {
         if (incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (incoming.action == Intent.ACTION_VIEW) {
+            introVisible = false
+            pendingWebLink = captureWebUrl(incoming.data)
+            if (pendingWebLink == null) model.platformFailure(R.string.link_capture_invalid)
+            return
+        }
         if (incoming.action == ACTION_PHOTO_CAPTURE) {
             introVisible = false
             takePhoto()
@@ -144,6 +165,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private companion object {
+        const val PENDING_WEB_LINK = "pending_web_link"
         const val PENDING_PHOTO = "pending_camera_photo"
         const val INTRO_VISIBLE = "intro_visible"
         const val INTRO_SEEN = "intro_seen"

@@ -294,6 +294,93 @@ class CaptureStoreTest {
         assertNotNull(rows.rows[id])
     }
 
+    @Test fun selectedItemAndCollectionExportsContainOnlyTheirVisibleScope() = runBlocking {
+        val (_, original, source) = fixture()
+        source.capture(listOf(file("Shared payload"), file("Shared payload"), file("Outside scope")))
+        val (first, trashed, other) = original.rows.values.toList()
+        val collection = source.createCollection("Field notes")
+        val another = source.createCollection("Unrelated collection")
+        val empty = source.createCollection("Empty collection")
+        source.setCollectionItem(collection, first.id, true)
+        source.setCollectionItem(collection, trashed.id, true)
+        source.setCollectionItem(another, other.id, true)
+        source.trash(trashed.id, true)
+
+        suspend fun restore(scope: BackupScope): Pair<MemoryRecords, CaptureStore> {
+            val bytes = ByteArrayOutputStream().also { source.export(it, scope) }.toByteArray()
+            val (_, copied, destination) = fixture()
+            destination.import(bytes.inputStream())
+            return copied to destination
+        }
+
+        val (items, itemDestination) = restore(BackupScope.Items(setOf(first.id, other.id)))
+        assertEquals(setOf(first.id, other.id), items.rows.keys)
+        assertTrue(itemDestination.library().collections.isEmpty())
+        assertEquals("Shared payload", itemDestination.asset(checkNotNull(first.asset)).readText())
+
+        val (members, collectionDestination) = restore(BackupScope.Collection(collection))
+        assertEquals(setOf(first.id), members.rows.keys)
+        assertEquals(
+            CollectionBackup(listOf(ManualCollection(collection, "Field notes")), listOf(CollectionItem(collection, first.id))),
+            collectionDestination.library(),
+        )
+        assertFalse(collectionDestination.asset(checkNotNull(other.asset)).exists())
+
+        val (emptyRows, emptyDestination) = restore(BackupScope.Collection(empty))
+        assertTrue(emptyRows.rows.isEmpty())
+        assertEquals(listOf(ManualCollection(empty, "Empty collection")), emptyDestination.library().collections)
+    }
+
+    @Test fun restorePreviewCountsVerifiedContentWithoutChangingLibraryBeforeConfirmation() = runBlocking {
+        val (_, original, source) = fixture()
+        val (root, copied, destination) = fixture()
+        source.capture(listOf(file("Shared payload"), file("Shared payload"), textInput("Last note", "entry")))
+        val (first, second, third) = original.rows.values.toList()
+        val collection = source.createCollection("Field notes")
+        val otherCollection = source.createCollection("Unrelated collection")
+        source.setCollectionItem(collection, second.id, true)
+        source.setCollectionItem(otherCollection, third.id, true)
+        // A matching record ID and collection ID have their own destination metadata.
+        val local = first.copy(kind = "text", title = "Local title", text = "Local original", asset = null)
+        copied.insert(listOf(local))
+        copied.putCollection(ManualCollection(collection, "Local collection name"))
+        val bytes = ByteArrayOutputStream().also { source.export(it) }.toByteArray()
+        val staged = File(root, "staging")
+        val expectedAssetBytes = "Shared payload".toByteArray().size.toLong()
+        val preview = destination.prepareRestore(bytes.inputStream())
+        val expectedContentBytes = ZipInputStream(bytes.inputStream()).use { zip ->
+            var total = 0L
+            while (zip.nextEntry != null) total += zip.readBytes().size
+            total
+        }
+        assertEquals(RestorePreview(3, 2, 1, 1, expectedAssetBytes, expectedContentBytes), preview.preview)
+        assertEquals(mapOf(local.id to local), copied.rows)
+        assertEquals(listOf(ManualCollection(collection, "Local collection name")), destination.library().collections)
+        assertFalse(destination.asset(checkNotNull(second.asset)).exists())
+
+        // Starting another activity must not invalidate an in-flight preview.
+        destination.recover()
+        assertTrue(staged.listFiles().orEmpty().isNotEmpty())
+        preview.close()
+        assertTrue(staged.listFiles().orEmpty().isEmpty())
+        assertTrue(runCatching { destination.importPrepared(preview) }.isFailure)
+
+        destination.prepareRestore(bytes.inputStream()).use { confirmed ->
+            assertEquals(ImportResult(2, 1), destination.importPrepared(confirmed))
+            assertTrue(runCatching { destination.importPrepared(confirmed) }.isFailure)
+        }
+        assertEquals(local, copied.rows[local.id])
+        assertEquals("Shared payload", destination.asset(checkNotNull(second.asset)).readText())
+        assertEquals(
+            CollectionBackup(
+                listOf(ManualCollection(collection, "Local collection name"), ManualCollection(otherCollection, "Unrelated collection")),
+                listOf(CollectionItem(otherCollection, third.id)),
+            ),
+            destination.library(),
+        )
+        assertTrue(staged.listFiles().orEmpty().isEmpty())
+    }
+
     @Test fun recognizedTextIsSearchableAfterBackupRoundTrip() = runBlocking {
         val (_, input, source) = fixture()
         val (_, output, destination) = fixture()

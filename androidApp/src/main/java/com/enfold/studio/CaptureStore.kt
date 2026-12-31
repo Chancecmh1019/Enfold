@@ -1,12 +1,14 @@
 package com.enfold.studio
 
 import com.enfold.studio.shared.SearchText
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
@@ -30,6 +32,48 @@ internal data class CaptureInput(
     val name: String? = null, val mime: String? = null,
     val open: (() -> InputStream)? = null,
 )
+
+internal sealed interface BackupScope {
+    data object All : BackupScope
+    data class Items(val ids: Set<String>) : BackupScope
+    data class Collection(val id: String) : BackupScope
+}
+
+internal data class RestorePreview(
+    val itemCount: Long,
+    val collectionCount: Long,
+    val duplicateItemCount: Long,
+    val duplicateCollectionCount: Long,
+    val assetBytes: Long,
+    val contentBytes: Long,
+)
+
+/** A verified local snapshot. It can either be consumed once or abandoned. */
+internal class PreparedRestore(
+    val preview: RestorePreview,
+    private val owner: CaptureStore,
+    private val cleanup: () -> Unit,
+    private val commit: suspend () -> ImportResult,
+) : AutoCloseable {
+    private var available = true
+
+    @Synchronized
+    private fun take(): Boolean = available.also { available = false }
+
+    suspend fun importInto(store: CaptureStore): ImportResult {
+        require(store === owner) { "Restore belongs to another library" }
+        check(take()) { "Restore preview was already closed" }
+        try {
+            return commit()
+        } finally {
+            cleanup()
+        }
+    }
+
+    override fun close() {
+        if (take()) cleanup()
+    }
+}
 
 internal data class ImportResult(val imported: Long, val skipped: Long)
 internal class InsufficientImportSpace : IOException("Not enough free space to restore this backup")
@@ -57,10 +101,16 @@ internal class CaptureStore(
         }
     }
 
-    suspend fun recover() = lock.withLock {
+    private var recovered = false
+
+    suspend fun recover() = lock.withLock { recoverLocked() }
+
+    private suspend fun recoverLocked() {
+        if (recovered) return
         dirs()
         staging.listFiles().orEmpty().filter { it.isFile }.forEach { it.delete() }
         reclaim()
+        recovered = true
     }
 
     private suspend fun reclaim() {
@@ -74,7 +124,7 @@ internal class CaptureStore(
         return File(assets, hash)
     }
 
-    private fun stage(input: InputStream, max: Long, importing: Boolean = false): Pair<File, String> {
+    private suspend fun stage(input: InputStream, max: Long, importing: Boolean = false): Pair<File, String> {
         val tmp = File.createTempFile("pending-", ".part", staging)
         try {
             val digest = MessageDigest.getInstance("SHA-256")
@@ -93,15 +143,20 @@ internal class CaptureStore(
         if (bytes > staging.usableSpace) throw InsufficientImportSpace()
     }
 
-    private fun spaceChecked(out: OutputStream) = object : OutputStream() {
-        override fun write(b: Int) {
-            ensureSpace(1)
-            out.write(b)
-        }
+    private suspend fun spaceChecked(out: OutputStream): OutputStream {
+        val context = currentCoroutineContext()
+        return object : OutputStream() {
+            override fun write(b: Int) {
+                context.ensureActive()
+                ensureSpace(1)
+                out.write(b)
+            }
 
-        override fun write(b: ByteArray, off: Int, len: Int) {
-            ensureSpace(len.toLong())
-            out.write(b, off, len)
+            override fun write(b: ByteArray, off: Int, len: Int) {
+                context.ensureActive()
+                ensureSpace(len.toLong())
+                out.write(b, off, len)
+            }
         }
     }
 
@@ -289,41 +344,110 @@ internal class CaptureStore(
         changed()
     }
 
-    suspend fun export(out: OutputStream) = lock.withLock {
-        Archive.write(out, records.count(), records::pageAfter, ::asset,
-            CollectionBackup(records.collections(), records.collectionItems()))
+    suspend fun export(out: OutputStream) = export(out, BackupScope.All)
+
+    suspend fun export(out: OutputStream, scope: BackupScope) = lock.withLock {
+        if (scope == BackupScope.All) {
+            Archive.write(out, records.count(), records::pageAfter, ::asset,
+                CollectionBackup(records.collections(), records.collectionItems()))
+            return@withLock
+        }
+
+        val scopedLibrary: CollectionBackup
+        val ids: List<String>
+        when (scope) {
+            BackupScope.All -> error("Full backup is handled separately")
+            is BackupScope.Items -> {
+                require(scope.ids.isNotEmpty()) { "No items were selected" }
+                ids = scope.ids.sorted()
+                require(ids.all { records.find(it) != null }) { "A selected item is no longer available" }
+                scopedLibrary = CollectionBackup()
+            }
+            is BackupScope.Collection -> {
+                val collection = requireNotNull(records.collections().find { it.id == scope.id }) {
+                    "The selected collection is no longer available"
+                }
+                // Match the collection as shown in the library, without exposing hidden Trash items.
+                val members = records.collectionItems().filter {
+                    it.collectionId == scope.id && records.find(it.captureId)?.trashed == false
+                }
+                ids = members.map(CollectionItem::captureId).sorted()
+                scopedLibrary = CollectionBackup(listOf(collection), members)
+            }
+        }
+        Archive.write(out, ids.size.toLong(), { cursor ->
+            val found = ids.binarySearch(cursor)
+            val start = if (found >= 0) found + 1 else -found - 1
+            ids.subList(start, start + minOf(32, ids.size - start)).map { checkNotNull(records.find(it)) }
+        }, ::asset, scopedLibrary)
     }
 
-    suspend fun importEncrypted(input: InputStream, password: CharArray): ImportResult = lock.withLock {
-        dirs()
+    suspend fun prepareRestore(input: InputStream, password: CharArray? = null): PreparedRestore = lock.withLock {
+        recoverLocked()
+        if (password == null) return@withLock stageRestoreLocked(input)
         val verified = File.createTempFile("authenticated-", ".part", staging)
         try {
             verified.outputStream().use { EncryptedBackup.decrypt(input, spaceChecked(it), password) }
-            verified.inputStream().use { importLocked(it) }
+            verified.inputStream().use { stageRestoreLocked(it) }
         } finally {
             verified.delete()
         }
     }
 
-    suspend fun import(input: InputStream): ImportResult = lock.withLock { importLocked(input) }
+    suspend fun importPrepared(prepared: PreparedRestore): ImportResult = prepared.importInto(this)
 
-    private suspend fun importLocked(input: InputStream): ImportResult {
-        dirs()
+    // Keep the original store entry points for callers that do not present a UI preview.
+    suspend fun importEncrypted(input: InputStream, password: CharArray): ImportResult =
+        prepareRestore(input, password).use { importPrepared(it) }
+
+    suspend fun import(input: InputStream): ImportResult =
+        prepareRestore(input).use { importPrepared(it) }
+
+    private suspend fun stageRestoreLocked(input: InputStream): PreparedRestore {
         val staged = linkedMapOf<String, File>()
         val spool = File.createTempFile("records-", ".part", staging)
+        fun cleanup() {
+            spool.delete()
+            staged.values.forEach { it.delete() }
+        }
         try {
+            var count = 0L
+            var duplicates = 0L
+            var assetBytes = 0L
+            var contentBytes = 0L
             val library = spool.outputStream().use { output ->
                 val checked = spaceChecked(output).buffered()
-                val collectionBackup = Archive.read(input, checked) { hash, stream, declared ->
+                val collectionBackup = Archive.read(input, checked, onRecord = { row ->
+                    currentCoroutineContext().ensureActive()
+                    count++
+                    if (records.exists(row.id)) duplicates++
+                }, onEntrySize = { contentBytes = Math.addExact(contentBytes, it) }) { hash, stream, declared ->
                     if (declared >= 0) ensureSpace(declared)
                     val (tmp, actual) = stage(stream, MAX_ASSET, importing = true)
                     staged[hash] = tmp
                     require(hash == actual) { "Asset checksum mismatch" }
+                    assetBytes += tmp.length()
                 }
                 checked.flush()
                 collectionBackup
             }
+            val existingCollections = records.collections().mapTo(hashSetOf(), ManualCollection::id)
+            val preview = RestorePreview(count, library.collections.size.toLong(), duplicates,
+                library.collections.count { it.id in existingCollections }.toLong(), assetBytes,
+                contentBytes)
+            return PreparedRestore(preview, this, ::cleanup) {
+                lock.withLock { importStagedLocked(spool, staged, library) }
+            }
+        } catch (e: Throwable) {
+            cleanup()
+            throw e
+        }
+    }
 
+    private suspend fun importStagedLocked(
+        spool: File, staged: Map<String, File>, library: CollectionBackup,
+    ): ImportResult {
+        try {
             var imported = 0L
             var skipped = 0L
             // Publish only the assets used by accepted rows. A failed DB write rolls back
@@ -366,11 +490,8 @@ internal class CaptureStore(
             if (imported > 0 || library.collections.isNotEmpty()) changed()
             return ImportResult(imported, skipped)
         } catch (e: Exception) {
-            runCatching { reclaim() }
+            withContext(NonCancellable) { runCatching { reclaim() } }
             throw e
-        } finally {
-            spool.delete()
-            staged.values.forEach { it.delete() }
         }
     }
 }

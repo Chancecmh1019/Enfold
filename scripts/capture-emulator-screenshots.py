@@ -23,10 +23,15 @@ IMAGE_TITLE = "臺灣山徑"
 PDF_TITLE = "Field notes.pdf"
 LINK_TITLE = "Field guide"
 TEXT_TITLE = "Trail journal"
-COLLECTION_TITLE = "Weekend field notes"
+COLLECTION_TITLE = "週末踏查"
+COLLECTION_ID = str(uuid.uuid5(uuid.NAMESPACE_URL, "https://example.com/enfold/visual-review/collection"))
 ARCHIVE_NAME = "enfold-visual-review-fixture.zip"
 REMOTE_ARCHIVE = f"/sdcard/Download/{ARCHIVE_NAME}"
 REMOTE_XML = "/sdcard/enfold-review-window.xml"
+LAUNCHER = ""
+SYSTEM_ANR_CLOSABLE = {"com.android.launcher3", "com.google.android.apps.nexuslauncher", "com.android.systemui"}
+SYSTEM_ANR_REPAIRS = 0
+MAX_SYSTEM_ANR_REPAIRS = 2
 
 
 def adb(*args, binary=False, timeout=40):
@@ -51,20 +56,55 @@ def display(width, height, density, rotation=0):
     shell("cmd", "window", "user-rotation", "lock", rotation)
 
 
-def where_is_app():
+def resumed(package):
     result = shell("dumpsys", "activity", "activities")
     return any(
-        PACKAGE in line
+        f"{package}/" in line
         for line in result.splitlines()
-        if "ResumedActivity" in line
+        if "resumedactivity" in line.lower()
     )
 
 
-def snapshot():
+def where_is_app():
+    return resumed(PACKAGE)
+
+
+def raw_snapshot():
     shell("rm", "-f", REMOTE_XML)
     shell("uiautomator", "dump", REMOTE_XML)
-    xml = shell("cat", REMOTE_XML)
-    return ET.fromstring(xml)
+    return ET.fromstring(shell("cat", REMOTE_XML))
+
+
+def close_system_anr():
+    """Close only a known emulator system dialog; never suppress an Enfold ANR."""
+    global SYSTEM_ANR_REPAIRS
+    focus = shell("dumpsys", "window", "windows")
+    match = re.search(r"mCurrentFocus=.*Application Not Responding: ([\w.]+)", focus)
+    if not match:
+        return False
+    package = match.group(1)
+    if package not in SYSTEM_ANR_CLOSABLE:
+        raise RuntimeError(f"Foreground ANR left visible for diagnosis: {package}")
+    if SYSTEM_ANR_REPAIRS >= MAX_SYSTEM_ANR_REPAIRS:
+        raise RuntimeError(f"System ANR repeated after bounded recovery: {package}")
+    tree = raw_snapshot()
+    for node in tree.iter("node"):
+        resource = node.get("resource-id", "")
+        if node.get("package") == "android" and (
+            resource == "android:id/aerr_close"
+            or node.get("text", "") in {"Close app", "關閉應用程式"}
+        ):
+            if click_node(node):
+                SYSTEM_ANR_REPAIRS += 1
+                print(f"Closed system ANR for {package}", flush=True)
+                time.sleep(1)
+                return True
+    raise RuntimeError(f"System ANR has no recognized Android Close app control: {package}")
+
+
+def snapshot():
+    close_system_anr()
+    return raw_snapshot()
 
 
 def has_labels(tree, *labels):
@@ -103,30 +143,55 @@ def find_nodes(tree, package):
     return [node for node in tree.iter("node") if not package or node.get("package") == package]
 
 
-def tap_label(label, package=PACKAGE, seconds=55):
-    def matching_nodes():
-        nodes = find_nodes(snapshot(), package)
-        return nodes if any(label in node.get("text", "") or label in node.get("content-desc", "") for node in nodes) else None
+def click_node(node):
+    bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if bounds and node.get("enabled") != "false":
+        x1, y1, x2, y2 = map(int, bounds.groups())
+        if x2 > x1 and y2 > y1:
+            shell("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2)
+            return True
+    return False
 
-    android_nodes = poll(f"tappable {label!r} in {package or 'system picker'}", matching_nodes, seconds)
-    exact = [
-        node
-        for node in android_nodes
-        if label in (node.get("text", ""), node.get("content-desc", ""))
+
+def labels_of(node):
+    return (node.get("text", ""), node.get("content-desc", ""))
+
+
+def tap_label(label, package=PACKAGE, seconds=40, exact=True):
+    def matching_nodes():
+        return matching(snapshot(), (label,), package, exact)
+
+    nodes = poll(f"tappable {label!r} in {package or 'system'}", matching_nodes, seconds)
+    for node in sorted(nodes, key=lambda item: item.get("clickable") != "true"):
+        if click_node(node):
+            return
+    raise RuntimeError(f"No tappable bounds for label {label!r}")
+
+
+def matching(tree, labels, package=None, exact=True):
+    return [
+        node for node in find_nodes(tree, package)
+        if any(label == value if exact else label in value for value in labels for value in labels_of(node))
     ]
-    partial = [
-        node
-        for node in android_nodes
-        if label in node.get("text", "") or label in node.get("content-desc", "")
-    ]
-    for node in sorted(exact or partial, key=lambda item: item.get("clickable") != "true"):
-        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
-        if bounds and node.get("enabled") != "false":
-            x1, y1, x2, y2 = map(int, bounds.groups())
-            if x2 > x1 and y2 > y1:
-                shell("input", "tap", (x1 + x2) // 2, (y1 + y2) // 2)
+
+
+def swipe_fraction(start_x, start_y, end_x, end_y, duration=430):
+    w, h = png_dimensions(adb("exec-out", "screencap", "-p", binary=True))
+    shell("input", "swipe", int(w * start_x), int(h * start_y), int(w * end_x), int(h * end_y), duration)
+
+
+def tap_reachable(label, *, direction="down", position=0.5):
+    for _ in range(5):
+        nodes = matching(snapshot(), (label,), PACKAGE)
+        for node in sorted(nodes, key=lambda item: item.get("clickable") != "true"):
+            if click_node(node):
                 return
-    raise RuntimeError(f"No tappable bounds for app label {label!r}")
+        if direction == "down":
+            swipe_fraction(position, 0.76, position, 0.42)
+        else:
+            swipe_fraction(position, 0.38, position, 0.75)
+        time.sleep(0.4)
+    raise RuntimeError(f"No reachable label {label!r} after scrolling")
 
 
 def image_payload(palette, width, height, words):
@@ -245,42 +310,54 @@ def write_review_backup(path):
         name="ridge.png", mime="image/png")
 
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as backup:
-        backup.writestr("manifest.json", json.dumps({"schemaVersion": 2, "recordCount": len(records)}))
+        backup.writestr("manifest.json", json.dumps({"schemaVersion": 3, "recordCount": len(records)}))
+        backup.writestr("collections.jsonl", json.dumps({"id": COLLECTION_ID, "name": COLLECTION_TITLE}, ensure_ascii=False) + "\n")
+        backup.writestr("collection-items.jsonl", "".join(
+            json.dumps({"collectionId": COLLECTION_ID, "captureId": row["id"]}) + "\n"
+            for row in records if row["title"] in {IMAGE_TITLE, LINK_TITLE}
+        ))
         backup.writestr("records.jsonl", "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in records))
         for name, payload in assets.items():
             backup.writestr(f"assets/{name}", payload)
 
 
-def seed_library():
+def prepare_review_fixture():
     with tempfile.TemporaryDirectory(prefix="enfold-review-") as directory:
         archive = Path(directory) / ARCHIVE_NAME
         write_review_backup(archive)
         shell("mkdir", "-p", "/sdcard/Download")
         adb("push", str(archive), REMOTE_ARCHIVE)
+    # Give DocumentsUI a consistent origin and let the owner's provider discover the file.
+    shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+          "-d", f"file://{REMOTE_ARCHIVE}")
 
-    shell("am", "start", "-W", "-n", ACTIVITY)
-    poll("Enfold foreground", where_is_app)
-    tap_label("Settings")
-    tap_label("Import backup")
-    # DocumentsUI can start in Recents, or restore Downloads from an earlier session.
+
+RESTORE_LABELS = (
+    "還原預覽", "備份內的項目", "備份內的收藏集", "將略過的既有項目",
+    "將略過的既有收藏集", "解壓縮後的資料大小", "原始附件", "還原",
+)
+
+
+def select_review_archive():
+    tap_reachable("匯入備份", direction="up")
+
     def choose_archive():
         tree = snapshot()
-        if any(ARCHIVE_NAME in n.get("text", "") for n in tree.iter("node")):
-            tap_label(ARCHIVE_NAME, package=None, seconds=5)
+        nodes = matching(tree, (ARCHIVE_NAME,), exact=False)
+        if nodes:
+            return any(click_node(node) for node in nodes)
+        roots = matching(tree, ("Show roots", "Open navigation drawer", "顯示根目錄", "開啟導覽匣"), exact=False)
+        if any(click_node(node) for node in roots):
+            downloads = poll("Downloads root", lambda: matching(snapshot(), ("Downloads", "下載"), exact=True))
+            if not any(click_node(node) for node in downloads):
+                raise RuntimeError("Downloads is visible but cannot be opened")
+            tap_label(ARCHIVE_NAME, package=None, seconds=25, exact=False)
             return True
-        for label in ("Show roots", "Open navigation drawer"):
-            if any(label in n.get("content-desc", "") for n in tree.iter("node")):
-                tap_label(label, package=None, seconds=5)
-                tap_label("Downloads", package=None, seconds=12)
-                tap_label(ARCHIVE_NAME, package=None, seconds=15)
-                return True
         return False
 
     poll("Android document picker and fixture", choose_archive, seconds=50)
-    poll("Enfold foreground after import", where_is_app)
-    # The Settings navigation stays available while the import records are committed.
-    tap_label("Inbox")
-    wait_labels(IMAGE_TITLE)
+    poll("Enfold foreground after choosing fixture", where_is_app)
+    wait_labels(*RESTORE_LABELS)
 
 
 def theme(dark):
@@ -303,7 +380,7 @@ def width_dp(qualifiers):
     return int(match.group(1)) if match else None
 
 
-def capture(output, name, width_band, orientation, *labels):
+def capture(output, name, width_band, orientation, *labels, launcher=False):
     min_dp, max_dp = width_band
 
     def configuration_ready():
@@ -312,9 +389,14 @@ def capture(output, name, width_band, orientation, *labels):
         return qualifiers if width is not None and min_dp <= width < max_dp and f"-{orientation}-" in qualifiers else None
 
     qualifiers = poll(f"{orientation} window, {min_dp}–{max_dp - 1} dp", configuration_ready)
-    poll("Enfold foreground", where_is_app)
-    wait_labels(*labels)
-    time.sleep(0.4)
+    def ready():
+        if close_system_anr():
+            return False
+        if launcher:
+            return resumed(LAUNCHER) and widget_visible()
+        return where_is_app() and has_labels(raw_snapshot(), *labels)
+
+    poll(f"unblocked and ready screen for {name}: {labels!r}", ready)
     image = adb("exec-out", "screencap", "-p", binary=True)
     width, height = png_dimensions(image)
     if (width > height) != (orientation == "land"):
@@ -333,135 +415,221 @@ def capture(output, name, width_band, orientation, *labels):
     }
 
 
+def ensure_boot_ready():
+    global LAUNCHER
+    poll("Android boot completion", lambda: shell("getprop", "sys.boot_completed") == "1", seconds=200)
+    poll("boot animation stopped", lambda: shell("getprop", "init.svc.bootanim") in {"", "stopped"}, seconds=70)
+    poll("active system services", lambda: all(
+        "found" in shell("service", "check", name) for name in ("activity", "package", "appwidget")
+    ), seconds=75)
+    poll("system user unlocked", lambda: "RUNNING_UNLOCKED" in shell("am", "get-started-user-state", "0"), seconds=90)
+    launcher = shell("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
+                     "-c", "android.intent.category.HOME").splitlines()[-1]
+    if "/" not in launcher:
+        raise RuntimeError(f"No resolved HOME activity: {launcher}")
+    LAUNCHER = launcher.split("/", 1)[0]
+    if LAUNCHER in {"android", "com.android.intentresolver"}:
+        raise RuntimeError(f"HOME requires a launcher choice: {launcher}")
+    shell("input", "keyevent", "KEYCODE_WAKEUP")
+    shell("wm", "dismiss-keyguard")
+    go_home()
+    print(f"AOSP emulator ready; API {shell('getprop', 'ro.build.version.sdk')}; HOME {LAUNCHER}", flush=True)
+
+
+def go_home():
+    def ready():
+        if close_system_anr():
+            shell("input", "keyevent", "KEYCODE_HOME")
+            return False
+        return resumed(LAUNCHER)
+
+    shell("input", "keyevent", "KEYCODE_HOME")
+    poll("unblocked system launcher", ready, seconds=90)
+
+
+def start_app():
+    shell("am", "start", "-W", "-n", ACTIVITY)
+    poll("Enfold activity", where_is_app)
+
+
+def zh_tw():
+    shell("cmd", "locale", "set-app-locales", PACKAGE, "--user", "0", "--locales", "zh-TW")
+    locale = shell("cmd", "locale", "get-app-locales", PACKAGE, "--user", "0")
+    if not re.search(r"zh-(?:Hant-)?TW", locale, re.IGNORECASE):
+        raise RuntimeError(f"Traditional Chinese app locale could not be set: {locale}")
+
+
+WIDGET_LABELS = ("Enfold", "新增文字", "拍照")
+
+
+def widget_visible():
+    # Resource IDs and displayed labels come from the live launcher hierarchy, not a preview image.
+    tree = snapshot()
+    nodes = [node for node in tree.iter("node") if node.get("package") in {LAUNCHER, PACKAGE}]
+    if all(any(part in value for node in nodes for value in labels_of(node)) for part in WIDGET_LABELS):
+        return tree
+    return None
+
+
+def pin_widget():
+    tap_label("設定")
+    # A portrait Settings list may require scrolling past Storage.
+    tap_reachable("新增擷取小工具")
+    accepted = (
+        "Add to Home screen", "Add automatically", "Add", "新增至主畫面", "自動新增", "新增",
+    )
+
+    def system_confirmation():
+        tree = snapshot()
+        # Never tap any app control or a generic button outside the system launcher.
+        choices = {label.casefold() for label in accepted}
+        for node in find_nodes(tree, LAUNCHER):
+            if node.get("clickable") == "true" and any(value.casefold() in choices for value in labels_of(node)):
+                if click_node(node):
+                    return True
+        return False
+
+    poll("system launcher pin confirmation", system_confirmation, seconds=45)
+    go_home()
+    poll("real Enfold AppWidget on the launcher", widget_visible, seconds=40)
+    widget_dump = shell("dumpsys", "appwidget")
+    if not re.search(r"provider=.*com\.enfold\.studio/[^}\n]*CaptureWidget", widget_dump) or LAUNCHER not in widget_dump:
+        raise RuntimeError("AppWidget service did not show the Enfold provider and launcher host")
+
+
+def capture_intake(save):
+    # Resolve via an actual Android VIEW intent limited to Enfold, never the web or a mock.
+    url = "https://example.org/enfold"
+    shell("am", "start", "-W", "-a", "android.intent.action.VIEW", "-d", url, "-p", PACKAGE)
+    save("save-link-confirmation", "儲存連結？", url, "取消")
+    tap_label("取消")
+
+
 def review(apk, output):
-    compact = (0, 600)
-    medium = (600, 840)
-    expanded = (840, 5000)
     adb("wait-for-device")
     if not adb("get-serialno").startswith("emulator-") or "1" not in {
         shell("getprop", "ro.kernel.qemu"), shell("getprop", "ro.boot.qemu")
     }:
         raise RuntimeError("Refusing to reset or reconfigure a non-emulator Android device")
-    poll("Android boot completion", lambda: shell("getprop", "sys.boot_completed") == "1")
-    shell("input", "keyevent", "KEYCODE_WAKEUP")
-    shell("wm", "dismiss-keyguard")
+    ensure_boot_ready()
     adb("install", "-r", apk, timeout=180)
-    shell("pm", "clear", PACKAGE)
     shell("settings", "put", "system", "accelerometer_rotation", "0")
     shell("settings", "put", "system", "font_scale", "1.0")
-    shell("cmd", "locale", "set-app-locales", PACKAGE, "--user", "0", "--locales", "en-US")
+    prepare_review_fixture()
 
-    display(1080, 1920, 420)
-    theme(dark=False)
-    shell("am", "start", "-W", "-n", ACTIVITY)
-    captures = [capture(output, "00-phone-first-run", compact, "port", "Welcome to Enfold", "Skip", "Get started")]
-    tap_label("Skip")
-    captures.append(capture(output, "01-phone-light-empty", compact, "port", "Inbox", "Settings"))
-    seed_library()
-
-    # Exercise public library controls with the imported review fixture.
-    tap_label("Timeline")
-    captures.append(capture(output, "20-phone-light-timeline", compact, "port", IMAGE_TITLE, "Timeline"))
-    tap_label("Cards")
-    tap_label("Collections")
-    captures.append(capture(output, "21-phone-light-collections-empty", compact, "port", "New collection"))
-    tap_label("New collection")
-    captures.append(capture(output, "22-phone-light-new-collection", compact, "port", "Collection name", "Create"))
-    tap_label("Collection name")
-    shell("input", "text", COLLECTION_TITLE.replace(" ", "%s"))
-    tap_label("Create")
-    tap_label(COLLECTION_TITLE)
-    tap_label("Add captures")
-    captures.append(capture(output, "23-phone-light-collection-picker", compact, "port", IMAGE_TITLE, "Done"))
-    tap_label(IMAGE_TITLE)
-    tap_label("Done")
-    captures.append(capture(output, "24-phone-light-populated-collection", compact, "port", COLLECTION_TITLE, IMAGE_TITLE))
-    tap_label(IMAGE_TITLE)
-    tap_label("More options")
-    captures.append(capture(output, "27-phone-light-collection-capture-actions", compact, "port", "Remove from collection"))
-    shell("input", "keyevent", "KEYCODE_BACK")
-    tap_label("Back")
-    tap_label("Settings")
-    tap_label("Export encrypted backup")
-    captures.append(capture(output, "25-phone-light-encrypted-backup-dialog", compact, "port", "Backup password", "Confirm password"))
-    shell("input", "keyevent", "KEYCODE_BACK")
-    tap_label("Inbox")
-
-    # Use the same local language as the approved design reference.
-    shell("cmd", "locale", "set-app-locales", PACKAGE, "--user", "0", "--locales", "zh-TW")
-    locale = shell("cmd", "locale", "get-app-locales", PACKAGE, "--user", "0")
-    if not re.search(r"zh-(?:Hant-)?TW", locale, re.IGNORECASE):
-        raise RuntimeError(f"App locale was not set to Traditional Chinese (Taiwan): {locale}")
-    wait_labels("收件匣")
-    captures.append(capture(output, "02-phone-light-wall", compact, "port", IMAGE_TITLE, "全部"))
-    tap_label("收進 Enfold")
-    captures.append(capture(output, "03-phone-light-add-sheet", compact, "port", "相片", "拍照", "匯入備份"))
-    shell("input", "keyevent", "KEYCODE_BACK")
-    tap_label(IMAGE_TITLE)
-    captures.append(capture(output, "04-phone-light-image-detail", compact, "port", "返回", "更多", IMAGE_TITLE))
-    tap_label("更多")
-    captures.append(capture(output, "26-phone-light-capture-actions", compact, "port", "分享項目"))
-    shell("input", "keyevent", "KEYCODE_BACK")
-
-    # Preserve the same selection while rotating a phone-shaped window.
-    display(1080, 1920, 420, rotation=1)
-    captures.append(capture(output, "05-phone-landscape-image-detail", medium, "land", "返回", "更多"))
-    tap_label("返回")
-    display(1080, 1920, 420)
-    theme(dark=True)
-    captures.append(capture(output, "06-phone-dark-wall", compact, "port", IMAGE_TITLE, "全部"))
-    tap_label("PDF")
-    captures.append(capture(output, "07-phone-dark-pdf-filter", compact, "port", PDF_TITLE))
-    tap_label(PDF_TITLE)
-    captures.append(capture(output, "08-phone-dark-pdf-detail", compact, "port", "返回", "更多"))
-    tap_label("返回")
-    tap_label("文字")
-    tap_label(TEXT_TITLE)
-    captures.append(capture(output, "09-phone-dark-long-text-detail", compact, "port", "返回", TEXT_TITLE))
-    tap_label("返回")
-    tap_label("連結")
-    captures.append(capture(output, "10-phone-dark-link-filter", compact, "port", LINK_TITLE, "example.com"))
-    tap_label("全部")
-
-    display(1440, 1920, 320)
-    captures.append(capture(output, "11-medium-dark-grid", medium, "port", IMAGE_TITLE))
-    display(1920, 1280, 240)
-    captures.append(capture(output, "12-tablet-dark-wall", expanded, "land", IMAGE_TITLE, LINK_TITLE))
-    tap_label(IMAGE_TITLE)
-    captures.append(capture(output, "13-tablet-dark-image-detail", expanded, "land", "更多", IMAGE_TITLE))
-    theme(dark=False)
-    captures.append(capture(output, "14-tablet-light-image-detail", expanded, "land", "更多", IMAGE_TITLE))
-    tap_label("設定")
-    captures.append(capture(output, "15-tablet-light-settings", expanded, "land", "匯出 ZIP"))
-    tap_label("垃圾桶")
-    captures.append(capture(output, "16-tablet-light-trash", expanded, "land", "垃圾桶"))
-
-    display(1080, 1920, 420)
-    tap_label("收件匣")
-    shell("settings", "put", "system", "font_scale", "2.0")
-    poll("font scale 200%", lambda: float(shell("settings", "get", "system", "font_scale")) == 2.0)
-    # The Inbox intentionally restores the previous selection. Close it before proving a wall screenshot.
-    if has_labels(snapshot(), "返回", "更多"):
-        tap_label("返回")
-    captures.append(capture(output, "17-phone-light-200-percent-wall", compact, "port", "全部", IMAGE_TITLE))
-    tap_label(IMAGE_TITLE)
-    captures.append(capture(output, "18-phone-light-200-percent-image-detail", compact, "port", "返回", "更多"))
-    sw, sh = captures[-1]["pixels"]
-    shell("input", "swipe", sw // 2, sh * 7 // 8, sw // 2, sh // 3, 450)
-    captures.append(capture(output, "19-phone-light-200-percent-ocr-and-note", compact, "port", "修正辨識文字", "筆記"))
-
-    (output / "capture-metadata.json").write_text(
-        json.dumps(
-            {
-                "sdk": shell("getprop", "ro.build.version.sdk"),
-                "review_matrix": captures,
-                "scope": "Android emulator visuals; no physical fold, system camera, launcher shortcut, share target, or API 26 runtime claim.",
-                "fixtures": "Original procedural images, one-page PDF, reserved example.com link, and long-text attachment imported through the public ZIP flow; collection created using the app.",
-            },
-            ensure_ascii=False, indent=2,
-        ) + "\n",
-        encoding="utf-8",
+    layouts = (
+        ("phone-light", (900, 1600, 360), (0, 600), "port", False),
+        ("phone-dark", (900, 1600, 360), (0, 600), "port", True),
+        ("tablet-light", (1440, 1000, 200), (840, 5000), "land", False),
+        ("tablet-dark", (1440, 1000, 200), (840, 5000), "land", True),
     )
+    captures = []
+
+    def metadata():
+        (output / "capture-metadata.json").write_text(
+            json.dumps({
+                "sdk": shell("getprop", "ro.build.version.sdk"),
+                "launcher": LAUNCHER,
+                "scope": "AOSP Android emulator visual review in Traditional Chinese (Taiwan). "
+                         "Phone and tablet are viewport simulations, not physical devices.",
+                "fixtures": "Procedural art, original one-page PDF, example.com link, long text, and "
+                            "one collection loaded through the public schema 3 backup format.",
+                "system_anr_recoveries": SYSTEM_ANR_REPAIRS,
+                "review_matrix": captures,
+            }, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+    def save(name, *labels, launcher=False):
+        captures.append(capture(output, f"{prefix}-{name}", band, orientation, *labels, launcher=launcher))
+        metadata()
+
+    # Reset only the test app on the isolated emulator to verify first-run visuals in every layout.
+    # Install the real widget after the last reset so the same home-screen object survives resize.
+    for prefix, geometry, band, orientation, dark in layouts:
+        print(f"Capturing {prefix}", flush=True)
+        shell("pm", "clear", PACKAGE)
+        zh_tw()
+        display(*geometry)
+        theme(dark)
+        start_app()
+        save("intro", "歡迎使用 Enfold", "略過", "開始使用")
+        tap_label("略過")
+        wait_labels("收件匣", "設定")
+
+        tap_label("設定")
+        select_review_archive()
+        save("restore-preview", *RESTORE_LABELS)
+        tap_label("還原")
+        tap_label("收件匣")
+        save("inbox", IMAGE_TITLE, "全部")
+        tap_label("收進 Enfold")
+        save("capture-sheet", "文字或連結", "相片", "拍照", "匯入備份")
+        shell("input", "keyevent", "KEYCODE_BACK")
+
+        tap_label("選取匯出")
+        tap_label(IMAGE_TITLE)
+        save("select-items-to-export", IMAGE_TITLE, "匯出所選項目（1）")
+        tap_label("匯出所選項目（1）")
+        save("selected-export-options", "匯出所選內容", "只包含所選擷取項目", "匯出 ZIP", "匯出加密備份")
+        tap_label("取消")
+        tap_label("取消")
+
+        tap_label("時間軸")
+        save("timeline", IMAGE_TITLE, "時間軸", "月")
+        tap_label("卡片")
+
+        tap_label("收藏集")
+        save("collections", COLLECTION_TITLE, "新增收藏集")
+        tap_label(COLLECTION_TITLE)
+        save("collection-detail", COLLECTION_TITLE, IMAGE_TITLE, "加入項目", "匯出收藏集")
+        tap_label("匯出收藏集")
+        save("collection-export-options", "匯出所選內容", "包含這個收藏集", "匯出 ZIP", "匯出加密備份")
+        tap_label("取消")
+        tap_label("加入項目")
+        save("collection-picker", IMAGE_TITLE, "完成")
+        tap_label("完成")
+
+        tap_label("設定")
+        save("settings", "設定", "備份", "匯出 ZIP")
+        # Check the loaded breakdown, not just the Settings header or a loading frame.
+        storage_labels = ("儲存空間", "原始附件", "資料庫與搜尋索引", "暫存檔")
+        for _ in range(4):
+            if has_labels(snapshot(), *storage_labels):
+                break
+            swipe_fraction(0.5, 0.73, 0.5, 0.49)
+            time.sleep(0.35)
+        save("settings-storage", *storage_labels)
+        tap_reachable("匯出加密備份", direction="up")
+        save("backup-password", "備份密碼", "確認密碼")
+        shell("input", "keyevent", "KEYCODE_BACK")
+
+        select_review_archive()
+        save("restore-preview-duplicates", *RESTORE_LABELS)
+        tap_label("取消")
+        tap_label("收件匣")
+        capture_intake(save)
+
+    # Place the actual widget through Android's launcher confirmation. Keep the installed app
+    # populated: widget shots must contain actions only, not any of the fixture titles.
+    first_widget = True
+    for prefix, geometry, band, orientation, dark in reversed(layouts):
+        display(*geometry)
+        theme(dark)
+        go_home()
+        if first_widget or not widget_visible():
+            # Launcher profiles can have separate workspaces after a large resize.
+            # Pin through the real Android confirmation on that workspace when necessary.
+            start_app()
+            pin_widget()
+            first_widget = False
+        tree = poll("widget after layout and theme update", widget_visible)
+        for title in (IMAGE_TITLE, PDF_TITLE, LINK_TITLE, TEXT_TITLE, COLLECTION_TITLE):
+            if matching(tree, (title,), exact=False):
+                raise RuntimeError(f"Fixture content appeared in launcher widget: {title}")
+        save("widget", *WIDGET_LABELS, launcher=True)
+
+    metadata()
 
 
 def main():
@@ -477,7 +645,9 @@ def main():
         for filename, action in (
             ("failure-screen.png", lambda: adb("exec-out", "screencap", "-p", binary=True)),
             ("failure-logcat.txt", lambda: adb("logcat", "-d", "-t", "300").encode()),
-            ("failure-window.txt", lambda: shell("dumpsys", "activity", "activities").encode()),
+            ("failure-window.txt", lambda: shell("dumpsys", "window", "windows").encode()),
+            ("failure-activity.txt", lambda: shell("dumpsys", "activity", "activities").encode()),
+            ("failure-widgets.txt", lambda: shell("dumpsys", "appwidget").encode()),
         ):
             try:
                 (output / filename).write_bytes(action())

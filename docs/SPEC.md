@@ -195,3 +195,22 @@ schema, capture format, nor backup format changes in M2.3.
   staged assets. If the password is lost, the archive cannot be recovered.
   The unencrypted ZIP option remains available. Encryption protects exported
   backups, not the live database, or captures shared with other apps.
+
+## M3.1: capture shortcuts and backup review
+
+- The home screen widget only launches the existing text or camera entry point;
+  it never reads or shows saved content. The HTTP(S) VIEW intake is intended
+  for explicitly targeted links, does not request the browser role and stores
+  only the received address after confirmation; no page is opened or fetched.
+- The existing backup format supports the entire library, selected item IDs,
+  or one collection with its active members. Selection and collection exports
+  can be plain or password-encrypted. Single-item/selection exports do not
+  include membership metadata.
+- Restore first stages and validates the chosen archive (including decrypted
+  data) privately. The preview shows counts, duplicate IDs and uncompressed
+  size before any live write. Cancel discards staging; confirm imports the
+  staged snapshot and checks current duplicates again. Older backups remain
+  supported without changing the database or archive versions.
+- Settings reports byte sizes for unique originals, database/search index and
+  temporary files, plus available device space. It is read-only; no new cleanup
+  can delete originals.

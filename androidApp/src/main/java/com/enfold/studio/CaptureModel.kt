@@ -32,6 +32,10 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val detailJobs = mutableMapOf<EditKey, Job>()
     private var searchJob: kotlinx.coroutines.Job? = null
 
+    private companion object {
+        val cleanupScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+    }
+
     init {
         action { store.recover() }
         viewModelScope.launch { store.changes.collect { refresh() } }
@@ -55,6 +59,10 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
             val texts = (listOfNotNull(plain) + clips).filter(String::isNotBlank).distinct()
             store.capture(incoming + texts.map { textInput(it, "share") })
         }
+    }
+
+    fun saveViewedLink(url: String) = action(R.string.saved) {
+        store.capture(listOf(CaptureInput("url", "share", text = url)))
     }
 
     fun openDraft() {
@@ -176,74 +184,109 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun export(uri: Uri) = action(R.string.exported) {
-        requireNotNull(resolver.openOutputStream(uri, "wt")).use { store.export(it) }
-    }
-
+    private var pendingExport: BackupScope? = null
     private var exportPassword: CharArray? = null
+    private var preparedRestore: PreparedRestore? = null
 
-    fun prepareEncryptedExport(password: CharArray) {
+    fun prepareExport(scope: BackupScope, password: CharArray? = null) {
         exportPassword?.fill('\u0000')
         exportPassword = password
+        pendingExport = scope
     }
 
-    fun finishEncryptedExport(uri: Uri?) {
+    fun finishExport(uri: Uri?, encrypted: Boolean) {
         val password = exportPassword
+        val scope = pendingExport
         exportPassword = null
+        pendingExport = null
         if (uri == null) {
             password?.fill('\u0000')
             return
         }
-        if (password == null) {
-            platformFailure(R.string.backup_enter_again)
+        if (scope == null || encrypted != (password != null)) {
+            password?.fill('\u0000')
+            platformFailure(if (encrypted) R.string.backup_enter_again else R.string.export_restart)
             return
         }
         action(R.string.exported) {
             try {
-                requireNotNull(resolver.openOutputStream(uri, "wt")).use {
-                    EncryptedBackup.encrypt(it, password, store::export)
+                requireNotNull(resolver.openOutputStream(uri, "wt")).use { out ->
+                    if (password == null) store.export(out, scope)
+                    else EncryptedBackup.encrypt(out, password) { store.export(it, scope) }
                 }
-            } finally { password.fill('\u0000') }
+            } finally { password?.fill('\u0000') }
         }
     }
 
-    fun import(uri: Uri) {
-        var result: ImportResult? = null
-        var encrypted = false
+    fun inspectBackup(uri: Uri, password: CharArray? = null) {
+        if (_state.value.busy || preparedRestore != null) {
+            password?.fill('\u0000')
+            return
+        }
+        var prepared: PreparedRestore? = null
+        var needsPassword = false
+        var transferred = false
         action(failure = R.string.import_error, onSuccess = {
-            _state.value = _state.value.copy(importResult = result, encryptedImport = uri.takeIf { encrypted })
+            preparedRestore = prepared
+            transferred = true
+            _state.value = _state.value.copy(
+                restorePreview = prepared?.preview,
+                encryptedImport = uri.takeIf { needsPassword },
+            )
+        }, onFinally = {
+            password?.fill('\u0000')
+            if (!transferred) prepared?.let(::disposePreview)
         }) {
-            requireNotNull(resolver.openInputStream(uri)).buffered().use {
-                encrypted = EncryptedBackup.isEncrypted(it)
-                if (!encrypted) result = store.import(it)
+            requireNotNull(resolver.openInputStream(uri)).buffered().use { input ->
+                if (password == null && EncryptedBackup.isEncrypted(input)) needsPassword = true
+                else prepared = store.prepareRestore(input, password)
             }
         }
     }
 
     fun cancelEncryptedImport() {
-        _state.value = _state.value.copy(encryptedImport = null)
+        if (!_state.value.busy) _state.value = _state.value.copy(encryptedImport = null)
     }
 
-    fun importEncrypted(uri: Uri, password: CharArray) {
+    fun cancelRestore() {
+        if (_state.value.busy) return
+        preparedRestore?.let(::disposePreview)
+        preparedRestore = null
+        _state.value = _state.value.copy(restorePreview = null)
+    }
+
+    fun confirmRestore() {
+        if (_state.value.busy) return
+        val prepared = preparedRestore ?: return
+        preparedRestore = null
+        _state.value = _state.value.copy(restorePreview = null)
         var result: ImportResult? = null
         action(failure = R.string.import_error, onSuccess = {
-            _state.value = _state.value.copy(importResult = result, encryptedImport = null)
-        }) {
-            try {
-                result = requireNotNull(resolver.openInputStream(uri)).use { store.importEncrypted(it, password) }
-            } finally { password.fill('\u0000') }
+            _state.value = _state.value.copy(importResult = result)
+        }, onFinally = { disposePreview(prepared) }) {
+            result = store.importPrepared(prepared)
         }
+    }
+
+    private fun disposePreview(prepared: PreparedRestore) {
+        cleanupScope.launch { prepared.close() }
+    }
+
+    suspend fun storageBreakdown(): StorageBreakdown = withContext(Dispatchers.IO) {
+        StorageBreakdown.read(getApplication())
     }
 
     override fun onCleared() {
         exportPassword?.fill('\u0000')
         exportPassword = null
+        preparedRestore?.let(::disposePreview)
+        preparedRestore = null
         super.onCleared()
     }
 
     private fun action(
         success: Int? = null, failure: Int = R.string.operation_error, allowBusy: Boolean = true,
-        onSuccess: () -> Unit = {}, work: suspend () -> Unit,
+        onSuccess: () -> Unit = {}, onFinally: () -> Unit = {}, work: suspend () -> Unit,
     ) {
         if (allowBusy) {
             pending++
@@ -275,6 +318,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
                 }
                 _state.value = _state.value.copy(status = message, error = true)
             } finally {
+                onFinally()
                 if (allowBusy) {
                     pending--
                     _state.value = _state.value.copy(busy = pending > 0)
@@ -291,6 +335,7 @@ internal data class InboxState(
     val draftWriteFailed: Boolean = false, val writing: Boolean = false, val draft: String = "", val importResult: ImportResult? = null,
     val ocrQueuedCount: Int? = null, val library: CollectionBackup = CollectionBackup(),
     val encryptedImport: Uri? = null,
+    val restorePreview: RestorePreview? = null,
 )
 
 /** One database and one filesystem transaction lock for every activity in this process. */

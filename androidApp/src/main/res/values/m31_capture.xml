@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_widget_label">Enfold Quick Capture</string>
+    <string name="capture_widget_description">Add text or take a photo without displaying your captures.</string>
+    <string name="link_capture_title">Save this link?</string>
+    <string name="link_capture_body">Enfold saves only the address. It will not open or fetch the page.</string>
+    <string name="link_capture_invalid">This link cannot be saved. Use a valid HTTP or HTTPS address.</string>
+</resources>

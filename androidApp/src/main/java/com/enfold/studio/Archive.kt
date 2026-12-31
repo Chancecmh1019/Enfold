@@ -71,7 +71,11 @@ internal object Archive {
     }
 
     suspend fun read(
-        input: InputStream, spool: OutputStream, stage: (String, InputStream, Long) -> Unit,
+        input: InputStream,
+        spool: OutputStream,
+        onRecord: suspend (Capture) -> Unit = {},
+        onEntrySize: (Long) -> Unit = {},
+        stage: suspend (String, InputStream, Long) -> Unit,
     ): CollectionBackup {
         val seen = mutableSetOf<String>()
         val hashes = mutableSetOf<String>()
@@ -95,6 +99,7 @@ internal object Archive {
                     RECORDS -> forEachRecord(zip) { row ->
                         require(ids.add(row.id)) { "Repeated record ID within backup" }
                         row.asset?.let { required.add(it) }
+                        onRecord(row)
                         spool.write(row.encode().toString().toByteArray(Charsets.UTF_8))
                         spool.write('\n'.code)
                     }
@@ -119,6 +124,8 @@ internal object Archive {
                     }
                 }
                 zip.closeEntry()
+                check(entry.size >= 0L) { "Unknown uncompressed entry size" }
+                onEntrySize(entry.size)
             }
         }
         val info = requireNotNull(manifest)

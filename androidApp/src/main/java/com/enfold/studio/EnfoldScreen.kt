@@ -108,7 +108,17 @@ internal fun EnfoldScreen(
         var collectionEditor by rememberSaveable { mutableStateOf<String?>(null) }
         var deletingCollection by rememberSaveable { mutableStateOf(false) }
         var pickingMembers by rememberSaveable { mutableStateOf(false) }
-        var exportEncrypted by remember { mutableStateOf(false) }
+        var exportChoice by remember { mutableStateOf<BackupScope?>(null) }
+        var encryptedScope by remember { mutableStateOf<BackupScope?>(null) }
+        var selectingExport by rememberSaveable { mutableStateOf(false) }
+        var exportIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+        fun endSelection() {
+            selectingExport = false
+            exportIds = arrayListOf()
+        }
+        fun toggleExport(id: String) {
+            exportIds = ArrayList(exportIds).apply { if (!remove(id)) add(id) }
+        }
         var inboxFilter by rememberSaveable { mutableStateOf(CaptureFilter.All) }
         var trashFilter by rememberSaveable { mutableStateOf(CaptureFilter.All) }
         var destination by rememberSaveable { mutableStateOf(Destination.Inbox) }
@@ -182,6 +192,7 @@ internal fun EnfoldScreen(
         fun navigate(next: Destination) {
             selected?.let(model::flushDetailEdit)
             confirming = false
+            if (next != destination) endSelection()
             if (next != destination && (inCollections || next == Destination.Collections)) model.query("")
             destination = next
             if (next != Destination.Settings) model.showTrash(next == Destination.Trash)
@@ -197,16 +208,22 @@ internal fun EnfoldScreen(
             if (it.isNotEmpty()) model.files(it, "file")
         }
         val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
-            if (it != null) model.export(it)
+            model.finishExport(it, encrypted = false)
         }
         val encryptedExporter = rememberLauncherForActivityResult(
-            ActivityResultContracts.CreateDocument("application/octet-stream"), model::finishEncryptedExport,
-        )
-        val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
-            if (it != null) model.import(it)
+            ActivityResultContracts.CreateDocument("application/octet-stream"),
+        ) { model.finishExport(it, encrypted = true) }
+        fun exportPlain(scope: BackupScope) {
+            model.flushDetailEdits()
+            model.prepareExport(scope)
+            exporter.launch("Enfold-backup.zip")
         }
-        BackHandler(destination != Destination.Inbox || detailOpen) {
+        val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+            if (it != null) model.inspectBackup(it)
+        }
+        BackHandler(selectingExport || destination != Destination.Inbox || detailOpen) {
             when {
+                selectingExport -> endSelection()
                 detailOpen -> closeDetail()
                 inCollections && collection != null -> closeCollection()
                 else -> navigate(Destination.Inbox)
@@ -258,6 +275,9 @@ internal fun EnfoldScreen(
                                     TextButton(onClick = { collectionEditor = collection.id }, enabled = !state.busy) {
                                         Text(stringResource(R.string.rename))
                                     }
+                                    TextButton(onClick = { exportChoice = BackupScope.Collection(collection.id) }, enabled = !state.busy) {
+                                        Text(stringResource(R.string.export_collection))
+                                    }
                                     TextButton(onClick = { deletingCollection = true }, enabled = !state.busy) {
                                         Text(stringResource(R.string.delete_collection))
                                     }
@@ -269,9 +289,20 @@ internal fun EnfoldScreen(
                             WallFilters(filter, filter == CaptureFilter.File || visibleRows.any(CaptureFilter.File::accepts)) {
                                 if (inTrash) trashFilter = it else inboxFilter = it
                             }
-                            if (!inTrash) Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilterChip(selected = !timeline, onClick = { timeline = false }, label = { Text(stringResource(R.string.cards)) })
-                                FilterChip(selected = timeline, onClick = { timeline = true }, label = { Text(stringResource(R.string.timeline)) })
+                            if (!inTrash) {
+                                if (selectingExport) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(enabled = exportIds.isNotEmpty() && !state.busy, onClick = {
+                                        exportChoice = BackupScope.Items(exportIds.toSet())
+                                    }) { Text(stringResource(R.string.export_selected_count, exportIds.size)) }
+                                    TextButton(onClick = ::endSelection) { Text(stringResource(R.string.cancel)) }
+                                } else FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = !timeline, onClick = { timeline = false }, label = { Text(stringResource(R.string.cards)) })
+                                    FilterChip(selected = timeline, onClick = { timeline = true }, label = { Text(stringResource(R.string.timeline)) })
+                                    TextButton(enabled = matching.isNotEmpty() && !state.busy, onClick = {
+                                        closeDetail()
+                                        selectingExport = true
+                                    }) { Text(stringResource(R.string.select_for_export)) }
+                                }
                             }
                         }
                         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -315,10 +346,18 @@ internal fun EnfoldScreen(
                                     .semantics { heading() })
                         }
                         items(rows, key = { it.id }, contentType = { it.kind }) { row ->
-                            CaptureCard(row, model, selectedRow?.id == row.id, onClick = { select(row.id) })
+                            CaptureCard(row, model,
+                                if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
+                                selecting = selectingExport, onClick = {
+                                    if (selectingExport) toggleExport(row.id) else select(row.id)
+                                })
                         }
                     } else items(matching, key = { it.id }, contentType = { it.kind }) { row ->
-                        CaptureCard(row, model, selectedRow?.id == row.id, onClick = { select(row.id) })
+                        CaptureCard(row, model,
+                                if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
+                                selecting = selectingExport, onClick = {
+                                    if (selectingExport) toggleExport(row.id) else select(row.id)
+                                })
                     }
                 }
             }
@@ -327,6 +366,7 @@ internal fun EnfoldScreen(
             if (selectedRow != null) {
                 paneState.SaveableStateProvider("detail/$inTrash/${selectedRow.id}") {
                     Detail(selectedRow, model, state, short, ::closeDetail, { confirming = true }, onShare,
+                        export = { exportChoice = BackupScope.Items(setOf(selectedRow.id)) },
                         removeFromCollection = collection?.takeIf { inCollections }?.let { current ->
                             {
                                 closeDetail()
@@ -357,10 +397,10 @@ internal fun EnfoldScreen(
                             Text(stringResource(R.string.backups), style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(R.string.backup_summary), style = MaterialTheme.typography.bodyMedium)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { exporter.launch("Enfold-backup.zip") }, enabled = !state.busy) {
+                                OutlinedButton(onClick = { exportPlain(BackupScope.All) }, enabled = !state.busy) {
                                     Text(stringResource(R.string.export_zip))
                                 }
-                                OutlinedButton(onClick = { exportEncrypted = true }, enabled = !state.busy) {
+                                OutlinedButton(onClick = { encryptedScope = BackupScope.All }, enabled = !state.busy) {
                                     Text(stringResource(R.string.export_encrypted))
                                 }
                                 OutlinedButton(onClick = { importer.launch(arrayOf("application/zip", "application/octet-stream")) },
@@ -383,6 +423,10 @@ internal fun EnfoldScreen(
                             }
                         }
                     }
+                    StoragePanel(model, state.rows, state.busy)
+                    if (captureWidgetPinSupported(context)) OutlinedButton(onClick = {
+                        if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
+                    }) { Text(stringResource(R.string.add_capture_widget)) }
                     OutlinedButton(enabled = !state.busy, onClick = model::recognizeAll) {
                         Text(stringResource(R.string.ocr_all))
                     }
@@ -476,19 +520,44 @@ internal fun EnfoldScreen(
                 model.setCollectionItem(collection.id, row.id, checked)
             }
         }
-        if (exportEncrypted) {
+        exportChoice?.let { selection ->
+            ScrollDialog(stringResource(R.string.export_scope), { exportChoice = null }) {
+                Text(stringResource(when (selection) {
+                    is BackupScope.Collection -> R.string.export_collection_summary
+                    else -> R.string.export_items_summary
+                }))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(enabled = !state.busy, onClick = {
+                        exportChoice = null
+                        exportPlain(selection)
+                        endSelection()
+                    }) { Text(stringResource(R.string.export_zip)) }
+                    OutlinedButton(enabled = !state.busy, onClick = {
+                        exportChoice = null
+                        encryptedScope = selection
+                    }) { Text(stringResource(R.string.export_encrypted)) }
+                    TextButton(onClick = { exportChoice = null }) { Text(stringResource(R.string.cancel)) }
+                }
+            }
+        }
+        encryptedScope?.let { selection ->
             BackupPasswordDialog(exporting = true, busy = state.busy, failure = null,
-                dismiss = { exportEncrypted = false }) { password ->
-                model.prepareEncryptedExport(password)
-                exportEncrypted = false
+                dismiss = { encryptedScope = null }) { password ->
+                model.flushDetailEdits()
+                model.prepareExport(selection, password)
+                encryptedScope = null
+                endSelection()
                 encryptedExporter.launch("Enfold-backup.enfold")
             }
         }
         state.encryptedImport?.let { uri ->
             BackupPasswordDialog(exporting = false, busy = state.busy,
                 failure = state.status?.takeIf { state.error }, dismiss = model::cancelEncryptedImport) {
-                model.importEncrypted(uri, it)
+                model.inspectBackup(uri, it)
             }
+        }
+        state.restorePreview?.let {
+            RestorePreviewDialog(it, state.busy, model::cancelRestore, model::confirmRestore)
         }
         if (state.writing) {
             ScrollDialog(stringResource(R.string.add_text), model::closeDraft) {
@@ -768,7 +837,7 @@ private fun CaptureMetadata(row: Capture) {
 @Composable
 private fun Detail(
     row: Capture, model: CaptureModel, state: InboxState, short: Boolean,
-    back: () -> Unit, confirm: () -> Unit, share: (Capture) -> Unit,
+    back: () -> Unit, confirm: () -> Unit, share: (Capture) -> Unit, export: () -> Unit,
     removeFromCollection: (() -> Unit)?, copied: () -> Unit,
 ) {
     val busy = state.busy
@@ -808,6 +877,8 @@ private fun Detail(
                         })
                         DropdownMenuItem(text = { Text(stringResource(R.string.share_capture)) }, enabled = !busy,
                             onClick = { menu = false; share(row) })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.export_this_capture)) }, enabled = !busy,
+                            onClick = { menu = false; export() })
                         if (removeFromCollection != null) DropdownMenuItem(
                             text = { Text(stringResource(R.string.remove_from_collection)) }, enabled = !busy,
                             onClick = { menu = false; removeFromCollection() },
