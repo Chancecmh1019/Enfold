@@ -40,7 +40,7 @@ data integrity, legal and owner decision gates come before publication.
 | Milestone | Status | Scope and exit evidence |
 | --- | --- | --- |
 | M2.1 | **Partial** | Draft/OCR fixes, phones/tablets/foldables/ChromeOS layout, release AAB+APK and Play preparation. CI, signature, permissions and alignment evidence; phone/tablet smoke only if an emulator/device is available; otherwise not device-tested. Google Play approval is separate. |
-| M2.2 | **Partial** | Permanent window-size navigation and bundled Noto Serif typography; current Settings and Trash destinations, release artifacts and manually triggered emulator screenshot evidence. Physical device validation remains separate. |
+| M2.2 | **Done** for the scoped build and visual review | Permanent window-size navigation and bundled Noto Serif typography, current Settings and Trash destinations, signed release artifacts, and a completed manually triggered emulator screenshot review. Physical API 26, foldable and ChromeOS validation remains separate. |
 | M3 | **Not started** | Complete capture and Library: original-first workflow across planned Android intake surfaces, manual collections, inbox cards/timeline, filtered keyword search and portable import/export improvements. Defer voice processing to M7 and permission-heavy sources to explicit gates. |
 | M4 | **Not started** | Own design tokens, adaptive/navigation polish, accessibility, low-end and reduced-motion fallbacks, lab-measured original animations and optional Glass. M2.1 adaptive safety work does not close M4. |
 | M5 | **Not started** | Deterministic action drafts and user confirmation, evidence-linked Memory, expiry/conflicts and user correction/retention controls. No high-risk writes without a durable confirmation and audit. |
@@ -139,6 +139,23 @@ justify a placeholder or unused module.
 | LIB-02 | Inbox cards/timeline with readable metadata, chronology and grouping. | **Partial**: newest-first cards and adaptive grid exist; a grouped timeline and collection views are not implemented. | M2.2 cards; M3 timeline |
 | LIB-03 | Settings screen exposes real ZIP export, ZIP import and the in-app privacy policy only. | **Done** for the M2.2 code scope; device and Play evidence is separate. | M2.2 |
 | LIB-04 | Trash retention and ownership: retain until restore or explicit permanent deletion; no time-based purging by default. Any future timed policy needs an owner decision, clear warning and shared-asset safety. | **Done** for current manual retention; timed policy **not started**. | M2.2 documentation; optional policy in M3 only after approval |
+
+#### M2.2 delivery evidence
+
+- Implementation: [commit 4656d266](https://github.com/Chancecmh1019/Enfold/commit/4656d266b19609f023773e0686f9c152ca48aba2).
+- [Signed Android build](https://github.com/Chancecmh1019/Enfold/actions/runs/52897256497):
+  APK and AAB share the existing release certificate. The APK grew from
+  59,148,000 to 65,132,682 bytes. Both artifacts contain the same bundled
+  font digest and both unmodified OFL notices.
+- [Manual visual workflow](https://github.com/Chancecmh1019/Enfold/actions/runs/52897693762):
+  reviewed all [12 PNGs](https://github.com/Chancecmh1019/Enfold/actions/runs/52897693762/artifacts/18302825428)
+  across 411 dp phone portrait, 731 dp phone landscape, 720 dp medium, and
+  1280 dp expanded configurations. Includes zh-TW at 100% and 200%, mixed
+  text, platform emoji, Settings and Trash. The selected note remained
+  open through the phone rotation. Long content below the viewport is
+  scrollable; no text overlap or malformed glyphs were observed in the
+  captured views. That is not runtime coverage for API 26, physical hinges,
+  every IME or ChromeOS, or every unsaved-edit transition.
 
 Future screens remain in the following matrix for traceability.
 
