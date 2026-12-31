@@ -106,8 +106,9 @@ class EngineTest {
         assertEquals("TWD 94", price.fact?.value)
         assertTrue(tableCsv(table, emptySet()).contains("TWD 94"))
         assertFalse(tableCsv(table, setOf(price)).contains("TWD 94"))
-        assertEquals(listOf(a), focusRows(rows, "Text"))
-        assertTrue(focusRows(rows, "Image").isEmpty())
+        val today = java.time.LocalDate.of(2026, 12, 31)
+        assertEquals(listOf(a), focusRows(rows, "Text", FocusTrigger.Drafts, today))
+        assertTrue(focusRows(rows, "Image", FocusTrigger.Drafts, today).isEmpty())
         assertTrue(csvCell("\t=1").startsWith("\"'"))
         assertTrue(csvCell("  +1").startsWith("\"'"))
     }
