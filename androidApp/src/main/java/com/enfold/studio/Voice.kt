@@ -25,6 +25,8 @@ internal fun wavHeader(length: Int): ByteArray =
         .putInt(16).putShort(1).putShort(1).putInt(16000).putInt(32000)
         .putShort(2).putShort(16).put("data".toByteArray()).putInt(length).array()
 
+internal enum class VoiceCapturePhase { Idle, Starting, Saving, Saved, Failed }
+
 internal data class MicStatus(val recording: Boolean = false, val ms: Long = 0, val peak: Float = 0f)
 
 internal class Microphone(private val context: Context) {
@@ -71,8 +73,7 @@ internal class Microphone(private val context: Context) {
                     val count = mic.read(buffer, 0, buffer.size)
                     if (count <= 0) break
                     out.write(buffer, 0, count)
-                    val peak = (1 until count step 2).maxOfOrNull { kotlin.math.abs(buffer[it].toInt()) } ?: 0
-                    state.value = MicStatus(true, (out.length()-44)/32, peak/128f)
+                    state.value = MicStatus(true, (out.length() - 44) / 32, pcm16Peak(buffer, count))
                 }
                 check(out.length() > 44)
                 out.seek(0)
@@ -86,6 +87,15 @@ internal class Microphone(private val context: Context) {
             if (file.length() <= 44) file.delete()
         }
     }
+}
+
+internal fun pcm16Peak(buffer: ByteArray, count: Int): Float {
+    var peak = 0
+    for (index in 1 until minOf(buffer.size, count) step 2) {
+        val sample = ((buffer[index].toInt() shl 8) or (buffer[index - 1].toInt() and 0xff)).toShort()
+        peak = maxOf(peak, kotlin.math.abs(sample.toInt()))
+    }
+    return peak / 32768f
 }
 
 internal suspend fun unpackModel(packageDir: File, temp: File): File {

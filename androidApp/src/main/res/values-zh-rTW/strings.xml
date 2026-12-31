@@ -217,4 +217,6 @@
     <string name="calendar_duplicate">Enfold 已為這個事件開啟過行事曆。繼續前請確認是否已建立相同事件。</string>
     <string name="calendar_open_again">再次開啟行事曆</string>
     <string name="capture_menu_shortcut">快速擷取</string>
+    <string name="voice_starting">正在準備麥克風…</string>
+    <string name="voice_saving">正在儲存錄音…</string>
 </resources>

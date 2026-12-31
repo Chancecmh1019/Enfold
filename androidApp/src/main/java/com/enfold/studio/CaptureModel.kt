@@ -99,18 +99,46 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     }
 
     val mic = Microphone(app)
-    fun record() = mic.begin(viewModelScope) { file ->
-        if (file == null) platformFailure(R.string.mic_failed) else saveVoice(file)
+    private val _voiceCapture = kotlinx.coroutines.flow.MutableStateFlow(VoiceCapturePhase.Idle)
+    val voiceCapture = _voiceCapture.asStateFlow()
+
+    fun prepareVoiceCapture() {
+        if (!mic.busy && _voiceCapture.value != VoiceCapturePhase.Saving) {
+            _voiceCapture.value = VoiceCapturePhase.Idle
+        }
     }
 
-    fun saveVoice(file: File) = action(R.string.saved) {
-        require(!mic.busy && file.length() > 44)
-        java.io.RandomAccessFile(file, "rw").use {
-            it.write(wavHeader((it.length() - 44).toInt()))
-            it.fd.sync()
+    fun record() {
+        if (mic.busy || _voiceCapture.value == VoiceCapturePhase.Saving) return
+        _voiceCapture.value = VoiceCapturePhase.Starting
+        mic.begin(viewModelScope) { file ->
+            if (file == null) {
+                _voiceCapture.value = VoiceCapturePhase.Failed
+                platformFailure(R.string.mic_failed)
+            } else {
+                saveVoice(file)
+            }
         }
-        store.capture(listOf(CaptureInput("file", "entry", name = file.name, mime = "audio/wav") { file.inputStream() }))
-        file.delete()
+    }
+
+    fun saveVoice(file: File) {
+        if (mic.busy || _voiceCapture.value == VoiceCapturePhase.Saving) return
+        _voiceCapture.value = VoiceCapturePhase.Saving
+        var saved = false
+        action(R.string.saved, onSuccess = {
+            saved = true
+            _voiceCapture.value = VoiceCapturePhase.Saved
+        }, onFinally = {
+            if (!saved) _voiceCapture.value = VoiceCapturePhase.Failed
+        }) {
+            require(file.length() > 44)
+            java.io.RandomAccessFile(file, "rw").use {
+                it.write(wavHeader((it.length() - 44).toInt()))
+                it.fd.sync()
+            }
+            store.capture(listOf(CaptureInput("file", "entry", name = file.name, mime = "audio/wav") { file.inputStream() }))
+            file.delete()
+        }
     }
 
     val voice = VoiceWork(viewModelScope, store, { audio, packageDir ->

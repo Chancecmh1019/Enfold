@@ -57,6 +57,5 @@ internal fun FocusRules(rows: List<Capture>) {
         WallAction(R.string.save, {
             prefs.edit().putBoolean("enabled", enabled).putInt("hour", hour.toInt()).putString("kind", kind).apply()
         }, (hour.toIntOrNull() ?: -1) in 0..23)
-        WallAction(R.string.cancel, { open = false })
     }
 }

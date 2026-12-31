@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import android.content.pm.PackageManager
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -28,48 +30,78 @@ import java.io.File
 @Composable
 internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
     val mic by model.mic.state.collectAsState()
+    val phase by model.voiceCapture.collectAsState()
     val context = LocalContext.current
-    var denial by remember { mutableStateOf(false) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        if (it) model.record() else denial = true
+    var issued by rememberSaveable { mutableStateOf(false) }
+    var denied by rememberSaveable { mutableStateOf(false) }
+    var stopIssued by rememberSaveable { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
+        denied = !allowed
+        if (allowed) model.record()
     }
-    ScrollDialog(stringResource(R.string.voice), { model.mic.stop(); dismiss() }) {
-        if (mic.recording) {
-            val colors = MaterialTheme.colorScheme
-            val level by animateFloatAsState(mic.peak.coerceIn(0f, 1f),
-                animationSpec = ReferenceMotion.meter(), label = "Recording input level")
-            Surface(shape = EnfoldDesign.pill, color = colors.errorContainer,
-                contentColor = colors.onErrorContainer,
+    fun start() {
+        denied = false
+        stopIssued = false
+        if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            model.record()
+        } else {
+            permission.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (!issued && phase == VoiceCapturePhase.Idle) {
+            issued = true
+            start()
+        }
+    }
+    LaunchedEffect(phase) {
+        if (phase == VoiceCapturePhase.Saved) dismiss()
+    }
+    val working = mic.recording || phase == VoiceCapturePhase.Starting || phase == VoiceCapturePhase.Saving
+    ScrollDialog(stringResource(R.string.voice), dismiss, allowDismiss = { !working }) {
+        val colors = MaterialTheme.colorScheme
+        if (mic.recording && !stopIssued) {
+            val level by animateFloatAsState(mic.peak, animationSpec = ReferenceMotion.meter(), label = "Recording input level")
+            Surface(shape = EnfoldDesign.pill, color = colors.errorContainer, contentColor = colors.onErrorContainer,
                 modifier = Modifier.fillMaxWidth().enfoldReveal(Unit)) {
                 Column(Modifier.padding(horizontal = EnfoldDesign.section, vertical = EnfoldDesign.large),
                     verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                    Text(stringResource(R.string.live_recording, mic.ms / 1000),
-                        style = MaterialTheme.typography.titleMedium)
-                    LinearProgressIndicator(progress = { level },
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                    Text(stringResource(R.string.live_recording, mic.ms / 1000), style = MaterialTheme.typography.titleMedium)
+                    LinearProgressIndicator(progress = { level }, modifier = Modifier.fillMaxWidth().height(6.dp),
                         color = colors.onErrorContainer, trackColor = colors.onErrorContainer.copy(alpha = 0.25f))
                 }
             }
             Text(stringResource(R.string.mic_notice), color = colors.onSurfaceVariant)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                EnfoldButton(onClick = { model.mic.stop(); dismiss() }, shape = EnfoldDesign.pill,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
-                    Text(stringResource(R.string.finish_audio))
-                }
+            EnfoldButton(onClick = { stopIssued = true; model.mic.stop() }, shape = EnfoldDesign.pill,
+                colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
+                Text(stringResource(R.string.finish_audio))
+            }
+        } else if (working || phase == VoiceCapturePhase.Saved) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            Text(stringResource(if (stopIssued || phase == VoiceCapturePhase.Saving) R.string.voice_saving
+                else R.string.voice_starting))
+            if (!stopIssued && phase == VoiceCapturePhase.Starting) {
+                EnfoldTextButton(onClick = { stopIssued = true; model.mic.stop() }) { Text(stringResource(R.string.cancel)) }
             }
         } else {
-            Text(stringResource(R.string.mic_notice))
-            if (denial) Text(stringResource(R.string.no_mic))
-            WallAction(R.string.start_audio, { permission.launch(Manifest.permission.RECORD_AUDIO) })
-            val state by model.state.collectAsState()
-            val drafts = remember(state.busy, mic.recording) {
-                context.filesDir.listFiles().orEmpty().filter { it.name.startsWith("voice-") && it.extension == "wav" && it.length() > 44 }
+            if (denied) Text(stringResource(R.string.no_mic))
+            if (phase == VoiceCapturePhase.Failed) Text(stringResource(R.string.mic_failed))
+            if (denied || phase == VoiceCapturePhase.Failed ||
+                (issued && phase == VoiceCapturePhase.Idle)) {
+                WallAction(R.string.start_audio, ::start)
+            }
+            val drafts by produceState(emptyList<File>(), phase) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context.filesDir.listFiles().orEmpty().filter {
+                        it.name.startsWith("voice-") && it.extension == "wav" && it.length() > 44
+                    }
+                }
             }
             drafts.forEach { draft ->
                 Text(draft.name)
-                WallAction(R.string.recover_audio, { model.saveVoice(draft) }, !state.busy)
+                WallAction(R.string.recover_audio, { model.saveVoice(draft) })
             }
-            WallAction(R.string.close, { dismiss() })
+            WallAction(R.string.close, dismiss)
         }
     }
 }

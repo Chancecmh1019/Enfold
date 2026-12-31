@@ -689,7 +689,7 @@ internal fun EnfoldScreen(
                                 }
                                 val file: () -> Unit = { adding = false; files.launch(arrayOf("*/*")) }
                                 val camera: () -> Unit = { adding = false; onTakePhoto() }
-                                val record: () -> Unit = { adding = false; voice = true }
+                                val record: () -> Unit = { adding = false; model.prepareVoiceCapture(); voice = true }
                                 if (single) {
                                     AddTile(R.string.text_or_link, Modifier.fillMaxWidth(), text)
                                     AddTile(R.string.voice, Modifier.fillMaxWidth(), record)
@@ -819,6 +819,7 @@ internal fun EnfoldScreen(
                 onSave = model::saveDraft,
                 onVoice = {
                     model.closeDraft()
+                    model.prepareVoiceCapture()
                     voice = true
                 },
             )

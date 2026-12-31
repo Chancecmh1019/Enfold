@@ -27,6 +27,13 @@ class VoiceIntegrityTest {
         return records to store
     }
 
+    @Test fun micLevelUsesSignedLittleEndianSamples() {
+        assertEquals(0f, pcm16Peak(byteArrayOf(0, 0), 2))
+        assertEquals(0.5f, pcm16Peak(byteArrayOf(0, 64, 0, -64), 4))
+        assertEquals(1f, pcm16Peak(byteArrayOf(0, -128), 2))
+        assertEquals(0f, pcm16Peak(byteArrayOf(80), 1))
+    }
+
     @Test fun recognitionCompletionKeepsReviewSavedDuringRecognition() = runBlocking {
         val (records, store) = fixture()
         val atStart = records.rows.values.single()
