@@ -216,4 +216,5 @@
     <string name="history">Raw recognition and previous versions</string>
     <string name="calendar_duplicate">Enfold has already opened the calendar for this event. Check for a duplicate before continuing.</string>
     <string name="calendar_open_again">Open calendar again</string>
+    <string name="capture_menu_shortcut">Quick capture</string>
 </resources>

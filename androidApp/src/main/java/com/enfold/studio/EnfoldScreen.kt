@@ -82,6 +82,7 @@ private val PrimaryDestinations = listOf(Destination.Inbox, Destination.Collecti
 @Composable
 internal fun EnfoldScreen(
     model: CaptureModel, fold: FoldingFeature?, onTakePhoto: () -> Unit, onShare: (Capture) -> Unit,
+    captureMenuRequested: Boolean, consumeCaptureMenu: () -> Unit,
 ) {
     val context = LocalContext.current
     EnfoldTheme(dynamic = true) {
@@ -143,6 +144,13 @@ internal fun EnfoldScreen(
         var trashDetail by rememberSaveable { mutableStateOf(false) }
         var voice by rememberSaveable { mutableStateOf(false) }
         var adding by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(captureMenuRequested, state.writing, voice, state.busy) {
+            // External invocation opens a picker only; it never starts the camera or microphone.
+            if (captureMenuRequested && !state.writing && !voice && !state.busy) {
+                adding = true
+                consumeCaptureMenu()
+            }
+        }
         var confirming by rememberSaveable { mutableStateOf(false) }
         var center by rememberSaveable { mutableStateOf(false) }
         var queue by rememberSaveable { mutableStateOf(false) }

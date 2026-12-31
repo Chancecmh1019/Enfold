@@ -25,11 +25,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
+internal const val ACTION_CAPTURE_MENU = "com.enfold.studio.action.CAPTURE_MENU"
+
 class MainActivity : ComponentActivity() {
     private val model: CaptureModel by viewModels()
     private val introPreferences by lazy { appearancePreferences(this) }
     private var introVisible by mutableStateOf(false)
     private var pendingWebLink by mutableStateOf<String?>(null)
+    private var captureMenuRequested by mutableStateOf(false)
     private var pendingPhoto: File? = null
     private val welcomeRestore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -53,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        captureMenuRequested = savedInstanceState?.getBoolean("captureMenuRequested") ?: false
         pendingWebLink = savedInstanceState?.getString(PENDING_WEB_LINK)
         pendingPhoto = restoredCameraOutput(this, savedInstanceState?.getString(PENDING_PHOTO))
         val restoredPhotoName = pendingPhoto?.name
@@ -81,7 +85,11 @@ class MainActivity : ComponentActivity() {
                     model.openDraft()
                 }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
             } else {
-                EnfoldScreen(model, fold, onTakePhoto = ::takePhoto, onShare = ::share)
+                EnfoldScreen(
+                    model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
+                    captureMenuRequested = captureMenuRequested,
+                    consumeCaptureMenu = { captureMenuRequested = false },
+                )
             }
             pendingWebLink?.let { url ->
                 EnfoldTheme(dynamic = true) {
@@ -100,6 +108,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("captureMenuRequested", captureMenuRequested)
         outState.putString(PENDING_WEB_LINK, pendingWebLink)
         outState.putString(PENDING_PHOTO, pendingPhoto?.name)
         outState.putBoolean(INTRO_VISIBLE, introVisible)
@@ -144,6 +153,11 @@ class MainActivity : ComponentActivity() {
 
     private fun dispatchCapture(incoming: Intent) {
         if (incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (incoming.action == ACTION_CAPTURE_MENU) {
+            introVisible = false
+            captureMenuRequested = true
+            return
+        }
         if (incoming.action == Intent.ACTION_VIEW) {
             introVisible = false
             pendingWebLink = captureWebUrl(incoming.data)

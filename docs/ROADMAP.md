@@ -488,3 +488,13 @@ Debug APK size grew from 71,083,079 to 77,117,681 bytes in A. The compressed
 bold entry accounts for 6,048,437 bytes. E was 118,156,775 bytes including
 ASR runtimes. No release-size inference. Pinned versions and license references
 are in NOTICE. H documents status, no additional data migration.
+
+### Cross-device capture entry (06 / R04 / M3-R01)
+
+The Android launcher now publishes a **Quick capture** shortcut that opens the
+existing capture chooser without requesting a permission or starting hardware.
+This is an explicit local entry point, not verified vendor-key integration.
+Screenshots taken by Android can be shared to Enfold as images; the existing
+intake retains the original and queues offline OCR. Voice capture is explicit.
+A combined image, transcript and recording record, consent-driven screen
+capture, and real-device Pixel/Nothing trigger verification remain open.

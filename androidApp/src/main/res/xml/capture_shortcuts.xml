@@ -18,4 +18,13 @@
             android:targetPackage="com.enfold.studio"
             android:targetClass="com.enfold.studio.MainActivity" />
     </shortcut>
+    <shortcut
+        android:shortcutId="capture_menu"
+        android:enabled="true"
+        android:icon="@drawable/ic_wall_add"
+        android:shortcutShortLabel="@string/capture_menu_shortcut">
+        <intent android:action="com.enfold.studio.action.CAPTURE_MENU"
+            android:targetPackage="com.enfold.studio"
+            android:targetClass="com.enfold.studio.MainActivity" />
+    </shortcut>
 </shortcuts>
