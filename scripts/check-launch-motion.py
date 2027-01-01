@@ -33,14 +33,19 @@ def wait_exact(*labels):
 
 
 def launcher():
-    ui.shell("am", "start", "-W", "-a", "android.intent.action.MAIN",
-             "-c", "android.intent.category.LAUNCHER", "-n", ui.ACTIVITY)
+    print("Dispatching explicit MAIN/CATEGORY_LAUNCHER", flush=True)
+    started = ui.adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
+                     "-c", "android.intent.category.LAUNCHER", "-n", ui.ACTIVITY, timeout=30)
+    print(started, flush=True)
+    ui.poll("Enfold resumed after explicit launcher intent", ui.where_is_app, seconds=18)
 
 
 def tap_launcher_icon():
     ui.go_home()
     ui.swipe_fraction(0.48, 0.89, 0.48, 0.28)
     ui.tap_label("Enfold", package=ui.LAUNCHER, seconds=15)
+    print("Tapped the actual launcher icon", flush=True)
+    ui.poll("Enfold resumed after launcher icon tap", ui.where_is_app, seconds=18)
 
 
 def finished_frame(output, name):
@@ -151,7 +156,7 @@ def tap_during_illustration(output):
 def main():
     apk, output = Path(sys.argv[1]), Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
-    ui.ensure_boot_ready()
+    ui.ensure_boot_ready(require_home=False)
     # Preserve the Pixel phone's dp layout but draw fewer host/guest pixels.
     ui.shell("wm", "size", "720x1600")
     ui.shell("wm", "density", "280")
@@ -159,7 +164,7 @@ def main():
     ui.zh_tw()
     ui.theme(False)
     ui.set_font_scale("1.0")
-    ui.ensure_boot_ready()
+    ui.ensure_boot_ready(require_home=False)
     (output / "emulator-display.txt").write_text(
         ui.shell("wm", "size") + "\n" + ui.shell("wm", "density") + "\n"
     )
@@ -197,19 +202,19 @@ def main():
     for scale in scales:
         ui.shell("settings", "put", "global", scale, "0")
     cold()
-    tap_launcher_icon()
+    launcher()
     wait_exact(LANGUAGE_LABEL)
     ui.tap_label("略過")
     wait_exact("收好筆記與檔案")
     ui.tap_label("略過")
     wait_exact("收件匣", "收藏集", "設定")
     cold()
-    tap_launcher_icon()
+    launcher()
     wait_exact("收件匣", "收藏集", "設定")
     ui.shell("pm", "clear", ui.PACKAGE)
     ui.zh_tw()
     cold()
-    tap_launcher_icon()
+    launcher()
     tree = wait_exact(ENTER_LABEL)
     if INTRO_PHRASE in exact_labels(tree):
         raise RuntimeError("Reduced motion must present the static opening")

@@ -2,7 +2,7 @@ name: Enfold launch motion review
 
 on:
   push:
-    branches: [design/launch-motion, design/launch-motion-guest-review, design/launch-interaction, release/verified-integration]
+    branches: [design/launch-motion, design/launch-motion-guest-review, design/launch-interaction, design/launch-startup-proof, release/verified-integration]
   workflow_dispatch:
 
 permissions:

@@ -392,7 +392,7 @@ def capture(output, name, width_band, orientation, *labels):
     }
 
 
-def ensure_boot_ready():
+def ensure_boot_ready(*, require_home=True):
     global LAUNCHER
     poll("Android boot completion", lambda: shell("getprop", "sys.boot_completed") == "1", seconds=200)
     poll("boot animation stopped", lambda: shell("getprop", "init.svc.bootanim") in {"", "stopped"}, seconds=70)
@@ -409,8 +409,10 @@ def ensure_boot_ready():
         raise RuntimeError(f"HOME requires a launcher choice: {launcher}")
     shell("input", "keyevent", "KEYCODE_WAKEUP")
     shell("wm", "dismiss-keyguard")
-    go_home()
-    print(f"AOSP emulator ready; API {shell('getprop', 'ro.build.version.sdk')}; HOME {LAUNCHER}", flush=True)
+    if require_home:
+        go_home()
+    print(f"AOSP emulator ready; API {shell('getprop', 'ro.build.version.sdk')}; HOME {LAUNCHER}; "
+          f"require HOME foreground: {require_home}", flush=True)
 
 
 def go_home():
