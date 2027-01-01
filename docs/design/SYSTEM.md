@@ -54,15 +54,16 @@ The text-capture composer floats above the keyboard, with a scrim, a rounded
 input surface, the existing voice entry, an accessible submit arrow and a
 separate Cancel action. It uses the existing draft and capture model.
 
-The Inbox opens directly on the capture wall. The pinned rail uses independent
-neutral pills (inverted ink when selected), with small counts for matching
-non-All filters. Keep a 48 dp touch area, horizontally scrollable filters
-and fixed search/overflow. No floating header card, border, or white frame.
-Cards can pass under the 20 dp feather: it mixes the canvas with a bounded
-blur preview on supported devices and uses the same tonal fade without blur
-in flat mode. Text and icons are never blurred. Blank toolbar taps are
-consumed; action review stays in overflow when relevant, and long press
-replaces the rail with selection actions and a fixed close control.
+The Inbox, Collections overview and Settings overview use
+`design/PrimaryHeader.kt`. A single accessible title sits low in the open
+canvas and shrinks with actual content scroll, not unconsumed finger travel.
+Short windows start compact. On scroll, a clipped, borderless frost lets the
+body pass visually below the title and protects it from accidental taps;
+low-power, high-contrast and unsupported devices get an opaque tonal surface.
+Foreground text and controls are not blurred. The Inbox keeps horizontally
+scrollable neutral type pills, fixed search and overflow, and replaces the
+title with the action row in selection mode. Nested pages keep their own
+back and title controls.
 
 Order is newest first with a stable
 tie-breaker. The wall uses variable-height cards, with locally stored previews

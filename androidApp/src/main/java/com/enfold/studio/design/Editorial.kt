@@ -24,10 +24,13 @@ internal object Editorial {
     val edge = 20.dp
     val join = 3.dp
     val homeMaxWidth = 1000.dp
+    val primaryTitleExpanded = 188.dp
+    val primaryTitleCompact = 68.dp
+    val primaryTitleEdge = 24.dp
+    val primaryTitleBreathingRoom = 16.dp
+    val primaryTitleCorner = 18.dp
     val filterBarTouch = 48.dp
     val filterFace = 36.dp
-    val filterEdge = 20.dp
-    val filterOverlap = 8.dp
     val rowMinHeight = 64.dp
     val collapseOffset = 56.dp
     const val recentCount = 3

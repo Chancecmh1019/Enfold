@@ -30,11 +30,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -194,50 +192,30 @@ internal fun Modifier.enfoldGlass(
     }
 }
 
-/** A matching canvas and narrow feather, not a card or a refractive control. */
+/** A stationary, borderless frost for top chrome; only the backdrop is blurred. */
 @Composable
-internal fun Modifier.inboxScrollEdge(surface: Color, fade: Dp): Modifier {
+internal fun Modifier.frostedHeader(surface: Color): Modifier {
     val source = LocalGlassSource.current
     val sample = rememberGraphicsLayer()
-    val mask = remember { Paint() }
     var origin by remember { mutableStateOf(Offset.Unspecified) }
-    val blurPx = with(LocalDensity.current) { 8.dp.toPx() }
+    val blurPx = with(LocalDensity.current) { 16.dp.toPx() }
     val frost = remember(blurPx) { BlurEffect(blurPx, blurPx, TileMode.Clamp) }
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithContent {
-        val band = fade.toPx().coerceAtMost(size.height)
-        if (band <= 0f) {
-            drawContent()
-            return@drawWithContent
-        }
-        val top = size.height - band
-        val bandOffset = Offset(0f, top)
-        val bandSize = Size(size.width, band)
         val backdrop = source?.position() ?: Offset.Unspecified
-        if (source != null && source.tier != GlassTier.Flat && origin != Offset.Unspecified &&
-            backdrop != Offset.Unspecified && source.layer.size.width > 0 && size.width > 0f
+        if (source != null && origin != Offset.Unspecified && backdrop != Offset.Unspecified &&
+            source.layer.size.width > 0 && size.width > 0f && size.height > 0f
         ) {
-            val offset = origin - backdrop + bandOffset
+            val offset = origin - backdrop
             val margin = (blurPx * 1.5f).roundToInt()
-            sample.record(size = IntSize(size.width.roundToInt() + 2 * margin, band.roundToInt() + 2 * margin)) {
+            sample.record(size = IntSize(size.width.roundToInt() + 2 * margin, size.height.roundToInt() + 2 * margin)) {
                 translate(margin - offset.x, margin - offset.y) { drawLayer(source.layer) }
             }
             sample.renderEffect = frost
-            drawContext.canvas.saveLayer(Rect(bandOffset, bandSize), mask)
-            translate(-margin.toFloat(), top - margin) { drawLayer(sample) }
-            drawRect(
-                Brush.verticalGradient(listOf(Color.Black, Color.Transparent), startY = top, endY = size.height),
-                topLeft = bandOffset, size = bandSize, blendMode = BlendMode.DstIn,
-            )
-            drawContext.canvas.restore()
+            translate(-margin.toFloat(), -margin.toFloat()) { drawLayer(sample) }
+            drawRect(Brush.verticalGradient(listOf(surface.copy(alpha = 0.93f), surface.copy(alpha = 0.78f))))
+        } else {
+            drawRect(surface)
         }
-        drawRect(surface, size = Size(size.width, top))
-        drawRect(
-            Brush.verticalGradient(
-                0f to surface, 0.42f to surface.copy(alpha = 0.82f), 1f to surface.copy(alpha = 0f),
-                startY = top, endY = size.height,
-            ),
-            topLeft = bandOffset, size = bandSize,
-        )
         drawContent()
     }
 }
