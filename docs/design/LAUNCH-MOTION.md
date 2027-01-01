@@ -19,7 +19,9 @@ Subsequent launches use a 440 ms tint, arc, and fade around the existing Enfold
 nine-dot brand; a tap can dismiss it immediately. Normal Android motion settings
 scale this system handoff; disabled animators omit the return effect entirely.
 Widget, Quick Settings, attachment/share and explicit capture entry points do
-not opt into either opening. They must stay responsive on a cold process.
+not opt into either opening. They must stay responsive on a cold process. If a
+share created the first activity, the subsequent genuine launcher intent can
+still enter the one-time opening without losing the already-saved capture.
 
 The launch motion is an original, offline Compose drawing; it does not include
 the reference video, any third-party branding or media, or animation packages.

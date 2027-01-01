@@ -30,6 +30,12 @@ def launcher():
              "-c", "android.intent.category.LAUNCHER", "-n", ui.ACTIVITY)
 
 
+def tap_launcher_icon():
+    ui.go_home()
+    ui.swipe_fraction(0.48, 0.89, 0.48, 0.28)
+    ui.tap_label("Enfold", package=ui.LAUNCHER, seconds=15)
+
+
 def record(output, name, trigger):
     remote = f"/sdcard/Enfold-{name}.mp4"
     ui.shell("rm", "-f", remote)
@@ -109,13 +115,35 @@ def main():
     wait_exact("留存重要資訊", "繼續設定")
     ui.tap_label("繼續設定")
     wait_exact("選擇語言")
+    ui.shell("pm", "clear", ui.PACKAGE)
+    ui.zh_tw()
+    ui.theme(False)
+    ui.set_font_scale("1.0")
+    sample = "Shared note before the first launcher visit"
+    ui.shell("am", "start", "-W", "-a", "android.intent.action.SEND", "-t", "text/plain",
+             "--es", "android.intent.extra.TEXT", sample, "-n", ui.ACTIVITY)
+    ui.wait_labels(sample)
+    # Do not force-stop here: tap AOSP Launcher while the original share task is alive.
+    record(output, "first-launch-after-share", tap_launcher_icon)
+    wait_exact("留存重要資訊", "繼續設定")
+    ui.tap_label("繼續設定")
+    wait_exact("選擇語言")
+    ui.tap_label("略過")
+    wait_exact("收好筆記與檔案")
+    ui.tap_label("略過")
+    wait_exact("收件匣", "收藏集", "設定")
+    ui.wait_labels(sample)
+    tap_launcher_icon()
+    wait_exact("收件匣", "收藏集", "設定")
+    ui.wait_labels(sample)
     (output / "launch-review.json").write_text(json.dumps({
         "api": 35,
         "locale": "zh-TW",
         "verified": ["first-run language selection", "next cold launch enters inbox",
                      "capture intent opens capture sheet", "zero animation scale enters inbox",
                      "zero animation scale first-run artwork continues to language",
-                     "dark 200 percent first-run artwork continues to language"],
+                     "dark 200 percent first-run artwork continues to language",
+                     "share before first launcher visit keeps the capture and first use runs only once"],
         "visual_evidence": "See attached real emulator recordings.",
     }, indent=2) + "\n")
 
