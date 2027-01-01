@@ -6,14 +6,12 @@ destination. There is no second activity, forced platform wait or replay on
 a hot task resume.
 
 On the first genuine launcher visit, the Enfold wordmark and authentic app
-icon sit above a dark, softly lit horizon. The lower transparent lens follows
-actual vertical drag distance; small lifts return it to rest. Release after
-lifting 64 percent of the available travel to let the lens finish rising,
-reveal the paper shapes and three brief phrases, and return to its original
-position. The visible lift button is an equivalent alternative to dragging.
-Once the scene settles, Tap to enter sweeps a circular rim upward and
-dissolves the cover into the existing language screen. Skip opening and
-system Back enter setup directly at any point.
+icon sit above a dark, softly lit horizon. The lower transparent lens
+rises automatically, reveals a fan of paper shapes and three brief phrases,
+then returns to its original position. Continue to setup is visible and
+tappable immediately and does not move through the reveal. It interrupts the
+drawing at its current position, sweeps a circular rim upward, and dissolves
+the cover into the existing language screen. System Back enters setup directly.
 
 An original two-layer Blender lighting study informed the persistent body,
 circular lens and directional diffuse highlight. The higher-density fine
@@ -40,12 +38,12 @@ References:
 - [Android splash screen lifecycle](https://developer.android.com/develop/ui/views/launch/splash-screen)
 - [Android guidance on avoiding duplicate splash screens](https://developer.android.com/develop/ui/views/launch/splash-screen/migrate)
 
-The API 35 launch review checks a short lift returning to rest, a full
-drag/release revealing an explicit Enter action, the actual language screen
-after tapping, alternate button access, normal reopening, direct capture,
-animators disabled, dark mode at 200 percent, first genuine launcher visit
+The API 35 launch review checks the CTA during the visible introductory
+phrases and after the scene has settled, verifies the actual language screen
+after tapping, normal reopening, direct capture, animators disabled, dark
+mode at 200 percent, first genuine launcher visit
 after a successful share, and profile-dependent wallpaper/brand contrast.
 Functional stills and palette comparison are saved before guest
 [Android Debug Bridge recording](https://developer.android.com/tools/adb#screenrecord)
-captures the actual first drag and tap and the normal return. These checks
+captures the actual first automatic reveal and tap and the normal return. These checks
 are not phone or Google Play verification.

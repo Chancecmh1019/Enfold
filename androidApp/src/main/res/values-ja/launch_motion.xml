@@ -1,10 +1,7 @@
 <resources>
     <string name="launch_intro_title">大切な情報を残す</string>
-    <string name="launch_intro_message">メモ、リンク、画像を保存し、この端末でいつでも探せます。</string>
-    <string name="launch_intro_skip">オープニングをスキップ</string>
-    <string name="launch_intro_continue">タップして進む</string>
-    <string name="launch_intro_lift">上にスワイプ、またはタップして開く</string>
     <string name="launch_intro_label_capture">大切な情報を残せます。</string>
     <string name="launch_intro_label_find">必要なときに見つけられます。</string>
     <string name="launch_intro_label_local">データはこの端末に保存されます。</string>
+    <string name="launch_intro_continue">設定に進む</string>
 </resources>

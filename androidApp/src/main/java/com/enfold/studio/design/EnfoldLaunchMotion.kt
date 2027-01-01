@@ -11,7 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,14 +26,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +71,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 internal fun isEnfoldLauncherEntry(intent: Intent): Boolean =
     intent.action == Intent.ACTION_MAIN &&
@@ -196,44 +192,28 @@ private fun DrawScope.drawCurrentEnfoldIcon(icon: Drawable?, center: Offset, dia
     }
 }
 
-private enum class OpeningStage { Waiting, Reveal, Enter, Handoff }
-
-private const val LIFT_THRESHOLD = 0.64f
-
 /**
- * The launcher cover and the mounted setup destination are siblings. Lifting
- * the lens draws the same scene; tapping Enter removes the cover, not a route.
+ * The launcher cover and the mounted setup destination are siblings. The only
+ * action is available immediately and freezes the scene before the rim rises.
  */
 @Composable
 private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
-    val animate = launchMotionEnabled()
+    val animate = !settled && launchMotionEnabled()
     val icon = rememberCurrentEnfoldIcon()
-    var stage by remember { mutableStateOf(if (settled || !animate) OpeningStage.Enter else OpeningStage.Waiting) }
-    var pull by remember { mutableFloatStateOf(0f) }
-    var returning by remember { mutableStateOf(false) }
+    var entering by remember { mutableStateOf(false) }
     val lift = remember { Animatable(0f) }
     val handoff = remember { Animatable(0f) }
-    val gestures = rememberCoroutineScope()
-    LaunchedEffect(stage) {
-        when (stage) {
-            OpeningStage.Reveal -> {
-                lift.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
-                delay(1370)
-                lift.animateTo(0f, tween(600, easing = FastOutSlowInEasing))
-                pull = 0f
-                stage = OpeningStage.Enter
-            }
-            OpeningStage.Handoff -> {
-                handoff.animateTo(1f, tween(510, easing = LinearEasing))
-                onContinue()
-            }
-            else -> Unit
+    LaunchedEffect(animate, entering) {
+        if (animate && !entering) {
+            lift.animateTo(1f, tween(880, easing = FastOutSlowInEasing))
+            delay(1470)
+            lift.animateTo(0f, tween(740, easing = FastOutSlowInEasing))
         }
     }
-    fun beginReveal() {
-        gestures.launch {
-            lift.snapTo(pull)
-            stage = OpeningStage.Reveal
+    LaunchedEffect(entering) {
+        if (entering) {
+            handoff.animateTo(1f, tween(510, easing = LinearEasing))
+            onContinue()
         }
     }
     EnfoldTheme(dynamic = true) {
@@ -263,53 +243,16 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             val short = maxHeight < (if (largeType) 520.dp else 410.dp)
-            val waiting = stage == OpeningStage.Waiting && !short
-            val reveal = stage == OpeningStage.Reveal && !short
+            val phrasesVisible by remember(lift, short) {
+                derivedStateOf { !short && lift.value > 0.63f }
+            }
             val canvasHeight = maxHeight
             Canvas(
                 Modifier.fillMaxSize().semantics { hideFromAccessibility() }
-                    .pointerInput(waiting) {
-                        if (!waiting) {
-                            detectTapGestures(onTap = {})
-                            return@pointerInput
-                        }
-                        val travel = size.height * 0.36f
-                        var tracking = false
-                        fun returnLens() {
-                            if (!tracking) return
-                            tracking = false
-                            gestures.launch {
-                                lift.snapTo(pull)
-                                returning = true
-                                lift.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
-                                pull = 0f
-                                returning = false
-                            }
-                        }
-                        detectVerticalDragGestures(
-                            onDragStart = { start ->
-                                tracking = !returning && start.y >= size.height * 0.66f &&
-                                    start.x in (size.width * 0.08f)..(size.width * 0.92f)
-                            },
-                            onDragCancel = { returnLens() },
-                            onDragEnd = {
-                                if (tracking && pull >= LIFT_THRESHOLD) beginReveal()
-                                else returnLens()
-                            },
-                        ) { change, amount ->
-                            if (tracking) {
-                                change.consume()
-                                pull = (pull - amount / travel).coerceIn(0f, 1f)
-                            }
-                        }
-                    },
+                    .pointerInput(Unit) { detectTapGestures(onTap = {}) },
             ) {
                 if (!short) {
-                    val raised = when {
-                        reveal || returning -> lift.value
-                        waiting -> pull
-                        else -> 0f
-                    }
+                    val raised = lift.value
                     val fragments = eased(raised, 0.26f, 0.97f)
                     drawWelcomeHorizon(palette, raised * 0.56f, grain, contour)
                     drawWelcomeLens(palette, raised)
@@ -317,7 +260,7 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                     drawWelcomeHalo(palette.fill, fragments)
                     drawCurrentEnfoldIcon(icon, Offset(center.x, size.height * 0.35f),
                         min(size.width * 0.18f, 78.dp.toPx()), 1f - 0.18f * fragments)
-                    if (stage == OpeningStage.Handoff) drawSetupHandoff(palette, handoff.value)
+                    if (entering) drawSetupHandoff(palette, handoff.value)
                 }
             }
             if (!short) {
@@ -326,19 +269,16 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                     color = colors.onBackground,
                     style = MaterialTheme.typography.displayLarge,
                     modifier = Modifier.align(Alignment.Center)
-                        .graphicsLayer {
-                            val raised = if (reveal || returning) lift.value else pull
-                            alpha = 1f - eased(raised, 0.06f, 0.52f)
-                        }
+                        .graphicsLayer { alpha = 1f - eased(lift.value, 0.06f, 0.52f) }
                         .semantics { hideFromAccessibility() },
                 )
             }
-            if (reveal) {
+            if (phrasesVisible) {
                 Column(
                     modifier = Modifier.align(Alignment.Center)
                         .padding(top = canvasHeight * 0.18f)
                         .widthIn(max = 380.dp).padding(horizontal = 24.dp)
-                        .graphicsLayer { alpha = eased(lift.value, 0.79f, 0.98f) },
+                        .graphicsLayer { alpha = eased(lift.value, 0.59f, 0.92f) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
@@ -349,36 +289,26 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                     }
                 }
             }
-            if (waiting) {
-                Button(
-                    onClick = { if (!returning) beginReveal() },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .padding(horizontal = 24.dp, vertical = 20.dp)
-                        .graphicsLayer { alpha = 1f - eased(pull, 0.06f, 0.48f) },
-                ) { Text(stringResource(R.string.launch_intro_lift)) }
-            }
-            if (short || stage == OpeningStage.Enter || stage == OpeningStage.Handoff) {
-                Column(
-                    modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 380.dp)
-                        .padding(horizontal = 24.dp, vertical = 20.dp)
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (short) {
-                        Text(stringResource(R.string.launch_intro_title),
-                            textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
-                    }
-                    Button(onClick = {
-                        if (!animate || short) onContinue()
-                        else stage = OpeningStage.Handoff
-                    }) { Text(stringResource(R.string.launch_intro_continue)) }
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 380.dp)
+                    .padding(horizontal = 24.dp, vertical = 20.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (short) {
+                    Text(stringResource(R.string.launch_intro_title),
+                        textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
                 }
+                Button(
+                    onClick = {
+                        if (!entering) {
+                            if (!launchMotionEnabled() || short) onContinue()
+                            else entering = true
+                        }
+                    },
+                ) { Text(stringResource(R.string.launch_intro_continue)) }
             }
-            TextButton(
-                onClick = onContinue,
-                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-            ) { Text(stringResource(R.string.launch_intro_skip)) }
         }
     }
 }
@@ -497,7 +427,7 @@ private fun DrawScope.drawWelcomeLens(palette: WelcomePalette, t: Float) {
     val visibility = 0.68f + 0.32f * eased(t, 0f, 0.42f)
     val diameter = min(size.width * 0.98f, size.height * 0.62f)
     val radius = diameter / 2f
-    // Linear vertical travel keeps the circular edge under the moving finger.
+    // The separate circular lens rises above the low stationary body.
     val top = size.height * (0.76f - 0.36f * t)
     val glide = eased(t, 0.32f, 1f)
     val position = Offset(size.width * (0.44f + 0.11f * glide), top + radius)

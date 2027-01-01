@@ -21,16 +21,15 @@ def exact_labels(tree, package=ui.PACKAGE):
             for key in ("text", "content-desc")}
 
 
-def wait_exact(*labels, any_of=()):
+def wait_exact(*labels):
     def ready():
         ui.adb("shell", "rm", "-f", ui.REMOTE_XML, timeout=5)
         ui.adb("shell", "uiautomator", "dump", ui.REMOTE_XML, timeout=10)
         tree = ET.fromstring(ui.adb("shell", "cat", ui.REMOTE_XML, timeout=5))
         if ui.close_system_anr(tree):
             return None
-        visible = exact_labels(tree)
-        return tree if set(labels) <= visible and (not any_of or visible.intersection(any_of)) and ui.where_is_app() else None
-    return ui.poll(f"exact visible labels {labels!r} with any of {any_of!r}", ready, seconds=48)
+        return tree if set(labels) <= exact_labels(tree) and ui.where_is_app() else None
+    return ui.poll(f"exact visible labels {labels!r}", ready, seconds=48)
 
 
 def launcher():
@@ -121,26 +120,9 @@ def cold():
     ui.shell("input", "keyevent", "KEYCODE_HOME")
 
 
-LIFT_LABEL = "往上滑動，或點此展開"
-ENTER_LABEL = "點一下進入"
-SKIP_LABEL = "略過開場"
+ENTER_LABEL = "繼續設定"
+INTRO_PHRASE = "留存重要資訊。"
 LANGUAGE_LABEL = "選擇語言"
-
-
-def reveal_by_drag(check_short_drag=False):
-    wait_exact(LIFT_LABEL, SKIP_LABEL)
-    if check_short_drag:
-        ui.swipe_fraction(0.44, 0.81, 0.44, 0.75)
-        wait_exact(LIFT_LABEL, SKIP_LABEL)
-    ui.swipe_fraction(0.44, 0.81, 0.44, 0.52, duration=740)
-    wait_exact(ENTER_LABEL, SKIP_LABEL)
-
-
-def reveal_by_button():
-    tree = wait_exact(SKIP_LABEL, any_of=(ENTER_LABEL, LIFT_LABEL))
-    if ENTER_LABEL not in exact_labels(tree):
-        ui.tap_label(LIFT_LABEL)
-    wait_exact(ENTER_LABEL, SKIP_LABEL)
 
 
 def tap_enter():
@@ -149,8 +131,20 @@ def tap_enter():
 
 
 def see_first_run_and_language():
-    reveal_by_drag()
+    wait_exact(ENTER_LABEL)
+    # Preserve the complete natural-speed rise, phrases and settle on video.
+    time.sleep(3.3)
     tap_enter()
+
+
+def tap_during_illustration():
+    # Use the system animation scale only in this functional check, so UI
+    # Automator can sample a real mid-scene frame; the demo runs at scale one.
+    tree = wait_exact(ENTER_LABEL, INTRO_PHRASE)
+    matched = ui.matching(tree, (ENTER_LABEL,), package=ui.PACKAGE)
+    if not any(ui.click_node(node) for node in matched):
+        raise RuntimeError("The single CTA was not tappable during the illustration")
+    wait_exact(LANGUAGE_LABEL)
 
 
 def main():
@@ -166,9 +160,8 @@ def main():
         ui.shell("settings", "put", "global", scale, "1")
     cold()
     launcher()
-    wait_exact(LIFT_LABEL, SKIP_LABEL)
-    finished_frame(output, "first-run-parked")
-    reveal_by_drag(check_short_drag=True)
+    wait_exact(ENTER_LABEL)
+    time.sleep(3.3)
     wallpaper_palette = capture_palette(output, "first-run-system-colors")
     tap_enter()
     finished_frame(output, "first-run-language-after-tap")
@@ -187,8 +180,21 @@ def main():
     finished_frame(output, "direct-capture-ready")
     ui.shell("input", "keyevent", "KEYCODE_BACK")
     wait_exact("收件匣", "收藏集", "設定")
+    ui.shell("pm", "clear", ui.PACKAGE)
+    ui.zh_tw()
+    ui.shell("settings", "put", "global", "animator_duration_scale", "5")
+    cold()
+    launcher()
+    tap_during_illustration()
     for scale in scales:
         ui.shell("settings", "put", "global", scale, "0")
+    cold()
+    tap_launcher_icon()
+    wait_exact(LANGUAGE_LABEL)
+    ui.tap_label("略過")
+    wait_exact("收好筆記與檔案")
+    ui.tap_label("略過")
+    wait_exact("收件匣", "收藏集", "設定")
     cold()
     tap_launcher_icon()
     wait_exact("收件匣", "收藏集", "設定")
@@ -196,9 +202,9 @@ def main():
     ui.zh_tw()
     cold()
     tap_launcher_icon()
-    tree = wait_exact(ENTER_LABEL, SKIP_LABEL)
-    if LIFT_LABEL in exact_labels(tree):
-        raise RuntimeError("Reduced motion must not require the lens gesture")
+    tree = wait_exact(ENTER_LABEL)
+    if INTRO_PHRASE in exact_labels(tree):
+        raise RuntimeError("Reduced motion must present the static opening")
     finished_frame(output, "first-run-reduced-motion")
     tap_enter()
     ui.shell("pm", "clear", ui.PACKAGE)
@@ -209,7 +215,8 @@ def main():
         ui.shell("settings", "put", "global", scale, "1")
     cold()
     launcher()
-    reveal_by_button()
+    wait_exact(ENTER_LABEL)
+    time.sleep(3.3)
     finished_frame(output, "first-run-dark-font200")
     tap_enter()
     ui.shell("pm", "clear", ui.PACKAGE)
@@ -222,8 +229,8 @@ def main():
     ui.wait_labels(sample)
     # Do not force-stop here: tap AOSP Launcher while the original share task is alive.
     tap_launcher_icon()
-    wait_exact(LIFT_LABEL, SKIP_LABEL)
-    ui.tap_label(SKIP_LABEL)
+    wait_exact(ENTER_LABEL)
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
     wait_exact(LANGUAGE_LABEL)
     ui.tap_label("略過")
     wait_exact("收好筆記與檔案")
@@ -239,7 +246,8 @@ def main():
     cold()
     install_brand_color_fixture()
     launcher()
-    reveal_by_button()
+    wait_exact(ENTER_LABEL)
+    time.sleep(3.3)
     brand_palette = capture_palette(output, "first-run-brand-colors")
     if len(wallpaper_palette) != 48 * 18 * 3 or len(brand_palette) != len(wallpaper_palette):
         raise RuntimeError("Could not decode settled launch palette evidence")
@@ -250,8 +258,8 @@ def main():
         "api": 35,
         "locale": "zh-TW",
         "settledHorizonMeanRgbAbsoluteDifference": round(palette_delta, 3),
-        "verified": ["short lift returns to parked view; full lift ends at explicit Enter",
-                     "tap Enter transitions to language selection",
+        "verified": ["single CTA opens language while the illustration is active",
+                     "single CTA opens language after the illustration settles",
                      "next cold launch enters inbox",
                      "capture intent opens capture sheet", "zero animation scale enters inbox",
                      "zero animation scale first-run artwork continues to language",
