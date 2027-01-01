@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.design.EnfoldFilledTonalButton
 
 import com.enfold.studio.design.WallIconAction
 import com.enfold.studio.design.rememberConnectedControls
@@ -230,8 +231,11 @@ internal fun Detail(
         }
         if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {
             OutlinedTextField(title, { if (it.length <= 255) editTitle(it) }, modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.title)) })
-            WallAction(R.string.close, onClick = { model.flushDetailEdit(row.id); titleEditor = false })
+                label = { Text(stringResource(R.string.title)) }, shape = EnfoldDesign.input)
+            EnfoldFilledTonalButton(modifier = Modifier.fillMaxWidth(),
+                onClick = { model.flushDetailEdit(row.id); titleEditor = false }) {
+                Text(stringResource(R.string.close), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 }

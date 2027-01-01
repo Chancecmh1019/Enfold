@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 
@@ -88,14 +89,16 @@ internal fun BackupPasswordDialog(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
         if (failure != null) Text(stringResource(failure), color = MaterialTheme.colorScheme.error)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-            EnfoldButton(enabled = valid && !busy, onClick = {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+            EnfoldButton(enabled = valid && !busy, modifier = Modifier.fillMaxWidth(), onClick = {
                 val submitted = password.toCharArray()
                 password = ""
                 confirm = ""
                 submit(submitted)
-            }) { Text(stringResource(title)) }
-            EnfoldTextButton(enabled = !busy, onClick = dismiss) { Text(stringResource(R.string.cancel)) }
+            }) { Text(stringResource(title), textAlign = TextAlign.Center) }
+            EnfoldTextButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = dismiss) {
+                Text(stringResource(R.string.cancel), textAlign = TextAlign.Center)
+            }
         }
     }
 }
