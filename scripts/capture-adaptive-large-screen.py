@@ -52,7 +52,7 @@ def review(apk, out, check):
     device = ui.adb("get-serialno")
     if not re.fullmatch(r"emulator-\d+", device) or ui.shell("getprop", "ro.kernel.qemu") != "1":
         raise RuntimeError("Only a disposable AOSP emulator is allowed.")
-    ui.ensure_boot_ready()
+    ui.ensure_boot_ready(require_home=False)
     if ui.shell("pm", "list", "packages", "-3"):
         raise RuntimeError("Refusing to change a non-disposable device.")
     ui.adb("install", apk, timeout=180)

@@ -1,6 +1,7 @@
 <resources>
     <string name="launch_intro_title">Keep what matters</string>
-    <string name="launch_intro_message">Save notes, links, and images. Find them again on this device.</string>
+    <string name="launch_intro_label_capture">Capture what matters.</string>
+    <string name="launch_intro_label_find">Find it again.</string>
+    <string name="launch_intro_label_local">Keep it on this device.</string>
     <string name="launch_intro_continue">Continue to setup</string>
-    <string name="launch_intro_skip">Skip opening</string>
 </resources>

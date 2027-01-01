@@ -2,6 +2,7 @@ package com.enfold.studio.design
 
 import android.animation.ValueAnimator
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -11,7 +12,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,13 +27,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -42,18 +42,20 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +66,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.R
 import kotlin.math.PI
@@ -71,7 +75,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 internal fun isEnfoldLauncherEntry(intent: Intent): Boolean =
     intent.action == Intent.ACTION_MAIN &&
@@ -194,17 +198,28 @@ private fun DrawScope.drawCurrentEnfoldIcon(icon: Drawable?, center: Offset, dia
 }
 
 /**
- * The first-use illustration is the only long launch motion. It stops at its
- * final state and exposes working controls before the drawing has settled.
+ * The launcher cover and the mounted setup destination are siblings. The only
+ * action is available immediately and freezes the scene before the rim rises.
  */
 @Composable
 private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
     val animate = !settled && launchMotionEnabled()
     val icon = rememberCurrentEnfoldIcon()
-    val progress = remember { Animatable(if (animate) 0f else 1f) }
-    val gestures = rememberCoroutineScope()
-    LaunchedEffect(progress) {
-        if (animate) progress.animateTo(1f, tween(durationMillis = 3480, easing = LinearEasing))
+    var entering by remember { mutableStateOf(false) }
+    val lift = remember { Animatable(0f) }
+    val handoff = remember { Animatable(0f) }
+    LaunchedEffect(animate, entering) {
+        if (animate && !entering) {
+            lift.animateTo(1f, tween(880, easing = FastOutSlowInEasing))
+            delay(1470)
+            lift.animateTo(0f, tween(740, easing = FastOutSlowInEasing))
+        }
+    }
+    LaunchedEffect(entering) {
+        if (entering) {
+            handoff.animateTo(1f, tween(510, easing = LinearEasing))
+            onContinue()
+        }
     }
     EnfoldTheme(dynamic = true) {
         val colors = MaterialTheme.colorScheme
@@ -219,110 +234,120 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
             paper = colors.primaryContainer,
             secondary = colors.tertiary,
         )
-        val grain = remember { createGlassGrain() }
-        val contour = remember { Path() }
         val largeType = LocalDensity.current.fontScale > 1.45f
         BoxWithConstraints(
-            Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.safeDrawing),
+            Modifier.fillMaxSize()
+                .graphicsLayer {
+                    // Keep the setup under the same cover until the glass edge
+                    // has passed, then let it fade through without a second route.
+                    alpha = 1f - eased(handoff.value, 0.12f, 1f)
+                }
+                .background(colors.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             val short = maxHeight < (if (largeType) 520.dp else 410.dp)
-            val wordmarkVisible by remember(progress, short) {
-                derivedStateOf { !short && openedFor(progress.value) < 0.99f }
+            val grain = remember(short, palette.diffuse, palette.shadow) {
+                if (short) null else createGlassGrain(palette.diffuse, palette.shadow)
             }
-            val copyVisible by remember(progress, short) {
-                derivedStateOf { short || copyOpacity(progress.value) > 0.64f }
+            val contour = remember { Path() }
+            val phrasesVisible by remember(lift, short) {
+                derivedStateOf { !short && lift.value > 0.63f }
             }
+            val canvasHeight = maxHeight
             Canvas(
                 Modifier.fillMaxSize().semantics { hideFromAccessibility() }
-                    .pointerInput(progress) {
-                        val swipeThreshold = 38.dp.toPx()
-                        var distance = 0f
-                        detectVerticalDragGestures(
-                            onDragStart = { distance = 0f },
-                            onDragEnd = {
-                                if (distance < -swipeThreshold && progress.value < 0.60f) {
-                                    gestures.launch {
-                                        progress.snapTo(0.60f)
-                                        progress.animateTo(1f, tween(1250, easing = LinearEasing))
-                                    }
-                                }
-                            },
-                        ) { change, amount ->
-                            change.consume()
-                            distance += amount
-                        }
-                    },
+                    .pointerInput(Unit) { detectTapGestures(onTap = {}) },
             ) {
-                if (!short) {
-                    // Keep per-frame reads in the draw phase. Only stage changes
-                    // recompose layout or update the accessibility tree.
-                    val t = progress.value
-                    val opened = openedFor(t)
-                    drawWelcomeHorizon(palette, t, opened, grain, contour)
-                    drawWelcomeLens(palette, t)
-                    drawWelcomeIcon(icon, opened)
-                    drawWelcomeFragments(palette.fill, palette.paper, palette.secondary, opened)
-                    drawWelcomeHalo(palette.fill, opened)
+                if (grain != null) {
+                    val raised = lift.value
+                    val fragments = eased(raised, 0.26f, 0.97f)
+                    drawWelcomeHorizon(palette, raised * 0.56f, grain, contour)
+                    drawWelcomeLens(palette, raised)
+                    drawWelcomeFragments(palette.fill, palette.paper, palette.secondary, fragments)
+                    drawWelcomeHalo(palette.fill, fragments)
+                    drawCurrentEnfoldIcon(icon, Offset(center.x, size.height * 0.35f),
+                        min(size.width * 0.18f, 78.dp.toPx()), 1f - 0.18f * fragments)
+                    if (entering) drawSetupHandoff(palette, handoff.value)
                 }
             }
-            if (wordmarkVisible) {
+            if (!short) {
                 Text(
                     text = stringResource(R.string.app_name),
                     color = colors.onBackground,
                     style = MaterialTheme.typography.displayLarge,
                     modifier = Modifier.align(Alignment.Center)
-                        .graphicsLayer {
-                            val phase = progress.value
-                            alpha = (1f - openedFor(phase)) * (1f - 0.22f * lensVisibility(phase))
-                        }
+                        .graphicsLayer { alpha = 1f - eased(lift.value, 0.06f, 0.52f) }
                         .semantics { hideFromAccessibility() },
                 )
             }
-            if (copyVisible) {
+            if (phrasesVisible) {
                 Column(
-                    modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 380.dp)
-                        .padding(horizontal = 24.dp, vertical = 20.dp)
-                        .verticalScroll(rememberScrollState())
-                        .graphicsLayer { alpha = if (short) 1f else copyOpacity(progress.value) },
+                    modifier = Modifier.align(Alignment.Center)
+                        .padding(top = canvasHeight * 0.18f)
+                        .widthIn(max = 380.dp).padding(horizontal = 24.dp)
+                        .graphicsLayer { alpha = eased(lift.value, 0.59f, 0.92f) },
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
-                    Text(
-                        stringResource(R.string.launch_intro_title),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = colors.onBackground,
-                    )
-                    Text(
-                        stringResource(R.string.launch_intro_message),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onBackground,
-                    )
-                    Button(onClick = onContinue) {
-                        Text(stringResource(R.string.launch_intro_continue))
+                    listOf(R.string.launch_intro_label_capture, R.string.launch_intro_label_find,
+                        R.string.launch_intro_label_local).forEach { phrase ->
+                        Text(stringResource(phrase), textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
                     }
                 }
             }
-            if (!copyVisible) {
-                TextButton(
-                    onClick = onContinue,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-                ) { Text(stringResource(R.string.launch_intro_skip)) }
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 380.dp)
+                    .padding(horizontal = 24.dp, vertical = 20.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (short) {
+                    Text(stringResource(R.string.launch_intro_title),
+                        textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
+                }
+                Button(
+                    onClick = {
+                        if (!entering) {
+                            if (!launchMotionEnabled() || short) onContinue()
+                            else entering = true
+                        }
+                    },
+                ) { Text(stringResource(R.string.launch_intro_continue)) }
             }
         }
     }
 }
 
+private fun DrawScope.drawSetupHandoff(palette: WelcomePalette, phase: Float) {
+    val width = size.width * 2.48f
+    val height = min(size.height * 0.70f, width)
+    val top = size.height * (0.83f - eased(phase, 0f, 0.84f))
+    val x = (size.width - width) / 2f
+    val arc = Size(width, height)
+    val origin = Offset(x, top)
+    drawOval(
+        Brush.verticalGradient(
+            0f to palette.diffuse.copy(alpha = 0.43f),
+            0.22f to palette.paper.copy(alpha = 0.24f),
+            0.64f to Color.Transparent,
+            startY = top, endY = top + height,
+        ),
+        topLeft = origin, size = arc,
+    )
+    drawArc(
+        Brush.horizontalGradient(
+            colors = listOf(Color.Transparent, palette.rim, Color.Transparent),
+            startX = x, endX = x + width,
+        ),
+        startAngle = 185f, sweepAngle = 170f, useCenter = false, topLeft = origin,
+        size = arc, style = Stroke(1.5.dp.toPx()),
+    )
+}
+
 private fun segment(t: Float, start: Float, end: Float) =
     ((t - start) / (end - start)).coerceIn(0f, 1f)
-
-private fun openedFor(t: Float) = segment(t, 0.55f, 0.89f)
-private fun copyOpacity(t: Float) = FastOutSlowInEasing.transform(segment(t, 0.64f, 0.86f))
-// The lens peaks near 0.88 s, moves right and settles by 2.13 s of
-// the 3.48 s scene, independently of layout or input readiness.
-private fun lensVisibility(t: Float): Float =
-    eased(t, 0.08f, 0.23f) * (1f - eased(t, 0.43f, 0.615f))
 
 private fun eased(t: Float, start: Float, end: Float) =
     FastOutSlowInEasing.transform(segment(t, start, end))
@@ -336,43 +361,40 @@ private data class WelcomePalette(
     val secondary: Color,
 )
 
-private data class GlassGrain(val light: Path, val dark: Path)
-
-private fun createGlassGrain(): GlassGrain {
+private fun createGlassGrain(diffuse: Color, shadow: Color): ImageBitmap {
+    // One 512 KiB texture per appearance, generated at runtime. Keep the
+    // pixel seed fixed between frames and avoid path tessellation for grain.
+    val width = 512
+    val height = 256
+    val light = diffuse.toArgb() and 0x00FFFFFF
+    val dark = shadow.toArgb() and 0x00FFFFFF
     val random = Random(714)
-    val light = Path()
-    val dark = Path()
-    // Cache two sparse, normalized paths. The grain stays in the material
-    // rather than flickering along with the directional light.
-    repeat(2200) { index ->
-        val x = random.nextFloat()
-        val y = random.nextFloat() * 0.52f
-        val radius = 0.00032f + random.nextFloat() * 0.00046f
-        val point = Rect(x - radius, y - radius, x + radius, y + radius)
-        (if (index % 3 == 0) light else dark).addOval(point)
+    val pixels = IntArray(width * height) {
+        val grain = random.nextInt(100)
+        when {
+            grain < 30 -> ((grain * 2 + 13) shl 24) or dark
+            grain > 61 -> (((grain - 61) * 2 + 8) shl 24) or light
+            else -> 0
+        }
     }
-    return GlassGrain(light, dark)
+    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 private fun DrawScope.drawWelcomeHorizon(
     palette: WelcomePalette,
     t: Float,
-    opened: Float,
-    grain: GlassGrain,
+    grain: ImageBitmap,
     contour: Path,
 ) {
     val width = min(size.width * 1.20f, size.height * 1.42f)
     val height = width * 0.88f
-    val reset = FastOutSlowInEasing.transform(opened)
-    val rise = min(height * 0.48f, size.height * 0.27f)
-    val restingRise = min(height * 0.19f, size.height * 0.086f)
-    val crest = size.height - (rise + (restingRise - rise) * reset)
+    val rise = min(height * 0.48f, size.height * 0.26f)
+    val crest = size.height - rise
     val offset = Offset((size.width - width) / 2f, crest)
     val ellipse = Size(width, height)
     val sweep = eased(t, 0.02f, 0.56f)
     val projection = Offset(width * (0.22f + 0.52f * sweep), height * (0.23f - 0.07f * sweep))
     val gloss = offset + projection
-    val opacity = 1f - 0.18f * reset
     val reflection = Brush.radialGradient(
         0f to palette.diffuse,
         0.25f to lerp(palette.diffuse, palette.fill, 0.38f),
@@ -381,16 +403,17 @@ private fun DrawScope.drawWelcomeHorizon(
         center = gloss,
         radius = width * 0.60f,
     )
-    drawOval(reflection, topLeft = offset, size = ellipse, alpha = opacity)
+    drawOval(reflection, topLeft = offset, size = ellipse)
     contour.reset()
     contour.addOval(Rect(offset, ellipse))
     clipPath(contour) {
-        translate(left = offset.x, top = offset.y) {
-            scale(width, height, pivot = Offset.Zero) {
-                drawPath(grain.dark, palette.shadow, alpha = 0.22f * opacity)
-                drawPath(grain.light, palette.diffuse, alpha = 0.20f * opacity)
-            }
-        }
+        drawImage(
+            grain,
+            dstOffset = IntOffset(offset.x.roundToInt(), offset.y.roundToInt()),
+            dstSize = IntSize(width.roundToInt(), (height * 0.52f).roundToInt()),
+            alpha = 0.47f,
+            filterQuality = FilterQuality.Low,
+        )
     }
     drawArc(
         Brush.horizontalGradient(
@@ -406,20 +429,17 @@ private fun DrawScope.drawWelcomeHorizon(
         topLeft = offset,
         size = ellipse,
         style = Stroke(0.78.dp.toPx()),
-        alpha = opacity,
     )
 }
 
 private fun DrawScope.drawWelcomeLens(palette: WelcomePalette, t: Float) {
-    val visibility = lensVisibility(t)
-    if (visibility <= 0.005f) return
-    val diameter = min(size.width * 0.98f, size.height * 0.65f)
+    val visibility = 0.68f + 0.32f * eased(t, 0f, 0.42f)
+    val diameter = min(size.width * 0.98f, size.height * 0.62f)
     val radius = diameter / 2f
-    val rise = eased(t, 0.09f, 0.255f)
-    val recede = eased(t, 0.30f, 0.61f)
-    val glide = eased(t, 0.11f, 0.53f)
-    val top = size.height * (0.84f - 0.205f * rise + 0.155f * recede)
-    val position = Offset(size.width * (0.26f + 0.45f * glide), top + radius)
+    // The separate circular lens rises above the low stationary body.
+    val top = size.height * (0.76f - 0.36f * t)
+    val glide = eased(t, 0.32f, 1f)
+    val position = Offset(size.width * (0.44f + 0.11f * glide), top + radius)
     val upperLeft = position - Offset(radius, radius)
     val lens = Size(diameter, diameter)
     drawOval(
@@ -453,14 +473,6 @@ private fun DrawScope.drawWelcomeLens(palette: WelcomePalette, t: Float) {
         alpha = visibility,
         style = Stroke(0.88.dp.toPx()),
     )
-}
-
-private fun DrawScope.drawWelcomeIcon(icon: Drawable?, opened: Float) {
-    if (opened <= 0.08f) return
-    val position = Offset(center.x, size.height * 0.47f)
-    val radius = min(size.width * 0.074f, 38.dp.toPx())
-    val arrival = segment(opened, 0.10f, 0.58f)
-    drawCurrentEnfoldIcon(icon, position, diameter = radius * 1.74f, opacity = arrival)
 }
 
 private fun DrawScope.drawWelcomeHalo(tint: Color, opened: Float) {

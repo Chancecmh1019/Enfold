@@ -1,6 +1,7 @@
 <resources>
     <string name="launch_intro_title">留存重要資訊</string>
-    <string name="launch_intro_message">儲存筆記、連結與圖片，日後可直接在這部裝置上查找。</string>
+    <string name="launch_intro_label_capture">留存重要資訊。</string>
+    <string name="launch_intro_label_find">隨時再次查找。</string>
+    <string name="launch_intro_label_local">內容保留在這部裝置。</string>
     <string name="launch_intro_continue">繼續設定</string>
-    <string name="launch_intro_skip">略過開場</string>
 </resources>

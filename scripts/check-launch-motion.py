@@ -49,14 +49,14 @@ def finished_frame(output, name):
     (output / f"{name}.png").write_bytes(image)
 
 
-def record_observed_motion(output, name, trigger, visible):
+def record_observed_motion(output, name, trigger, visible, seconds=16):
     # This is the same guest recording configuration used by the successful
     # integrated AOSP proof. Start recording only after all functional checks.
     remote = f"/sdcard/Enfold-{name}.mp4"
     ui.shell("rm", "-f", remote)
     with subprocess.Popen(
         ["adb", "shell", "screenrecord", "--size", "540x1200", "--bit-rate", "3000000",
-         "--time-limit", "16", remote],
+         "--time-limit", str(seconds), remote],
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
     ) as proc:
         try:
@@ -65,7 +65,7 @@ def record_observed_motion(output, name, trigger, visible):
             visible()
         finally:
             try:
-                _, error = proc.communicate(timeout=26)
+                _, error = proc.communicate(timeout=seconds + 8)
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.communicate(timeout=5)
@@ -120,26 +120,59 @@ def cold():
     ui.shell("input", "keyevent", "KEYCODE_HOME")
 
 
+ENTER_LABEL = "繼續設定"
+INTRO_PHRASE = "留存重要資訊。"
+LANGUAGE_LABEL = "選擇語言"
+
+
+def tap_enter():
+    ui.tap_label(ENTER_LABEL)
+    wait_exact(LANGUAGE_LABEL)
+
+
+def see_first_run_and_language():
+    wait_exact(ENTER_LABEL)
+    # Preserve the complete natural-speed rise, phrases and settle on video.
+    time.sleep(3.3)
+    tap_enter()
+
+
+def tap_during_illustration(output):
+    # Use the system animation scale only in this functional check, so UI
+    # Automator can sample a real mid-scene frame; the demo runs at scale one.
+    tree = wait_exact(ENTER_LABEL, INTRO_PHRASE)
+    finished_frame(output, "first-run-active-illustration")
+    matched = ui.matching(tree, (ENTER_LABEL,), package=ui.PACKAGE)
+    if not any(ui.click_node(node) for node in matched):
+        raise RuntimeError("The single CTA was not tappable during the illustration")
+    wait_exact(LANGUAGE_LABEL)
+
+
 def main():
     apk, output = Path(sys.argv[1]), Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
+    ui.ensure_boot_ready()
+    # Preserve the Pixel phone's dp layout but draw fewer host/guest pixels.
+    ui.shell("wm", "size", "720x1600")
+    ui.shell("wm", "density", "280")
     ui.adb("install", str(apk.resolve()), timeout=180)
     ui.zh_tw()
     ui.theme(False)
     ui.set_font_scale("1.0")
     ui.ensure_boot_ready()
+    (output / "emulator-display.txt").write_text(
+        ui.shell("wm", "size") + "\n" + ui.shell("wm", "density") + "\n"
+    )
     scales = ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
     for scale in scales:
         ui.shell("settings", "put", "global", scale, "1")
     cold()
     launcher()
-    # Wait only in the harness, not the app. UI Automator requires an idle
-    # accessibility snapshot and must not compete with active first-run drawing.
-    time.sleep(4.2)
-    wait_exact("留存重要資訊", "繼續設定")
+    wait_exact(ENTER_LABEL)
+    time.sleep(3.3)
     wallpaper_palette = capture_palette(output, "first-run-system-colors")
-    ui.tap_label("繼續設定")
-    wait_exact("選擇語言")
+    tap_enter()
+    finished_frame(output, "first-run-language-after-tap")
     ui.tap_label("略過")
     wait_exact("收好筆記與檔案")
     ui.tap_label("略過")
@@ -155,8 +188,21 @@ def main():
     finished_frame(output, "direct-capture-ready")
     ui.shell("input", "keyevent", "KEYCODE_BACK")
     wait_exact("收件匣", "收藏集", "設定")
+    ui.shell("pm", "clear", ui.PACKAGE)
+    ui.zh_tw()
+    ui.shell("settings", "put", "global", "animator_duration_scale", "5")
+    cold()
+    launcher()
+    tap_during_illustration(output)
     for scale in scales:
         ui.shell("settings", "put", "global", scale, "0")
+    cold()
+    tap_launcher_icon()
+    wait_exact(LANGUAGE_LABEL)
+    ui.tap_label("略過")
+    wait_exact("收好筆記與檔案")
+    ui.tap_label("略過")
+    wait_exact("收件匣", "收藏集", "設定")
     cold()
     tap_launcher_icon()
     wait_exact("收件匣", "收藏集", "設定")
@@ -164,10 +210,11 @@ def main():
     ui.zh_tw()
     cold()
     tap_launcher_icon()
-    wait_exact("留存重要資訊", "繼續設定")
+    tree = wait_exact(ENTER_LABEL)
+    if INTRO_PHRASE in exact_labels(tree):
+        raise RuntimeError("Reduced motion must present the static opening")
     finished_frame(output, "first-run-reduced-motion")
-    ui.tap_label("繼續設定")
-    wait_exact("選擇語言")
+    tap_enter()
     ui.shell("pm", "clear", ui.PACKAGE)
     ui.zh_tw()
     ui.theme(True)
@@ -176,11 +223,10 @@ def main():
         ui.shell("settings", "put", "global", scale, "1")
     cold()
     launcher()
-    wait_exact("留存重要資訊", "繼續設定")
-    time.sleep(1.6)
+    wait_exact(ENTER_LABEL)
+    time.sleep(3.3)
     finished_frame(output, "first-run-dark-font200")
-    ui.tap_label("繼續設定")
-    wait_exact("選擇語言")
+    tap_enter()
     ui.shell("pm", "clear", ui.PACKAGE)
     ui.zh_tw()
     ui.theme(False)
@@ -191,9 +237,9 @@ def main():
     ui.wait_labels(sample)
     # Do not force-stop here: tap AOSP Launcher while the original share task is alive.
     tap_launcher_icon()
-    wait_exact("留存重要資訊", "繼續設定")
-    ui.tap_label("繼續設定")
-    wait_exact("選擇語言")
+    wait_exact(ENTER_LABEL)
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    wait_exact(LANGUAGE_LABEL)
     ui.tap_label("略過")
     wait_exact("收好筆記與檔案")
     ui.tap_label("略過")
@@ -208,8 +254,8 @@ def main():
     cold()
     install_brand_color_fixture()
     launcher()
-    wait_exact("留存重要資訊", "繼續設定")
-    time.sleep(1.6)
+    wait_exact(ENTER_LABEL)
+    time.sleep(3.3)
     brand_palette = capture_palette(output, "first-run-brand-colors")
     if len(wallpaper_palette) != 48 * 18 * 3 or len(brand_palette) != len(wallpaper_palette):
         raise RuntimeError("Could not decode settled launch palette evidence")
@@ -220,7 +266,9 @@ def main():
         "api": 35,
         "locale": "zh-TW",
         "settledHorizonMeanRgbAbsoluteDifference": round(palette_delta, 3),
-        "verified": ["first-run language selection", "next cold launch enters inbox",
+        "verified": ["single CTA opens language while the illustration is active",
+                     "single CTA opens language after the illustration settles",
+                     "next cold launch enters inbox",
                      "capture intent opens capture sheet", "zero animation scale enters inbox",
                      "zero animation scale first-run artwork continues to language",
                      "dark 200 percent first-run artwork continues to language",
@@ -234,10 +282,7 @@ def main():
     ui.shell("pm", "clear", ui.PACKAGE)
     ui.zh_tw()
     cold()
-    record_observed_motion(output, "first-run", launcher,
-                     lambda: wait_exact("留存重要資訊", "繼續設定"))
-    ui.tap_label("繼續設定")
-    wait_exact("選擇語言")
+    record_observed_motion(output, "first-run", launcher, see_first_run_and_language, seconds=24)
     ui.tap_label("略過")
     wait_exact("收好筆記與檔案")
     ui.tap_label("略過")
