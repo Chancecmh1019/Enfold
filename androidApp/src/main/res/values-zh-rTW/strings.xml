@@ -248,7 +248,7 @@
     <string name="screen_capture_preview">截圖預覽</string>
     <string name="screen_capture_note">輸入文字</string>
     <string name="screen_capture_save">儲存截圖</string>
-    <string name="screen_capture_setup">您可先加入快速設定圖塊，或使用手機支援的快捷入口。每次擷取前，Android 都會請您確認。錄音與文字皆可省略，不影響儲存截圖。</string>
+    <string name="screen_capture_setup">請新增快速設定圖塊，或選用手機支援的快捷方式。擷取目前畫面時不會開啟收件匣。Android 會在每次擷取前請您確認；備註與麥克風權限皆為選用。</string>
     <string name="screen_capture_add_tile">加入螢幕擷取圖塊</string>
     <string name="screen_capture_tile_added">已加入螢幕擷取圖塊。</string>
     <string name="screen_capture_tile_manual">請開啟快速設定，編輯圖塊，並加入「Enfold 螢幕擷取」。</string>

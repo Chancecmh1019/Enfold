@@ -236,7 +236,10 @@ private fun ScreenReview(frame: ScreenFrame, model: ScreenReviewModel, microphon
             exit()
         }
     }
-    BackHandler(enabled = model.saving || model.sent) {}
+    // Explicitly finish the review even when it is the root of a launcher shortcut task.
+    BackHandler {
+        if (!model.saving && !model.sent) exit()
+    }
     Surface(color = backdrop, contentColor = ink, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {

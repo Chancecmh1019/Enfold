@@ -243,7 +243,7 @@
     <string name="screen_capture_preview">スクリーンショットのプレビュー</string>
     <string name="screen_capture_note">テキストを入力</string>
     <string name="screen_capture_save">スクリーンショットを保存</string>
-    <string name="screen_capture_setup">クイック設定にタイルを追加するか、端末が対応するショートカットを設定してください。Android は撮影のたびに確認を表示します。マイクは任意です。録音や入力をしなくても、スクリーンショットを保存できます。</string>
+    <string name="screen_capture_setup">クイック設定タイルを追加するか、端末が対応するショートカットをお選びください。受信トレイを開かずに現在の画面をキャプチャします。キャプチャのたびに Android の確認が必要です。メモとマイクの使用は任意です。</string>
     <string name="screen_capture_add_tile">スクリーンショットのタイルを追加</string>
     <string name="screen_capture_tile_added">スクリーンショットのタイルを追加しました。</string>
     <string name="screen_capture_tile_manual">クイック設定を開いてタイルを編集し、「Enfold のスクリーンショット」を追加してください。</string>
