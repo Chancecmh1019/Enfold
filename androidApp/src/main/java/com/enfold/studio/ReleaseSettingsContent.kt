@@ -16,7 +16,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.core.content.pm.PackageInfoCompat
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldOutlinedButton
 import com.enfold.studio.design.EnfoldTextButton
@@ -152,19 +151,4 @@ private fun PermissionExplanation(title: Int, summary: Int) {
         Text(stringResource(summary), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-}
-
-@Composable
-internal fun AboutSettings(openPolicy: () -> Unit, openLicenses: () -> Unit) {
-    val context = LocalContext.current
-    val info = remember(context) { context.packageManager.getPackageInfo(context.packageName, 0) }
-    val version = info.versionName.orEmpty() + " (" + PackageInfoCompat.getLongVersionCode(info) + ")"
-    Text(stringResource(R.string.enfold_version, version), style = MaterialTheme.typography.titleMedium)
-    EnfoldOutlinedButton(onClick = openPolicy, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.privacy_policy))
-    }
-    EnfoldOutlinedButton(onClick = openLicenses, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.third_party_licenses))
-    }
-    ReplayIntroPreference()
 }

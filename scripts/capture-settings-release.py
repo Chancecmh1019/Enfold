@@ -25,7 +25,6 @@ ROUTES = (
     ("shortcuts", "小工具與捷徑"),
     ("appearance", "外觀"),
     ("privacy-permissions", "隱私與權限"),
-    ("about", "關於"),
 )
 ABOUT_CHILDREN = (("privacy-policy", "隱私政策"), ("licenses", "第三方授權"))
 PREVIEW_ONLY = ("離線模型", "診斷", "個人詞庫", "測試模型", "匯入語音模型", "下載模型",
@@ -68,12 +67,25 @@ def page(title):
     return tree
 
 
+def open_about_from_dock():
+    def about_action():
+        return [node for node in ui.matching(ui.snapshot(), ("關於",), ui.PACKAGE)
+                if node.get("resource-id", "").endswith("enfold-dock-action")]
+
+    if not any(ui.click_node(node) for node in ui.poll("Settings dock About action", about_action, seconds=20)):
+        raise RuntimeError("Could not open About through the compact floating dock.")
+    ui.wait_labels("關於", "隱私政策", "第三方授權")
+
+
 def seek(label):
     for attempt in range(13):
         tree = ui.snapshot()
         reject_preview(tree)
-        candidates = sorted(ui.matching(tree, (label,), ui.PACKAGE),
-                            key=lambda node: node.get("clickable") != "true")
+        candidates = sorted(
+            (node for node in ui.matching(tree, (label,), ui.PACKAGE)
+             if not node.get("resource-id", "").endswith("enfold-dock-action")),
+            key=lambda node: node.get("clickable") != "true",
+        )
         if any(ui.click_node(node) for node in candidates):
             return
         if attempt < 6:
@@ -491,7 +503,7 @@ def review(apk, output):
             if ui.has_labels(initial, "收好筆記與檔案") or language_enabled:
                 exercise_first_run(output, shots)
                 ui.tap_label(SETTINGS)
-                seek("關於")
+                open_about_from_dock()
                 ui.tap_reachable("重新觀看使用介紹")
                 exercise_first_run(output, shots, approve=True)
                 ui.tap_label("搜尋")
@@ -515,6 +527,15 @@ def review(apk, output):
         ui.tap_label(SETTINGS)
         ui.wait_labels(SETTINGS, ROUTES[0][1])
         shots.append(capture(output, f"{prefix}-index.png", SETTINGS, dark, scale, is_index=True))
+        open_about_from_dock()
+        shots.append(screenshot_overlay(output, f"{prefix}-about-dock.png", ("隱私政策", "第三方授權")))
+        for nested_key, nested_title in ABOUT_CHILDREN:
+            ui.tap_reachable(nested_title)
+            shots.append(capture(output, f"{prefix}-{nested_key}.png", nested_title, dark, scale))
+            ui.tap_label(BACK, seconds=20)
+            ui.wait_labels("關於", "隱私政策", "第三方授權")
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait_labels(SETTINGS, "備份與匯出")
         for index, (key, title) in enumerate(ROUTES):
             seek(title)
             shots.append(capture(output, f"{prefix}-{key}.png", title, dark, scale))
@@ -531,12 +552,6 @@ def review(apk, output):
                 ui.tap_reachable("只提供擷取捷徑，不會顯示收藏庫內容。", tap=False)
                 shots.append(screenshot_overlay(output, "widget-shortcuts.png",
                                                 ("只提供擷取捷徑，不會顯示收藏庫內容。",)))
-            if key == "about":
-                for nested_key, nested_title in ABOUT_CHILDREN:
-                    seek(nested_title)
-                    shots.append(capture(output, f"{prefix}-{nested_key}.png", nested_title, dark, scale))
-                    ui.tap_label(BACK, seconds=20)
-                    page(title)
             back_to_index(on_screen=index % 2 == 0)
             completed.append(f"{prefix}-{key}")
         rewind()

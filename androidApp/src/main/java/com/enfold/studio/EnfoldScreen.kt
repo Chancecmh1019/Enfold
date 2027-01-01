@@ -157,6 +157,7 @@ internal fun EnfoldScreen(
         var collectionEditor by rememberSaveable { mutableStateOf<String?>(null) }
         var settingsCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
         var aboutPage by rememberSaveable { mutableStateOf<AboutPage?>(null) }
+        var aboutDockOpen by rememberSaveable { mutableStateOf(false) }
         var selectedLicense by rememberSaveable { mutableStateOf<String?>(null) }
         var itemPrivacyLaunchId by rememberSaveable { mutableStateOf<String?>(null) }
         var destinationBackwards by rememberSaveable { mutableStateOf(false) }
@@ -360,7 +361,11 @@ internal fun EnfoldScreen(
             when {
                 settingsCategory == SettingsCategory.About && aboutPage == AboutPage.Licenses &&
                     selectedLicense != null -> selectedLicense = null
-                settingsCategory == SettingsCategory.About && aboutPage != null -> aboutPage = null
+                settingsCategory == SettingsCategory.About -> {
+                    aboutPage = null
+                    settingsCategory = null
+                    aboutDockOpen = true
+                }
                 else -> settingsCategory = null
             }
         }
@@ -680,7 +685,7 @@ internal fun EnfoldScreen(
             if (category == SettingsCategory.Trash) navigate(Destination.Trash)
             else settingsCategory = category
         }
-        val settings: @Composable (Boolean) -> Unit = { _ ->
+        val settings: @Composable (Boolean) -> Unit = { short ->
             val category = settingsCategory
             val about = aboutPage.takeIf { category == SettingsCategory.About }
             val licenseDetail = selectedLicense.takeIf { about == AboutPage.Licenses }
@@ -704,24 +709,13 @@ internal fun EnfoldScreen(
             Box(Modifier.fillMaxSize().clipToBounds().enfoldPageEnter(route, reverse = returning, animateInitial = false),
                 contentAlignment = Alignment.TopCenter) {
                 paneState.SaveableStateProvider(route) {
-                    Column(Modifier.widthIn(max = 780.dp).fillMaxSize()) {
-                        if (category == null) {
-                            Text(stringResource(R.string.settings),
-                                Modifier.padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.medium)
-                                    .semantics { heading() },
-                                style = MaterialTheme.typography.headlineSmall)
-                        } else {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                                WallIconAction(R.drawable.ic_wall_back, R.string.back, ::backFromSettings)
-                                Text(stringResource(about?.title ?: category.title), Modifier.weight(1f).semantics { heading() },
-                                    style = MaterialTheme.typography.titleLarge)
-                            }
-                        }
-                        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                    val scroll = rememberScrollState()
+                    val titleMetrics = primaryTitleMetrics(short)
+                    val settingsBody: @Composable () -> Unit = {
+                        Column(Modifier.fillMaxSize().verticalScroll(scroll)
                             .padding(horizontal = EnfoldDesign.large)
-                            .padding(top = EnfoldDesign.small,
+                            .padding(top = if (category == null) titleMetrics.expanded + EnfoldDesign.medium
+                                else EnfoldDesign.small,
                                 bottom = EnfoldDesign.section + LocalFloatingChromeInset.current),
                             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
                             when (category) {
@@ -732,7 +726,6 @@ internal fun EnfoldScreen(
                                         SettingsCategory.Capture, SettingsCategory.Shortcuts)
                                     SettingsCategories(R.string.release_group_personal, ::openSettingsCategory,
                                         SettingsCategory.Appearance, SettingsCategory.Privacy)
-                                    SettingsCategories(R.string.release_group_information, ::openSettingsCategory, SettingsCategory.About)
                                     val ai = listOfNotNull(
                                         SettingsCategory.Models,
                                         SettingsCategory.Memory.takeIf { capabilities.canOrganize },
@@ -768,10 +761,7 @@ internal fun EnfoldScreen(
                                     })
                                 }
                                 SettingsCategory.About -> when (about) {
-                                    null -> AboutSettings(
-                                        openPolicy = { aboutPage = AboutPage.Policy },
-                                        openLicenses = { selectedLicense = null; aboutPage = AboutPage.Licenses },
-                                    )
+                                    null -> Unit
                                     AboutPage.Policy -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                                         PolicyText()
                                     }
@@ -785,6 +775,22 @@ internal fun EnfoldScreen(
                                 SettingsCategory.Diagnostics -> if (capabilities.showDiagnostics) PerformanceDiagnostics()
                                 SettingsCategory.Models -> ModelPanel()
                                 SettingsCategory.Trash -> Unit
+                            }
+                        }
+                    }
+                    Box(Modifier.widthIn(max = 780.dp).fillMaxSize()) {
+                        if (category == null) {
+                            PrimaryHeaderLayout(R.string.settings, titleMetrics, scroll.value, body = settingsBody)
+                        } else {
+                            Column(Modifier.fillMaxSize()) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                                    WallIconAction(R.drawable.ic_wall_back, R.string.back, ::backFromSettings)
+                                    Text(stringResource(about?.title ?: category.title), Modifier.weight(1f).semantics { heading() },
+                                        style = MaterialTheme.typography.titleLarge)
+                                }
+                                Box(Modifier.weight(1f)) { settingsBody() }
                             }
                         }
                     }
@@ -823,19 +829,32 @@ internal fun EnfoldScreen(
                     dismissDetail = ::closeDetail,
                     add = {
                         when {
+                            destination == Destination.Settings -> aboutDockOpen = true
                             inCollections && collection == null -> collectionEditor = ""
                             inCollections -> pickingMembers = true
                             else -> adding = true
                         }
                     },
                     addLabel = when {
+                        destination == Destination.Settings -> R.string.about_action
                         inCollections && collection == null -> R.string.new_collection
                         inCollections -> R.string.add_to_collection_recovery
                         else -> R.string.capture_wall
                     },
-                    addEnabled = !state.busy, snackbar = snackbar)
+                    addEnabled = destination == Destination.Settings || !state.busy, snackbar = snackbar)
             }
             panes()
+        }
+        if (aboutDockOpen) {
+            fun openAboutPage(page: AboutPage) {
+                aboutDockOpen = false
+                selectedLicense = null
+                settingsCategory = SettingsCategory.About
+                aboutPage = page
+            }
+            AboutEnfoldSheet(dismiss = { aboutDockOpen = false },
+                openPrivacy = { openAboutPage(AboutPage.Policy) },
+                openLicenses = { openAboutPage(AboutPage.Licenses) })
         }
         pendingTrashIds?.let { requested ->
             ScrollDialog(stringResource(R.string.move_to_trash), { pendingTrashIds = null }) {
@@ -1309,7 +1328,7 @@ private fun AdaptivePanes(
                         }
                     }
                 }
-                val bodyAboveDock = destination == Destination.Settings || destination == Destination.Trash
+                val bodyAboveDock = destination == Destination.Trash
                 val dockAwareBody: @Composable (Dp, @Composable () -> Unit) -> Unit = { inset, content ->
                     CompositionLocalProvider(LocalFloatingChromeInset provides if (bodyAboveDock) 0.dp else inset) {
                         Box(Modifier.fillMaxSize().padding(bottom = if (bodyAboveDock) inset else 0.dp)) { content() }
@@ -1489,7 +1508,7 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
                     }
                 }
             }
-            if (selected == Destination.Inbox || selected == Destination.Collections) {
+            if (selected != Destination.Trash) {
                 AddButton(CompactDockActionSize, add, enabled, addLabel, selected, glass)
             }
         }
@@ -1504,7 +1523,7 @@ private fun DestinationRail(
     Column(Modifier.width(width).fillMaxHeight().selectableGroup().verticalScroll(rememberScrollState())
         .padding(horizontal = 4.dp, vertical = if (short) EnfoldDesign.small else EnfoldDesign.section),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-        if (selected == Destination.Inbox || selected == Destination.Collections) {
+        if (selected != Destination.Trash) {
             AddButton(if (short) 48.dp else 56.dp, add, enabled, addLabel, selected)
         }
         PrimaryDestinations.forEach { destination ->
@@ -1563,12 +1582,19 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, addLabel: Int
             spin.snapTo(0f)
         }
     }
-    val icon = if (displayed == Destination.Collections) R.drawable.ic_nav_collections else R.drawable.ic_wall_add
-    val caption = if (displayed == target && addLabel == R.string.add_to_collection_recovery)
-        R.string.collection_add_short else R.string.inbox_add_short
+    val icon = when (displayed) {
+        Destination.Settings, Destination.Trash -> R.drawable.ic_enfold_about
+        Destination.Collections -> R.drawable.ic_nav_collections
+        Destination.Inbox -> R.drawable.ic_wall_add
+    }
+    val caption = when (displayed) {
+        Destination.Settings, Destination.Trash -> R.string.about_action
+        else -> if (displayed == target && addLabel == R.string.add_to_collection_recovery)
+            R.string.collection_add_short else R.string.inbox_add_short
+    }
     EnfoldTooltip(label) {
         Surface(onClick = add, enabled = enabled,
-            modifier = Modifier.size(size).semantics { contentDescription = label },
+            modifier = Modifier.size(size).testTag("enfold-dock-action").semantics { contentDescription = label },
             interactionSource = interaction, shape = androidx.compose.ui.graphics.RectangleShape,
             color = Color.Transparent, contentColor = colors.onPrimary) {
             Box(contentAlignment = Alignment.Center) {

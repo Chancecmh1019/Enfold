@@ -337,3 +337,8 @@ setup and Settings. Explicit requests in the capture's reminder editor are the
 only text input that can schedule a reminder. Capture content and local model
 outputs cannot schedule anything. See [local reminders](REMINDERS.md) for
 persistence, Android permission behavior and verification limits.
+
+
+### Settings chrome
+
+The Settings index shares the primary collapsing header with Inbox and Collections. On compact screens the list scrolls behind the floating three-tab dock, with enough end padding to leave the last row unobstructed. The adjacent rotating action is About on Settings; it opens the existing About sheet with Privacy and Licenses. The Settings directory does not repeat the About entry, and the sheet also offers first-run replay. Trash does not gain an About action.
