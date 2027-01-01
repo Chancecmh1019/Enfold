@@ -1,11 +1,57 @@
 #!/usr/bin/env python3
-"""Regenerate the legacy launcher previews using Pillow. The local app font is the only asset input."""
+"""Regenerate the native widget silhouettes and legacy launcher previews using Pillow."""
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 r=Path(__file__).resolve().parents[1] / "androidApp/src/main/res"
 scale=3
 font=ImageFont.truetype(str(r/"font/enfold_serif_regular.ttf"),12*scale)
 shapes=[("Text",0),("Camera",1),("Photos",2),("Files",3)]
+# Original Enfold silhouettes. Each vertex is rounded by a quadratic segment
+# joining two points partway along its neighboring edges. Both outputs use
+# these control points, so the legacy artwork does not invent a new silhouette.
+silhouettes = {
+    "widget_folded_note_shape": (
+        "@color/widget_accent_surface",
+        ((0.22, 0.04), (0.69, 0.00), (0.98, 0.22), (1.00, 0.68),
+         (0.82, 0.98), (0.25, 1.00), (0.02, 0.80), (0.00, 0.32)),
+        0.30,
+    ),
+    "widget_camera_stone_shape": (
+        "@color/widget_action_surface",
+        ((0.19, 0.08), (0.64, 0.00), (0.94, 0.13), (1.00, 0.50),
+         (0.88, 0.88), (0.42, 1.00), (0.05, 0.88), (0.00, 0.46)),
+        0.37,
+    ),
+}
+
+
+def mix(a, b, t):
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
+
+
+def rounded_segments(points, rounding):
+    for i, vertex in enumerate(points):
+        yield mix(vertex, points[i - 1], rounding), vertex, mix(vertex, points[(i + 1) % len(points)], rounding)
+
+
+def point_text(point):
+    return f"{point[0] * 100:.2f},{point[1] * 100:.2f}"
+
+
+for name, (color, points, rounding) in silhouettes.items():
+    path = []
+    for i, (start, vertex, end) in enumerate(rounded_segments(points, rounding)):
+        path.append(("L" if i else "M") + point_text(start))
+        path.append("Q" + point_text(vertex) + " " + point_text(end))
+    path.append("Z")
+    (r / "drawable" / f"{name}.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<vector xmlns:android="http://schemas.android.com/apk/res/android"\n'
+        '    android:width="48dp" android:height="48dp" android:viewportWidth="100" android:viewportHeight="100">\n'
+        f'    <path android:fillColor="{color}" android:pathData="{" ".join(path)}" />\n'
+        '</vector>\n', encoding="utf-8",
+    )
+
 themes={
  "drawable-nodpi":("#F3F4F1","#D4E9DF","#A8D7C1","#184B3B"),
  "drawable-night-nodpi":("#1D221F","#27473B","#396352","#D2F0E2"),
@@ -31,7 +77,18 @@ for folder,(outer,inner,accent,ink) in themes.items():
             tile_w=(width-gap*(len(row)+1))/len(row)
             for j,(label,icon) in enumerate(row):
                 x=gap+j*(tile_w+gap); y=gap+i*(tile_h+gap)
-                d.rounded_rectangle(box((x,y,x+tile_w,y+tile_h)),radius=12*scale,fill=accent if icon == 0 else inner)
+                if icon == 0 or (icon == 1 and suffix == ""):
+                    shape = "widget_folded_note_shape" if icon == 0 else "widget_camera_stone_shape"
+                    _, points, rounding = silhouettes[shape]
+                    outline = []
+                    for start, vertex, end in rounded_segments(points, rounding):
+                        for step in range(17):
+                            t = step / 16
+                            px, py = mix(mix(start, vertex, t), mix(vertex, end, t), t)
+                            outline.append(box((x + px * tile_w, y + py * tile_h)))
+                    d.polygon(outline, fill=accent if icon == 0 else inner)
+                else:
+                    d.rounded_rectangle(box((x,y,x+tile_w,y+tile_h)), radius=12*scale, fill=inner)
                 cx=x+tile_w/2; cy=y+tile_h/2-8
                 def line(points): d.line([box((cx+x,cy+y)) for x,y in points],fill=ink,width=2*scale)
                 if icon==0:

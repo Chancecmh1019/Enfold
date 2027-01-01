@@ -20,7 +20,7 @@
         <TextView
             android:id="@+id/widget_new_photo"
             style="@style/CaptureWidgetAction"
-            android:background="@drawable/widget_action"
+            android:background="@drawable/widget_action_compact_camera"
             android:drawableTop="@drawable/ic_take_photo"
             android:text="@string/widget_camera_short"
             android:contentDescription="@string/take_photo"

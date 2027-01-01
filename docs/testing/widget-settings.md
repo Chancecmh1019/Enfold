@@ -21,6 +21,27 @@ are original, guided by Android's [widget picker guidance](https://developer.and
 [sizing](https://developer.android.com/design/ui/mobile/guides/widgets/sizing),
 and [quality checklist](https://developer.android.com/docs/quality-guidelines/widget-quality).
 
+## Rounded polygon treatment
+
+Compact pairs a folded-note silhouette with an offset camera stone. Wide
+and Large repeat the folded-note silhouette only on the first action, so
+their four capture targets remain easy to distinguish. Rounded polygon
+points are original to Enfold. One generator produces the runtime vectors
+and samples their same curves for the legacy preview images. The action
+labels, hit areas, and positions do not change.
+
+[Mornye's Android widget configuration at aa3a6c6](https://github.com/mornyeapp/Mornye/blob/aa3a6c674ecab133d20a797e207d8a997dea9fa7/android/app/src/main/kotlin/com/zarz/mornye/PlayerWidgetConfigurationActivity.kt#L426)
+provided a reference for juxtaposing different silhouettes, not assets or
+code. Its configuration swatch transition is separate from the hosted
+widget.
+
+Enfold does not automatically rotate or morph its static action tiles.
+The launcher renders RemoteViews, and Android's
+[periodic update guidance](https://developer.android.com/develop/ui/views/appwidgets/advanced#update-periodically)
+specifies a minimum 30-minute interval for provider updates. That cadence
+does not provide a reliable continuous animation across launchers. Keeping
+updates disabled also avoids waking the app for a cosmetic change.
+
 Settings splits Recognition from Widgets and shortcuts. Shortcut setup can
 open Android's confirmation for adding a widget or the text Quick Settings
 tile. Without compatible platform support it shows manual steps instead.
