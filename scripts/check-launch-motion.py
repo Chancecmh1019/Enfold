@@ -41,16 +41,19 @@ def tap_launcher_icon():
 def record(output, name, trigger):
     remote = f"/sdcard/Enfold-{name}.mp4"
     ui.shell("rm", "-f", remote)
+    # Debug cold starts on CI can spend several seconds in the native window;
+    # keep the recording open long enough to include the final interactive frame.
+    duration = "19" if name == "first-launch-after-share" else "16"
     with subprocess.Popen(
         ["adb", "shell", "screenrecord", "--size", "540x1200", "--bit-rate", "3000000",
-         "--time-limit", "7", remote],
+         "--time-limit", duration, remote],
         stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
     ) as proc:
         time.sleep(0.75)
         try:
             trigger()
         finally:
-            _, error = proc.communicate(timeout=15)
+            _, error = proc.communicate(timeout=26)
         if proc.returncode:
             raise RuntimeError(f"screenrecord {name}: {error.decode(errors='replace')}")
     ui.adb("pull", remote, str(output / f"{name}.mp4"))
