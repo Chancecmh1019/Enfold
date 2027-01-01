@@ -1088,7 +1088,7 @@ private fun FixedSelectionBar(
 ) {
     if (compact) {
         Row(
-            modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.medium),
+            modifier.fillMaxWidth().padding(start = Editorial.edge, end = EnfoldDesign.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(

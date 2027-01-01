@@ -53,13 +53,15 @@ The text-capture composer floats above the keyboard, with a scrim, a rounded
 input surface, the existing voice entry, an accessible submit arrow and a
 separate Cancel action. It uses the existing draft and capture model.
 
-The Inbox opens directly on the capture wall, with a single canvas-colored
-utility row above it. Filters scroll horizontally; search and overflow stay
-fixed. Action review appears in overflow when there are pending actions.
-Long press replaces that same row with selection actions and a fixed close
-control. The toolbar and grid occupy separate layout space, so a tool or
-blank space above the grid cannot open a capture. Trash and other selection
-flows still use the bottom selection toolbar.
+The Inbox opens directly on the capture wall. The pinned rail uses independent
+neutral pills (inverted ink when selected), with small counts for matching
+non-All filters. Keep a 48 dp touch area, horizontally scrollable filters
+and fixed search/overflow. No floating header card, border, or white frame.
+Cards can pass under the 20 dp feather: it mixes the canvas with a bounded
+blur preview on supported devices and uses the same tonal fade without blur
+in flat mode. Text and icons are never blurred. Blank toolbar taps are
+consumed; action review stays in overflow when relevant, and long press
+replaces the rail with selection actions and a fixed close control.
 
 Order is newest first with a stable
 tie-breaker. The wall uses variable-height cards, with locally stored previews
