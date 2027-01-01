@@ -28,3 +28,21 @@ Enfold retains its serif, brand colors, Android accessibility behavior and
 original vectors. No Flutter widget code or reference artwork is used.
 Screenshots and assistive-technology checks are needed before claiming
 visual parity or confirming screen behavior.
+
+## Compact preference controls
+
+Appearance keeps its introduction and one connected group. Theme and app
+language each show only their active value and open a scrollable radio-choice
+dialog. Device colors and glass use trailing switches; enabling glass still
+means automatic on supported windows, with the existing solid fallback. The
+first-run language choice remains visible and unchanged. On phones that expose a
+compatible capture shortcut, Permissions uses the same compact chooser for its
+launch method while retaining the explicit hardware setup confirmation. List
+filters, destructive confirmations and model information are not preferences
+and stay visible in their existing flows.
+
+Settings uses the shared edge-to-edge dock and the regular bottom content inset,
+like Inbox and Collections. The last row can scroll clear of that dock; the
+glass itself does not pass taps to obscured rows. Settings subpages use the
+shared pinned frosted header and replace its title slot with one accessible
+Back button and title. The top material never activates content behind it.

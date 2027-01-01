@@ -81,9 +81,13 @@ check("R.string.privacy_policy" not in settings_index and "R.string.third_party_
       "Privacy policy and licenses must only be reachable inside About")
 check("LocalInboxHeaderVisible" not in settings and "LocalInboxHeaderVisible" not in (SOURCE / "EditorialHome.kt").read_text(),
       "Opening detail must not hide or resize the underlying inbox header")
-check("val bodyAboveDock = destination == Destination.Trash" in settings and "dockAwareBody(" in settings
+check(re.search(r"val bodyAboveDock = destination == Destination.Trash\s*\n", settings)
+      and "dockAwareBody(" in settings and "then(tapShield).selectableGroup()" in settings
       and "bottom = EnfoldDesign.section + LocalFloatingChromeInset.current" in settings,
-      "The Settings list must reach beneath the dock and reserve scroll-end space")
+      "Settings must flow under the shared dock, block ghost taps, and reserve scroll-end space")
+check("PrimaryHeaderLayout(title, PrimaryTitleMetrics(titleMetrics.compact, titleMetrics.compact)" in settings
+      and "scroll.value, showTitle = false, body = settingsBody" in settings,
+      "Settings subpages must render pinned Back/title inside the shared frosted header")
 check("capabilities.showDiagnostics" in settings and "capabilities.canOrganize" in settings,
       "Model and developer destinations need real capability gates")
 check("CaptureRecognitionSettings(model, state.busy, termsAvailable)" in settings,

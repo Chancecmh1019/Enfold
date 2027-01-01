@@ -71,7 +71,87 @@ def open_route(title, height):
     raise RuntimeError(f"No unobstructed Settings target for {title!r}.")
 
 
-def review(apk, output):
+def rect(node):
+    result = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    return tuple(map(int, result.groups())) if result else None
+
+
+def dock_top(tree):
+    nodes = ui.find_nodes(tree, ui.PACKAGE)
+    anchors = [rect(node) for node in nodes if "enfold-chrome-" in node.get("resource-id", "")]
+    if not any(anchors):
+        anchors = [rect(node) for node in ui.matching(tree, ("設定",), ui.PACKAGE)]
+    return max(b[1] for b in anchors if b is not None)
+
+
+def reach_above_dock(label, *, tap=False):
+    for _ in range(10):
+        tree = ui.snapshot()
+        top = dock_top(tree)
+        nodes = ui.matching(tree, (label,), ui.PACKAGE, exact=False)
+        for node in sorted(nodes, key=lambda n: n.get("clickable") != "true"):
+            bounds = rect(node)
+            if bounds and bounds[1] < bounds[3] < top and bounds[1] > 0:
+                if not tap or ui.click_node(node):
+                    return {"label": label, "rowBounds": bounds, "dockTop": top}
+        ui.swipe_fraction(0.50, 0.70, 0.50, 0.31)
+        time.sleep(0.4)
+    raise RuntimeError(f"Settings action {label!r} could not scroll clear of the dock.")
+
+
+def appearance_interactions(output, prefix, dark, scale):
+    def switch_state(label):
+        def find():
+            tree = ui.snapshot()
+            return next((node for node in ui.matching(tree, (label,), ui.PACKAGE, exact=False)
+                         if node.get("checkable") == "true"), None)
+        return ui.poll(f"accessible switch {label!r}", find, seconds=20)
+
+    initial = screens.labels(ui.wait_labels("外觀", "主題", "玻璃效果", "應用程式語言"))
+    if initial.intersection({"日本語", "한국어", "淺色", "深色"}):
+        raise RuntimeError("Appearance still offers unrequested alternatives inline.")
+    results = {}
+    if not dark and scale == 1.0:
+        for setting in ("使用裝置色彩", "玻璃效果"):
+            node = switch_state(setting)
+            original = node.get("checked")
+            if original not in ("true", "false") or not ui.click_node(node):
+                raise RuntimeError(f"Cannot read or change {setting!r}.")
+            ui.poll(f"{setting} toggle updates", lambda: switch_state(setting).get("checked") != original, seconds=20)
+            if not ui.click_node(switch_state(setting)):
+                raise RuntimeError(f"Cannot restore {setting!r}.")
+            ui.poll(f"{setting} restored", lambda: switch_state(setting).get("checked") == original, seconds=20)
+            results[setting] = "changed and restored via accessible switch"
+    ui.tap_reachable("主題")
+    shots = [screens.screenshot_overlay(output, f"{prefix}-theme-dialog.png", ("跟隨系統", "淺色", "深色"))]
+    if not dark and scale == 1.0:
+        ui.tap_reachable("深色")
+        ui.wait_labels("外觀", "深色")
+        ui.tap_reachable("主題")
+        ui.tap_reachable("跟隨系統")
+        ui.wait_labels("外觀", "跟隨系統")
+        results["theme"] = "explicit Dark selected, then restored to system"
+    else:
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        screens.page("外觀")
+
+    language_bounds = reach_above_dock("應用程式語言", tap=True)
+    results[f"{prefix}-language-bounds"] = language_bounds
+    shots.append(screens.screenshot_overlay(output, f"{prefix}-language-dialog.png", ("繁體中文", "日本語", "한국어")))
+    if not dark and scale == 1.0:
+        ui.tap_reachable("日本語")
+        ui.wait_labels("外観", "アプリの言語")
+        ui.tap_reachable("アプリの言語")
+        ui.tap_reachable("繁體中文")
+        screens.page("外觀")
+        results["language"] = "selected Japanese and returned to Traditional Chinese in app"
+    else:
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        screens.page("外觀")
+    return shots, results
+
+
+def review(apk, output, compact_only=False):
     screens.device_guard()
     ui.adb("install", str(apk), timeout=180)
     ui.zh_tw()
@@ -81,7 +161,7 @@ def review(apk, output):
         raise RuntimeError(f"Expected a compact-width phone emulator, got {width} dp.")
     _, screen_height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
     report = {"build": "unsigned offline release, signed with a disposable key for the AVD",
-              "locale": "zh-TW", "api": 35, "deviceWidthDp": width, "screenshots": []}
+              "locale": "zh-TW", "api": 35, "deviceWidthDp": width, "screenshots": [], "interactionChecks": {}}
     for dark, scale in ((False, 1.0), (True, 1.0), (False, 2.0), (True, 2.0)):
         ui.shell("am", "force-stop", ui.PACKAGE)
         ui.theme(dark)
@@ -91,11 +171,30 @@ def review(apk, output):
         ui.tap_label("設定")
         ui.wait_labels("設定", "備份與匯出")
         prefix = f"{'dark' if dark else 'light'}-{int(scale * 100)}"
-        for index, (key, title, marker) in enumerate(ROUTES):
+        routes = tuple(row for row in ROUTES if row[0] in {"appearance", "permissions", "models"}) if compact_only else ROUTES
+        for index, (key, title, marker) in enumerate(routes):
             open_route(title, screen_height)
             screens.page(title)
             ui.tap_reachable(marker, tap=False)
             report["screenshots"].append(screens.capture(output, f"{prefix}-{key}.png", title, dark, scale))
+            if key == "appearance" and compact_only:
+                additions, results = appearance_interactions(output, prefix, dark, scale)
+                report["screenshots"].extend(additions)
+                report["interactionChecks"].update(results)
+            if key == "permissions" and compact_only and scale == 2.0:
+                bounds = reach_above_dock("保護畫面內容")
+                report["interactionChecks"][f"{prefix}-privacy-switch-bounds"] = bounds
+                report["screenshots"].append(screens.capture(
+                    output, f"{prefix}-permissions-scrolled-glass.png", title, dark, scale,
+                ))
+            if key == "models" and compact_only and dark:
+                # Save the viewport with cards flowing behind the dock, then scroll the final
+                # card's title into a safe, fully visible position. Do not request a model.
+                bounds = reach_above_dock("ReAligned Qwen3.5-0.8B")
+                report["interactionChecks"][f"{prefix}-last-model-bounds"] = bounds
+                report["screenshots"].append(screens.capture(
+                    output, f"{prefix}-models-last-card-clear-of-dock.png", title, dark, scale,
+                ))
             (output / "settings-subpages.json").write_text(
                 json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
             )
@@ -107,12 +206,12 @@ def review(apk, output):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        raise SystemExit("Usage: capture-settings-subpages.py EMULATOR_APK OUTPUT_DIRECTORY")
+    if len(sys.argv) not in (3, 4):
+        raise SystemExit("Usage: capture-settings-subpages.py EMULATOR_APK OUTPUT_DIRECTORY [--compact-controls]")
     output = Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
     try:
-        review(Path(sys.argv[1]), output)
+        review(Path(sys.argv[1]), output, "--compact-controls" in sys.argv[3:])
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         try:

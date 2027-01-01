@@ -699,14 +699,17 @@ def review(apk, output, collections_only=False):
             seek(title)
             shots.append(capture(output, f"{prefix}-{key}.png", title, dark, scale))
             if language_enabled and key == "appearance" and not dark and scale == 1.0:
+                ui.tap_reachable("應用程式語言")
                 ui.tap_reachable("日本語")
                 ui.wait_labels("外観")
+                ui.tap_reachable("アプリの言語")
                 ui.tap_reachable("繁體中文")
                 page("外觀")
-                ui.tap_reachable("選擇語言", tap=False)
-                ui.tap_reachable("한국어", tap=False)
+                ui.tap_reachable("應用程式語言")
                 shots.append(screenshot_overlay(output, "settings-language.png",
                                                 ("繁體中文", "日本語", "한국어")))
+                ui.shell("input", "keyevent", "KEYCODE_BACK")
+                page("外觀")
             if key == "shortcuts" and not dark and scale == 1.0:
                 ui.tap_reachable("只提供擷取捷徑，不會顯示收藏庫內容。", tap=False)
                 shots.append(screenshot_overlay(output, "widget-shortcuts.png",

@@ -5,10 +5,16 @@ system splash at the first exit callback and paints a brief app-owned handoff
 inside the already-mounted destination. Do not use a second activity, add a delay
 to the platform readiness check, or replay when Android simply resumes the task.
 
-The one-time first launch starts with the Enfold wordmark over a softly
-lit horizon. An elliptical specular sweep moves across deterministic surface
-relief, then a translucent lens passes over the horizon while the wordmark dims.
-Original paper fragments spill out on staggered arcs and settle above both the
+The one-time first launch starts with the Enfold wordmark over a dark,
+persistent material horizon. An original two-layer Blender lighting study
+informed the revised choreography: a circular clear lens rises from the left,
+crests near 0.88 s, moves right as the broader diffuse light crosses the body,
+and recedes by 2.13 s. The bright edge is thin and the material has fixed,
+fine-grained shading rather than traveling dots. The settled crest stays below
+the reading area. The artwork is drawn from Material color roles at runtime
+using Compose paths and gradients; no Blender output is packaged. The final
+fragment reveal and setup controls use the existing timing. Original paper
+fragments spill out on staggered arcs and settle above both the
 reading area and the current Enfold adaptive launcher icon. Its foreground and
 background are drawn from the actual app resource, not reconstructed or tinted;
 the icon is stationary in both scenes and only changes opacity. These are layered vector gradients
