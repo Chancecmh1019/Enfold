@@ -256,8 +256,34 @@ def evaluate_collections(output, shots):
     ui.tap_label("取消")
     ui.wait_labels(*names, "已選取 2 筆")
     ui.tap_label("刪除收藏集")
-    ui.wait_labels("只會刪除收藏集")
-    ui.tap_label("刪除收藏集")
+    previous = None
+
+    def settled_confirmation_button():
+        nonlocal previous
+        tree = ui.snapshot()
+        # The modal heading has the same text as the action. Tap the full-width
+        # button below the explanatory text after its entrance motion is settled.
+        note = ui.matching(tree, ("只會刪除收藏集",), ui.PACKAGE, exact=False)
+        note_bottoms = [xy[3] for node in note
+                        if len(xy := coordinates(node.get("bounds", ""))) == 4]
+        if not note_bottoms:
+            return None
+        candidates = {}
+        for node in ui.matching(tree, ("刪除收藏集",), ui.PACKAGE):
+            xy = coordinates(node.get("bounds", ""))
+            if len(xy) == 4 and xy[1] >= max(note_bottoms) and xy[3] > xy[1] and node.get("enabled") != "false":
+                candidates[xy] = node
+        if len(candidates) != 1:
+            previous = None
+            return None
+        region, candidate = next(iter(candidates.items()))
+        settled = region == previous
+        previous = region
+        return candidate if settled else None
+
+    confirmation = ui.poll("settled collection deletion confirmation button", settled_confirmation_button, seconds=30)
+    if not ui.click_node(confirmation):
+        raise RuntimeError("The visible collection deletion confirmation was not tappable.")
     ui.wait_labels("尚未建立收藏集")
     if labels(ui.snapshot()).intersection((first, second)):
         raise RuntimeError("A confirmed collection is still present.")
