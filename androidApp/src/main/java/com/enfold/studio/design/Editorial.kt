@@ -38,7 +38,7 @@ internal object Editorial {
     val inner = 6.dp
     val inboxHeaderSideDrop = 12.dp
     val inboxHeaderOffset = 12.dp
-    val inboxHeaderShape = InboxHeaderOutline
+    val inboxHeaderShape: Shape = InboxHeaderOutline
     val addShape = RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp, bottomEnd = 10.dp, bottomStart = 23.dp)
     val pressedRadius = 14.dp
     val featureShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
