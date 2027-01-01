@@ -30,7 +30,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           sudo udevadm settle
-      - name: Record real launcher, direct capture and reduced-motion paths
+      - name: Verify launch behavior, then record first and repeat open from the host
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
           api-level: 35
@@ -40,7 +40,7 @@ jobs:
           ram-size: 3072M
           cores: 2
           emulator-boot-timeout: 420
-          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -no-audio -no-boot-anim
           disable-animations: false
           script: >-
             python3 -B scripts/check-launch-motion.py
