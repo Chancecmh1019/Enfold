@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldOutlinedButton
@@ -32,6 +33,9 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ModelPanel() {
     val context = LocalContext.current
+    val sideload = BuildConfig.SIDELOAD_AI_DELIVERY
+    val linkHandler = LocalUriHandler.current
+    val requestProblem = if (sideload) R.string.smart_model_sideload_error else R.string.smart_model_problem_request
     val capabilities = LocalReleaseCapabilities.current
     val runtime = remember(context.applicationContext) { SmartModelRuntime.get(context) }
     val packs by runtime.play.states.collectAsState()
@@ -60,6 +64,7 @@ internal fun ModelPanel() {
         HorizontalDivider()
         SettingsSection(R.string.smart_model_downloads) {
             Text(stringResource(R.string.smart_model_one), style = MaterialTheme.typography.bodyMedium)
+            if (sideload) Text(stringResource(R.string.smart_model_sideload_note), style = MaterialTheme.typography.bodySmall)
             if (!runtime.play.available) Text(stringResource(R.string.smart_model_nonplay), style = MaterialTheme.typography.bodySmall)
             else if (filteredLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
             else if (!canInstall) Text(stringResource(R.string.smart_model_device), style = MaterialTheme.typography.bodySmall)
@@ -109,11 +114,15 @@ internal fun ModelPanel() {
                                     else R.string.smart_model_download))
                             }
                         }
-                        if (selectedHere && !active && pack?.phase == PlayPackPhase.Completed && problem == null) {
-                            Text(stringResource(R.string.smart_model_checking), style = MaterialTheme.typography.bodySmall)
+                        if (selectedHere && !active && pack?.phase == PlayPackPhase.Completed) {
+                            if (problem == null) Text(stringResource(R.string.smart_model_checking),
+                                style = MaterialTheme.typography.bodySmall)
+                            else if (sideload) EnfoldTextButton(enabled = !busy, onClick = { pendingRemoval = model }) {
+                                Text(stringResource(R.string.smart_model_remove))
+                            }
                         }
                         if (selectedHere && pack?.phase == PlayPackPhase.Failed) {
-                            Text(stringResource(R.string.smart_model_problem_request), color = MaterialTheme.colorScheme.error)
+                            Text(stringResource(requestProblem), color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -123,7 +132,7 @@ internal fun ModelPanel() {
                     SmartModelProblem.Device -> R.string.smart_model_device
                     SmartModelProblem.Space -> R.string.smart_model_space
                     SmartModelProblem.Remove -> R.string.smart_model_problem_remove
-                    SmartModelProblem.Request -> R.string.smart_model_problem_request
+                    SmartModelProblem.Request -> requestProblem
                     SmartModelProblem.Integrity -> R.string.smart_model_problem_integrity
                     SmartModelProblem.Inference -> R.string.smart_model_problem_inference
                 }), color = MaterialTheme.colorScheme.error)
@@ -136,8 +145,18 @@ internal fun ModelPanel() {
             id != model.packId() && (progress.phase == PlayPackPhase.Completed || progress.phase in runningSmartDownload)
         }
         ScrollDialog(stringResource(R.string.smart_model_confirm_title, model.label), { pendingDownload = null }) {
-            Text(stringResource(if (replacement) R.string.smart_model_replace_confirm else R.string.smart_model_download_confirm,
-                Formatter.formatFileSize(context, model.bytes)))
+            val message = when {
+                replacement -> R.string.smart_model_replace_confirm
+                sideload -> R.string.smart_model_sideload_confirm
+                else -> R.string.smart_model_download_confirm
+            }
+            Text(stringResource(message, Formatter.formatFileSize(context, model.bytes)))
+            if (sideload) {
+                if (replacement) Text(stringResource(R.string.smart_model_sideload_note))
+                EnfoldTextButton(onClick = { runCatching { linkHandler.openUri(model.publisherPage) } }) {
+                    Text(stringResource(R.string.smart_model_sideload_license))
+                }
+            }
             CenteredConfirmation(R.string.smart_model_download, !busy, { pendingDownload = null }) {
                 pendingDownload = null
                 runtime.select(model, replaceConfirmed = replacement)

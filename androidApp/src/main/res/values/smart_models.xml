@@ -34,4 +34,8 @@
     <string name="smart_model_download_confirm">Google Play will download a model file of about %1$s. Enfold will verify the file before using it.</string>
     <string name="smart_model_remove_confirm">Remove %1$s from this device. Your saved captures are not affected.</string>
     <string name="smart_model_problem_inference">The model did not pass a basic on-device check. It will not be used. Check available memory or choose another model.</string>
+    <string name="smart_model_sideload_note">This sideload edition downloads only the chosen model from Hugging Face. No captures are sent; inference runs offline.</string>
+    <string name="smart_model_sideload_confirm">Download about %1$s from Hugging Face using your current connection. Enfold verifies the file and tests it locally before enabling it.</string>
+    <string name="smart_model_sideload_error">The model download could not finish or pass validation. Check your connection and available space, then try again.</string>
+    <string name="smart_model_sideload_license">View the publisher and license</string>
 </resources>
