@@ -359,7 +359,7 @@ internal fun EnfoldScreen(
         val renderListing: @Composable (Int, Boolean, Boolean, ManualCollection?) -> Unit = listing@{ columns, short, showBrand, shownCollection ->
             if (homeActive) {
                 EditorialHome(
-                    rows = visibleRows, model = model, grid = homeScroll, columns = columns,
+                    rows = visibleRows, model = model, grid = homeScroll, columns = columns, short = short,
                     busy = state.busy, activeId = selectedRow?.id,
                     kind = homeKind, changeKind = { homeKind = it }, selecting = selectingExport,
                     checked = selectedIds, toggle = ::toggleExport, open = ::select, selectForExport = ::startSelection, openSearch = ::beginSearch,
@@ -391,25 +391,26 @@ internal fun EnfoldScreen(
                     searchFocus = false
                 }
             }
-            Column(Modifier.fillMaxSize()) {
+            val collectionOverview = inCollections && shownCollection == null
+            val titleMetrics = primaryTitleMetrics(short)
+            val listingBody: @Composable () -> Unit = {
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(if (groupedMode) 1 else columns),
                     state = scrollState,
                     contentPadding = PaddingValues(
                         start = EnfoldDesign.large, end = EnfoldDesign.large,
-                        top = if (short) EnfoldDesign.tiny else EnfoldDesign.section,
+                        top = if (collectionOverview) titleMetrics.expanded + EnfoldDesign.medium
+                            else if (short) EnfoldDesign.tiny else EnfoldDesign.section,
                         bottom = EnfoldDesign.section + LocalFloatingChromeInset.current,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
                     verticalItemSpacing = EnfoldDesign.medium,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize(),
                 ) {
-                    item("header", span = StaggeredGridItemSpan.FullLine) {
+                    if (!collectionOverview) item("header", span = StaggeredGridItemSpan.FullLine) {
                         Column(verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else EnfoldDesign.medium)) {
                             if (inCollections) {
-                                if (shownCollection == null) {
-                                    PaneTitle(R.string.collections, short)
-                                } else {
+                                if (shownCollection != null) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
@@ -471,7 +472,10 @@ internal fun EnfoldScreen(
                             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
                     }
-                    if (inCollections && shownCollection == null) {
+                    if (collectionOverview) {
+                        if (state.busy) item("collection-progress", span = StaggeredGridItemSpan.FullLine) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
                         if (state.library.collections.isEmpty() && !state.busy) {
                             item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections, null) }
                         }
@@ -544,6 +548,10 @@ internal fun EnfoldScreen(
                     }
                 }
             }
+            if (collectionOverview) {
+                val scrollPx = if (scrollState.firstVisibleItemIndex > 0) Int.MAX_VALUE else scrollState.firstVisibleItemScrollOffset
+                PrimaryHeaderLayout(R.string.collections, titleMetrics, scrollPx, body = listingBody)
+            } else listingBody()
         }
         val listing: @Composable (Int, Boolean, Boolean) -> Unit = { columns, short, showBrand ->
             if (inCollections) {
@@ -737,59 +745,70 @@ internal fun EnfoldScreen(
                                 }
                             }
                         }
-                        Column(Modifier.widthIn(max = 900.dp).fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = EnfoldDesign.large, vertical = if (short) EnfoldDesign.small else EnfoldDesign.large)
-                            .padding(bottom = LocalFloatingChromeInset.current),
-                            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
-                            if (category == null) {
-                                PaneTitle(R.string.settings, short)
-                                SettingsCategoryRow(
-                                    SettingsCategory.Models.title,
-                                    SettingsCategory.Models.summary,
-                                    SettingsCategory.Models.icon,
-                                    featured = true,
-                                ) { openSettingsCategory(SettingsCategory.Models) }
-                                val library: @Composable () -> Unit = {
-                                    SettingsCategories(R.string.settings_group_library, ::openSettingsCategory,
-                                        SettingsCategory.Library, SettingsCategory.Backup, SettingsCategory.Trash)
-                                }
-                                val device: @Composable () -> Unit = {
-                                    SettingsCategories(R.string.settings_group_device, ::openSettingsCategory,
-                                        SettingsCategory.Processing, SettingsCategory.PersonalTerms, SettingsCategory.Memory)
-                                }
-                                val controls: @Composable () -> Unit = {
-                                    SettingsCategories(R.string.settings_group_controls, ::openSettingsCategory,
-                                        SettingsCategory.Privacy, SettingsCategory.Diagnostics)
-                                }
-                                if (wideCards) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
-                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
-                                            library()
-                                            controls()
+                        val scroll = rememberScrollState()
+                        val titleMetrics = primaryTitleMetrics(short)
+                        val settingsBody: @Composable () -> Unit = {
+                            Column(Modifier.fillMaxSize().verticalScroll(scroll)
+                                .padding(horizontal = EnfoldDesign.large)
+                                .padding(
+                                    top = if (category == null) titleMetrics.expanded + EnfoldDesign.medium
+                                        else if (short) EnfoldDesign.small else EnfoldDesign.large,
+                                    bottom = EnfoldDesign.large + LocalFloatingChromeInset.current,
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                                if (category == null) {
+                                    SettingsCategoryRow(
+                                        SettingsCategory.Models.title,
+                                        SettingsCategory.Models.summary,
+                                        SettingsCategory.Models.icon,
+                                        featured = true,
+                                    ) { openSettingsCategory(SettingsCategory.Models) }
+                                    val library: @Composable () -> Unit = {
+                                        SettingsCategories(R.string.settings_group_library, ::openSettingsCategory,
+                                            SettingsCategory.Library, SettingsCategory.Backup, SettingsCategory.Trash)
+                                    }
+                                    val device: @Composable () -> Unit = {
+                                        SettingsCategories(R.string.settings_group_device, ::openSettingsCategory,
+                                            SettingsCategory.Processing, SettingsCategory.PersonalTerms, SettingsCategory.Memory)
+                                    }
+                                    val controls: @Composable () -> Unit = {
+                                        SettingsCategories(R.string.settings_group_controls, ::openSettingsCategory,
+                                            SettingsCategory.Privacy, SettingsCategory.Diagnostics)
+                                    }
+                                    if (wideCards) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                                                library()
+                                                controls()
+                                            }
+                                            Column(Modifier.weight(1f)) { device() }
                                         }
-                                        Column(Modifier.weight(1f)) { device() }
+                                    } else {
+                                        library()
+                                        device()
+                                        controls()
                                     }
                                 } else {
-                                    library()
-                                    device()
-                                    controls()
-                                }
-                            } else {
-                                Row(verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                                    WallIconAction(R.drawable.ic_wall_back, R.string.back) {
-                                        when {
-                                            licenseDetail != null -> selectedLicense = null
-                                            category == SettingsCategory.Scope -> settingsCategory = scopeReturn
-                                            else -> settingsCategory = null
+                                    Row(verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                                        WallIconAction(R.drawable.ic_wall_back, R.string.back) {
+                                            when {
+                                                licenseDetail != null -> selectedLicense = null
+                                                category == SettingsCategory.Scope -> settingsCategory = scopeReturn
+                                                else -> settingsCategory = null
+                                            }
                                         }
+                                        PaneTitle(category.title, short)
                                     }
-                                    PaneTitle(category.title, short)
+                                    left()
+                                    right()
                                 }
-                                left()
-                                right()
                             }
+                        }
+                        Box(Modifier.widthIn(max = 900.dp).fillMaxSize()) {
+                            if (category == null) {
+                                PrimaryHeaderLayout(R.string.settings, titleMetrics, scroll.value, body = settingsBody)
+                            } else settingsBody()
                         }
                     }
                 }

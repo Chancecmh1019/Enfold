@@ -779,6 +779,7 @@ internal class CaptureStore(
     private suspend fun importStagedLocked(
         spool: File, historySpool: File, staged: Map<String, File>, library: CollectionBackup,
     ): ImportResult {
+        val newAssets = linkedSetOf<String>()
         try {
             var imported = 0L
             var skipped = 0L
@@ -800,6 +801,9 @@ internal class CaptureStore(
                                     val digest = MessageDigest.getInstance("SHA-256")
                                     current.inputStream().use { transfer(it, NullOutput, MAX_ASSET, digest) }
                                     require(digest.digest().hex() == hash) { "Existing asset checksum mismatch" }
+                                } else {
+                                    // A move can succeed before directory sync throws.
+                                    newAssets += hash
                                 }
                                 publish(tmp, hash)
                             }
@@ -828,9 +832,19 @@ internal class CaptureStore(
             }
             if (imported > 0 || library.collections.isNotEmpty()) changed()
             return ImportResult(imported, skipped)
-        } catch (e: Exception) {
-            withContext(NonCancellable) { runCatching { reclaim() } }
-            throw e
+        } catch (failure: Throwable) {
+            // The database has unwound. Never reclaim files outside this restore.
+            if (newAssets.isNotEmpty()) withContext(NonCancellable) {
+                runCatching {
+                    val referenced = records.assetHashes().toHashSet()
+                    var removed = false
+                    for (hash in newAssets - referenced) {
+                        if (asset(hash).delete()) removed = true
+                    }
+                    if (removed) syncDirectory(assets)
+                }
+            }
+            throw failure
         }
     }
 }

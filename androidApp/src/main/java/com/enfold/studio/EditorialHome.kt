@@ -1,7 +1,6 @@
 package com.enfold.studio
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.*
@@ -12,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -46,7 +44,7 @@ internal enum class InboxKind(val label: Int) {
 @Composable
 internal fun EditorialHome(
     rows: List<Capture>, model: CaptureModel, grid: LazyStaggeredGridState,
-    columns: Int, busy: Boolean, activeId: String?,
+    columns: Int, short: Boolean, busy: Boolean, activeId: String?,
     kind: InboxKind, changeKind: (InboxKind) -> Unit,
     selecting: Boolean, checked: Set<String>, toggle: (String) -> Unit,
     open: (String) -> Unit, selectForExport: (String?) -> Unit, openSearch: () -> Unit,
@@ -70,58 +68,48 @@ internal fun EditorialHome(
         val density = LocalDensity.current
         var barHeightPx by remember { mutableIntStateOf(0) }
         val barHeight = if (barHeightPx == 0) Editorial.filterBarTouch else with(density) { barHeightPx.toDp() }
-        val fade = Editorial.filterEdge
-        val overlap = Editorial.filterOverlap
-        val tier = glassTier(showHeader)
+        val metrics = primaryTitleMetrics(short)
+        val titleHeight = if (selecting) 0.dp else metrics.expanded
+        val scrollPx = if (grid.firstVisibleItemIndex > 0) Int.MAX_VALUE else grid.firstVisibleItemScrollOffset
         val toolbar: @Composable () -> Unit = {
-            Column(
-                Modifier.fillMaxWidth()
-                    .inboxScrollEdge(colors.background, fade)
-                    .pointerInput(Unit) {
-                        // Only unused taps end here; chips, actions, and horizontal scrolling stay interactive.
-                        detectTapGestures(onTap = {})
-                    },
-            ) {
-                Column(Modifier.fillMaxWidth().onSizeChanged { barHeightPx = it.height }) {
-                    if (selectionActions != null) {
-                        selectionActions()
-                    } else {
+            Column(Modifier.fillMaxWidth().onSizeChanged { barHeightPx = it.height }) {
+                if (selectionActions != null) {
+                    selectionActions()
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().padding(start = Editorial.edge, end = EnfoldDesign.medium),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(start = Editorial.edge, end = EnfoldDesign.medium),
+                            Modifier.weight(1f).horizontalScroll(rememberScrollState()).selectableGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                Modifier.weight(1f).horizontalScroll(rememberScrollState()).selectableGroup(),
-                                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                InboxKind.entries.forEach { type ->
-                                    InboxFilterPill(stringResource(type.label), badges.getValue(type), kind == type, pillInset) {
-                                        changeKind(type)
-                                    }
-                                }
-                            }
-                            InboxUtilityAction(R.drawable.ic_wall_search, R.string.editorial_search, openSearch)
-                            if (rows.isNotEmpty()) Box {
-                                InboxUtilityAction(R.drawable.ic_wall_more, R.string.more, action = { menu = true })
-                                DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                                    if (hasActions) DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.inbox_has_actions)) },
-                                        enabled = !busy,
-                                        onClick = { menu = false; review() },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.select_for_export)) },
-                                        enabled = !busy,
-                                        onClick = { menu = false; selectForExport(null) },
-                                    )
+                            InboxKind.entries.forEach { type ->
+                                InboxFilterPill(stringResource(type.label), badges.getValue(type), kind == type, pillInset) {
+                                    changeKind(type)
                                 }
                             }
                         }
+                        InboxUtilityAction(R.drawable.ic_wall_search, R.string.editorial_search, openSearch)
+                        if (rows.isNotEmpty()) Box {
+                            InboxUtilityAction(R.drawable.ic_wall_more, R.string.more, action = { menu = true })
+                            DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                                if (hasActions) DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.inbox_has_actions)) },
+                                    enabled = !busy,
+                                    onClick = { menu = false; review() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.select_for_export)) },
+                                    enabled = !busy,
+                                    onClick = { menu = false; selectForExport(null) },
+                                )
+                            }
+                        }
                     }
-                    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
-                Spacer(Modifier.height(fade - overlap))
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
         val backdrop: @Composable () -> Unit = {
@@ -131,7 +119,7 @@ internal fun EditorialHome(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = Editorial.edge, end = Editorial.edge,
-                    top = if (showHeader) (barHeight - overlap).coerceAtLeast(0.dp) else EnfoldDesign.small,
+                    top = if (showHeader) titleHeight + barHeight + EnfoldDesign.medium else EnfoldDesign.small,
                     bottom = Editorial.section + floatingInset,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
@@ -162,14 +150,12 @@ internal fun EditorialHome(
             }
         }
         Box(Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxSize()) {
-            when {
-                !showHeader -> backdrop()
-                tier == GlassTier.Flat -> {
-                    backdrop()
-                    toolbar()
-                }
-                else -> GlassScene(GlassTier.Frosted, backdrop = backdrop) { toolbar() }
-            }
+            if (showHeader) {
+                PrimaryHeaderLayout(
+                    R.string.inbox, metrics, scrollPx,
+                    showTitle = !selecting, body = backdrop, controls = toolbar,
+                )
+            } else backdrop()
         }
     }
 }

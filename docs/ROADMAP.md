@@ -4,7 +4,7 @@
 
 This pass targets items already authorized for offline operation. Full-row status
 remains in the [checklist](CHECKLIST.md). The historical rows below are not the
-status of the latest build. No main-branch merge or release is authorized.
+status of the latest build. Merge and release acceptance are tracked separately.
 
 | IDs | Completed engineering slice | Remaining acceptance or work |
 | --- | --- | --- |
@@ -554,3 +554,40 @@ The capture detail now ends at its note editor. Suggested actions and
 automatic extraction no longer appear below the note. Existing saved
 records are not changed; action review remains separate. On-device summary
 is explicitly requested from the overflow menu on supported configurations.
+
+## Offline implementation and integration review
+
+The [per-ID audit](roadmap-codex/audit/CHECKLIST.md) reconciles 197 unique
+historical and current requirement IDs, including every row of the 158-row
+current [product checklist](CHECKLIST.md). It distinguishes partial work,
+external gates and retired requirements. It does not supersede the checklist
+or measure a percent complete. The lane reports and tests establish bounded
+evidence, not that users can reach a new capability in the app.
+
+| PR | Available groundwork | Product acceptance still open |
+| --- | --- | --- |
+| [#9](https://github.com/Chancecmh1019/Enfold/pull/9) | Source-linked table drafts, review and CSV conversion | Connect the review panel and storage/export entry point. Reject stale source revisions. |
+| [#10](https://github.com/Chancecmh1019/Enfold/pull/10) | Scoped lexical evidence ranking and comparison fixture | Connect Android search and verify exact sources, invalidation and exclusions. |
+| [#11](https://github.com/Chancecmh1019/Enfold/pull/11) | Typed automation previews and bounded replay history | Connect explicit review, a live recheck and atomic receipts. No unattended actions. |
+| [#12](https://github.com/Chancecmh1019/Enfold/pull/12) | AOSP review and draft restart tooling | Exercise device-specific capture, accessibility, IME, rotation and physical latency. |
+| [#13](https://github.com/Chancecmh1019/Enfold/pull/13) | Large restore fixture and a duplicate classifier | Integrate collision types into restore preview; verify real interrupted restore. |
+| [#14](https://github.com/Chancecmh1019/Enfold/pull/14) | Pure per-source eligibility policy | Wire the policy into every live processing and retrieval route and verify revocation. |
+| [#15](https://github.com/Chancecmh1019/Enfold/pull/15) | Retry and checkpoint state rules | Add durable checkpoints and enforce stale-work rejection in real workers. |
+| [#16](https://github.com/Chancecmh1019/Enfold/pull/16) | Requirements ledger and provider retention review | Close entries only with exact runtime and acceptance evidence. |
+| [#17](https://github.com/Chancecmh1019/Enfold/pull/17) | Debug dependency and packaged-notice inventory | Recheck the exact signed release distribution and Play disclosures. |
+| [#18](https://github.com/Chancecmh1019/Enfold/pull/18) | Bounded offline desktop excerpt projection and standalone grant CLI | Integrate per-operation approval and revocation in the desktop entry point. Do not broaden old search-only grants. |
+| [#19](https://github.com/Chancecmh1019/Enfold/pull/19) | Time-linked speech segments and review rules | Connect transcription and durable revision storage, then verify real Taiwanese Mandarin audio. |
+
+Integrate recovery and eligibility first, followed by checkpoint durability
+and timed speech. Offline retrieval, reviewed tables and automation depend
+on those source and consent boundaries. Maintain the no-network constraint.
+Model selection, Play model-pack delivery, Play submission, OEM triggers,
+third-party accounts, sync, billing and additional platforms remain separate
+acceptance or owner decisions.
+
+
+The restore rollback change from [PR #7](https://github.com/Chancecmh1019/Enfold/pull/7)
+was forward-ported without bringing back the retired comparison interface.
+The regression interrupts restore after collection membership has been written,
+checks that only this restore's newly published unreferenced assets are
+removed, and retries using a fresh preview. This is not a device power-loss test.

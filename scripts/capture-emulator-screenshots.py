@@ -271,7 +271,12 @@ def write_review_backup(path):
     add("text", "山行紀錄", value=paragraph * 40)
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as backup:
         backup.writestr("manifest.json", json.dumps({"schemaVersion": 3, "recordCount": len(records)}))
-        backup.writestr("collections.jsonl", json.dumps({"id": COLLECTION_ID, "name": COLLECTION_TITLE}, ensure_ascii=False) + "\n")
+        collections = [{"id": COLLECTION_ID, "name": COLLECTION_TITLE}]
+        if os.getenv("PRIMARY_HEADER_REVIEW") == "true":
+            for n in range(1, 19):
+                name = f"踏查筆記 {n:02d}"
+                collections.append({"id": str(uuid.uuid5(uuid.NAMESPACE_URL, name)), "name": name})
+        backup.writestr("collections.jsonl", "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in collections))
         backup.writestr("collection-items.jsonl", "".join(
             json.dumps({"collectionId": COLLECTION_ID, "captureId": row["id"]}) + "\n"
             for row in records if row["title"] in {IMAGE_TITLE, LINK_TITLE}
@@ -318,7 +323,7 @@ def select_review_archive():
 
     poll("Android document picker and fixture", choose_archive, seconds=50)
     poll("Enfold foreground after choosing fixture", where_is_app)
-    if os.getenv("FINAL_ZIP_REVIEW") == "true" or os.getenv("INTERACTION_REVIEW") == "true":
+    if any(os.getenv(mode) == "true" for mode in ("FINAL_ZIP_REVIEW", "INTERACTION_REVIEW", "PRIMARY_HEADER_REVIEW")):
         wait_labels("還原預覽")
     else:
         wait_labels(*RESTORE_LABELS)
@@ -546,6 +551,29 @@ def review(apk, output, device):
 
     prefix = f"{device}-light-font100"
     theme(False)
+    if os.getenv("PRIMARY_HEADER_REVIEW") == "true":
+        shell("pm", "clear", PACKAGE)
+        zh_tw()
+        start_app()
+        tap_label("略過")
+        tap_label("設定")
+        select_review_archive()
+        tap_reachable("還原")
+        tap_label("返回")
+        for scheme in ("light", "dark"):
+            theme(scheme == "dark")
+            for scale in (("1.0", "2.0") if scheme == "dark" else ("1.0",)):
+                set_font_scale(scale)
+                prefix = f"{device}-{scheme}-font{int(float(scale)*100)}"
+                for key, title in (("inbox", "收件匣"), ("collections", "收藏集"), ("settings", "設定")):
+                    tap_label(title)
+                    for _ in range(6):
+                        swipe_fraction(.53, .36, .53, .81, 320)
+                    save(f"{key}-expanded", title)
+                    if scale == "1.0":
+                        swipe_fraction(.53, .78, .53, .35, 410)
+                        save(f"{key}-collapsed", title)
+        return
     initialize_library()
     if interaction_review:
         def bounds(node):
