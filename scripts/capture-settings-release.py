@@ -212,6 +212,47 @@ def exercise_detail_layers(output, shots):
         raise RuntimeError(f"Inbox bounds changed on leaving selection: {before} -> {after_selection}")
     shots.append(screenshot_overlay(output, "inbox-after-selection.png", ("收件匣", text)))
 
+def exercise_first_run(output, shots, *, approve=False):
+    prefix = "intro-granted" if approve else "intro"
+    def stage(key, title, *required):
+        shots.append(screenshot_overlay(output, f"{prefix}-{key}.png", (title, *required)))
+
+    stage("welcome", "收好筆記與檔案", "下一步")
+    ui.tap_label("下一步")
+    stage("capture", "擷取與收納", "下一步")
+    ui.tap_label("下一步")
+    show = ui.wait_labels("權限與存取", "略過")
+    if "下一步" in labels(show):
+        raise RuntimeError("Permissions offered Next before microphone consent.")
+    stage("permission-choice", "權限與存取", "略過")
+    if approve:
+        ui.tap_reachable("允許使用麥克風")
+
+        def foreground_permission():
+            tree = ui.snapshot()
+            return [n for n in ui.find_nodes(tree, None)
+                    if n.get("package", "").endswith("permissioncontroller")
+                    and n.get("resource-id", "").endswith(":id/permission_allow_foreground_only_button")]
+
+        choices = ui.poll("Android microphone permission dialog", foreground_permission, seconds=35)
+        if not any(ui.click_node(n) for n in choices):
+            raise RuntimeError("Could not accept microphone access in the system dialog.")
+        granted = ui.wait_labels("權限與存取", "下一步")
+        if "略過" in labels(granted):
+            raise RuntimeError("Permissions retained Skip after microphone consent.")
+        stage("permission-granted", "權限與存取", "下一步")
+        ui.tap_label("下一步")
+    else:
+        ui.tap_label("略過")
+    stage("appearance", "外觀", "下一步")
+    ui.tap_label("下一步")
+    stage("restore", "從備份還原", "下一步")
+    ui.tap_label("下一步")
+    stage("ready", "收件匣準備好了", "進入收件匣")
+    ui.tap_label("進入收件匣")
+    ui.wait_labels("收件匣", "收藏集", SETTINGS)
+
+
 def review(apk, output):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
@@ -231,16 +272,21 @@ def review(apk, output):
         if not dark and scale == 1.0:
             def started():
                 tree = ui.snapshot()
-                return tree if ui.has_labels(tree, "開始設定") or ui.has_labels(tree, SETTINGS, "收件匣") else None
+                return tree if ui.has_labels(tree, "收好筆記與檔案") or ui.has_labels(tree, SETTINGS, "收件匣") else None
             initial = ui.poll("initial setup or the Inbox", started, seconds=60)
-            if ui.has_labels(initial, "開始設定"):
-                ui.tap_label("開始設定")
-                ui.wait_labels("權限與存取", "允許使用麥克風", "相簿", "相機")
-                shots.append(screenshot_overlay(output, "first-run-access.png", ("權限與存取", "允許使用麥克風")))
-                ui.tap_label("下一步")
-                ui.wait_labels("從備份還原", "下一步")
-                ui.tap_label("下一步")
-                ui.tap_label("進入收件匣")
+            if ui.has_labels(initial, "收好筆記與檔案"):
+                exercise_first_run(output, shots)
+                ui.tap_label(SETTINGS)
+                seek("關於")
+                ui.tap_reachable("重新觀看使用介紹")
+                exercise_first_run(output, shots, approve=True)
+                ui.tap_label("搜尋")
+                empty = ui.wait_labels("搜尋", "目前沒有可搜尋的項目")
+                if "擷取" in labels(empty):
+                    raise RuntimeError("Empty Search still has an extra Capture button.")
+                shots.append(screenshot_overlay(output, "empty-search.png", ("目前沒有可搜尋的項目",)))
+                ui.tap_label(BACK)
+                ui.wait_labels("收件匣", "收藏集")
         def home():
             tree = ui.snapshot()
             shown = labels(tree)

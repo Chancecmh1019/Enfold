@@ -17,4 +17,6 @@
     <string name="inbox_action_ready">Review suggested actions from your captures.</string>
     <string name="inbox_filter_notes">Notes</string>
     <string name="inbox_review_heading">Actions</string>
+    <string name="search_empty_library">Nothing to search yet</string>
+    <string name="search_empty_library_hint">Your inbox is empty.\nItems you add or share will be searchable here.</string>
 </resources>

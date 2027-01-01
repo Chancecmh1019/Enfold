@@ -10,11 +10,13 @@
     <string name="backup_short_summary">匯入或匯出備份</string>
     <string name="quick_capture_heading">快速擷取</string>
     <string name="quick_capture_note">寫筆記</string>
-    <string name="quick_capture_empty">收件匣目前沒有項目。您新增或分享的內容會顯示在這裡。</string>
+    <string name="quick_capture_empty">收件匣目前沒有項目。\n您新增或分享的內容會顯示在這裡。</string>
     <string name="inbox_no_actions">沒有待確認的事項</string>
     <string name="inbox_has_actions">有事項待確認</string>
     <string name="inbox_action_empty">目前沒有需要確認的事項。</string>
     <string name="inbox_action_ready">查看從收件內容整理出的建議動作。</string>
     <string name="inbox_filter_notes">筆記</string>
     <string name="inbox_review_heading">待確認事項</string>
+    <string name="search_empty_library">目前沒有可搜尋的項目</string>
+    <string name="search_empty_library_hint">收件匣目前沒有項目。\n您新增或分享內容後，即可在這裡搜尋。</string>
 </resources>

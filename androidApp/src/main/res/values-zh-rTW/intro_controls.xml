@@ -1,0 +1,5 @@
+<resources>
+    <string name="intro_stage_capture_title">擷取與收納</string>
+    <string name="intro_stage_microphone_note">選用權限。不使用錄音時，可按上方「略過」繼續。</string>
+    <string name="intro_stage_system_apps">系統相機與行事曆</string>
+</resources>

@@ -191,15 +191,14 @@ internal fun WallAction(label: Int, onClick: () -> Unit, enabled: Boolean = true
 }
 
 @Composable
-internal fun WallEmpty(title: Int, capture: (() -> Unit)?) {
+internal fun WallEmpty(title: Int, supporting: Int? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.section, horizontal = EnfoldDesign.large),
         verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(title), style = MaterialTheme.typography.titleLarge,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        if (capture != null) {
-            Text(stringResource(R.string.wall_empty_hint), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (supporting != null) {
+            Text(stringResource(supporting), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            WallAction(R.string.capture, capture)
         }
     }
 }

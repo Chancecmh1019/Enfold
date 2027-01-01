@@ -512,7 +512,7 @@ internal fun EnfoldScreen(
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
                         if (state.library.collections.isEmpty() && !state.busy) {
-                            item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections, null) }
+                            item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections) }
                         }
                         items(state.library.collections, key = { "collection/" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { entry ->
                             Box(Modifier.fillMaxWidth()) {
@@ -553,10 +553,11 @@ internal fun EnfoldScreen(
                                         filter != CaptureFilter.All && visibleRows.isNotEmpty() -> R.string.wall_no_filter_match
                                         state.query.isNotBlank() -> R.string.no_matches
                                         inTrash -> R.string.empty_trash
-                                        else -> R.string.wall_empty_title
+                                        else -> R.string.search_empty_library
                                     },
-                                    capture = if (!inTrash && !inCollections && visibleRows.isEmpty() && state.query.isBlank())
-                                        ({ adding = true }) else null,
+                                    supporting = R.string.search_empty_library_hint.takeIf {
+                                        !inTrash && !inCollections && visibleRows.isEmpty() && state.query.isBlank()
+                                    },
                                 )
                             }
                         }

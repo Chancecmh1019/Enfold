@@ -2,7 +2,7 @@ name: Settings release verification
 
 on:
   push:
-    branches: [release/settings-cleanup]
+    branches: [release/settings-cleanup, feat/first-run-guide]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release-settings-review:
-    if: github.ref == 'refs/heads/release/settings-cleanup'
+    if: github.ref == 'refs/heads/release/settings-cleanup' || github.ref == 'refs/heads/feat/first-run-guide'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
