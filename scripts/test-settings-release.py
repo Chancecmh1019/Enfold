@@ -171,6 +171,36 @@ class CollectionConfirmationAccessibilityTest(unittest.TestCase):
         self.assertIsNone(screens.find_collection_delete_confirmation(tree))
 
 
+class InboxCaptureAccessibilityTest(unittest.TestCase):
+    def test_scrolls_past_an_occluded_capture_before_tapping_and_checks_the_detail(self):
+        spec = importlib.util.spec_from_file_location(
+            "settings_screens", Path(__file__).with_name("capture-settings-release.py"))
+        screens = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(screens)
+        tree = ET.fromstring(
+            '<hierarchy>'
+            '<node package="com.enfold.studio" resource-id="com.enfold.studio:id/primary-header-overlay" '
+            'bounds="[0,128][1080,433]"/>'
+            '<node package="com.enfold.studio" resource-id="enfold-chrome-glass" '
+            'bounds="[133,2076][737,2240]"/>'
+            '<node package="com.enfold.studio" text="器材採購測試" bounds="[53,310][500,396]"/>'
+            '</hierarchy>')
+        exposed = ET.fromstring(ET.tostring(tree))
+        exposed[-1].set("bounds", "[53,553][500,633]")
+        self.assertEqual(screens.inbox_hit_band(tree, 2400), (433, 2076))
+        with (patch.object(screens.ui, "snapshot", side_effect=[tree, exposed]),
+              patch.object(screens.ui, "adb", return_value=b"screenshot"),
+              patch.object(screens.ui, "png_dimensions", return_value=(1080, 2400)),
+              patch.object(screens.ui, "swipe_fraction") as swipe,
+              patch.object(screens.ui.time, "sleep"),
+              patch.object(screens.ui, "click_node", return_value=True) as click,
+              patch.object(screens.ui, "wait_labels") as wait_labels):
+            screens.open_recent_inbox_capture("器材採購測試")
+        swipe.assert_called_once()
+        click.assert_called_once_with(exposed[-1])
+        wait_labels.assert_called_once_with("關閉", "器材採購測試")
+
+
 class TrailingSaveAccessibilityTest(unittest.TestCase):
     def test_right_bottom_bounds_do_not_accept_a_left_or_hidden_save(self):
         spec = importlib.util.spec_from_file_location(

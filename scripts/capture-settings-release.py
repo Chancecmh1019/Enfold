@@ -151,6 +151,53 @@ def rewind():
         ui.swipe_fraction(0.52, 0.28, 0.52, 0.85, duration=190)
 
 
+def inbox_hit_band(tree, height):
+    """Get the unobstructed Inbox viewport between the header and dock."""
+    headers, docks = [], []
+    for node in ui.find_nodes(tree, ui.PACKAGE):
+        region = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if not region:
+            continue
+        left, top, right, bottom = map(int, region.groups())
+        if right <= left or bottom <= top:
+            continue
+        tag = node.get("resource-id", "").rsplit("/", 1)[-1]
+        if tag == "primary-header-overlay":
+            headers.append(bottom)
+        if tag.startswith("enfold-chrome-") and top >= 0.75 * height:
+            docks.append(top)
+    if not headers or not docks:
+        return None
+    top, bottom = max(headers), min(docks)
+    return (top, bottom) if top < bottom else None
+
+
+def open_recent_inbox_capture(label):
+    _, height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
+
+    def ready():
+        tree = ui.snapshot()
+        band = inbox_hit_band(tree, height)
+        return (tree, band) if band else None
+
+    # A scrolled card can still be in the accessibility tree behind the translucent
+    # header. Click only an exposed center, then confirm the sheet actually opens.
+    for _ in range(6):
+        tree, (top, bottom) = ui.poll("Inbox header and dock bounds", ready)
+        for node in ui.matching(tree, (label,), ui.PACKAGE):
+            region = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+            if region:
+                _, y1, _, y2 = map(int, region.groups())
+                if top < (y1 + y2) // 2 < bottom and ui.click_node(node):
+                    ui.wait_labels("關閉", label)
+                    return
+        start = (top + 0.18 * (bottom - top)) / height
+        end = (top + 0.88 * (bottom - top)) / height
+        ui.swipe_fraction(0.52, start, 0.52, end)
+        time.sleep(0.4)
+    raise RuntimeError(f"No exposed Inbox card for recent capture {label!r}.")
+
+
 def settings_heading_precedes_content(tree, title, height):
     def text_bounds(label):
         for node in ui.find_nodes(tree, ui.PACKAGE):
@@ -620,7 +667,7 @@ def exercise_live_offline_workflows(output, shots):
     page("備份與匯出")
     back_to_index(on_screen=True)
     ui.tap_label("收件匣")
-    ui.tap_reachable("器材採購測試", direction="up")
+    open_recent_inbox_capture("器材採購測試")
     ui.tap_reachable("提醒")
     ui.tap_reachable("選擇日期", tap=False)
     ui.shell("input", "keyevent", "KEYCODE_BACK")
