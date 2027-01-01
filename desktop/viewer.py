@@ -171,6 +171,8 @@ class DesktopViewer:
         wide = width >= self.wide_threshold
         if self.layout is wide:
             return
+        # Regridding may temporarily unmap the focused input. Remember it before moving panes.
+        focused = self.root.focus_get()
         self.layout = wide
         self.body.columnconfigure(0, weight=0 if wide else 1)
         self.body.columnconfigure(1, weight=1 if wide else 0)
@@ -189,6 +191,13 @@ class DesktopViewer:
         self.identifiers.grid(row=3 if wide else 1, column=0 if wide else 1,
                               sticky="ew", pady=(self.gap, 0))
         self.results.grid(row=0 if wide else 1, column=1 if wide else 0, sticky="nsew")
+        if focused is not None and str(focused).startswith(f"{self.body}."):
+            self.root.after_idle(self._restore_focus, focused)
+
+    def _restore_focus(self, widget):
+        if (widget.winfo_exists() and widget.winfo_viewable() and
+                self.root.focus_get() in (None, self.root)):
+            widget.focus_set()
 
     def _reading_width(self, event):
         inset = max(self.edge, (event.width - self.line_limit) // 2)
