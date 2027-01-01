@@ -159,6 +159,7 @@ internal fun EnfoldScreen(
         fun toggleExport(id: String) {
             exportIds = ArrayList(exportIds).apply { if (!remove(id)) add(id) }
         }
+        var homeKind by rememberSaveable { mutableStateOf(InboxKind.All) }
         var inboxFilter by rememberSaveable { mutableStateOf(CaptureFilter.All) }
         var trashFilter by rememberSaveable { mutableStateOf(CaptureFilter.All) }
         var destination by rememberSaveable { mutableStateOf(Destination.Inbox) }
@@ -204,8 +205,13 @@ internal fun EnfoldScreen(
             if (state.trash == inTrash) state.rows.filter { it.trashed == inTrash } else emptyList()
         }
         val filter = if (inTrash) trashFilter else inboxFilter
-        val matching = remember(visibleRows, filter, inCollections, members) {
-            if (inCollections) visibleRows.filter { it.id in members } else visibleRows.filter(filter::accepts)
+        val homeActive = destination == Destination.Inbox && !searching
+        val matching = remember(visibleRows, filter, inCollections, members, homeActive, homeKind) {
+            when {
+                inCollections -> visibleRows.filter { it.id in members }
+                homeActive -> visibleRows.filter(homeKind::accepts)
+                else -> visibleRows.filter(filter::accepts)
+            }
         }
         val selectedItems = remember(matching, exportIds) {
             val requested = exportIds.toHashSet()
@@ -248,6 +254,7 @@ internal fun EnfoldScreen(
             collectionCaptureId = null
         }
         fun beginSearch() {
+            endSelection()
             closeDetail()
             searching = true
             searchFocus = true
@@ -320,11 +327,12 @@ internal fun EnfoldScreen(
             }
         }
         val listing: @Composable (Int, Boolean, Boolean) -> Unit = listing@{ columns, short, showBrand ->
-            if (destination == Destination.Inbox && !searching && !selectingExport) {
+            if (homeActive) {
                 EditorialHome(
                     rows = visibleRows, model = model, grid = homeScroll, columns = columns,
                     short = short, busy = state.busy, activeId = selectedRow?.id,
-                    open = ::select, selectForExport = ::startSelection, openSearch = ::beginSearch,
+                    kind = homeKind, changeKind = { homeKind = it }, selecting = selectingExport,
+                    checked = selectedIds, toggle = ::toggleExport, open = ::select, selectForExport = ::startSelection, openSearch = ::beginSearch,
                     review = { center = true },
                 )
                 return@listing
@@ -394,14 +402,14 @@ internal fun EnfoldScreen(
                                         if (inTrash) trashFilter = it else inboxFilter = it
                                     }
                                 }
-                                if (inTrash && matching.isNotEmpty() && !selectingExport) {
-                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                                        EnfoldTextButton(enabled = !state.busy, onClick = { startSelection(null) }) {
+                                if (inTrash && matching.isNotEmpty()) {
+                                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
+                                        if (!selectingExport) EnfoldTextButton(enabled = !state.busy, onClick = { startSelection(null) }) {
                                             Text(stringResource(R.string.manage_trash_items))
                                         }
                                     }
                                 }
-                                if (!inTrash && !selectingExport) {
+                                if (!inTrash) {
                                     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilterChip(selected = !timeline, onClick = { timeline = false }, label = { Text(stringResource(R.string.cards)) })
                                         FilterChip(selected = timeline, onClick = { timeline = true }, label = { Text(stringResource(R.string.timeline)) })
@@ -471,38 +479,43 @@ internal fun EnfoldScreen(
                             items(rows, key = { it.id }, contentType = { it.kind }) { row ->
                                 CaptureCard(row, model,
                                     if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
-                                    selecting = selectingExport, query = state.query, onClick = {
+                                    selecting = selectingExport, query = state.query,
+                                    longPress = { if (selectingExport) toggleExport(row.id) else startSelection(row.id) },
+                                    onClick = {
                                         if (selectingExport) toggleExport(row.id) else select(row.id)
                                     })
                             }
                         } else items(matching, key = { it.id }, contentType = { it.kind }) { row ->
                             CaptureCard(row, model,
                                     if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
-                                    selecting = selectingExport, query = state.query, onClick = {
+                                    selecting = selectingExport, query = state.query,
+                                    longPress = { if (selectingExport) toggleExport(row.id) else startSelection(row.id) },
+                                    onClick = {
                                         if (selectingExport) toggleExport(row.id) else select(row.id)
                                     })
                         }
                     }
                 }
-                if (selectingExport) {
-                    val allSelected = matching.isNotEmpty() && matching.size == selectedItems.size
-                    FixedSelectionBar(
-                        count = selectedItems.size, allSelected = allSelected,
-                        canSelect = matching.isNotEmpty() && !state.busy,
-                        canAct = selectedIds.isNotEmpty() && !state.busy, trash = inTrash,
-                        selectAll = { exportIds = if (allSelected) arrayListOf() else ArrayList(matching.map(Capture::id)) },
-                        export = { exportChoice = BackupScope.Items(selectedIds) },
-                        collect = { batchCollections = true },
-                        restore = { model.restoreSelected(selectedIds, ::endSelection) },
-                        delete = {
-                            if (inTrash) pendingDestroyIds = ArrayList(selectedIds)
-                            else pendingTrashIds = selectedIds
-                        },
-                        close = ::endSelection,
-                    )
-                }
             }
         }
+        val selectionDock: (@Composable (Modifier) -> Unit)? =
+            if (!selectingExport) null else { modifier ->
+                val allSelected = matching.isNotEmpty() && matching.size == selectedItems.size
+                FixedSelectionBar(
+                    count = selectedItems.size, allSelected = allSelected, modifier = modifier,
+                    canSelect = matching.isNotEmpty() && !state.busy,
+                    canAct = selectedIds.isNotEmpty() && !state.busy, trash = inTrash,
+                    selectAll = { exportIds = if (allSelected) arrayListOf() else ArrayList(matching.map(Capture::id)) },
+                    export = { exportChoice = BackupScope.Items(selectedIds) },
+                    collect = { batchCollections = true },
+                    restore = { model.restoreSelected(selectedIds, ::endSelection) },
+                    delete = {
+                        if (inTrash) pendingDestroyIds = ArrayList(selectedIds)
+                        else pendingTrashIds = selectedIds
+                    },
+                    close = ::endSelection,
+                )
+            }
         val detail: @Composable (Boolean, Boolean, () -> Unit) -> Unit = { short, inSheet, dismissDetail ->
             if (detailRow != null) {
                 paneState.SaveableStateProvider("detail/$inTrash/${detailRow.id}") {
@@ -720,7 +733,7 @@ internal fun EnfoldScreen(
         }) {
             val panes: @Composable () -> Unit = {
                 AdaptivePanes(fold, destination, destinationBackwards, ::navigate, selectedRow?.id, listing, detail, settings,
-                    listingRoute = Triple(searching, selectingExport, collection?.id), dismissDetail = ::closeDetail,
+                    listingRoute = searching to collection?.id, selectionDock = selectionDock, dismissDetail = ::closeDetail,
                     add = {
                         when {
                             destination == Destination.Settings || inTrash -> aboutOpen = true
@@ -999,11 +1012,12 @@ internal fun EnfoldScreen(
 @Composable
 private fun FixedSelectionBar(
     count: Int, allSelected: Boolean, canSelect: Boolean, canAct: Boolean, trash: Boolean,
+    modifier: Modifier,
     selectAll: () -> Unit, export: () -> Unit, collect: () -> Unit,
     restore: () -> Unit, delete: () -> Unit, close: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), color = colors.surfaceContainerHigh) {
+    Surface(modifier.fillMaxWidth(), color = colors.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
@@ -1073,7 +1087,7 @@ private fun AdaptivePanes(
     fold: FoldingFeature?, destination: Destination, reverse: Boolean, navigate: (Destination) -> Unit,
     selectedId: String?, listing: @Composable (Int, Boolean, Boolean) -> Unit,
     detail: @Composable (Boolean, Boolean, () -> Unit) -> Unit, settings: @Composable (Boolean) -> Unit,
-    listingRoute: Triple<Boolean, Boolean, String?>,
+    listingRoute: Pair<Boolean, String?>, selectionDock: (@Composable (Modifier) -> Unit)?,
     dismissDetail: () -> Unit, add: () -> Unit, addLabel: Int, addEnabled: Boolean, snackbar: SnackbarHostState,
 ) {
     val hasSelection = selectedId != null
@@ -1165,7 +1179,7 @@ private fun AdaptivePanes(
                             }
                         }
                         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                            val internalBackwards = destination == Destination.Inbox && !listingRoute.first && !listingRoute.second
+                            val internalBackwards = destination == Destination.Inbox && !listingRoute.first
                             // Internal search/collection changes have their own motion, not a second tab animation.
                             key(destination) {
                                 Box(Modifier.fillMaxSize().enfoldPageEnter(listingRoute,
@@ -1183,15 +1197,19 @@ private fun AdaptivePanes(
                     Row(Modifier.fillMaxSize()) {
                         DestinationRail(destination, short, railWidth, navigate, add, addEnabled, addLabel)
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                            movingBody()
-                            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(EnfoldDesign.large))
+                            var chromePixels by remember { mutableIntStateOf(0) }
+                            val inset = if (selectionDock == null) 0.dp else with(density) { chromePixels.toDp() }
+                            CompositionLocalProvider(LocalFloatingChromeInset provides inset) { movingBody() }
+                            selectionDock?.invoke(Modifier.align(Alignment.BottomCenter).onSizeChanged { chromePixels = it.height })
+                            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
+                                .padding(horizontal = EnfoldDesign.large).padding(bottom = inset))
                         }
                     }
                 } else {
                     val tier = glassTier(!vertical && !horizontal)
                     if (tier != GlassTier.Flat) {
                         var barHeight by remember { mutableIntStateOf(0) }
-                        val bottom = if (listingRoute.second || listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
+                        val bottom = if (listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
                         val background = MaterialTheme.colorScheme.background
                         GlassScene(tier, backdrop = {
                             Box(Modifier.fillMaxSize().background(background)) {
@@ -1200,8 +1218,9 @@ private fun AdaptivePanes(
                         }) {
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                                 .padding(start = EnfoldDesign.large, end = EnfoldDesign.large, bottom = bottom))
-                            if (!listingRoute.second && (!listDetail || !hasSelection || destination == Destination.Settings)) {
-                                val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
+                            val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
+                            if (selectionDock != null) selectionDock(barModifier)
+                            else if (!listDetail || !hasSelection || destination == Destination.Settings) {
                                 CompositionLocalProvider(LocalCaptureRoll provides { rotation }) {
                                     DestinationBar(destination, navigate, add, addEnabled, addLabel, modifier = barModifier, glass = true)
                                 }
@@ -1209,13 +1228,14 @@ private fun AdaptivePanes(
                         }
                     } else {
                         var barHeight by remember { mutableIntStateOf(0) }
-                        val inset = if (listingRoute.second || listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
+                        val inset = if (listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
                         Box(Modifier.fillMaxSize()) {
                             CompositionLocalProvider(LocalFloatingChromeInset provides inset) { movingBody() }
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                                 .padding(horizontal = EnfoldDesign.large).padding(bottom = inset))
-                            if (!listingRoute.second && (!listDetail || !hasSelection || destination == Destination.Settings)) {
-                                val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
+                            val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
+                            if (selectionDock != null) selectionDock(barModifier)
+                            else if (!listDetail || !hasSelection || destination == Destination.Settings) {
                                 CompositionLocalProvider(LocalCaptureRoll provides { rotation }) {
                                     DestinationBar(destination, navigate, add, addEnabled, addLabel, modifier = barModifier)
                                 }

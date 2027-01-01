@@ -8,7 +8,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
@@ -24,7 +23,7 @@ import com.enfold.studio.design.*
 internal fun chronologicalInbox(rows: List<Capture>): List<Capture> =
     rows.sortedWith(compareByDescending<Capture> { it.created }.thenByDescending { it.id })
 
-private enum class InboxKind(val label: Int) {
+internal enum class InboxKind(val label: Int) {
     All(R.string.filter_all), Image(R.string.kind_image), Voice(R.string.voice), Note(R.string.inbox_filter_notes);
 
     fun accepts(capture: Capture): Boolean = when (this) {
@@ -39,11 +38,12 @@ private enum class InboxKind(val label: Int) {
 internal fun EditorialHome(
     rows: List<Capture>, model: CaptureModel, grid: LazyStaggeredGridState,
     columns: Int, short: Boolean, busy: Boolean, activeId: String?,
+    kind: InboxKind, changeKind: (InboxKind) -> Unit,
+    selecting: Boolean, checked: Set<String>, toggle: (String) -> Unit,
     open: (String) -> Unit, selectForExport: (String?) -> Unit, openSearch: () -> Unit,
     review: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    var kind by rememberSaveable { mutableStateOf(InboxKind.All) }
     var menu by remember { mutableStateOf(false) }
     val captures = remember(rows, kind) { chronologicalInbox(rows).filter(kind::accepts) }
     val hasActions = remember(rows) { focusRows(rows, "All").isNotEmpty() }
@@ -84,11 +84,14 @@ internal fun EditorialHome(
                         }
                     }
                     items(captures, key = { "capture/" + it.id }, contentType = { it.kind }) { capture ->
-                        CaptureCard(capture, model, active = capture.id == activeId, rich = true,
+                        CaptureCard(capture, model,
+                            active = if (selecting) capture.id in checked else capture.id == activeId,
+                            selecting = selecting, rich = true,
                             modifier = Modifier.animateItem(
                                 fadeInSpec = ReferenceMotion.reveal(), placementSpec = null, fadeOutSpec = null,
                             ),
-                            longPress = { selectForExport(capture.id) }, onClick = { open(capture.id) })
+                            longPress = { if (selecting) toggle(capture.id) else selectForExport(capture.id) },
+                            onClick = { if (selecting) toggle(capture.id) else open(capture.id) })
                     }
                 }
             }
@@ -143,7 +146,7 @@ internal fun EditorialHome(
                     horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                     InboxKind.entries.forEach { type ->
                         val selected = kind == type
-                        Surface(selected = selected, onClick = { kind = type }, shape = EnfoldDesign.pill,
+                        Surface(selected = selected, onClick = { changeKind(type) }, shape = EnfoldDesign.pill,
                                         color = if (selected) colors.onSurface else colors.surfaceContainerHigh,
                             contentColor = if (selected) colors.surface else colors.onSurface) {
                             Box(Modifier.heightIn(min = 48.dp).padding(horizontal = EnfoldDesign.large,

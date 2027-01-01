@@ -24,6 +24,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,6 +110,7 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
     val shape = if (featured) Editorial.featureShape else EnfoldDesign.card
     Surface(shape = shape,
         modifier = modifier.fillMaxWidth().then(capturePageAnchor(row.id, Editorial.outer))
+            .then(if (selecting) Modifier.semantics { selected = active } else Modifier)
             .enfoldPress(Editorial.outer, restShape = shape, keepsShape = true, onLongClick = longPress, onClick = onClick),
         color = if (featured) scheme.primaryContainer else if (rich) scheme.surfaceContainer else scheme.surface,
         contentColor = if (featured) scheme.onPrimaryContainer else scheme.onSurface,
@@ -124,8 +126,6 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
                         style = if (featured) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (selecting) Checkbox(checked = active, onCheckedChange = null,
-                        modifier = Modifier.padding(start = EnfoldDesign.small))
                 }
                 preview?.takeIf { it.isNotBlank() && it != row.title && (rich || !media) }?.let {
                     Text(it.take(768), style = if (rich) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
@@ -139,9 +139,14 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
                     style = MaterialTheme.typography.labelMedium)
                 if (row.expired()) Text(stringResource(R.string.stale),
                     color = if (featured) scheme.onPrimaryContainer else scheme.error)
-                Text(stringResource(R.string.wall_meta, stringResource(kindLabel(row)), wallDate(row.created)),
-                    modifier = Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
-                    color = if (featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                    Text(stringResource(R.string.wall_meta, stringResource(kindLabel(row)), wallDate(row.created)),
+                        modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                        color = if (featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                    if (selecting) Checkbox(checked = active, onCheckedChange = null, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }
