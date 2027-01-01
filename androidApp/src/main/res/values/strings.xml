@@ -164,7 +164,7 @@
     <string name="calendar_open">Open Calendar</string>
     <string name="memory_empty">Open a capture to pin it or create a draft.</string>
     <string name="matched_field">Match in %1$s</string>
-    <string name="models">Offline models</string>
+    <string name="models">Smart models</string>
     <string name="hash_ok">Checksum verified. Compatibility is untested.</string>
     <string name="package_error">Check the model, expected checksum, duplicates and free space.</string>
     <string name="memory_report">RAM available %1$d of %2$d MiB · Disk free %3$d MiB</string>
@@ -220,7 +220,7 @@
     <string name="memory_settings_help">Choose a capture to set its visibility, memory and device processing rules.</string>
     <string name="capture_action_heading">Suggested action</string>
     <string name="memory_settings_summary">Manage preferences and optional references used during organization</string>
-    <string name="model_settings_summary">Manage installed offline models</string>
+    <string name="model_settings_summary">Review included models and choose one organization model</string>
     <string name="trash_settings_summary">Restore or permanently remove captures</string>
     <string name="ocr_history_hint">Browse saved versions and compare changes</string>
     <string name="ocr_history_original">Original recognition</string>

@@ -68,13 +68,53 @@ internal object LocalSummary {
         runCatching { context.assets.openFd(model.asset).use { it.length == model.bytes } }.getOrDefault(false)
     }
 
-    @StringRes
-    fun unavailable(context: Context): Int? {
-        if (Build.SUPPORTED_64_BIT_ABIS.isEmpty()) return R.string.local_ai_device
+    private fun hasEnoughMemory(context: Context): Boolean {
         val memory = ActivityManager.MemoryInfo().also {
             context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it)
         }
-        if (memory.totalMem < (3L shl 30)) return R.string.local_ai_device
+        return memory.totalMem >= (3L shl 30)
+    }
+
+    fun supportsSmartModel(context: Context): Boolean =
+        Build.SUPPORTED_64_BIT_ABIS.isNotEmpty() && hasEnoughMemory(context) && LocalAiCpu.supported && engine
+
+    suspend fun <T> whenInferenceIdle(work: suspend () -> T): T = inferenceLane.withLock { work() }
+
+    /** Basic device smoke test with built-in synthetic text; never use the user's library. */
+    suspend fun smokeSmartModel(context: Context, model: SmartOrganizerModel, file: File): Boolean =
+        withContext(Dispatchers.IO) {
+            inferenceLane.withLock {
+                if (!supportsSmartModel(context)) return@withLock false
+                val memory = ActivityManager.MemoryInfo().also {
+                    context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it)
+                }
+                if (memory.lowMemory || memory.availMem < (1200L shl 20)) return@withLock false
+                val format = model.promptFormat()
+                val source = listOf("此為內建測試。請在一月十五日下午三點前完成報名。")
+                val prompt = adaptOrganizerPrompt(RecoveredOrganizer.prompt(source, java.util.Locale.TAIWAN), format)
+                val matches = kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { result ->
+                    val cancelled = AtomicBoolean(false)
+                    result.invokeOnCancellation { cancelled.set(true) }
+                    result.resumeWith(runCatching {
+                        val response = nativeSummarize(file.path, prompt, cancelled, 1, false,
+                            format == OrganizerPromptFormat.Lfm, Runnable { }, 45_000L, InferenceTiming().native) ?: return@runCatching false
+                        val decoded = RecoveredOrganizer.read(response.decodeToString(throwOnInvalidSequence = true),
+                            source, java.util.Locale.TAIWAN)
+                        decoded.title.isNotBlank() && decoded.evidence == source
+                    })
+                }
+                matches
+            }
+        }
+
+    @StringRes
+    fun unavailable(context: Context): Int? {
+        if (Build.SUPPORTED_64_BIT_ABIS.isEmpty() || !hasEnoughMemory(context)) return R.string.local_ai_device
+        if (BuildConfig.PLAY_AI_DELIVERY) {
+            if (!LocalAiCpu.supported) return R.string.local_ai_cpu_unsupported
+            if (!engine || SmartModelRuntime.get(context).installedFile() == null) return R.string.local_ai_not_packaged
+            return null
+        }
         val shipped = try {
             context.assets.open(asset).use { true }
         } catch (_: FileNotFoundException) { false }
@@ -91,8 +131,9 @@ internal object LocalSummary {
     private fun cache(context: Context, model: Checkpoint) = LocalModelCache(cacheDirectory(context, model), model.sha)
 
     fun modelInfo(context: Context): Pair<String, Long> =
-        if (checkpoint(context) == preview) "ReAligned Qwen3.5-0.8B Q4_K" to preview.bytes
-        else modelName to bytes
+        SmartModelRuntime.get(context).installedFile()?.model?.let { it.label to it.bytes }
+            ?: if (checkpoint(context) == preview) "ReAligned Qwen3.5-0.8B Q4_K" to preview.bytes
+            else modelName to bytes
 
     fun cacheBytes(context: Context): Long = cache(context, earlier).bytes() + cache(context, preview).bytes()
 
@@ -195,8 +236,11 @@ internal object LocalSummary {
             throw OrganizerFailure(R.string.organizer_memory)
         }
         phase(OrganizerPhase.Reading)
+        val installed = if (BuildConfig.PLAY_AI_DELIVERY) SmartModelRuntime.get(context).installedFile()
+            ?: throw OrganizerFailure(R.string.local_ai_not_packaged) else null
+        val format = installed?.model?.promptFormat() ?: OrganizerPromptFormat.Qwen
         val file = try {
-            modelPath(context, checkpoint(context) ?: earlier, timing)
+            installed?.file ?: modelPath(context, checkpoint(context) ?: earlier, timing)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -215,8 +259,8 @@ internal object LocalSummary {
                 timing.buildInfo = nativeBuildInfo()
                 timing.invoked = true
                 val bytes = nativeSummarize(
-                    file.path, prompt, cancelled, structure?.size ?: excerpts.size, structure != null,
-                    Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) }, nativeBudgetMs, timing.native,
+                    file.path, adaptOrganizerPrompt(prompt, format), cancelled, structure?.size ?: excerpts.size,
+                    structure != null, format == OrganizerPromptFormat.Lfm, Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) }, nativeBudgetMs, timing.native,
                 ) ?: throw OrganizerFailure(
                     if (android.os.SystemClock.elapsedRealtime() - started >= nativeBudgetMs)
                         R.string.organizer_timeout else R.string.organizer_engine_failed,
@@ -246,7 +290,7 @@ internal object LocalSummary {
 
     private external fun nativeSummarize(
         path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int, structured: Boolean,
-        modelReady: Runnable, budgetMs: Long, telemetry: LongArray,
+        prependBos: Boolean, modelReady: Runnable, budgetMs: Long, telemetry: LongArray,
     ): ByteArray?
 }
 

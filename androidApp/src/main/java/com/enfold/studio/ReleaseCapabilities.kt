@@ -17,7 +17,9 @@ internal val LocalReleaseCapabilities = compositionLocalOf { ReleaseCapabilities
 internal fun rememberReleaseCapabilities(): ReleaseCapabilities {
     val context = LocalContext.current.applicationContext
     val capabilities by produceState(ReleaseCapabilities.Unavailable, context) {
-        value = probeReleaseCapabilities(context)
+        SmartModelRuntime.get(context).verified.collect {
+            value = probeReleaseCapabilities(context)
+        }
     }
     return capabilities
 }
@@ -28,6 +30,6 @@ internal suspend fun probeReleaseCapabilities(context: Context): ReleaseCapabili
     // Release checks only for a compatible model already prepared on this device.
     val preparedSpeech = ModelFiles(File(context.filesDir, "models")).packages()
         .any { it.name == BundledVoicePreview.sha && File(it, "package").length() == 43_898_754L }
-    val speech = preparedSpeech || (BuildConfig.BUILD_TYPE == "preview" && BundledVoicePreview.available(context))
+    val speech = preparedSpeech || ((BuildConfig.BUILD_TYPE == "preview" || BuildConfig.PLAY_AI_DELIVERY) && BundledVoicePreview.available(context))
     ReleaseCapabilities.from(BuildConfig.BUILD_TYPE, organizer, speech)
 }

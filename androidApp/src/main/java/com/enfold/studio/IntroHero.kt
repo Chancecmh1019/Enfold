@@ -53,6 +53,11 @@ private fun IntroStage.figures() = when (this) {
         IntroShape(IntroForm.Petal, .58f, .52f, .58f, -2f, 0, -.75f),
         IntroShape(IntroForm.Fold, .72f, .70f, .28f, 20f, 2, .65f),
     )
+    IntroStage.Models -> listOf(
+        IntroShape(IntroForm.Fold, .48f, .49f, .66f, -27f, 0, .95f),
+        IntroShape(IntroForm.Leaf, .33f, .68f, .31f, 14f, 1, -.65f),
+        IntroShape(IntroForm.Petal, .68f, .33f, .34f, 28f, 2, .75f),
+    )
     IntroStage.Restore -> listOf(
         IntroShape(IntroForm.Leaf, .48f, .53f, .71f, -18f, 1, 1f),
         IntroShape(IntroForm.Fold, .53f, .50f, .53f, 9f, 0, -.75f),
@@ -70,7 +75,7 @@ internal fun IntroHero(stage: IntroStage, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val background = when (stage) {
         IntroStage.Welcome, IntroStage.Ready -> colors.surfaceContainerHigh
-        IntroStage.Capture, IntroStage.Appearance -> colors.secondaryContainer
+        IntroStage.Capture, IntroStage.Appearance, IntroStage.Models -> colors.secondaryContainer
         IntroStage.Permissions, IntroStage.Restore -> colors.tertiaryContainer
     }
     val inks = listOf(colors.primary, colors.tertiary.copy(alpha = .62f), colors.secondary.copy(alpha = .78f))

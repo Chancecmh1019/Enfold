@@ -1,12 +1,10 @@
 package com.enfold.studio
 
 
-import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -53,72 +51,6 @@ internal class ModelFiles(private val root: File) {
             return target
         } finally { stage.deleteRecursively() }
     }
-}
-
-@Composable
-internal fun ModelPanel() {
-    val capabilities = LocalReleaseCapabilities.current
-    if (!capabilities.canOrganize && !capabilities.canTranscribe) return
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var revision by remember { mutableIntStateOf(0) }
-    var clearing by remember { mutableStateOf(false) }
-    var confirm by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    val status by produceState<Int?>(R.string.local_ai_checking, context) {
-        value = withContext(Dispatchers.IO) { LocalSummary.unavailable(context) }
-    }
-    val cacheSize by produceState(0L, context, revision) {
-        value = withContext(Dispatchers.IO) { LocalSummary.cacheBytes(context) }
-    }
-    val modelInfo by produceState(LocalSummary.modelName to LocalSummary.bytes, context) {
-        value = withContext(Dispatchers.IO) { LocalSummary.modelInfo(context) }
-    }
-    val experiments = remember(context) { context.getSharedPreferences("organizer_experiments", 0) }
-    var structuredPreview by remember(experiments) { mutableStateOf(experiments.getBoolean("structured", false)) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (capabilities.canOrganize) Text(modelInfo.first, style = MaterialTheme.typography.titleMedium)
-        if (capabilities.canOrganize) Text(stringResource(status ?: R.string.local_ai_ready))
-        if (capabilities.canOrganize && status == null) {
-            Text(stringResource(if (modelInfo.first.startsWith("ReAligned")) R.string.model_preview_delivery else R.string.local_ai_delivery))
-            Text(stringResource(R.string.local_ai_pack_size, Formatter.formatFileSize(context, modelInfo.second)))
-        }
-        if (capabilities.canTranscribe) Text(stringResource(R.string.model_speech_installed))
-        if (capabilities.showOrganizationExperiment) {
-            ToggleLine(R.string.organizer_structured_experiment, structuredPreview) { enabled ->
-                experiments.edit().putBoolean("structured", enabled).apply()
-                structuredPreview = enabled
-            }
-            Text(stringResource(R.string.organizer_structured_experiment_note),
-                style = MaterialTheme.typography.bodySmall)
-        }
-        if (capabilities.canOrganize) {
-            Text(stringResource(R.string.local_ai_cache_size, Formatter.formatFileSize(context, cacheSize)))
-            if (cacheSize > 0) WallAction(R.string.local_ai_cache_clear, { confirm = true }, !clearing)
-        }
-        if (clearing) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (failed) Text(stringResource(R.string.operation_error), color = MaterialTheme.colorScheme.error)
-    }
-    if (confirm) ScrollDialog(stringResource(R.string.local_ai_cache_clear), { confirm = false }) {
-        Text(stringResource(R.string.local_ai_cache_warning))
-        CenteredConfirmation(R.string.local_ai_cache_clear, !clearing, { confirm = false }) {
-            confirm = false
-            clearing = true
-            scope.launch {
-                try {
-                    failed = !LocalSummary.clearCache(context.applicationContext)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    failed = true
-                } finally {
-                    revision++
-                    clearing = false
-                }
-            }
-        }
-    }
-
 }
 
 @Composable

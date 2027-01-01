@@ -164,7 +164,7 @@
     <string name="calendar_open">開啟行事曆</string>
     <string name="memory_empty">開啟項目以釘選或建立草稿。</string>
     <string name="matched_field">符合欄位 · %1$s</string>
-    <string name="models">離線模型</string>
+    <string name="models">智慧模型</string>
     <string name="hash_ok">雜湊核對成功，尚未驗證相容性。</string>
     <string name="package_error">請檢查模型、預期雜湊、是否重複與可用空間。</string>
     <string name="memory_report">可用記憶體 %1$d / %2$d MiB · 可用儲存空間 %3$d MiB</string>
@@ -220,7 +220,7 @@
     <string name="memory_settings_help">選擇一筆資料，即可調整它的可見範圍、記憶與裝置端處理規則。</string>
     <string name="capture_action_heading">行動建議</string>
     <string name="memory_settings_summary">管理已儲存的偏好與整理時的參考範圍</string>
-    <string name="model_settings_summary">管理已安裝的離線模型</string>
+    <string name="model_settings_summary">查看預設模型，選擇一款整理模型</string>
     <string name="trash_settings_summary">還原或永久刪除擷取項目</string>
     <string name="ocr_history_hint">查看歷次儲存內容並比對差異</string>
     <string name="ocr_history_original">原始辨識</string>

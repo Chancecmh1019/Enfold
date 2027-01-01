@@ -15,7 +15,10 @@ json = "20250517"
 
 opencc4j = "1.14.0"
 
+play-ai-delivery = "0.1.1-alpha01"
+
 [libraries]
+play-ai-delivery = { module = "com.google.android.play:ai-delivery", version.ref = "play-ai-delivery" }
 opencc4j = { module = "com.github.houbb:opencc4j", version.ref = "opencc4j" }
 androidx-window-manager = { module = "androidx.window:window", version.ref = "window" }
 androidx-window-core = { module = "androidx.window:window-core", version.ref = "window" }

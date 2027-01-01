@@ -43,7 +43,7 @@ internal class AutomaticOrganizer(
 ) {
     private val directory = File(app.noBackupFilesDir, "organizer-jobs")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val availableWork = scope.async(start = CoroutineStart.LAZY) { probeReleaseCapabilities(app) }
+    private val models = SmartModelRuntime.get(app)
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val epoch = MutableStateFlow(0L)
     val updates = epoch.asStateFlow()
@@ -53,11 +53,12 @@ internal class AutomaticOrganizer(
 
     fun start() {
         scope.launch {
-            val capabilities = availableWork.await()
-            if (!capabilities.canOrganize && !capabilities.canTranscribe) return@launch
             launch { store.changes.collect { wake.trySend(Unit) } }
+            launch { models.verified.collect { wake.trySend(Unit) } }
             for (signal in wake) {
                 try {
+                    val capabilities = probeReleaseCapabilities(app)
+                    if (!capabilities.canOrganize && !capabilities.canTranscribe) continue
                     val ids = directory.list().orEmpty()
                         .filter { it.endsWith(".json") }.sorted()
                         .map { it.removeSuffix(".json") }.filter(ID::matches)
@@ -79,7 +80,7 @@ internal class AutomaticOrganizer(
     fun stage(rows: List<Capture>) {
         val ids = rows.map(Capture::id)
         scope.launch {
-            val capabilities = availableWork.await()
+            val capabilities = probeReleaseCapabilities(app)
             if (!capabilities.canOrganize && !capabilities.canTranscribe) return@launch
             for (id in ids) {
                 val row = store.findCurrentForOrganizer(id) ?: continue
@@ -95,7 +96,7 @@ internal class AutomaticOrganizer(
     fun request(id: String, skipMemory: Boolean, force: Boolean = false) {
         scope.launch {
             val row = store.findCurrentForOrganizer(id)
-            if (row == null || !availableWork.await().mayGenerate(row)) return@launch
+            if (row == null || !probeReleaseCapabilities(app).mayGenerate(row)) return@launch
             val old = read(id)
             // Never enqueue a second job for the same item.
             if (old?.status !in setOf("running", "queued", "transcribing")) {

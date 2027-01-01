@@ -1,0 +1,58 @@
+[
+  {
+    "pack": "play_lfm",
+    "mode": "on-demand",
+    "source": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF",
+    "revision": "8ed288026e23958ad9dfa92d53ed773a8eee7125",
+    "file": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+    "bytes": 730895168,
+    "sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+    "licenseSha256": "5188f2b355da20647257a3156db5834c794e5fb5e6d8dc4d4cdbb3180e75b85b",
+    "legal": [
+      "LICENSE.txt",
+      "NOTICE.txt"
+    ]
+  },
+  {
+    "pack": "play_granite",
+    "mode": "on-demand",
+    "source": "ibm-granite/granite-4.0-h-1b-GGUF",
+    "revision": "408580999f394d67b425c1e99ae9fe4a540c9672",
+    "file": "granite-4.0-h-1b-Q4_K_M.gguf",
+    "bytes": 901162208,
+    "sha256": "da3d737121a96f3c9a316685212376257a7f167b74380855666dd488d6af3bcb",
+    "licenseSha256": "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32",
+    "legal": [
+      "LICENSE.txt",
+      "NOTICE.txt"
+    ]
+  },
+  {
+    "pack": "play_realigned",
+    "mode": "on-demand",
+    "source": "Lazarus-Ai/ReAligned-Qwen3.5-0.8B-GGUF",
+    "revision": "79c9a4ab055e2eebcd41b766f938c9dfe9890dcc",
+    "file": "ReAligned-Qwen3.5-0.8B-Q4_K.gguf",
+    "bytes": 527502816,
+    "sha256": "06d1b6697ce4ed1a6441b085b766abc764c36aaacd71461a9c4faafa5545ffc6",
+    "licenseSha256": "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32",
+    "legal": [
+      "LICENSE.txt",
+      "NOTICE.txt"
+    ]
+  },
+  {
+    "pack": "play_speech",
+    "mode": "install-time",
+    "source": "https://alphacephei.com/vosk/models",
+    "revision": "0.22",
+    "file": "vosk-model-small-cn-0.22.zip",
+    "bytes": 43898754,
+    "sha256": "3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba",
+    "licenseSha256": "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32",
+    "legal": [
+      "LICENSE.txt",
+      "NOTICE.txt"
+    ]
+  }
+]

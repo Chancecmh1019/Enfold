@@ -13,3 +13,6 @@ local.properties
 /androidApp/src/reAlignedPreview/assets/*.gguf.part
 /androidApp/src/speechPreview/assets/*.zip
 /androidApp/src/speechPreview/assets/*.part
+
+# Play pack payloads and upstream license/notice inputs are staged locally.
+/play_*/src/main/assets/

@@ -677,10 +677,8 @@ internal fun EnfoldScreen(
             }
             val termsAvailable = capabilities.canOrganize || capabilities.canTranscribe ||
                 remember(state.rows) { state.rows.any { it.hasEditableTranscript() } }
-            val modelsAvailable = capabilities.canOrganize || capabilities.canTranscribe
             LaunchedEffect(category, capabilities) {
                 if ((category == SettingsCategory.Memory && !capabilities.canOrganize) ||
-                    (category == SettingsCategory.Models && !modelsAvailable) ||
                     (category == SettingsCategory.Diagnostics && !capabilities.showDiagnostics)) backFromSettings()
             }
             val committedDepth = remember { intArrayOf(depth) }
@@ -718,7 +716,7 @@ internal fun EnfoldScreen(
                                         SettingsCategory.Appearance, SettingsCategory.Privacy)
                                     SettingsCategories(R.string.release_group_information, ::openSettingsCategory, SettingsCategory.About)
                                     val ai = listOfNotNull(
-                                        SettingsCategory.Models.takeIf { modelsAvailable },
+                                        SettingsCategory.Models,
                                         SettingsCategory.Memory.takeIf { capabilities.canOrganize },
                                     )
                                     if (ai.isNotEmpty()) SettingsCategories(R.string.release_group_ai, ::openSettingsCategory, *ai.toTypedArray())
@@ -762,7 +760,7 @@ internal fun EnfoldScreen(
                                     MemoryPersonalization(model, state.busy) { settingsCategory = SettingsCategory.Privacy }
                                 }
                                 SettingsCategory.Diagnostics -> if (capabilities.showDiagnostics) PerformanceDiagnostics()
-                                SettingsCategory.Models -> if (modelsAvailable) ModelPanel()
+                                SettingsCategory.Models -> ModelPanel()
                                 SettingsCategory.Trash -> Unit
                             }
                         }

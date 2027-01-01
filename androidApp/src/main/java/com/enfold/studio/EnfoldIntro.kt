@@ -28,6 +28,7 @@ internal enum class IntroStage(val title: Int, val body: Int) {
     Capture(R.string.intro_stage_capture_title, R.string.intro_stage_capture_body),
     Permissions(R.string.intro_permissions, R.string.intro_stage_permissions_body),
     Appearance(R.string.appearance, R.string.intro_stage_appearance_body),
+    Models(R.string.models, R.string.intro_stage_models_body),
     Restore(R.string.intro_restore, R.string.intro_stage_restore_body),
     Ready(R.string.intro_ready, R.string.intro_stage_ready_body),
 }
@@ -76,7 +77,7 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = colors.onSurfaceVariant)
                         if (skipVisible) EnfoldTextButton(enabled = !restoreActive, onClick = {
-                            if (permissionStage) turn(1) else onDismiss()
+                            if (permissionStage || stage == IntroStage.Models) turn(1) else onDismiss()
                         }) { Text(stringResource(R.string.intro_skip)) }
                         else Spacer(Modifier.width(ReferenceChrome.target))
                     }
@@ -117,6 +118,7 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                                         HorizontalDivider(color = colors.outlineVariant)
                                         PrivacyWindowPreferencesControls()
                                     }
+                                    IntroStage.Models -> ModelPanel()
                                     IntroStage.Restore -> {
                                         state.importResult?.let {
                                             Text(stringResource(R.string.imported_counts, it.imported, it.skipped))

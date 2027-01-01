@@ -246,6 +246,8 @@ def exercise_first_run(output, shots, *, approve=False):
         ui.tap_label("略過")
     stage("appearance", "外觀", "下一步")
     ui.tap_label("下一步")
+    stage("models", "智慧模型", "略過")
+    ui.tap_label("略過")
     stage("restore", "從備份還原", "下一步")
     ui.tap_label("下一步")
     stage("ready", "收件匣準備好了", "進入收件匣")
