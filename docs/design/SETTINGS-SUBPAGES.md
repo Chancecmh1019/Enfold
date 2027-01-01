@@ -40,3 +40,9 @@ compatible capture shortcut, Permissions uses the same compact chooser for its
 launch method while retaining the explicit hardware setup confirmation. List
 filters, destructive confirmations and model information are not preferences
 and stay visible in their existing flows.
+
+Settings uses the shared edge-to-edge dock and the regular bottom content inset,
+like Inbox and Collections. The last row can scroll clear of that dock; the
+glass itself does not pass taps to obscured rows. Settings subpages use the
+shared pinned frosted header and replace its title slot with one accessible
+Back button and title. The top material never activates content behind it.

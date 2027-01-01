@@ -71,6 +71,34 @@ def open_route(title, height):
     raise RuntimeError(f"No unobstructed Settings target for {title!r}.")
 
 
+def rect(node):
+    result = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    return tuple(map(int, result.groups())) if result else None
+
+
+def dock_top(tree):
+    nodes = ui.find_nodes(tree, ui.PACKAGE)
+    anchors = [rect(node) for node in nodes if "enfold-chrome-" in node.get("resource-id", "")]
+    if not any(anchors):
+        anchors = [rect(node) for node in ui.matching(tree, ("設定",), ui.PACKAGE)]
+    return max(b[1] for b in anchors if b is not None)
+
+
+def reach_above_dock(label, *, tap=False):
+    for _ in range(10):
+        tree = ui.snapshot()
+        top = dock_top(tree)
+        nodes = ui.matching(tree, (label,), ui.PACKAGE, exact=False)
+        for node in sorted(nodes, key=lambda n: n.get("clickable") != "true"):
+            bounds = rect(node)
+            if bounds and bounds[1] < bounds[3] < top and bounds[1] > 0:
+                if not tap or ui.click_node(node):
+                    return {"label": label, "rowBounds": bounds, "dockTop": top}
+        ui.swipe_fraction(0.50, 0.70, 0.50, 0.31)
+        time.sleep(0.4)
+    raise RuntimeError(f"Settings action {label!r} could not scroll clear of the dock.")
+
+
 def appearance_interactions(output, prefix, dark, scale):
     def switch_state(label):
         def find():
@@ -107,7 +135,8 @@ def appearance_interactions(output, prefix, dark, scale):
         ui.shell("input", "keyevent", "KEYCODE_BACK")
         screens.page("外觀")
 
-    ui.tap_reachable("應用程式語言")
+    language_bounds = reach_above_dock("應用程式語言", tap=True)
+    results[f"{prefix}-language-bounds"] = language_bounds
     shots.append(screens.screenshot_overlay(output, f"{prefix}-language-dialog.png", ("繁體中文", "日本語", "한국어")))
     if not dark and scale == 1.0:
         ui.tap_reachable("日本語")
@@ -142,7 +171,7 @@ def review(apk, output, compact_only=False):
         ui.tap_label("設定")
         ui.wait_labels("設定", "備份與匯出")
         prefix = f"{'dark' if dark else 'light'}-{int(scale * 100)}"
-        routes = tuple(row for row in ROUTES if row[0] in {"appearance", "permissions"}) if compact_only else ROUTES
+        routes = tuple(row for row in ROUTES if row[0] in {"appearance", "permissions", "models"}) if compact_only else ROUTES
         for index, (key, title, marker) in enumerate(routes):
             open_route(title, screen_height)
             screens.page(title)
@@ -152,6 +181,20 @@ def review(apk, output, compact_only=False):
                 additions, results = appearance_interactions(output, prefix, dark, scale)
                 report["screenshots"].extend(additions)
                 report["interactionChecks"].update(results)
+            if key == "permissions" and compact_only and scale == 2.0:
+                bounds = reach_above_dock("保護畫面內容")
+                report["interactionChecks"][f"{prefix}-privacy-switch-bounds"] = bounds
+                report["screenshots"].append(screens.capture(
+                    output, f"{prefix}-permissions-scrolled-glass.png", title, dark, scale,
+                ))
+            if key == "models" and compact_only and dark:
+                # Save the viewport with cards flowing behind the dock, then scroll the final
+                # card's title into a safe, fully visible position. Do not request a model.
+                bounds = reach_above_dock("ReAligned Qwen3.5-0.8B")
+                report["interactionChecks"][f"{prefix}-last-model-bounds"] = bounds
+                report["screenshots"].append(screens.capture(
+                    output, f"{prefix}-models-last-card-clear-of-dock.png", title, dark, scale,
+                ))
             (output / "settings-subpages.json").write_text(
                 json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
             )

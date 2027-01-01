@@ -33,6 +33,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -781,11 +782,14 @@ internal fun EnfoldScreen(
                 paneState.SaveableStateProvider(route) {
                     val scroll = rememberScrollState()
                     val titleMetrics = primaryTitleMetrics(short)
+                    val density = LocalDensity.current
+                    var localHeaderPx by remember { mutableIntStateOf(0) }
+                    val localHeaderInset = with(density) { localHeaderPx.toDp() }.coerceAtLeast(titleMetrics.compact)
                     val settingsBody: @Composable () -> Unit = {
                         Column(Modifier.fillMaxSize().verticalScroll(scroll)
                             .padding(horizontal = EnfoldDesign.large)
                             .padding(top = if (category == null) titleMetrics.expanded + EnfoldDesign.medium
-                                else EnfoldDesign.small,
+                                else localHeaderInset + EnfoldDesign.small,
                                 bottom = EnfoldDesign.section + LocalFloatingChromeInset.current),
                             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
                             if (category != null) category.introArt?.let { art ->
@@ -873,15 +877,18 @@ internal fun EnfoldScreen(
                         if (category == null) {
                             PrimaryHeaderLayout(R.string.settings, titleMetrics, scroll.value, body = settingsBody)
                         } else {
-                            Column(Modifier.fillMaxSize()) {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
+                            val title = about?.title ?: category.title
+                            PrimaryHeaderLayout(title, PrimaryTitleMetrics(titleMetrics.compact, titleMetrics.compact),
+                                scroll.value, showTitle = false, body = settingsBody) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = titleMetrics.compact)
+                                    .onSizeChanged { localHeaderPx = it.height }
+                                    .padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                                     WallIconAction(R.drawable.ic_wall_back, R.string.back, ::backFromSettings)
-                                    Text(stringResource(about?.title ?: category.title), Modifier.weight(1f).semantics { heading() },
-                                        style = MaterialTheme.typography.titleLarge)
+                                    Text(stringResource(title), Modifier.weight(1f).semantics { heading() },
+                                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                                 }
-                                Box(Modifier.weight(1f)) { settingsBody() }
                             }
                         }
                     }
@@ -1441,7 +1448,7 @@ private fun AdaptivePanes(
                         }
                     }
                 }
-                val bodyAboveDock = destination == Destination.Trash || destination == Destination.Settings
+                val bodyAboveDock = destination == Destination.Trash
                 val dockAwareBody: @Composable (Dp, @Composable () -> Unit) -> Unit = { inset, content ->
                     CompositionLocalProvider(LocalFloatingChromeInset provides if (bodyAboveDock) 0.dp else inset) {
                         Box(Modifier.fillMaxSize().padding(bottom = if (bodyAboveDock) inset else 0.dp)) { content() }
@@ -1612,7 +1619,11 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
                 border = if (glass) null else BorderStroke(1.dp, colors.outlineVariant),
                 shadowElevation = if (glass) 0.dp else 2.dp) {
                 val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline, { 0f }) else Modifier
-                Row(material.then(switchTab).selectableGroup().padding(EnfoldDesign.tiny)) {
+                val tapShield = if (selected == Destination.Settings) Modifier.pointerInput(Unit) {
+                    // Like the shared header, the pill's blank glass must not activate a row behind it.
+                    detectTapGestures(onTap = {})
+                } else Modifier
+                Row(material.then(switchTab).then(tapShield).selectableGroup().padding(EnfoldDesign.tiny)) {
                     PrimaryDestinations.forEach { destination ->
                         val active = destination == selected ||
                             (selected == Destination.Trash && destination == Destination.Settings)
