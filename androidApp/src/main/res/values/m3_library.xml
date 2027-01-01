@@ -25,4 +25,5 @@
     <string name="backup_unlock_failed">The password is incorrect, or the backup was damaged or changed. Nothing was imported.</string>
     <string name="backup_enter_again">For security, enter the backup password again.</string>
     <string name="collection_name_in_use">A collection with this name already exists.</string>
+    <string name="select_collections">Select collections</string>
 </resources>

@@ -56,7 +56,9 @@ scrolls on Inbox and Collections. Settings uses a compact heading from the
 start; its subpages share one pinned title and Back row above the scrolling
 content. Use a borderless, rounded lower edge with a frosted backdrop on
 supported devices, or an opaque tonal surface otherwise. The Inbox utility
-row stays reachable under the title; selection takes its place.
+row stays reachable under the title; selection takes its place. Collections
+uses the same fixed selection row and card indicators. Long press selects the
+card instead of opening an anchored menu; system Back or Cancel clears selection.
 
 On phones use one adaptive pane; on wider devices keep the rail and do not
 reserve detail space before a selection. Bound wide reading surfaces, avoid

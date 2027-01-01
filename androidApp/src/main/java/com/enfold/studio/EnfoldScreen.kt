@@ -21,6 +21,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.platform.testTag
@@ -161,7 +162,17 @@ internal fun EnfoldScreen(
         var selectedLicense by rememberSaveable { mutableStateOf<String?>(null) }
         var itemPrivacyLaunchId by rememberSaveable { mutableStateOf<String?>(null) }
         var destinationBackwards by rememberSaveable { mutableStateOf(false) }
-        var deletingCollectionId by rememberSaveable { mutableStateOf<String?>(null) }
+        var deletingCollectionIds by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
+        var selectingCollections by rememberSaveable { mutableStateOf(false) }
+        var checkedCollections by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+        fun endCollectionSelection() {
+            selectingCollections = false
+            checkedCollections = arrayListOf()
+        }
+        fun toggleCollectionSelection(id: String) {
+            selectingCollections = true
+            checkedCollections = ArrayList(checkedCollections).apply { if (!remove(id)) add(id) }
+        }
         var batchCollections by rememberSaveable { mutableStateOf(false) }
         var pickingMembers by rememberSaveable { mutableStateOf(false) }
         var exportChoice by remember { mutableStateOf<BackupScope?>(null) }
@@ -203,6 +214,12 @@ internal fun EnfoldScreen(
         val inTrash = destination == Destination.Trash
         val inCollections = destination == Destination.Collections
         val collection = state.library.collections.firstOrNull { it.id == collectionId }
+        val collectionOverviewIds = remember(state.library.collections) {
+            state.library.collections.map(ManualCollection::id)
+        }
+        val checkedCollectionIds = remember(collectionOverviewIds, checkedCollections) {
+            checkedCollections.toSet().intersect(collectionOverviewIds.toSet())
+        }
         val members = remember(state.library.items, collectionId) {
             state.library.items.filter { it.collectionId == collectionId }.mapTo(hashSetOf()) { it.captureId }
         }
@@ -274,6 +291,7 @@ internal fun EnfoldScreen(
             }
         }
         fun openCollection(id: String) {
+            endCollectionSelection()
             collectionId = id
             collectionCaptureId = null
             collectionDetail = false
@@ -323,6 +341,7 @@ internal fun EnfoldScreen(
             pendingDestroyIds = null
             if (next != destination) {
                 endSelection()
+                endCollectionSelection()
                 if (destination == Destination.Inbox) closeSearch()
                 if (next == Destination.Trash || destination == Destination.Trash) model.query("")
             }
@@ -372,6 +391,7 @@ internal fun EnfoldScreen(
             when {
                 destination == Destination.Settings && settingsCategory != null -> backFromSettings()
                 selectingExport -> endSelection()
+                selectingCollections -> endCollectionSelection()
                 detailOpen -> closeDetail()
                 inCollections && collection != null -> closeCollection()
                 inTrash -> navigate(Destination.Settings)
@@ -441,6 +461,8 @@ internal fun EnfoldScreen(
                 }
             }
             val collectionOverview = inCollections && shownCollection == null
+            val collectionBarHeight = Editorial.filterBarTouch +
+                24.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
             val titleMetrics = primaryTitleMetrics(short)
             val listingBody: @Composable () -> Unit = {
                 LazyVerticalStaggeredGrid(
@@ -448,7 +470,7 @@ internal fun EnfoldScreen(
                     state = scrollState,
                     contentPadding = PaddingValues(
                         start = EnfoldDesign.large, end = EnfoldDesign.large,
-                        top = if (collectionOverview) titleMetrics.expanded + EnfoldDesign.medium
+                        top = if (collectionOverview) titleMetrics.expanded + collectionBarHeight + EnfoldDesign.medium
                             else if (inTrash) EnfoldDesign.small else if (short) EnfoldDesign.tiny else EnfoldDesign.section,
                         bottom = EnfoldDesign.section + LocalFloatingChromeInset.current,
                     ),
@@ -473,7 +495,7 @@ internal fun EnfoldScreen(
                                             CollectionActionsMenu(menu, { menu = false }, state.busy,
                                                 rename = { collectionEditor = shownCollection.id },
                                                 export = { exportChoice = BackupScope.Collection(shownCollection.id) },
-                                                delete = { deletingCollectionId = shownCollection.id })
+                                                delete = { deletingCollectionIds = arrayListOf(shownCollection.id) })
                                         }
                                     }
                                 }
@@ -533,33 +555,41 @@ internal fun EnfoldScreen(
                             item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections) }
                         }
                         items(state.library.collections, key = { "collection/" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { entry ->
-                            Box(Modifier.fillMaxWidth()) {
-                                var menu by remember { mutableStateOf(false) }
-                                Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surface,
-                                    modifier = Modifier.fillMaxWidth().clip(EnfoldDesign.card).combinedClickable(
+                            val active = entry.id in checkedCollectionIds
+                            val colors = MaterialTheme.colorScheme
+                            Surface(
+                                shape = EnfoldDesign.card, color = colors.surface,
+                                border = if (selectingCollections && active) BorderStroke(1.dp, colors.primary) else null,
+                                modifier = Modifier.fillMaxWidth()
+                                    .then(if (selectingCollections) Modifier.semantics { selected = active } else Modifier)
+                                    .clip(EnfoldDesign.card).combinedClickable(
                                         enabled = isActiveRoute, role = Role.Button,
-                                        onLongClickLabel = stringResource(R.string.more),
-                                        onClick = { openCollection(entry.id) }, onLongClick = { menu = true },
-                                    )) {
-                                    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(EnfoldDesign.large),
-                                        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-                                        verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(painterResource(R.drawable.ic_nav_collections), null, Modifier.size(24.dp),
-                                            tint = MaterialTheme.colorScheme.primary)
-                                        Column(Modifier.weight(1f)) {
-                                            Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis)
-                                            Text(stringResource(R.string.members_count, state.library.items.count { link ->
-                                                link.collectionId == entry.id && visibleRows.any { it.id == link.captureId }
-                                            }), style = MaterialTheme.typography.bodySmall)
-                                        }
-                                        Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(16.dp))
+                                        onLongClickLabel = stringResource(R.string.select_collections),
+                                        onClick = {
+                                            if (selectingCollections) toggleCollectionSelection(entry.id)
+                                            else openCollection(entry.id)
+                                        },
+                                        onLongClick = { toggleCollectionSelection(entry.id) },
+                                    ),
+                            ) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(EnfoldDesign.large),
+                                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(painterResource(R.drawable.ic_nav_collections), null, Modifier.size(24.dp),
+                                        tint = colors.primary)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis)
+                                        Text(stringResource(R.string.members_count, state.library.items.count { link ->
+                                            link.collectionId == entry.id && visibleRows.any { it.id == link.captureId }
+                                        }), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    // Reserve the trailing footprint to keep wrapping and hit bounds unchanged.
+                                    Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                                        if (selectingCollections) Checkbox(active, null, Modifier.fillMaxSize())
+                                        else Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(16.dp))
                                     }
                                 }
-                                CollectionActionsMenu(menu, { menu = false }, state.busy,
-                                    rename = { collectionEditor = entry.id },
-                                    export = { exportChoice = BackupScope.Collection(entry.id) },
-                                    delete = { deletingCollectionId = entry.id })
                             }
                         }
                     } else {
@@ -615,7 +645,33 @@ internal fun EnfoldScreen(
             }
             if (collectionOverview) {
                 val scrollPx = if (scrollState.firstVisibleItemIndex > 0) Int.MAX_VALUE else scrollState.firstVisibleItemScrollOffset
-                PrimaryHeaderLayout(R.string.collections, titleMetrics, scrollPx, body = listingBody)
+                PrimaryHeaderLayout(R.string.collections, titleMetrics, scrollPx, body = listingBody) {
+                    Box(Modifier.fillMaxWidth().height(collectionBarHeight), contentAlignment = Alignment.CenterEnd) {
+                        val anyCollections = collectionOverviewIds.isNotEmpty()
+                        if (selectingCollections) {
+                            val allSelected = anyCollections && checkedCollectionIds.size == collectionOverviewIds.size
+                            val single = checkedCollectionIds.singleOrNull()
+                            CompactSelectionBar(checkedCollectionIds.size, Modifier, ::endCollectionSelection) {
+                                InboxUtilityAction(R.drawable.ic_select_all,
+                                    if (allSelected) R.string.deselect_all else R.string.select_all_items,
+                                    { checkedCollections = if (allSelected) arrayListOf() else ArrayList(collectionOverviewIds) },
+                                    anyCollections && !state.busy)
+                                InboxUtilityAction(R.drawable.ic_rename_collection, R.string.rename,
+                                    { single?.let { collectionEditor = it } }, single != null && !state.busy)
+                                InboxUtilityAction(R.drawable.ic_export_items, R.string.export_collection,
+                                    { single?.let { exportChoice = BackupScope.Collection(it) } }, single != null && !state.busy)
+                                InboxUtilityAction(R.drawable.ic_nav_trash, R.string.delete_collection,
+                                    { deletingCollectionIds = ArrayList(checkedCollectionIds) },
+                                    checkedCollectionIds.isNotEmpty() && !state.busy, destructive = true)
+                            }
+                        } else if (anyCollections) {
+                            Box(Modifier.padding(end = EnfoldDesign.medium)) {
+                                InboxUtilityAction(R.drawable.ic_select_all, R.string.select_collections,
+                                    { selectingCollections = true }, !state.busy)
+                            }
+                        }
+                    }
+                }
             } else listingBody()
         }
         val listing: @Composable (Int, Boolean, Boolean) -> Unit = { columns, short, showBrand ->
@@ -1008,14 +1064,15 @@ internal fun EnfoldScreen(
                 }
             }
         }
-        deletingCollectionId?.let { id ->
-            ScrollDialog(stringResource(R.string.delete_collection), { deletingCollectionId = null }) {
+        deletingCollectionIds?.let { ids ->
+            ScrollDialog(stringResource(R.string.delete_collection), { deletingCollectionIds = null }) {
+                if (ids.size > 1) Text(stringResource(R.string.selection_count, ids.size))
                 Text(stringResource(R.string.delete_collection_note))
-                val available = state.library.collections.any { it.id == id }
-                CenteredConfirmation(R.string.delete_collection, available && !state.busy, { deletingCollectionId = null }) {
-                    deletingCollectionId = null
-                    if (collectionId == id) closeCollection()
-                    model.deleteCollection(id)
+                val available = ids.isNotEmpty() && ids.all { id -> id in collectionOverviewIds }
+                CenteredConfirmation(R.string.delete_collection, available && !state.busy, { deletingCollectionIds = null }) {
+                    deletingCollectionIds = null
+                    if (collectionId?.let { it in ids } == true) closeCollection()
+                    model.deleteCollections(ids.toSet(), ::endCollectionSelection)
                 }
             }
         }
@@ -1121,27 +1178,16 @@ private fun FixedSelectionBar(
     restore: () -> Unit, delete: () -> Unit, close: () -> Unit,
 ) {
     if (compact) {
-        Row(
-            modifier.fillMaxWidth().padding(start = Editorial.edge, end = EnfoldDesign.medium),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(stringResource(R.string.selection_count, count), style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(end = EnfoldDesign.small), maxLines = 1)
-                InboxUtilityAction(R.drawable.ic_select_all,
-                    if (allSelected) R.string.deselect_all else R.string.select_all_items, selectAll, canSelect)
-                if (trash) InboxUtilityAction(R.drawable.ic_restore, R.string.restore, restore, canAct)
-                else {
-                    InboxUtilityAction(R.drawable.ic_export_items, R.string.selection_export, export, canAct)
-                    InboxUtilityAction(R.drawable.ic_nav_collections, R.string.add_to_collection_recovery, collect, canAct)
-                }
-                InboxUtilityAction(R.drawable.ic_nav_trash,
-                    if (trash) R.string.delete_forever else R.string.selection_trash, delete, canAct, destructive = true)
+        CompactSelectionBar(count, modifier, close) {
+            InboxUtilityAction(R.drawable.ic_select_all,
+                if (allSelected) R.string.deselect_all else R.string.select_all_items, selectAll, canSelect)
+            if (trash) InboxUtilityAction(R.drawable.ic_restore, R.string.restore, restore, canAct)
+            else {
+                InboxUtilityAction(R.drawable.ic_export_items, R.string.selection_export, export, canAct)
+                InboxUtilityAction(R.drawable.ic_nav_collections, R.string.add_to_collection_recovery, collect, canAct)
             }
-            InboxUtilityAction(R.drawable.ic_wall_close, R.string.cancel, close)
+            InboxUtilityAction(R.drawable.ic_nav_trash,
+                if (trash) R.string.delete_forever else R.string.selection_trash, delete, canAct, destructive = true)
         }
         return
     }
@@ -1166,6 +1212,26 @@ private fun FixedSelectionBar(
                 SelectionAction(R.drawable.ic_wall_close, R.string.cancel, true, close)
             }
         }
+    }
+}
+
+@Composable
+private fun CompactSelectionBar(
+    count: Int, modifier: Modifier, close: () -> Unit, actions: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier.fillMaxWidth().padding(start = Editorial.edge, end = EnfoldDesign.medium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(stringResource(R.string.selection_count, count), style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(end = EnfoldDesign.small), maxLines = 1)
+            actions()
+        }
+        InboxUtilityAction(R.drawable.ic_wall_close, R.string.cancel, close)
     }
 }
 

@@ -24,4 +24,5 @@
     <string name="backup_unlock_failed">パスワードが正しくないか、バックアップが破損または変更されています。データは取り込まれていません。</string>
     <string name="backup_enter_again">安全のため、バックアップのパスワードをもう一度入力してください。</string>
     <string name="collection_name_in_use">この名前のコレクションは既にあります。</string>
+    <string name="select_collections">コレクションを選択</string>
 </resources>

@@ -183,26 +183,84 @@ def hold_label(label):
 
 
 def evaluate_collections(output, shots):
-    name = "CollectionFlowFixture"
+    first, second = "CollectionFlowFixture", "CollectionSecondFixture"
+
+    def create(name):
+        ui.tap_label("新增收藏集")
+        ui.wait_labels("收藏集名稱")
+        ui.shell("input", "text", name)
+        ui.tap_label("建立")
+        ui.wait_labels(name, BACK, "加入收藏集")
+        ui.tap_label(BACK)
+        ui.wait_labels("收藏集", name, "選取收藏集")
+
+    def bounds(tree, label):
+        return {
+            node.get("bounds") for node in ui.matching(tree, (label,), ui.PACKAGE)
+            if node.get("bounds")
+        }
+
     ui.tap_label("收藏集")
-    ui.tap_label("新增收藏集")
-    ui.wait_labels("收藏集名稱")
-    ui.shell("input", "text", name)
-    ui.tap_label("建立")
-    ui.wait_labels(name, BACK, "加入收藏集")
-    shots.append(screenshot_overlay(output, "collections-create-opened.png", (name, BACK)))
-    ui.tap_label(BACK)
-    ui.wait_labels("收藏集", name)
-    hold_label(name)
-    shots.append(screenshot_overlay(output, "collections-long-press-menu.png", ("重新命名", "刪除收藏集")))
+    create(first)
+    create(second)
+    names = ("收藏集", first, second)
+    before = ui.wait_labels(*names)
+    original_cards = [bounds(before, name) for name in (first, second)]
+    if any(not position for position in original_cards):
+        raise RuntimeError("The synthetic collections have no visible bounds.")
+    def coordinates(region):
+        return tuple(int(part) for part in re.findall(r"\d+", region))
+
+    cards_top = min(coordinates(region)[1] for regions in original_cards for region in regions)
+    def title_bounds(tree):
+        return {region for region in bounds(tree, "收藏集") if coordinates(region)[3] <= cards_top}
+
+    original_title = title_bounds(before)
+    if not original_title:
+        raise RuntimeError("No Collections title is visible above the cards.")
+    hold_label(first)
+    selected = ui.wait_labels(*names, "已選取 1 筆", "全選", "重新命名", "刪除收藏集")
+    if [bounds(selected, name) for name in (first, second)] != original_cards:
+        raise RuntimeError("Collection cards moved when the selection bar appeared.")
+    if title_bounds(selected) != original_title:
+        raise RuntimeError("The Collections title moved or disappeared in selection mode.")
+    menu_nodes = ui.matching(selected, ("重新命名", "刪除收藏集"), ui.PACKAGE)
+    action_bounds = [node.get("bounds", "") for node in menu_nodes]
+    if not action_bounds or any(len(coordinates(b)) != 4 or coordinates(b)[3] > cards_top for b in action_bounds):
+        raise RuntimeError("Selection actions appeared beneath or over the collection cards.")
+    shots.append(screenshot_overlay(output, "collections-selected-one.png", names + ("已選取 1 筆",)))
+
     ui.tap_label("重新命名")
     ui.wait_labels("收藏集名稱", "重新命名")
-    ui.tap_label("取消")
-    hold_label(name)
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait_labels(*names, "已選取 1 筆")
+    ui.tap_label(second)
+    ui.wait_labels(*names, "已選取 2 筆", "取消全選")
+    shots.append(screenshot_overlay(output, "collections-selected-two.png", names + ("已選取 2 筆",)))
+    ui.tap_label("取消全選")
+    ui.wait_labels(*names, "已選取 0 筆", "全選")
+    ui.tap_label("全選")
+    ui.wait_labels(*names, "已選取 2 筆")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait_labels(*names, "選取收藏集")
+    ui.tap_label(second)
+    ui.wait_labels(second, BACK, "加入收藏集")
+    ui.tap_label(BACK)
+    ui.wait_labels(*names)
+
+    hold_label(first)
+    ui.tap_label(second)
     ui.tap_label("刪除收藏集")
-    shots.append(screenshot_overlay(output, "collections-delete-confirmation.png", ("刪除收藏集", "取消")))
+    shots.append(screenshot_overlay(output, "collections-delete-confirmation.png",
+                                    ("刪除收藏集", "只會刪除收藏集", "已選取 2 筆", "取消")))
     ui.tap_label("取消")
-    ui.wait_labels("收藏集", name)
+    ui.wait_labels(*names, "已選取 2 筆")
+    ui.tap_label("刪除收藏集")
+    ui.wait_labels("只會刪除收藏集")
+    ui.tap_label("刪除收藏集")
+    ui.wait_labels("尚未建立收藏集")
+    if labels(ui.snapshot()).intersection((first, second)):
+        raise RuntimeError("A confirmed collection is still present.")
 
 
 def exercise_detail_layers(output, shots):
@@ -493,7 +551,7 @@ def exercise_live_offline_workflows(output, shots):
     shots.append(screenshot_overlay(output, "source-search-detail.png", ("符合的來源文字", "UTF-16 範圍：6 到 11（不含終點）")))
 
 
-def review(apk, output):
+def review(apk, output, collections_only=False):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
     ui.zh_tw()
@@ -502,6 +560,27 @@ def review(apk, output):
     if root is None or not 320 <= root < 600:
         raise RuntimeError(f"Expected a compact AVD, got {root}dp.")
     shots = []
+    if collections_only:
+        ui.theme(False)
+        ui.set_font_scale("1.0")
+        ui.start_app()
+
+        def inbox_ready():
+            tree = ui.snapshot()
+            if ui.has_labels(tree, "收件匣", "收藏集", SETTINGS) and ui.where_is_app():
+                return tree
+            for node in ui.matching(tree, ("略過",), ui.PACKAGE):
+                if ui.click_node(node):
+                    break
+            return None
+
+        ui.poll("first-run skip or Inbox navigation", inbox_ready, seconds=80)
+        evaluate_collections(output, shots)
+        proof = dict(api=35, displayWidthDp=root, locale="zh-TW", screenshots=shots,
+                     scope="Collections multi-selection on a disposable portrait phone")
+        (output / "collections-verification.json").write_text(
+            json.dumps(proof, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return
     completed = []
     language_enabled = False
     for dark, scale in ((False, 1.0), (True, 1.0), (False, 2.0), (True, 2.0)):
@@ -605,13 +684,13 @@ def review(apk, output):
 
 
 def main():
-    if len(sys.argv) != 3:
-        raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY")
+    if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--collections-only"):
+        raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY [--collections-only]")
     apk = Path(sys.argv[1]).resolve(strict=True)
     output = Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
     try:
-        review(apk, output)
+        review(apk, output, collections_only=len(sys.argv) == 4)
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         try:

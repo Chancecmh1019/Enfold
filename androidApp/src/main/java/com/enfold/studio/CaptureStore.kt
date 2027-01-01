@@ -791,8 +791,13 @@ internal class CaptureStore(
         changed()
     }
 
-    suspend fun deleteCollection(id: String) = lock.withLock {
-        records.deleteCollection(id)
+    suspend fun deleteCollection(id: String) = deleteCollections(setOf(id))
+
+    suspend fun deleteCollections(ids: Set<String>) = lock.withLock {
+        records.atomically {
+            // Only collection rows and their memberships are removed; captures do not belong to the collection.
+            ids.forEach { records.deleteCollection(it) }
+        }
         changed()
     }
 
