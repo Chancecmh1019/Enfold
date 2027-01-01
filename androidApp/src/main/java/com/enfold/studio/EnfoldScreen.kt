@@ -704,15 +704,6 @@ internal fun EnfoldScreen(
                                         Text(stringResource(R.string.next_page))
                                     }
                                 }
-                                val pending = focusRows(state.rows, "All")
-                                if (pending.isNotEmpty()) {
-                                    Text(stringResource(R.string.inbox_review_heading), style = MaterialTheme.typography.titleMedium)
-                                    pending.take(8).forEach { item ->
-                                        EnfoldTextButton(onClick = { navigate(Destination.Inbox); select(item.id) }) {
-                                            Text(item.title.ifBlank { stringResource(R.string.untitled) })
-                                        }
-                                    }
-                                }
                             }
                         }
                         val right: @Composable () -> Unit = {

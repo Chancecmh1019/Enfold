@@ -595,3 +595,5 @@ removed, and retries using a fresh preview. This is not a device power-loss test
 The retired daily-focus and supplemental recording entry points and their
 localized labels are absent. Existing voice attachments and OCR revision
 history remain readable; this does not delete any saved content.
+The Processing page no longer previews pending-action titles. Manual review
+remains available from the Inbox and from the capture itself.
