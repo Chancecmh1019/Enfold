@@ -51,13 +51,17 @@ are not phone or Google Play verification.
 
 ## Release verification and physical-device follow-up
 
-Automatic release integration does not require the recorded launch emulator
-workflow. It remains runnable through `workflow_dispatch`; it continues to run
-on dedicated motion branches. Hosted API 35 attempts have reported HOME
-readiness failures before Enfold starts and separate emulator/ADB disconnects.
-Those runs are not functional passes or evidence of an application crash.
-Android compilation, unit tests, lint, APK checks, and signed sideload checks
-remain mandatory. On a phone, verify first launch, immediate Continue, the
+The launch recording workflow uses the Android Emulator software ANGLE backend
+(`swangle`) and preserves automatic verification for release integration.
+Earlier SwiftShader runs have reported HOME readiness failures before Enfold
+starts and separate emulator/ADB disconnects. Those attempts were not functional
+passes. The software ANGLE proof exercises responsive early and settled entry,
+the shorter repeat launch, reduced motion, direct capture and the warm
+share-to-launch handoff; it records the first and repeat transitions at normal
+speed. Android compilation, unit tests, lint, APK checks, and signed sideload
+checks are unchanged.
+
+A physical phone remains a separate check for visual fidelity, motion timing
+and GPU behavior. On a phone, verify first launch, immediate Continue, the
 transition into language selection, the shorter repeat launch, reduced motion,
-and entry from sharing without replaying the opening. Record any crash or
-layout issue rather than disabling the affected product behavior.
+and entry from sharing without replaying the opening.
