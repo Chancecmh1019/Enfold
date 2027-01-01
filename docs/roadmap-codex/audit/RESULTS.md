@@ -40,3 +40,7 @@ No new permission, dependency, schema, backup format, signing or persistent app 
 - scripts/roadmap/audit/review.psv
 - scripts/roadmap/audit/test_audit.py
 - docs/roadmap-codex/audit/RESULTS.md
+- docs/roadmap-codex/audit/HANDOFF.md
+- docs/roadmap-codex/audit/RETENTION.md
+
+I11 remains Partial. The new manual flow matrix separates local deletion, destination retention, service disconnect and revocation. No provider API is authorized. See HANDOFF.md for all current PRs and owner boundaries.
