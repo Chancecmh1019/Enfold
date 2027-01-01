@@ -354,7 +354,8 @@ def exercise_reminder(output, shots):
     ui.tap_reachable("取消提醒", direction="up")
     ui.wait_labels("已取消提醒。")
     ui.shell("input", "keyevent", "KEYCODE_BACK")
-    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait_labels("關閉", "新增提醒")
+    ui.tap_label("關閉")
     ui.wait_labels("收件匣", fixture)
     (output / "reminder-review.txt").write_text(
         "A reminder was queued while notifications were off, then canceled through the item UI. Software delivery timing was not asserted.\n",
