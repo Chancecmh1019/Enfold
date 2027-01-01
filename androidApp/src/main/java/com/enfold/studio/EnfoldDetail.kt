@@ -432,6 +432,7 @@ private fun DetailLabel(label: String) {
 private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     val recognized = row.searchableOcr().orEmpty()
     var draft by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
+    var expanded by rememberSaveable(row.id) { mutableStateOf(false) }
     var historyOpen by rememberSaveable(row.id) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val edited = draft
@@ -476,9 +477,15 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
             }
         }
     } else if (recognized.isNotBlank()) {
-        Surface(shape = EnfoldDesign.card, color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        val toggleLabel = stringResource(if (expanded) R.string.ocr_preview_collapse else R.string.ocr_preview_expand)
+        Surface(
+            shape = EnfoldDesign.card, color = colors.surfaceContainer,
+            modifier = Modifier.fillMaxWidth().clip(EnfoldDesign.card)
+                .clickable(onClickLabel = toggleLabel, onClick = { expanded = !expanded }),
+        ) {
             SelectionContainer {
-                Text(recognized.take(700), Modifier.padding(EnfoldDesign.large), maxLines = 4,
+                Text(if (expanded) recognized else recognized.take(700), Modifier.padding(EnfoldDesign.large),
+                    maxLines = if (expanded) Int.MAX_VALUE else 4,
                     overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -490,27 +497,44 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     if (historyOpen) OcrHistory(row, model) { historyOpen = false }
 }
 
+internal data class TextHistoryVersion(val id: String, val text: String, val recordedAt: String)
+
 @Composable
 private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
     var offset by rememberSaveable(row.id) { mutableIntStateOf(0) }
-    var chosen by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
-    var showCurrent by rememberSaveable(row.id) { mutableStateOf(true) }
-    var menu by remember { mutableStateOf(false) }
-    val pageSize = 8
     val page by produceState<List<OcrVersion>?>(null, row.id, offset, row.ocrCorrection, row.ocrText) {
         value = null
-        value = model.ocrVersions(row.id, offset, pageSize + 1)
+        value = model.ocrVersions(row.id, offset, detailHistoryPageSize + 1)
     }
+    DetailTextHistory(
+        key = row.id, first = row.ocrText.orEmpty(), current = row.searchableOcr().orEmpty(),
+        page = page?.map { TextHistoryVersion(it.id, it.text, it.recordedAt) },
+        offset = offset, onPage = { offset = it }, dismiss = dismiss,
+        firstLabel = R.string.ocr_history_original,
+    )
+}
+
+internal const val detailHistoryPageSize = 8
+
+@Composable
+internal fun DetailTextHistory(
+    key: String, first: String, current: String, page: List<TextHistoryVersion>?,
+    offset: Int, onPage: (Int) -> Unit, dismiss: () -> Unit,
+    firstLabel: Int, emptyLabel: Int = R.string.ocr_no_text,
+) {
+    var chosen by rememberSaveable(key) { mutableStateOf<String?>(null) }
+    var showCurrent by rememberSaveable(key) { mutableStateOf(true) }
+    var menu by remember { mutableStateOf(false) }
+    val pageSize = detailHistoryPageSize
     val saved = page?.firstOrNull { it.id == chosen }
-    val before = saved?.text ?: row.ocrText.orEmpty()
-    val current = row.searchableOcr().orEmpty()
+    val before = saved?.text ?: first
     val colors = MaterialTheme.colorScheme
     val locale = LocalConfiguration.current.locales[0]
     val timeFormatter = remember(locale) {
         java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
             .withLocale(locale).withZone(java.time.ZoneId.systemDefault())
     }
-    fun timeOf(version: OcrVersion) = runCatching {
+    fun timeOf(version: TextHistoryVersion) = runCatching {
         timeFormatter.format(java.time.Instant.parse(version.recordedAt))
     }.getOrElse { version.recordedAt }
     var highlights by remember(before, current) { mutableStateOf<OcrHighlights?>(null) }
@@ -525,9 +549,9 @@ private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
             Box(Modifier.fillMaxWidth()) {
                 com.enfold.studio.design.EnfoldOutlinedButton(
                     onClick = { menu = true }, modifier = Modifier.fillMaxWidth(),
-                ) { Text(saved?.let(::timeOf) ?: stringResource(R.string.ocr_history_original)) }
+                ) { Text(saved?.let(::timeOf) ?: stringResource(firstLabel)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.ocr_history_original)) },
+                    DropdownMenuItem(text = { Text(stringResource(firstLabel)) },
                         onClick = { chosen = null; menu = false })
                     matching.forEach { version ->
                         DropdownMenuItem(text = { Text(timeOf(version)) },
@@ -536,15 +560,15 @@ private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
                 }
             }
             if (offset > 0 || page.orEmpty().size > pageSize) FlowRow {
-                if (offset > 0) EnfoldTextButton(onClick = { offset -= pageSize; chosen = null }) {
+                if (offset > 0) EnfoldTextButton(onClick = { onPage(offset - pageSize); chosen = null }) {
                     Text(stringResource(R.string.previous_page))
                 }
-                if (page.orEmpty().size > pageSize) EnfoldTextButton(onClick = { offset += pageSize; chosen = null }) {
+                if (page.orEmpty().size > pageSize) EnfoldTextButton(onClick = { onPage(offset + pageSize); chosen = null }) {
                     Text(stringResource(R.string.next_page))
                 }
             }
         } else {
-            Text(stringResource(R.string.ocr_history_original), style = MaterialTheme.typography.labelLarge,
+            Text(stringResource(firstLabel), style = MaterialTheme.typography.labelLarge,
                 color = colors.onSurfaceVariant)
         }
         val diff = highlights
@@ -571,7 +595,7 @@ private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
         val text = if (showAfter) current else before
         val ranges = if (showAfter) diff?.added.orEmpty() else diff?.removed.orEmpty()
         val (highlight, highlightInk) = historyHighlight(added = showAfter)
-        val emptyText = stringResource(R.string.ocr_no_text)
+        val emptyText = stringResource(emptyLabel)
         val rendered = remember(text, ranges, highlight, highlightInk, emptyText) {
             buildAnnotatedString {
                 append(text.ifEmpty { emptyText })

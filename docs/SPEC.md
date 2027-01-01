@@ -297,6 +297,21 @@ cap omits unique source content. The model may still select only some
 highlights from its input, and the result is not proof of a missing deadline.
 
 
+Tap the recognized-text preview to expand or collapse it without changing
+the independent OCR editor. Generated organization uses a static, decorative
+skeleton and a spoken stage label rather than an indeterminate progress bar.
+A standalone inferred source-date label is not shown; structured timelines
+and verified calendar actions use their existing rules.
+
+An explicit Save creates one device-local text revision without rewriting OCR,
+the original capture, the evidence, or model output. The history view compares
+saved revisions and the text before the first edit. Regeneration leaves saved
+text intact. Copy, share, and the organization Markdown action use the saved
+text when available. The original content and structured evidence remain
+separate. These edits and their history are not included in the existing ZIP
+backup; permanent capture deletion removes the corresponding local history.
+
+
 ## Offline queue, source export, and calendar handoff
 
 - Settings > Text recognition can pause future OCR starts. An already-claimed

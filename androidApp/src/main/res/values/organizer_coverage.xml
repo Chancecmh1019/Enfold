@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="organizer_coverage_title">Organized draft</string>
+    <string name="organizer_coverage_result">Reviewed %1$d of %2$d text sections (%3$d source lines).</string>
+    <string name="organizer_coverage_incomplete">The complete source could not be read. No new draft was saved.</string>
+    <string name="organizer_coverage_previous">Showing the previous saved draft. This attempt did not replace it.</string>
+</resources>

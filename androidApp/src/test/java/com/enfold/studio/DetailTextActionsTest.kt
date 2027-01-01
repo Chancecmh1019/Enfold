@@ -36,4 +36,14 @@ class DetailTextActionsTest {
             done.copy(edited = null), emptyMap()).single()
         assertEquals("舊草稿\n\n不應混入的內容", choice.text)
     }
+
+    @Test fun savedOrganizedTextRemainsTheTransferChoiceWhileAReplacementRuns() {
+        val pending = done.copy(status = "running", edited = null)
+        val revision = "我手動修正的內容。"
+        val choices = detailTextChoices(capture, pending, emptyMap(), savedText = revision)
+        assertEquals(revision, choices.first { it.kind == DetailTextKind.Organized }.text)
+        assertEquals(capture.ocrCorrection, choices.first { it.kind == DetailTextKind.Recognized }.text)
+        val excluded = detailTextChoices(capture.copy(excluded = true), pending, emptyMap(), savedText = revision)
+        assertEquals(listOf(DetailTextKind.Recognized), excluded.map { it.kind })
+    }
 }

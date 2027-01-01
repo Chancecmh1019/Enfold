@@ -29,6 +29,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val services = CaptureService.get(app)
     private val store = services.store
     val automaticOrganizer = services.organizer
+    val organizerTextHistory = services.organizerTextHistory
     private val mutex = Mutex()
     private val drafts = DraftStore.get(app.filesDir)
     private val organizerMemoryStore = services.memory
@@ -331,8 +332,22 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         action(R.string.restored, onSuccess = saved) { store.restoreSelected(ids) }
     fun deleteSelected(ids: Set<String>, saved: () -> Unit = {}) =
         action(R.string.deleted, onSuccess = saved) {
-            automaticOrganizer.discard(store.destroySelected(ids))
+            services.organizerHistoryGate.withLock {
+                val deleted = store.destroySelected(ids)
+                automaticOrganizer.discard(deleted)
+                organizerTextHistory.discard(deleted)
+            }
         }
+    fun saveOrganizedText(id: String, expected: Long?, original: String, text: String, saved: () -> Unit) =
+        action(R.string.saved, onSuccess = saved) {
+            services.organizerHistoryGate.withLock {
+                check(store.findCurrentForOrganizer(id)?.allowsOrganization() == true) {
+                    "Organizer text is not available for this capture"
+                }
+                organizerTextHistory.save(id, expected, original, text)
+            }
+        }
+
     fun review(row: Capture, data: String, excluded: Boolean, saved: () -> Unit = {}) =
         action(R.string.saved, onSuccess = saved) { store.saveReview(row, data, excluded) }
 
@@ -538,7 +553,8 @@ internal fun sharedCaptureStore(app: Application): CaptureStore = CaptureService
 private object CaptureService {
     data class Services(
         val store: CaptureStore, val memory: OrganizerMemoryStore, val organizer: AutomaticOrganizer,
-        val voiceDrafts: VoiceDraftFiles,
+        val voiceDrafts: VoiceDraftFiles, val organizerTextHistory: OrganizerTextHistory,
+        val organizerHistoryGate: Mutex = Mutex(),
     )
 
     private var instance: Services? = null
@@ -552,7 +568,8 @@ private object CaptureService {
         val memory = OrganizerMemoryStore(app.noBackupFilesDir)
         val organizer = AutomaticOrganizer(app, store, memory)
         store.stageNewOrganization = organizer::stage
-        return Services(store, memory, organizer, VoiceDraftFiles(app.filesDir, ::sync)).also {
+        val organizerTextHistory = OrganizerTextHistory(File(app.noBackupFilesDir, "organizer-text-history"), ::sync)
+        return Services(store, memory, organizer, VoiceDraftFiles(app.filesDir, ::sync), organizerTextHistory).also {
             instance = it
             OfflineOcr(store).start()
             organizer.start()

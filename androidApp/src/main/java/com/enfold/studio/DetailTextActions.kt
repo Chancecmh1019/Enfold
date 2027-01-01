@@ -26,27 +26,33 @@ internal enum class DetailTextKind(val label: Int) {
 
 internal data class DetailTextChoice(val kind: DetailTextKind, val text: String)
 
-internal fun detailTextChoices(row: Capture, job: OrganizationJob?, headings: Map<String, String>): List<DetailTextChoice> =
-    buildList {
-        val current = job?.takeIf { it.id == row.id && row.allowsOrganization() }
-        val document = current?.edited ?: current?.takeIf { it.status == "done" }?.draft?.document
-        val draft = current?.takeIf { it.status == "done" }?.draft
-        val organized = if (document != null) {
-            buildList {
-                if (document.title.isNotBlank()) add(document.title)
-                document.sections.forEach { section ->
-                    if (section.items.isEmpty()) return@forEach
-                    add(listOf(headings[section.heading] ?: section.heading,
-                        section.items.joinToString("\n") { "– ${it.text}" }).joinToString("\n"))
-                }
-            }.joinToString("\n\n")
-        } else if (draft != null) {
-            listOf(draft.title, draft.evidence.filter(String::isNotBlank).joinToString("\n"))
-                .filter(String::isNotBlank).joinToString("\n\n")
-        } else ""
+internal fun organizedTransferText(job: OrganizationJob?, headings: Map<String, String>): String {
+    val draft = job?.takeIf { it.status == "done" }?.draft
+    val document = job?.edited ?: draft?.document
+    return if (document != null) {
+        buildList {
+            if (document.title.isNotBlank()) add(document.title)
+            document.sections.forEach { section ->
+                if (section.items.isEmpty()) return@forEach
+                add(listOf(headings[section.heading] ?: section.heading,
+                    section.items.joinToString("\n") { "– ${it.text}" }).joinToString("\n"))
+            }
+        }.joinToString("\n\n")
+    } else if (draft != null) {
+        listOf(draft.title, draft.evidence.filter(String::isNotBlank).joinToString("\n"))
+            .filter(String::isNotBlank).joinToString("\n\n")
+    } else ""
+}
+
+internal fun detailTextChoices(
+    row: Capture, job: OrganizationJob?, headings: Map<String, String>, savedText: String? = null,
+): List<DetailTextChoice> = buildList {
+    if (row.allowsOrganization()) {
+        val organized = savedText ?: organizedTransferText(job?.takeIf { it.id == row.id }, headings)
         if (organized.isNotBlank()) add(DetailTextChoice(DetailTextKind.Organized, organized))
-        row.searchableOcr()?.takeIf(String::isNotBlank)?.let { add(DetailTextChoice(DetailTextKind.Recognized, it)) }
     }
+    row.searchableOcr()?.takeIf(String::isNotBlank)?.let { add(DetailTextChoice(DetailTextKind.Recognized, it)) }
+}
 
 internal class DetailTextActions(
     val hasCopy: Boolean,
@@ -76,9 +82,11 @@ internal fun rememberDetailTextActions(
         }
     }
     val current = snapshot?.takeIf { it.first == row.id }
-    val ready = !canShowOrganized || current != null
+    val edited by rememberOrganizerText(row, model)
+    val ready = !canShowOrganized || (current != null && edited != null)
     val headings = OrganizedHeading.entries.associate { it.token to stringResource(it.label) }
-    val choices = detailTextChoices(row, current?.second, headings)
+    val choices = detailTextChoices(row, current?.second.takeIf { edited?.isSuccess == true },
+        headings, edited?.getOrNull()?.text)
     val original = row.text?.takeIf(String::isNotBlank)
     val originalLabel = stringResource(R.string.original)
     val chooserTitle = stringResource(R.string.share_capture)

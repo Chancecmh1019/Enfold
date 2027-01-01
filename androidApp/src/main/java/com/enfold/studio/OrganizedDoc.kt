@@ -42,11 +42,11 @@ internal data class OrganizedDoc(val type: OrganizedType, val title: String, val
         fun decode(value: JSONObject): OrganizedDoc {
             val kind = type(value.getString("type"))
             val seen = hashSetOf<Int>()
-            val sections = value.getJSONArray("sections").objects(4).map { section ->
+            val sections = value.getJSONArray("sections").objects(8).map { section ->
                 val h = storedHeading(section.getString("h"))
-                val items = section.getJSONArray("items").objects(6).map { item ->
+                val items = section.getJSONArray("items").objects(CoverageOrganizer.SOURCE_LINE_LIMIT).map { item ->
                     val id = item.getInt("line")
-                    require(id in 1..OrganizerSignals.MAX_LINES && seen.add(id))
+                    require(id in 1..CoverageOrganizer.SOURCE_LINE_LIMIT && seen.add(id))
                     val ids = item.getJSONArray("sourceIds")
                     require(ids.length() in 1..400)
                     OrganizedItem(item.getString("text"), id, item.getJSONArray("facts").objects(24).map {
