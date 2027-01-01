@@ -83,5 +83,23 @@ class GuardTest(unittest.TestCase):
             guard.check_manifest(manifest)
 
 
+class DockAccessibilityTest(unittest.TestCase):
+    def test_about_uses_unique_enabled_spoken_button_without_resource_id(self):
+        spec = importlib.util.spec_from_file_location(
+            "settings_screens", Path(__file__).with_name("capture-settings-release.py"))
+        screens = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(screens)
+        tree = ET.fromstring(
+            '<hierarchy><node package="com.enfold.studio" text="關於" clickable="true" enabled="true"/>'
+            '<node package="com.enfold.studio" content-desc="關於" resource-id="" '
+            'clickable="true" enabled="true" bounds="[776,2076][928,2241]"/></hierarchy>')
+        action = screens.find_about_dock_action(tree)
+        self.assertIsNotNone(action)
+        self.assertEqual(action.get("bounds"), "[776,2076][928,2241]")
+        tree.append(ET.fromstring(
+            '<node package="com.enfold.studio" content-desc="關於" clickable="true" enabled="true"/>'))
+        self.assertIsNone(screens.find_about_dock_action(tree))
+
+
 if __name__ == "__main__":
     unittest.main()

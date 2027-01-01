@@ -67,12 +67,21 @@ def page(title):
     return tree
 
 
-def open_about_from_dock():
-    def about_action():
-        return [node for node in ui.matching(ui.snapshot(), ("關於",), ui.PACKAGE)
-                if node.get("resource-id", "").endswith("enfold-dock-action")]
+def find_about_dock_action(tree):
+    # Compose exposes this icon-only control's spoken label on stock AOSP,
+    # even when its test tag is not promoted to a resource ID.
+    buttons = [
+        node for node in ui.matching(tree, ("關於",), ui.PACKAGE)
+        if node.get("content-desc") == "關於"
+        and node.get("clickable") == "true" and node.get("enabled") == "true"
+    ]
+    return buttons[0] if len(buttons) == 1 else None
 
-    if not any(ui.click_node(node) for node in ui.poll("Settings dock About action", about_action, seconds=20)):
+
+def open_about_from_dock():
+    action = ui.poll("Settings dock About action",
+                     lambda: find_about_dock_action(ui.snapshot()), seconds=20)
+    if not ui.click_node(action):
         raise RuntimeError("Could not open About through the compact floating dock.")
     ui.wait_labels("關於", "隱私政策", "第三方授權")
 
