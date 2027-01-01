@@ -9,7 +9,9 @@ The one-time first launch starts with the Enfold wordmark over a softly
 lit horizon. An elliptical specular sweep moves across deterministic surface
 relief, then a translucent lens passes over the horizon while the wordmark dims.
 Original paper fragments spill out on staggered arcs and settle above both the
-reading area and a small circular Enfold mark. These are layered vector gradients
+reading area and the current Enfold adaptive launcher icon. Its foreground and
+background are drawn from the actual app resource, not reconstructed or tinted;
+the icon is stationary in both scenes and only changes opacity. These are layered vector gradients
 and painted highlights, not a claim of optical refraction. Once the arrangement is readable, concise copy and
 a Continue to setup button take the user to the usual language screen. The
 sequence stops instead of looping. Skip opening and system Back enter setup early;
@@ -23,8 +25,7 @@ short windows keep the same controls but omit decoration. Rotation retains a
 settled welcome, not another entrance. This does not mark onboarding complete.
 An explicit replay of the onboarding pages does not replay the one-time artwork.
 
-Subsequent launches use a 440 ms tint, arc, and fade around the existing Enfold
-nine-dot brand; a tap can dismiss it immediately. Normal Android motion settings
+Subsequent launches use a 440 ms tint, arc, and fade around the same adaptive icon; a tap can dismiss it immediately. Normal Android motion settings
 scale this system handoff; disabled animators omit the return effect entirely.
 Widget, Quick Settings, attachment/share and explicit capture entry points do
 not opt into either opening. They must stay responsive on a cold process. If a

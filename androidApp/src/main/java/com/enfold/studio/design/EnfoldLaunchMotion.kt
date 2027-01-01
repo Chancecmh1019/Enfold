@@ -2,6 +2,7 @@ package com.enfold.studio.design
 
 import android.animation.ValueAnimator
 import android.content.Intent
+import android.graphics.drawable.Drawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -11,7 +12,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -45,9 +45,13 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
@@ -57,11 +61,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.R
-import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.launch
 
 internal fun isEnfoldLauncherEntry(intent: Intent): Boolean =
     intent.action == Intent.ACTION_MAIN &&
@@ -99,7 +104,7 @@ internal fun EnfoldLaunchHandoff(
 
 @Composable
 private fun ReturnLaunchArtwork(highlight: Color, onComplete: () -> Unit) {
-    val dark = isSystemInDarkTheme()
+    val icon = rememberCurrentEnfoldIcon()
     val progress = remember { Animatable(0f) }
     val launchSurface = colorResource(R.color.enfold_launch_surface)
     LaunchedEffect(progress) {
@@ -118,10 +123,10 @@ private fun ReturnLaunchArtwork(highlight: Color, onComplete: () -> Unit) {
         val unfold = FastOutSlowInEasing.transform((t / 0.72f).coerceAtMost(1f))
         drawRect(launchSurface, alpha = opacity)
         drawLaunchFold(highlight, unfold, opacity)
-        drawLaunchMark(
-            center = center.copy(y = center.y - size.minDimension * 0.024f * unfold),
-            dark = dark,
-            radius = min(size.minDimension * 0.025f, 13.dp.toPx()),
+        drawCurrentEnfoldIcon(
+            icon,
+            center = center,
+            diameter = min(size.minDimension * 0.32f, 132.dp.toPx()),
             opacity = opacity,
         )
     }
@@ -158,18 +163,25 @@ private fun DrawScope.drawLaunchFold(highlight: Color, unfold: Float, opacity: F
     )
 }
 
-private fun DrawScope.drawLaunchMark(center: Offset, dark: Boolean, radius: Float, opacity: Float) {
-    val ink = if (dark) Color(0xFFE8E8E8) else Color(0xFF1C1C1C)
-    val accent = Color(0xFFD71921)
-    repeat(3) { row ->
-        repeat(3) { column ->
-            drawCircle(
-                if (row == 2 && column == 2) accent else ink,
-                radius = radius,
-                center = center + Offset((column - 1) * radius * 3, (row - 1) * radius * 3),
-                alpha = opacity,
-            )
-        }
+@Composable
+private fun rememberCurrentEnfoldIcon(): Drawable? {
+    val context = LocalContext.current
+    return remember(context) { context.getDrawable(R.mipmap.ic_launcher)?.mutate() }
+}
+
+// Draw the same framework AdaptiveIconDrawable as the actual launcher; keep its
+// authored background and color mark, rather than redrawing or tinting the dots.
+private fun DrawScope.drawCurrentEnfoldIcon(icon: Drawable?, center: Offset, diameter: Float, opacity: Float) {
+    if (icon == null || opacity <= 0f) return
+    val side = diameter.roundToInt().coerceAtLeast(1)
+    val half = side / 2f
+    icon.setBounds(0, 0, side, side)
+    icon.alpha = (255 * opacity).roundToInt().coerceIn(0, 255)
+    drawIntoCanvas { canvas ->
+        canvas.save()
+        canvas.translate(center.x - half, center.y - half)
+        icon.draw(canvas.nativeCanvas)
+        canvas.restore()
     }
 }
 
@@ -180,6 +192,7 @@ private fun DrawScope.drawLaunchMark(center: Offset, dark: Boolean, radius: Floa
 @Composable
 private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
     val animate = !settled && launchMotionEnabled()
+    val icon = rememberCurrentEnfoldIcon()
     val progress = remember { Animatable(if (animate) 0f else 1f) }
     val gestures = rememberCoroutineScope()
     LaunchedEffect(progress) {
@@ -187,10 +200,12 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
     }
     EnfoldTheme(dynamic = true) {
         val colors = MaterialTheme.colorScheme
+        val darkCanvas = colors.background.luminance() < 0.20f
         val palette = WelcomePalette(
             fill = colors.primary,
-            shadow = lerp(colors.primary, colors.onBackground, 0.40f),
-            rim = lerp(colors.primaryContainer, colors.surface, 0.52f),
+            shadow = lerp(colors.primary, if (darkCanvas) colors.surface else colors.onBackground, 0.48f),
+            rim = if (darkCanvas) lerp(colors.primary, colors.onBackground, 0.28f)
+                else lerp(colors.primaryContainer, colors.surface, 0.52f),
             paper = colors.primaryContainer,
             secondary = colors.tertiary,
         )
@@ -227,7 +242,7 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
             ) {
                 if (!short) {
                     drawWelcomeHorizon(palette, t, lensLight, opened)
-                    drawWelcomeLens(palette, lensPass, lensLight, opened)
+                    drawWelcomeLens(palette, icon, lensPass, lensLight, opened)
                     drawWelcomeFragments(palette.fill, palette.paper, palette.secondary, opened)
                     drawWelcomeHalo(palette.fill, opened)
                 }
@@ -352,7 +367,13 @@ private fun DrawScope.drawWelcomeHorizon(palette: WelcomePalette, t: Float, lens
     )
 }
 
-private fun DrawScope.drawWelcomeLens(palette: WelcomePalette, pass: Float, light: Float, opened: Float) {
+private fun DrawScope.drawWelcomeLens(
+    palette: WelcomePalette,
+    icon: Drawable?,
+    pass: Float,
+    light: Float,
+    opened: Float,
+) {
     if (light > 0.015f) {
         val width = min(size.width * 0.91f, size.height * 0.96f)
         val glide = FastOutSlowInEasing.transform(pass)
@@ -380,16 +401,12 @@ private fun DrawScope.drawWelcomeLens(palette: WelcomePalette, pass: Float, ligh
         )
     }
     if (opened > 0.08f) {
-        val position = Offset(center.x, size.height * (0.65f - 0.18f * opened))
-        val radius = min(size.width * 0.056f, 33.dp.toPx()) * min(1f, opened * 3)
-        drawCircle(palette.paper.copy(alpha = 0.46f), radius, position)
-        drawCircle(palette.fill.copy(alpha = 0.56f), radius, position, style = Stroke(1.dp.toPx()))
-        repeat(3) { row ->
-            repeat(3) { column ->
-                drawCircle(palette.fill, radius * 0.096f,
-                    position + Offset((column - 1) * radius * 0.31f, (row - 1) * radius * 0.31f))
-            }
-        }
+        val position = Offset(center.x, size.height * 0.47f)
+        val radius = min(size.width * 0.074f, 38.dp.toPx())
+        val arrival = segment(opened, 0.10f, 0.58f)
+        drawCircle(palette.paper.copy(alpha = 0.46f * arrival), radius, position)
+        drawCircle(palette.fill.copy(alpha = 0.56f * arrival), radius, position, style = Stroke(1.dp.toPx()))
+        drawCurrentEnfoldIcon(icon, position, diameter = radius * 1.74f, opacity = arrival)
     }
 }
 
