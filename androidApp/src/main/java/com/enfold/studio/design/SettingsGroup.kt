@@ -1,5 +1,10 @@
 package com.enfold.studio.design
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -99,6 +104,114 @@ internal fun SettingsCategoryRow(
                     color = if (featured) colors.onPrimaryContainer else colors.onSurfaceVariant)
             }
             Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(ReferenceChrome.chevron))
+        }
+    }
+}
+
+/** A single visual language for settings headings, values and actions. */
+@Composable
+internal fun SettingsGlyph(icon: Int, emphasized: Boolean = false, enabled: Boolean = true) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = ReferenceChrome.control,
+        color = if (emphasized) colors.primary else colors.surfaceContainerHighest,
+        contentColor = when {
+            !enabled -> colors.onSurfaceVariant.copy(alpha = 0.50f)
+            emphasized -> colors.onPrimary
+            else -> colors.onSurfaceVariant
+        },
+    ) {
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
+internal fun SettingsDetailHeading(title: Int, icon: Int) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingsGlyph(icon)
+        Text(stringResource(title), Modifier.weight(1f).semantics { heading() },
+            style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+internal fun SettingsDetailRow(
+    title: String,
+    icon: Int,
+    detail: String? = null,
+    emphasized: Boolean = false,
+    enabled: Boolean = true,
+    shape: Shape = EnfoldDesign.card,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = MaterialTheme.colorScheme
+    val foreground = when {
+        !enabled -> colors.onSurface.copy(alpha = 0.55f)
+        emphasized -> colors.onPrimaryContainer
+        else -> colors.onSurface
+    }
+    val row: @Composable () -> Unit = {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = ReferenceChrome.target)
+                .padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small),
+            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsGlyph(icon, emphasized = emphasized && enabled, enabled = enabled)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = foreground)
+                if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall,
+                    color = if (emphasized && enabled) foreground else colors.onSurfaceVariant)
+            }
+            if (onClick != null && enabled) {
+                Icon(painterResource(R.drawable.ic_editorial_forward), contentDescription = null,
+                    modifier = Modifier.size(ReferenceChrome.chevron), tint = foreground)
+            }
+        }
+    }
+    if (onClick == null) row()
+    else Surface(
+        onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
+        shape = shape,
+        color = if (emphasized && enabled) colors.primaryContainer else colors.surfaceContainer,
+        content = row,
+    )
+}
+
+/** The entire row is the accessible switch; the trailing switch only draws state. */
+@Composable
+internal fun SettingsToggleRow(
+    title: Int,
+    icon: Int,
+    checked: Boolean,
+    enabled: Boolean = true,
+    detail: Int? = null,
+    shape: Shape = EnfoldDesign.card,
+    onChange: (Boolean) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = shape, color = colors.surfaceContainer) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = ReferenceChrome.target)
+                .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+                .padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small),
+            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SettingsGlyph(icon, enabled = enabled)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+                Text(stringResource(title), style = MaterialTheme.typography.bodyLarge,
+                    color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
+                if (detail != null) Text(stringResource(detail), style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant)
+            }
+            Switch(checked, onCheckedChange = null, enabled = enabled)
         }
     }
 }

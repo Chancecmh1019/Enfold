@@ -81,7 +81,7 @@ private fun setScreenEntry(context: Context, shortcut: Boolean) {
 
 /** Do not interpret a device brand as proof that a hardware key is already configured. */
 @Composable
-internal fun ScreenLaunchControls() {
+internal fun ScreenLaunchControls(showTitle: Boolean = true) {
     val context = LocalContext.current
     val maker = Build.MANUFACTURER.lowercase()
     val instructions = when {
@@ -109,7 +109,7 @@ internal fun ScreenLaunchControls() {
         }
     }
     val label = stringResource(R.string.screen_capture_label)
-    Text(label, style = MaterialTheme.typography.titleMedium)
+    if (showTitle) Text(label, style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.screen_capture_setup), style = MaterialTheme.typography.bodySmall)
     if (instructions != null || useHardware) {
         Column(Modifier.fillMaxWidth().selectableGroup()) {

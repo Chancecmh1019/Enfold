@@ -93,15 +93,15 @@ private enum class Destination(val label: Int, val icon: Int) {
 private enum class SettingsCategory(val title: Int, val icon: Int, val summary: Int) {
     Backup(R.string.release_backup_and_export, R.drawable.ic_restore, R.string.release_backup_summary),
     RuleReview(R.string.local_rules_title, R.drawable.ic_nav_collections, R.string.local_rules_summary),
-    Storage(R.string.storage_heading, R.drawable.ic_export_items, R.string.release_storage_summary),
+    Storage(R.string.storage_heading, R.drawable.ic_settings_disk, R.string.release_storage_summary),
     Trash(R.string.trash, R.drawable.ic_nav_trash, R.string.trash_settings_summary),
-    Capture(R.string.release_capture_recognition, R.drawable.ic_take_photo, R.string.release_capture_summary),
+    Capture(R.string.release_capture_recognition, R.drawable.ic_settings_scan, R.string.release_capture_summary),
     Shortcuts(R.string.capture_shortcuts_title, R.drawable.ic_capture_tile, R.string.capture_shortcuts_summary),
-    Appearance(R.string.release_appearance, R.drawable.ic_nav_settings, R.string.release_appearance_summary),
+    Appearance(R.string.release_appearance, R.drawable.ic_settings_appearance, R.string.release_appearance_summary),
     Desktop(R.string.desktop_access_title, R.drawable.ic_desktop_scope, R.string.desktop_access_summary),
     Privacy(R.string.release_privacy_permissions, R.drawable.ic_settings_privacy, R.string.release_privacy_summary),
     About(R.string.about_action, R.drawable.ic_enfold_about, R.string.release_about_summary),
-    Models(R.string.models, R.drawable.ic_editorial_document, R.string.model_settings_summary),
+    Models(R.string.models, R.drawable.ic_settings_chip, R.string.model_settings_summary),
     Memory(R.string.memory_personalization, R.drawable.ic_nav_inbox, R.string.memory_settings_summary),
     Diagnostics(R.string.perf_diagnostics, R.drawable.ic_wall_search, R.string.perf_explanation),
 }
@@ -492,11 +492,10 @@ internal fun EnfoldScreen(
                                     }
                                 }
                                 if (inTrash && matching.isNotEmpty()) {
-                                    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
-                                        EnfoldTextButton(enabled = !state.busy && !selectingExport, onClick = { startSelection(null) }) {
-                                            Text(stringResource(R.string.manage_trash_items))
-                                        }
-                                    }
+                                    SettingsDetailRow(
+                                        stringResource(R.string.manage_trash_items), R.drawable.ic_nav_trash,
+                                        enabled = !state.busy && !selectingExport, onClick = { startSelection(null) },
+                                    )
                                 }
                                 if (!inTrash) {
                                     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -743,21 +742,24 @@ internal fun EnfoldScreen(
                                 SettingsCategory.Capture -> CaptureRecognitionSettings(model, state.busy, termsAvailable)
                                 SettingsCategory.Shortcuts -> CaptureShortcutsSettings(model)
                                 SettingsCategory.Appearance -> {
-                                    AppearancePreferencesControls()
-                                    AppLanguagePreference()
+                                    AppearancePreferencesControls(settingsPage = true)
+                                    SettingsSection(R.string.app_language_title, R.drawable.ic_settings_language) {
+                                        AppLanguagePreference(showTitle = false)
+                                    }
                                 }
                                 SettingsCategory.Privacy -> {
-                                    ScreenLaunchControls()
-                                    HorizontalDivider()
+                                    SettingsSection(R.string.screen_capture_label, R.drawable.ic_capture_tile) {
+                                        ScreenLaunchControls(showTitle = false)
+                                    }
                                     MicrophoneSettings(model)
-                                    HorizontalDivider()
-                                    PrivacyWindowPreferencesControls()
-                                    HorizontalDivider()
-                                    MemorySettings(state.rows, model, state.busy, openItem = { id ->
-                                        navigate(Destination.Inbox)
-                                        itemPrivacyLaunchId = id
-                                        select(id)
-                                    })
+                                    PrivacyWindowPreferencesControls(settingsPage = true)
+                                    SettingsSection(R.string.privacy_affected_items, R.drawable.ic_settings_lock) {
+                                        MemorySettings(state.rows, model, state.busy, showHeading = false, openItem = { id ->
+                                            navigate(Destination.Inbox)
+                                            itemPrivacyLaunchId = id
+                                            select(id)
+                                        })
+                                    }
                                 }
                                 SettingsCategory.About -> when (about) {
                                     null -> Unit

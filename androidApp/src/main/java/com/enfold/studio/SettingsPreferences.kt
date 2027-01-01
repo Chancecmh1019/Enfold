@@ -14,6 +14,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.SettingsToggleRow
 import com.enfold.studio.design.EnfoldTextButton
 
 internal enum class EnfoldThemeMode(val value: String, val label: Int) {
@@ -75,21 +76,46 @@ internal val LocalEnfoldPreferenceActions = staticCompositionLocalOf<EnfoldPrefe
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AppearancePreferencesControls() {
+internal fun AppearancePreferencesControls(settingsPage: Boolean = false) {
     val actions = LocalEnfoldPreferenceActions.current ?: return
     val preferences = LocalEnfoldPreferences.current
+    if (settingsPage) {
+        SettingsSection(R.string.settings_theme, R.drawable.ic_settings_appearance) {
+            ThemeChoices(preferences, actions)
+        }
+        SettingsToggleRow(R.string.dynamic_color, R.drawable.ic_settings_wallpaper,
+            preferences.deviceColorsEnabled(Build.VERSION.SDK_INT), enabled = Build.VERSION.SDK_INT >= 31,
+            detail = if (Build.VERSION.SDK_INT >= 31) R.string.dynamic_color_desc else R.string.dynamic_color_unavailable,
+        ) { enabled -> actions.update { it.copy(dynamic = enabled) } }
+        SettingsSection(R.string.settings_glass, R.drawable.ic_settings_layers) {
+            GlassChoices(preferences, actions)
+        }
+        return
+    }
     Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.labelLarge)
+    ThemeChoices(preferences, actions)
+    ToggleLine(R.string.dynamic_color, preferences.deviceColorsEnabled(Build.VERSION.SDK_INT),
+        enabled = Build.VERSION.SDK_INT >= 31) { enabled -> actions.update { it.copy(dynamic = enabled) } }
+    Text(stringResource(if (Build.VERSION.SDK_INT >= 31) R.string.dynamic_color_desc else R.string.dynamic_color_unavailable),
+        style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.settings_glass), style = MaterialTheme.typography.labelLarge)
+    GlassChoices(preferences, actions)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ThemeChoices(preferences: EnfoldPreferences, actions: EnfoldPreferenceActions) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
         EnfoldThemeMode.entries.forEach { mode ->
             FilterChip(selected = preferences.theme == mode, onClick = { actions.update { it.copy(theme = mode) } },
                 label = { Text(stringResource(mode.label)) })
         }
     }
-    ToggleLine(R.string.dynamic_color, preferences.deviceColorsEnabled(Build.VERSION.SDK_INT),
-        enabled = Build.VERSION.SDK_INT >= 31) { enabled -> actions.update { it.copy(dynamic = enabled) } }
-    Text(stringResource(if (Build.VERSION.SDK_INT >= 31) R.string.dynamic_color_desc else R.string.dynamic_color_unavailable),
-        style = MaterialTheme.typography.bodySmall)
-    Text(stringResource(R.string.settings_glass), style = MaterialTheme.typography.labelLarge)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GlassChoices(preferences: EnfoldPreferences, actions: EnfoldPreferenceActions) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
         FilterChip(selected = preferences.glass, onClick = { actions.update { it.copy(glass = true) } },
             label = { Text(stringResource(R.string.settings_glass_auto)) })
@@ -100,9 +126,14 @@ internal fun AppearancePreferencesControls() {
 }
 
 @Composable
-internal fun PrivacyWindowPreferencesControls() {
+internal fun PrivacyWindowPreferencesControls(settingsPage: Boolean = false) {
     val actions = LocalEnfoldPreferenceActions.current ?: return
     val preferences = LocalEnfoldPreferences.current
+    if (settingsPage) {
+        SettingsToggleRow(R.string.settings_protect_screen, R.drawable.ic_settings_lock, preferences.secure,
+            detail = R.string.settings_protect_screen_help) { secure -> actions.update { it.copy(secure = secure) } }
+        return
+    }
     ToggleLine(R.string.settings_protect_screen, preferences.secure) { secure ->
         actions.update { it.copy(secure = secure) }
     }

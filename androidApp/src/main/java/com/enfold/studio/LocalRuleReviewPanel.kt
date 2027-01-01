@@ -14,7 +14,6 @@ import androidx.compose.ui.res.stringResource
 import com.enfold.studio.design.EnfoldButton
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldOutlinedButton
-import com.enfold.studio.design.SettingsContentCard
 import com.enfold.studio.roadmap.automation.Choice
 import com.enfold.studio.roadmap.automation.Reason
 import com.enfold.studio.roadmap.automation.Signal
@@ -61,18 +60,18 @@ internal fun LocalRuleReviewPanel(model: CaptureModel, library: CollectionBackup
     }
     val active = candidates.find { it.id == selectedId }
     val target = library.collections.find { it.id == collectionId }
-    SettingsContentCard(R.string.local_rules_title, R.drawable.ic_nav_collections, showHeading = false) {
-        Text(stringResource(R.string.local_rules_help), style = MaterialTheme.typography.bodyMedium)
+    SettingsSection(R.string.settings_rule_preview, R.drawable.ic_nav_collections) {
+        Text(stringResource(R.string.settings_rule_note), style = MaterialTheme.typography.bodySmall)
         if (!loaded || error) {
             Text(stringResource(if (error) R.string.local_rules_unavailable else R.string.local_rules_loading))
-            return@SettingsContentCard
+            return@SettingsSection
         }
         if (library.collections.isEmpty()) {
             Text(stringResource(R.string.local_rules_create_collection))
-            return@SettingsContentCard
+            return@SettingsSection
         }
         if (shown == null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                 FilterChip(selected = !staleOnly, enabled = enabled, onClick = {
                     staleOnly = false
                     selectedId = null

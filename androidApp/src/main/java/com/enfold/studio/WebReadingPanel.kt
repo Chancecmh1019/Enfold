@@ -24,7 +24,7 @@ internal fun WebReadingPanel(row: Capture, result: WebReading?, service: WebRead
     val current = result?.text
     if (current != null) {
         var reading by rememberSaveable(row.id) { mutableStateOf(false) }
-        SettingsSection(R.string.web_reading_copy) {
+        SettingsSection(R.string.web_reading_copy, R.drawable.ic_editorial_link) {
             SelectionContainer {
                 Text(current.take(460).let { if (current.length > it.length) "$it…" else it },
                     style = MaterialTheme.typography.bodyMedium)
@@ -47,7 +47,7 @@ internal fun WebReadingPanel(row: Capture, result: WebReading?, service: WebRead
         return
     }
     if (!row.allowsOrganization()) return
-    SettingsSection(R.string.web_reading_copy) {
+    SettingsSection(R.string.web_reading_copy, R.drawable.ic_editorial_link) {
         val label = when (result?.status) {
             "queued" -> R.string.web_reading_pending
             "Cleartext" -> R.string.web_reading_https_required

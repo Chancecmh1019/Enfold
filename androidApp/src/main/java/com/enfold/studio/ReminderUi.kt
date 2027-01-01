@@ -47,7 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun ReminderPreferences() {
+internal fun ReminderPreferences(compact: Boolean = false) {
     val context = LocalContext.current
     val service = remember(context) { LocalReminders.get(context) }
     val change by service.changes.collectAsState()
@@ -65,7 +65,8 @@ internal fun ReminderPreferences() {
             ) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    Text(stringResource(R.string.reminder_setup_body), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(if (compact) R.string.settings_reminders_note else R.string.reminder_setup_body),
+        style = MaterialTheme.typography.bodySmall)
     if (error || current?.failed == true) {
         Text(stringResource(R.string.reminder_storage_error), color = MaterialTheme.colorScheme.error)
     }
