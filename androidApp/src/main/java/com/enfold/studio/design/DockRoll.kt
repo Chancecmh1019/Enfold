@@ -1,28 +1,14 @@
 package com.enfold.studio.design
 
 import kotlin.math.PI
-import kotlin.math.abs
 
-/** The touch distance around one revolution of the 66 dp button's inset face. */
+/** A full turn is the circumference of the inset 66 dp control face. */
 internal const val DOCK_ROLL_DIAMETER_DP = 62f
 
-internal fun dockRollAfterDrag(startAngle: Float, fingerTravelDp: Float): Float {
-    if (!startAngle.isFinite() || !fingerTravelDp.isFinite()) return 0f
+internal fun dockRollAfterScroll(angle: Double, consumedDp: Double): Double {
+    if (!angle.isFinite() || !consumedDp.isFinite()) return 0.0
+    if (consumedDp == 0.0) return angle
     val travelPerTurn = PI * DOCK_ROLL_DIAMETER_DP
-    val angle = (startAngle - (fingerTravelDp / travelPerTurn) * 360.0) % 360.0
-    return ((angle + 360.0) % 360.0).toFloat()
-}
-
-/** Choose an axis once; then return total signed finger travel without dropping touch slop. */
-internal class DockTouchDrag(private val slop: Float) {
-    private enum class Axis { Undecided, Horizontal, Vertical }
-    private var axis = Axis.Undecided
-
-    fun verticalTravel(horizontal: Float, vertical: Float): Float? {
-        if (!horizontal.isFinite() || !vertical.isFinite()) return null
-        if (axis == Axis.Undecided && maxOf(abs(horizontal), abs(vertical)) >= slop) {
-            axis = if (abs(vertical) > abs(horizontal)) Axis.Vertical else Axis.Horizontal
-        }
-        return vertical.takeIf { axis == Axis.Vertical }
-    }
+    val next = (angle - consumedDp / travelPerTurn * 360.0) % 360.0
+    return (next + 360.0) % 360.0
 }

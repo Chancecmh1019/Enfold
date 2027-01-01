@@ -85,7 +85,9 @@ neighbors, inspired by the reference's connected press handling but implemented
 in Compose. At increased font sizes the vertical group does not change layout.
 The bottom Add control rotates its asymmetric shell in response to consumed
 vertical scroll; its glyph, label, and touch target remain stationary. It does
-not spin while idle. The shared button rim is a painted finish, not a claim of
+not spin while idle. Scroll feedback observes consumed content distance, not
+finger travel or unconsumed overscroll; dragging against either edge cannot
+change the angle. A fling turns the face only while the content moves. The shared button rim is a painted finish, not a claim of
 refraction: only controls with a captured backdrop use the navigation lens.
 
 Filled, toned, outlined, text and icon Material buttons use shared app

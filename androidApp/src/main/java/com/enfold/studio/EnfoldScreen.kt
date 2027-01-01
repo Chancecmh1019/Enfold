@@ -28,8 +28,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -54,7 +52,9 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1143,30 +1143,22 @@ private fun AdaptivePanes(
     val density = LocalDensity.current
     // Only the tab's content moves. All layouts share one transition owner and keep their chrome fixed.
     val tabMotion = Modifier.enfoldPageEnter(destination, reverse = reverse, animateInitial = false)
-    var rotation by remember { mutableFloatStateOf(0f) }
-    val fingerRoll = Modifier.pointerInput(density.density) {
-        awaitEachGesture {
-            val first = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            if (first.type != PointerType.Touch || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                return@awaitEachGesture
-            }
-            val startAngle = rotation
-            val drag = DockTouchDrag(viewConfiguration.touchSlop)
-            while (true) {
-                val input = awaitPointerEvent(PointerEventPass.Initial)
-                val finger = input.changes.firstOrNull { it.id == first.id && it.pressed } ?: break
-                if (input.changes.count { it.pressed } != 1) break
-                // Observe only. The list and the horizontal tab swipe keep their own gestures.
-                val displacement = finger.position - first.position
-                drag.verticalTravel(displacement.x, displacement.y)?.let { pixels ->
-                    rotation = dockRollAfterDrag(startAngle, pixels / density.density)
+    var rotation by remember { mutableDoubleStateOf(0.0) }
+    val contentRoll = remember(density.density) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                // A drag or fling only turns the face by the pixels the content actually moved.
+                // Unconsumed travel at either edge must not turn it or affect a following swipe.
+                if (consumed.y != 0f && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    rotation = dockRollAfterScroll(rotation, consumed.y.toDouble() / density.density)
                 }
+                return Offset.Zero
             }
         }
     }
     val window = LocalWindowInfo.current.containerSize
     var origin by remember { mutableStateOf(Offset.Zero) }
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding().then(fingerRoll)
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding()
         .onGloballyPositioned { origin = it.positionInWindow() }) {
         val width = maxWidth
         val height = maxHeight
@@ -1249,7 +1241,7 @@ private fun AdaptivePanes(
                     }
                 }
                 val movingBody: @Composable () -> Unit = {
-                    Box(Modifier.fillMaxSize().then(tabMotion)) { body() }
+                    Box(Modifier.fillMaxSize().nestedScroll(contentRoll).then(tabMotion)) { body() }
                 }
                 if (useRail) {
                     Row(Modifier.fillMaxSize()) {
@@ -1279,7 +1271,7 @@ private fun AdaptivePanes(
                             val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
                             if (selectionDock != null) selectionDock(barModifier)
                             else if (!listDetail || !hasSelection || destination == Destination.Settings) {
-                                CompositionLocalProvider(LocalCaptureRoll provides { rotation }) {
+                                CompositionLocalProvider(LocalCaptureRoll provides { rotation.toFloat() }) {
                                     DestinationBar(destination, navigate, add, addEnabled, addLabel, modifier = barModifier, glass = true)
                                 }
                             }
@@ -1294,7 +1286,7 @@ private fun AdaptivePanes(
                             val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
                             if (selectionDock != null) selectionDock(barModifier)
                             else if (!listDetail || !hasSelection || destination == Destination.Settings) {
-                                CompositionLocalProvider(LocalCaptureRoll provides { rotation }) {
+                                CompositionLocalProvider(LocalCaptureRoll provides { rotation.toFloat() }) {
                                     DestinationBar(destination, navigate, add, addEnabled, addLabel, modifier = barModifier)
                                 }
                             }
