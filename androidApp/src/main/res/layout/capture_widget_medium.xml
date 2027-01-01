@@ -19,8 +19,7 @@
             android:contentDescription="@string/shortcut_new_text">
             <ImageView
                 style="@style/CaptureWidgetIcon"
-                android:src="@drawable/ic_widget_text"
-                android:tint="@color/widget_accent_ink" />
+                android:src="@drawable/ic_capture_widget_text" />
             <TextView
                 android:id="@+id/widget_new_text_label"
                 style="@style/CaptureWidgetLabel"
@@ -35,7 +34,7 @@
             android:layout_marginStart="4dp">
             <ImageView
                 style="@style/CaptureWidgetIcon"
-                android:src="@drawable/ic_take_photo" />
+                android:src="@drawable/ic_capture_widget_camera" />
             <TextView
                 android:id="@+id/widget_new_photo_label"
                 style="@style/CaptureWidgetLabel"
@@ -49,7 +48,7 @@
             android:layout_marginStart="4dp">
             <ImageView
                 style="@style/CaptureWidgetIcon"
-                android:src="@drawable/ic_photo" />
+                android:src="@drawable/ic_capture_widget_photos" />
             <TextView
                 android:id="@+id/widget_choose_photos_label"
                 style="@style/CaptureWidgetLabel"
@@ -63,7 +62,7 @@
             android:layout_marginStart="4dp">
             <ImageView
                 style="@style/CaptureWidgetIcon"
-                android:src="@drawable/ic_editorial_document" />
+                android:src="@drawable/ic_capture_widget_files" />
             <TextView
                 android:id="@+id/widget_choose_files_label"
                 style="@style/CaptureWidgetLabel"

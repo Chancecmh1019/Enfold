@@ -57,7 +57,12 @@ for suffix, provider, cells, dimensions in WIDGET_PARTS:
         control = controls[f"@+id/{ident}"]
         assert control.attrib["style"] == "@style/CaptureWidgetAction"
         assert field(control, "contentDescription") == f"@string/{description}"
-        assert control.find("ImageView").attrib["style"] == "@style/CaptureWidgetIcon"
+        icon = control.find("ImageView")
+        assert icon.attrib["style"] == "@style/CaptureWidgetIcon"
+        assert ANDROID + "tint" not in icon.attrib, "RemoteViews icons carry their palette in the vector"
+        vector = parse("res/drawable/" + field(icon, "src").split("/", 1)[1] + ".xml")
+        expected_ink = "widget_accent_ink" if ident == "widget_new_text" else "widget_action_ink"
+        assert field(vector, "tint") == "@color/" + expected_ink
         title = control.find("TextView")
         assert field(title, "id") == f"@+id/{ident}_label"
         assert field(title, "text") == f"@string/{label}"

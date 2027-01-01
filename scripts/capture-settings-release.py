@@ -545,14 +545,14 @@ def check_screen_shortcut(output):
 def exercise_reminder(output, shots):
     fixture = "Header stability fixture"
     ui.tap_label(fixture)
-    ui.tap_reachable("新增提醒")
+    ui.tap_reachable("提醒")
     ui.tap_reachable("30 分鐘後提醒我")
     ui.wait_labels("提醒已儲存在此裝置。", "此提醒已儲存，但尚未啟用通知。請開啟提醒後接收。")
     shots.append(screenshot_overlay(output, "reminder-queued-disabled.png", ("提醒已儲存在此裝置。",)))
     ui.tap_reachable("取消提醒", direction="up")
     ui.wait_labels("已取消提醒。")
     ui.shell("input", "keyevent", "KEYCODE_BACK")
-    ui.wait_labels("關閉", "新增提醒")
+    ui.wait_labels("關閉", "提醒")
     ui.tap_label("關閉")
     ui.wait_labels("收件匣", fixture)
     (output / "reminder-review.txt").write_text(
