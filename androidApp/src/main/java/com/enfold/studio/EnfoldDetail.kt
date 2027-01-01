@@ -11,6 +11,7 @@ import android.content.ClipboardManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,14 +28,22 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import com.enfold.studio.design.DetailDesign
+import com.enfold.studio.design.GlassScene
+import com.enfold.studio.design.GlassTier
+import com.enfold.studio.design.enfoldGlass
+import com.enfold.studio.design.glassTier
+import com.enfold.studio.design.historyHighlight
 import com.enfold.studio.design.Editorial
 import com.enfold.studio.design.EnfoldDesign
 import java.io.File
@@ -94,10 +103,17 @@ internal fun Detail(
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val split = !short && maxWidth >= DetailDesign.splitWidth && LocalDensity.current.fontScale < 1.55f
                 val inset = if (short) EnfoldDesign.medium else EnfoldDesign.large
-                Column(
-                    Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxSize(),
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = inset, vertical = EnfoldDesign.tiny),
+                val tier = glassTier(enabled = true)
+                val density = LocalDensity.current
+                var headerPixels by remember { mutableIntStateOf(0) }
+                val toolbarHeight = if (headerPixels == 0) 56.dp else with(density) { headerPixels.toDp() }
+                val header: @Composable (Modifier, Boolean) -> Unit = { modifier, glass ->
+                    val frame = modifier.fillMaxWidth().onSizeChanged { headerPixels = it.height }
+                    val toolbarModifier = if (glass) frame.enfoldGlass(colors.surface, colors.outline,
+                        movement = { 0f }, shape = androidx.compose.ui.graphics.RectangleShape,
+                        tintedControl = true, backdropBlur = 14.dp)
+                    else frame.background(colors.surface)
+                    Row(toolbarModifier.padding(horizontal = inset, vertical = EnfoldDesign.tiny),
                         horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         WallIconAction(
                             if (inSheet) R.drawable.ic_wall_close else R.drawable.ic_wall_back,
@@ -139,8 +155,10 @@ internal fun Detail(
                             }
                         }
                     }
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(detailScroll)
-                        .padding(bottom = EnfoldDesign.section),
+                }
+                val content: @Composable () -> Unit = {
+                    Column(Modifier.fillMaxSize().verticalScroll(detailScroll)
+                        .padding(top = toolbarHeight, bottom = EnfoldDesign.section),
                         verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
                         val showPreview = media != null || row.kind == "text" || row.kind == "url"
                         val preview: @Composable (Modifier) -> Unit = { modifier ->
@@ -188,6 +206,16 @@ internal fun Detail(
                         } else {
                             if (showPreview) preview(Modifier.fillMaxWidth())
                             material(Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+                Box(Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxSize()) {
+                    if (tier == GlassTier.Flat) {
+                        content()
+                        header(Modifier.align(Alignment.TopCenter), false)
+                    } else {
+                        GlassScene(GlassTier.Frosted, backdrop = content) {
+                            header(Modifier.align(Alignment.TopCenter), true)
                         }
                     }
                 }
@@ -399,52 +427,101 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
 private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
     var offset by rememberSaveable(row.id) { mutableIntStateOf(0) }
     var chosen by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
+    var showCurrent by rememberSaveable(row.id) { mutableStateOf(true) }
+    var menu by remember { mutableStateOf(false) }
     val pageSize = 8
-    val revisions by produceState<List<OcrVersion>?>(null, row.id, offset, row.ocrCorrection, row.ocrText) {
+    val page by produceState<List<OcrVersion>?>(null, row.id, offset, row.ocrCorrection, row.ocrText) {
+        value = null
         value = model.ocrVersions(row.id, offset, pageSize + 1)
     }
-    val page = revisions
-    val before = page?.firstOrNull { it.id == chosen }?.text ?: row.ocrText.orEmpty()
+    val saved = page?.firstOrNull { it.id == chosen }
+    val before = saved?.text ?: row.ocrText.orEmpty()
     val current = row.searchableOcr().orEmpty()
-    val diff = remember(before, current) { ocrDifference(before, current) }
+    val colors = MaterialTheme.colorScheme
+    val locale = LocalConfiguration.current.locales[0]
+    val timeFormatter = remember(locale) {
+        java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
+            .withLocale(locale).withZone(java.time.ZoneId.systemDefault())
+    }
+    fun timeOf(version: OcrVersion) = runCatching {
+        timeFormatter.format(java.time.Instant.parse(version.recordedAt))
+    }.getOrElse { version.recordedAt }
+    var highlights by remember(before, current) { mutableStateOf<OcrHighlights?>(null) }
+    LaunchedEffect(before, current) {
+        highlights = withContext(Dispatchers.Default) { ocrHighlights(before, current) }
+    }
+    val matching = page.orEmpty().take(pageSize)
     ScrollDialog(stringResource(R.string.history), dismiss) {
-        EnfoldTextButton(onClick = { chosen = null }, enabled = chosen != null) {
-            Text(stringResource(R.string.ocr_history_original))
-        }
-        if (page == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        else {
-            page.take(pageSize).forEach { version ->
-                val time = runCatching {
-                    java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
-                        .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(version.recordedAt))
-                }.getOrElse { version.recordedAt }
-                val caption = (if (version.id == chosen) "• " else "") + time
-                EnfoldTextButton(onClick = { chosen = version.id }) { Text(caption) }
+        if (page == null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else if (matching.isNotEmpty() || offset > 0) {
+            Box(Modifier.fillMaxWidth()) {
+                com.enfold.studio.design.EnfoldOutlinedButton(
+                    onClick = { menu = true }, modifier = Modifier.fillMaxWidth(),
+                ) { Text(saved?.let(::timeOf) ?: stringResource(R.string.ocr_history_original)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ocr_history_original)) },
+                        onClick = { chosen = null; menu = false })
+                    matching.forEach { version ->
+                        DropdownMenuItem(text = { Text(timeOf(version)) },
+                            onClick = { chosen = version.id; menu = false })
+                    }
+                }
             }
-            if (offset > 0 || page.size > pageSize) FlowRow {
+            if (offset > 0 || page.orEmpty().size > pageSize) FlowRow {
                 if (offset > 0) EnfoldTextButton(onClick = { offset -= pageSize; chosen = null }) {
                     Text(stringResource(R.string.previous_page))
                 }
-                if (page.size > pageSize) EnfoldTextButton(onClick = { offset += pageSize; chosen = null }) {
+                if (page.orEmpty().size > pageSize) EnfoldTextButton(onClick = { offset += pageSize; chosen = null }) {
                     Text(stringResource(R.string.next_page))
                 }
             }
+        } else {
+            Text(stringResource(R.string.ocr_history_original), style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant)
         }
-        HorizontalDivider()
-        DetailLabel(stringResource(R.string.ocr_compare))
-        if (diff == null) Text(stringResource(R.string.ocr_no_changes))
-        else {
-            val (oldPart, newPart) = diff
-            DetailLabel(stringResource(R.string.ocr_before))
-            SelectionContainer { Text(oldPart.ifEmpty { stringResource(R.string.ocr_no_text) }) }
-            DetailLabel(stringResource(R.string.ocr_after))
-            SelectionContainer { Text(newPart.ifEmpty { stringResource(R.string.ocr_no_text) }) }
+        val diff = highlights
+        when {
+            diff == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            before == current -> Text(stringResource(R.string.ocr_no_changes),
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            else -> {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                    FilterChip(selected = showCurrent, onClick = { showCurrent = true },
+                        label = { Text(stringResource(R.string.ocr_current_text)) })
+                    FilterChip(selected = !showCurrent, onClick = { showCurrent = false },
+                        label = { Text(stringResource(R.string.ocr_version_text)) })
+                }
+                val legend = if (diff.approximate) R.string.ocr_highlight_approximate
+                    else if (showCurrent) R.string.ocr_highlight_added else R.string.ocr_highlight_removed
+                val ranges = if (showCurrent) diff.added else diff.removed
+                if (ranges.isNotEmpty() || diff.approximate) {
+                    Text(stringResource(legend), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+            }
         }
-        HorizontalDivider()
-        DetailLabel(stringResource(R.string.ocr_version_text))
-        SelectionContainer { Text(before.ifEmpty { stringResource(R.string.ocr_no_text) }) }
+        val showAfter = before == current || showCurrent
+        val text = if (showAfter) current else before
+        val ranges = if (showAfter) diff?.added.orEmpty() else diff?.removed.orEmpty()
+        val (highlight, highlightInk) = historyHighlight(added = showAfter)
+        val emptyText = stringResource(R.string.ocr_no_text)
+        val rendered = remember(text, ranges, highlight, highlightInk, emptyText) {
+            buildAnnotatedString {
+                append(text.ifEmpty { emptyText })
+                ranges.forEach { range ->
+                    if (!range.isEmpty()) addStyle(SpanStyle(color = highlightInk, background = highlight),
+                        range.first, range.last + 1)
+                }
+            }
+        }
+        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainerHigh) {
+            SelectionContainer {
+                Text(rendered, Modifier.padding(EnfoldDesign.large), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
     }
 }
+
 @Composable
 private fun TextAttachment(file: File) {
     val chunkSize = 8192

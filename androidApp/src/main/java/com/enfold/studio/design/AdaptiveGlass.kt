@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
@@ -122,12 +123,12 @@ internal fun GlassScene(tier: GlassTier, backdrop: @Composable () -> Unit,
 @Composable
 internal fun Modifier.enfoldGlass(
     surface: Color, edge: Color, movement: () -> Float, lightCenter: (() -> Offset)? = null,
-    shape: Shape? = null, tintedControl: Boolean = false,
+    shape: Shape? = null, tintedControl: Boolean = false, backdropBlur: Dp = 8.dp,
 ): Modifier {
     val source = LocalGlassSource.current ?: return this
     val layer = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Unspecified) }
-    val blurPx = with(LocalDensity.current) { 8.dp.toPx() }
+    val blurPx = with(LocalDensity.current) { backdropBlur.toPx() }
     val bendPx = with(LocalDensity.current) { 3.dp.toPx() }
     val frosted = remember(blurPx) { BlurEffect(blurPx, blurPx, TileMode.Clamp) }
     val lens = remember(source.tier) {

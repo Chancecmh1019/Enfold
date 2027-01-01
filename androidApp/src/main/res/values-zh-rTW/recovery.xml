@@ -2,7 +2,6 @@
     <string name="about_enfold">關於 Enfold</string>
     <string name="about_action">關於</string>
     <string name="enfold_version">版本 %1$s</string>
-    <string name="open_source_enfold">開放原始碼</string>
     <string name="add_to_collection_recovery">加入收藏集</string>
     <string name="collection_all_added">%1$s：已加入</string>
     <string name="no_items_to_add">目前沒有可加入的項目。</string>
@@ -15,4 +14,20 @@
     <string name="source_outline">顯示原文架構</string>
     <string name="hide_source_outline">收起原文架構</string>
     <string name="draft_category_work">工作</string>\n    <string name="draft_category_study">學習</string>\n    <string name="draft_category_personal">生活</string>\n    <string name="draft_category_reference">參考資料</string>\n    <string name="draft_category_general">一般</string>\n    <string name="transcribe_offline_mandarin">離線轉錄華語</string>
+    <string name="third_party_licenses">第三方授權</string>
+    <string name="licenses_settings_summary">查閱隨應用程式提供的授權與聲明。</string>
+    <string name="licenses_intro">以下列出這個版本使用的主要元件。只有隨應用程式提供的模型才會列在這裡。</string>
+    <string name="license_fonts">字型</string>
+    <string name="license_libraries">程式庫與開發套件</string>
+    <string name="license_models">本機模型與推論引擎</string>
+    <string name="license_public_domain">公有領域</string>
+    <string name="license_supplier_terms">供應商使用條款</string>
+    <string name="license_official_site">開啟官方網站</string>
+    <string name="license_mlkit_explainer">這個版本透過 Google ML Kit 離線辨識文字。適用條款請參閱 Google 官方文件。</string>
+    <string name="license_sqlite_explainer">SQLite 的原始程式碼屬於公有領域；AndroidX SQLite 封裝層另有授權。</string>
+    <string name="license_text_unavailable">無法開啟隨附的授權原文。</string>
+    <string name="ocr_current_text">目前文字</string>
+    <string name="ocr_highlight_added">螢光標記：目前版本新增的文字。</string>
+    <string name="ocr_highlight_removed">螢光標記：所選版本中後來刪除的文字。</string>
+    <string name="ocr_highlight_approximate">變動較多，螢光標記顯示大致的差異範圍。</string>
 </resources>

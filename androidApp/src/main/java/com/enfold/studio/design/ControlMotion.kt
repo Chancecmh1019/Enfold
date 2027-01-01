@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.PI
@@ -153,5 +154,22 @@ internal object CaptureWheelShape : Shape {
             }
             close()
         })
+    }
+}
+
+/** Rotate only the mask around the stationary lens; never rotate its sampled backdrop. */
+internal fun rollingDockOutline(angle: () -> Float): Shape = object : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val base = CaptureWheelShape.createOutline(size, layoutDirection, density) as Outline.Generic
+        val degrees = angle()
+        if (degrees == 0f) return base
+        val matrix = android.graphics.Matrix().apply {
+            setRotate(degrees, size.width / 2f, size.height / 2f)
+        }
+        val rotated = Path().also {
+            it.addPath(base.path)
+            it.asAndroidPath().transform(matrix)
+        }
+        return Outline.Generic(rotated)
     }
 }

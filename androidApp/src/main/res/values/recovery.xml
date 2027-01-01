@@ -2,7 +2,6 @@
     <string name="about_enfold">About Enfold</string>
     <string name="about_action">About</string>
     <string name="enfold_version">Version %1$s</string>
-    <string name="open_source_enfold">Source code</string>
     <string name="add_to_collection_recovery">Add to collection</string>
     <string name="collection_all_added">%1$s: already added</string>
     <string name="no_items_to_add">All available items are already in this collection.</string>
@@ -15,4 +14,20 @@
     <string name="source_outline">Show source outline</string>
     <string name="hide_source_outline">Hide source outline</string>
     <string name="draft_category_work">Work</string>\n    <string name="draft_category_study">Study</string>\n    <string name="draft_category_personal">Personal</string>\n    <string name="draft_category_reference">Reference</string>\n    <string name="draft_category_general">General</string>\n    <string name="transcribe_offline_mandarin">Transcribe offline in Mandarin</string>
+    <string name="third_party_licenses">Third-party licenses</string>
+    <string name="licenses_settings_summary">Read the licenses and notices for included components.</string>
+    <string name="licenses_intro">Licenses and notices for key components in this build. Bundled model notices appear only when the model is included.</string>
+    <string name="license_fonts">Fonts</string>
+    <string name="license_libraries">Libraries and SDKs</string>
+    <string name="license_models">Local models and inference</string>
+    <string name="license_public_domain">Public domain</string>
+    <string name="license_supplier_terms">Provider terms</string>
+    <string name="license_official_site">Open official website</string>
+    <string name="license_mlkit_explainer">This build uses Google ML Kit for offline text recognition. For applicable terms, see Google’s official documentation.</string>
+    <string name="license_sqlite_explainer">The original SQLite source is dedicated to the public domain. The AndroidX SQLite wrapper has a separate license.</string>
+    <string name="license_text_unavailable">The bundled license text could not be opened.</string>
+    <string name="ocr_current_text">Current text</string>
+    <string name="ocr_highlight_added">Highlight: added to the current text.</string>
+    <string name="ocr_highlight_removed">Highlight: removed from the selected version.</string>
+    <string name="ocr_highlight_approximate">For a large revision, the highlight shows the approximate changed region.</string>
 </resources>

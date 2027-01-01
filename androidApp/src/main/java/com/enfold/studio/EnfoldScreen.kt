@@ -91,6 +91,7 @@ private enum class SettingsCategory(val title: Int, val icon: Int, val summary: 
     Models(R.string.models, R.drawable.ic_editorial_document, R.string.model_settings_summary),
     Privacy(R.string.settings_privacy_connections, R.drawable.ic_nav_settings, R.string.settings_privacy_summary),
     Policy(R.string.privacy_policy, R.drawable.ic_editorial_document, R.string.privacy_policy_summary),
+    Licenses(R.string.third_party_licenses, R.drawable.ic_editorial_document, R.string.licenses_settings_summary),
     Trash(R.string.trash, R.drawable.ic_nav_trash, R.string.trash_settings_summary),
 }
 
@@ -138,6 +139,7 @@ internal fun EnfoldScreen(
         var collectionDetail by rememberSaveable { mutableStateOf(false) }
         var collectionEditor by rememberSaveable { mutableStateOf<String?>(null) }
         var settingsCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
+        var selectedLicense by rememberSaveable { mutableStateOf<String?>(null) }
         var destinationBackwards by rememberSaveable { mutableStateOf(false) }
         var deletingCollection by rememberSaveable { mutableStateOf(false) }
         var aboutOpen by rememberSaveable { mutableStateOf(false) }
@@ -310,6 +312,7 @@ internal fun EnfoldScreen(
         }
         BackHandler(selectingExport || destination != Destination.Inbox || detailOpen || searching) {
             when {
+                destination == Destination.Settings && settingsCategory == SettingsCategory.Licenses && selectedLicense != null -> selectedLicense = null
                 destination == Destination.Settings && settingsCategory != null -> settingsCategory = null
                 selectingExport -> endSelection()
                 detailOpen -> closeDetail()
@@ -535,12 +538,14 @@ internal fun EnfoldScreen(
             }
         }
         fun openSettingsCategory(category: SettingsCategory) {
+            if (category == SettingsCategory.Licenses) selectedLicense = null
             if (category == SettingsCategory.Trash) navigate(Destination.Trash)
             else settingsCategory = category
         }
         val settings: @Composable (Boolean) -> Unit = { short ->
             val category = settingsCategory
-            paneState.SaveableStateProvider("settings/" + (category?.name ?: "index")) {
+            val licenseDetail = selectedLicense.takeIf { category == SettingsCategory.Licenses }
+            paneState.SaveableStateProvider("settings/" + (category?.name ?: "index") + (licenseDetail?.let { "/$it" } ?: "")) {
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     val wideCards = maxWidth >= 840.dp && LocalDensity.current.fontScale < 1.6f
                     val left: @Composable () -> Unit = {
@@ -609,8 +614,14 @@ internal fun EnfoldScreen(
                         if (category == SettingsCategory.Policy) {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { PolicyText() }
                         }
+                        if (category == SettingsCategory.Licenses) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                ThirdPartyLicenses(licenseDetail) { selectedLicense = it }
+                            }
+                        }
                     }
-                    Column(Modifier.fillMaxSize().enfoldPageEnter(category ?: "overview", reverse = category == null)
+                    Column(Modifier.fillMaxSize().enfoldPageEnter(licenseDetail ?: category ?: "overview",
+                        reverse = category == null, animateInitial = false)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = EnfoldDesign.large, vertical = if (short) EnfoldDesign.small else EnfoldDesign.large)
                         .padding(bottom = LocalFloatingChromeInset.current),
@@ -645,7 +656,9 @@ internal fun EnfoldScreen(
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                                WallIconAction(R.drawable.ic_wall_back, R.string.back) { settingsCategory = null }
+                                WallIconAction(R.drawable.ic_wall_back, R.string.back) {
+                                    if (licenseDetail != null) selectedLicense = null else settingsCategory = null
+                                }
                                 PaneTitle(category.title, short)
                             }
                             left()
@@ -892,27 +905,16 @@ internal fun EnfoldScreen(
             }
         }
         if (aboutOpen) {
-            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-            ScrollDialog(stringResource(R.string.about_enfold), { aboutOpen = false }) {
-                androidx.compose.foundation.Image(painterResource(R.drawable.ic_launcher_foreground),
-                    contentDescription = null, modifier = Modifier.size(72.dp))
-                val version = remember(context) {
-                    context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-                }
-                Text(stringResource(R.string.enfold_version, version))
-                EnfoldTextButton(onClick = {
-                    aboutOpen = false
-                    navigate(Destination.Settings)
-                    settingsCategory = SettingsCategory.Policy
-                }) { Text(stringResource(R.string.privacy_policy)) }
-                EnfoldTextButton(onClick = {
-                    try {
-                        uriHandler.openUri("https://github.com/Chancecmh1019/Enfold")
-                    } catch (_: IllegalArgumentException) {
-                        model.platformFailure(R.string.operation_error)
-                    }
-                }) { Text(stringResource(R.string.open_source_enfold)) }
-            }
+            AboutEnfoldSheet(dismiss = { aboutOpen = false }, openPrivacy = {
+                aboutOpen = false
+                navigate(Destination.Settings)
+                settingsCategory = SettingsCategory.Policy
+            }, openLicenses = {
+                aboutOpen = false
+                navigate(Destination.Settings)
+                selectedLicense = null
+                settingsCategory = SettingsCategory.Licenses
+            })
         }
         exportChoice?.let { selection ->
             ScrollDialog(stringResource(R.string.export_scope), { exportChoice = null }) {
@@ -1005,12 +1007,15 @@ private fun AdaptivePanes(
 ) {
     val hasSelection = selectedId != null
     val density = LocalDensity.current
+    // Only the tab's content moves. All layouts share one transition owner and keep their chrome fixed.
+    val tabMotion = Modifier.enfoldPageEnter(destination, reverse = reverse, animateInitial = false)
     var rotation by remember { mutableFloatStateOf(0f) }
     val scroll = remember(density.density) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (android.animation.ValueAnimator.areAnimatorsEnabled()) {
-                    rotation = (rotation - consumed.y / density.density * 0.55f) % 360f
+                if (source == NestedScrollSource.UserInput && consumed.y != 0f &&
+                    android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    rotation = dockRollAfterScroll(rotation, consumed.y / density.density)
                 }
                 return Offset.Zero
             }
@@ -1045,7 +1050,7 @@ private fun AdaptivePanes(
         if (splitPanes && hasSelection) {
             Row(Modifier.offset(y = contentTop).height(contentHeight).fillMaxWidth()) {
                 DestinationRail(destination, short, railWidth, navigate, add, addEnabled, addLabel)
-                Box(Modifier.width(splitStart - railWidth).fillMaxHeight(), contentAlignment = Alignment.TopEnd) {
+                Box(Modifier.width(splitStart - railWidth).fillMaxHeight().then(tabMotion), contentAlignment = Alignment.TopEnd) {
                     Box(Modifier.widthIn(max = 740.dp).fillMaxSize()) {
                         listing(if (splitStart - railWidth >= 300.dp) 2 else 1, short, false)
                     }
@@ -1089,19 +1094,25 @@ private fun AdaptivePanes(
                             }
                         }
                         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                            val route = destination to listingRoute
                             val internalBackwards = destination == Destination.Inbox && !listingRoute.first && !listingRoute.second
-                            Box(Modifier.fillMaxSize().enfoldPageEnter(route, reverse = reverse || internalBackwards)) {
-                                listing(gridColumns, short, !useRail)
+                            // Internal search/collection changes have their own motion, not a second tab animation.
+                            key(destination) {
+                                Box(Modifier.fillMaxSize().enfoldPageEnter(listingRoute,
+                                    reverse = internalBackwards, animateInitial = false)) {
+                                    listing(gridColumns, short, !useRail)
+                                }
                             }
                         }
                     }
+                }
+                val movingBody: @Composable () -> Unit = {
+                    Box(Modifier.fillMaxSize().then(tabMotion)) { body() }
                 }
                 if (useRail) {
                     Row(Modifier.fillMaxSize()) {
                         DestinationRail(destination, short, railWidth, navigate, add, addEnabled, addLabel)
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                            body()
+                            movingBody()
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(EnfoldDesign.large))
                         }
                     }
@@ -1113,7 +1124,7 @@ private fun AdaptivePanes(
                         val background = MaterialTheme.colorScheme.background
                         GlassScene(tier, backdrop = {
                             Box(Modifier.fillMaxSize().background(background)) {
-                                CompositionLocalProvider(LocalFloatingChromeInset provides bottom) { body() }
+                                CompositionLocalProvider(LocalFloatingChromeInset provides bottom) { movingBody() }
                             }
                         }) {
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
@@ -1129,7 +1140,7 @@ private fun AdaptivePanes(
                         var barHeight by remember { mutableIntStateOf(0) }
                         val inset = if (listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
                         Box(Modifier.fillMaxSize()) {
-                            CompositionLocalProvider(LocalFloatingChromeInset provides inset) { body() }
+                            CompositionLocalProvider(LocalFloatingChromeInset provides inset) { movingBody() }
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                                 .padding(horizontal = EnfoldDesign.large).padding(bottom = inset))
                             if (!listDetail || !hasSelection || destination == Destination.Settings) {
@@ -1306,12 +1317,13 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, addLabel: Int
             interactionSource = interaction, shape = androidx.compose.ui.graphics.RectangleShape,
             color = Color.Transparent, contentColor = colors.onPrimary) {
             Box(contentAlignment = Alignment.Center) {
-                val shell = Modifier.matchParentSize().padding(2.dp).graphicsLayer {
-                    val tilt = 10f * kotlin.math.sin((angle() * kotlin.math.PI / 180f).toFloat())
-                    rotationZ = if (roll) tilt + spin.value else 0f
-                }.clip(CaptureWheelShape)
-                val material = if (glass) shell.enfoldGlass(fill, colors.outline, { 0f }, shape = CaptureWheelShape, tintedControl = true)
-                    else shell.background(fill)
+                val shell = Modifier.matchParentSize().padding(2.dp)
+                val scrollAngle by rememberUpdatedState(angle)
+                val animate by rememberUpdatedState(roll)
+                val faceAngle = remember(spin) { { if (animate) scrollAngle() + spin.value else 0f } }
+                val mask = remember(faceAngle) { rollingDockOutline(faceAngle) }
+                val material = if (glass) shell.enfoldGlass(fill, colors.outline, { 0f }, shape = mask, tintedControl = true)
+                    else shell.graphicsLayer { rotationZ = faceAngle() }.clip(CaptureWheelShape).background(fill)
                 Box(material)
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
@@ -1349,6 +1361,7 @@ private fun AddTile(title: Int, modifier: Modifier, onClick: () -> Unit) {
 @Composable
 internal fun ScrollDialog(
     title: String, dismiss: () -> Unit, allowDismiss: () -> Boolean = { true },
+    centerTitle: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val allowed by rememberUpdatedState(allowDismiss)
@@ -1360,7 +1373,9 @@ internal fun ScrollDialog(
     ) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Text(title, modifier = if (centerTitle) Modifier.fillMaxWidth() else Modifier,
+                style = MaterialTheme.typography.headlineSmall,
+                textAlign = if (centerTitle) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start)
             content()
         }
     }
