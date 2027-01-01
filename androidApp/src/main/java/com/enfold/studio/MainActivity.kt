@@ -153,7 +153,7 @@ class MainActivity : ComponentActivity() {
                     }
                 },
             ) {
-                EnfoldLaunchHandoff(launchScene, !lightBars, restoreFirstLaunch, { launchScene = null }) {
+                EnfoldLaunchHandoff(launchScene, restoreFirstLaunch, { launchScene = null }) {
                     if (introVisible) {
                         EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
                             finishIntro()

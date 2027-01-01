@@ -30,5 +30,5 @@ References:
 
 Verification: the dedicated launch review records the actual app on API 35,
 checks the first-run language handoff, launcher reopening, explicit capture and
-both first/repeat entry with animators disabled. The recorded files are visual
+both first/repeat entry with animators disabled and first run at 200% in dark mode. The recorded files are visual
 evidence, not phone or Play Store verification.

@@ -98,12 +98,24 @@ def main():
     wait_exact("留存重要資訊", "繼續設定")
     ui.tap_label("繼續設定")
     wait_exact("選擇語言")
+    ui.shell("pm", "clear", ui.PACKAGE)
+    ui.zh_tw()
+    ui.theme(True)
+    ui.set_font_scale("2.0")
+    for scale in scales:
+        ui.shell("settings", "put", "global", scale, "1")
+    cold()
+    record(output, "first-run-dark-font200", launcher)
+    wait_exact("留存重要資訊", "繼續設定")
+    ui.tap_label("繼續設定")
+    wait_exact("選擇語言")
     (output / "launch-review.json").write_text(json.dumps({
         "api": 35,
         "locale": "zh-TW",
         "verified": ["first-run language selection", "next cold launch enters inbox",
                      "capture intent opens capture sheet", "zero animation scale enters inbox",
-                     "zero animation scale first-run artwork continues to language"],
+                     "zero animation scale first-run artwork continues to language",
+                     "dark 200 percent first-run artwork continues to language"],
         "visual_evidence": "See attached real emulator recordings.",
     }, indent=2) + "\n")
 

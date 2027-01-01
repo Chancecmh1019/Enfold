@@ -10,6 +10,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -63,7 +65,6 @@ internal enum class EnfoldLaunchScene { FirstRun, Return }
 @Composable
 internal fun EnfoldLaunchHandoff(
     scene: EnfoldLaunchScene?,
-    dark: Boolean,
     firstRunSettled: Boolean,
     onComplete: () -> Unit,
     content: @Composable () -> Unit,
@@ -77,14 +78,15 @@ internal fun EnfoldLaunchHandoff(
         BackHandler(enabled = scene != null, onBack = onComplete)
         when (scene) {
             EnfoldLaunchScene.FirstRun -> FirstLaunchArtwork(firstRunSettled, onComplete)
-            EnfoldLaunchScene.Return -> ReturnLaunchArtwork(dark, onComplete)
+            EnfoldLaunchScene.Return -> ReturnLaunchArtwork(onComplete)
             null -> Unit
         }
     }
 }
 
 @Composable
-private fun ReturnLaunchArtwork(dark: Boolean, onComplete: () -> Unit) {
+private fun ReturnLaunchArtwork(onComplete: () -> Unit) {
+    val dark = isSystemInDarkTheme()
     val progress = remember { Animatable(0f) }
     val launchSurface = colorResource(R.color.enfold_launch_surface)
     LaunchedEffect(progress) {
@@ -167,19 +169,22 @@ private fun DrawScope.drawLaunchMark(center: Offset, dark: Boolean, radius: Floa
 private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
     val animate = !settled && launchMotionEnabled()
     val progress = remember { Animatable(if (animate) 0f else 1f) }
-    val launchSurface = colorResource(R.color.enfold_launch_surface)
     LaunchedEffect(progress) {
         if (animate) progress.animateTo(1f, tween(durationMillis = 2240, easing = LinearEasing))
     }
     EnfoldTheme(dynamic = false) {
         val colors = MaterialTheme.colorScheme
+        val largeType = LocalDensity.current.fontScale > 1.45f
         BoxWithConstraints(
-            Modifier.fillMaxSize().background(launchSurface).windowInsetsPadding(WindowInsets.safeDrawing),
+            Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
-            val short = maxHeight < 410.dp
+            val short = maxHeight < (if (largeType) 520.dp else 410.dp)
             val t = if (short) 1f else progress.value
             val reveal = ((t - 0.52f) / 0.24f).coerceIn(0f, 1f)
-            Canvas(Modifier.fillMaxSize().semantics { hideFromAccessibility() }) {
+            Canvas(
+                Modifier.fillMaxSize().semantics { hideFromAccessibility() }
+                    .pointerInput(Unit) { detectTapGestures(onTap = {}) },
+            ) {
                 val swell = FastOutSlowInEasing.transform((t / 0.50f).coerceAtMost(1f))
                 if (!short) {
                     drawWelcomeHorizon(colors.primary, colors.primaryContainer, swell, reveal)
@@ -232,7 +237,7 @@ private fun DrawScope.drawWelcomeHorizon(ink: Color, soft: Color, swell: Float, 
     val width = min(size.width * 1.34f, size.height * 1.5f)
     val height = width * (0.64f + 0.12f * swell)
     val offset = Offset((size.width - width) / 2 + width * 0.041f * swell,
-        size.height - height * (0.43f + 0.12f * swell - 0.31f * settle))
+        size.height - height * (0.43f + 0.12f * swell - 0.37f * settle))
     val ellipse = Size(width, height)
     drawOval(
         brush = Brush.radialGradient(
@@ -245,6 +250,7 @@ private fun DrawScope.drawWelcomeHorizon(ink: Color, soft: Color, swell: Float, 
         ),
         topLeft = offset,
         size = ellipse,
+        alpha = 1f - 0.36f * settle,
     )
     drawArc(
         Brush.horizontalGradient(
@@ -258,6 +264,7 @@ private fun DrawScope.drawWelcomeHorizon(ink: Color, soft: Color, swell: Float, 
         topLeft = offset,
         size = ellipse,
         style = Stroke(1.7.dp.toPx()),
+        alpha = 1f - 0.16f * settle,
     )
 }
 
