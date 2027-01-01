@@ -28,15 +28,18 @@ ROUTES = (
 
 def dismiss_intro():
     tree = ui.snapshot()
-    if ui.has_labels(tree, "收件匣", "收藏集", "設定"):
+    # Intro copy mentions all three destinations; only exact accessibility
+    # labels can prove that the actual navigation control is present.
+    shown = screens.labels(tree)
+    if {"收件匣", "收藏集", "設定"}.issubset(shown):
         return True
-    if ui.has_labels(tree, "略過"):
+    if "略過" in shown:
         for node in ui.matching(tree, ("略過",), ui.PACKAGE):
             if ui.click_node(node):
                 break
-    elif ui.has_labels(tree, "進入收件匣"):
+    elif "進入收件匣" in shown:
         ui.tap_label("進入收件匣")
-    elif ui.has_labels(tree, "下一步"):
+    elif "下一步" in shown:
         ui.tap_label("下一步")
     return False
 
