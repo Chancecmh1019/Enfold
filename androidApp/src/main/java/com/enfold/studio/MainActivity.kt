@@ -35,10 +35,7 @@ class MainActivity : ComponentActivity() {
     private var captureMenuRequested by mutableStateOf(false)
     private var pendingPhoto: File? = null
     private val welcomeRestore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            finishIntro()
-            model.inspectBackup(uri)
-        }
+        if (uri != null) model.inspectBackup(uri)
     }
 
     private fun finishIntro() {
@@ -80,7 +77,7 @@ class MainActivity : ComponentActivity() {
             }
             val fold by folds.collectAsState(initial = null)
             if (introVisible) {
-                EnfoldIntro(onDismiss = ::finishIntro, onFirstNote = {
+                EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
                     finishIntro()
                     model.openDraft()
                 }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })

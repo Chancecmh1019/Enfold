@@ -178,7 +178,6 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         store.setCollectionItem(collectionId, captureId, included)
     }
 
-    suspend fun trashedCaptures(): List<Capture> = withContext(Dispatchers.IO) { store.list(true, "") }
 
     suspend fun activeCaptures(): List<Capture> = withContext(Dispatchers.IO) { store.list(false, "") }
 
@@ -199,6 +198,11 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
 
     fun correctOcr(id: String, text: String, sessionId: String) =
         debounceDetailEdit(EditKey(id, ocr = true)) { store.correctOcr(id, text, sessionId) }
+
+    fun saveOcrCorrection(id: String, text: String, saved: () -> Unit) =
+        action(R.string.saved, onSuccess = saved) {
+            store.correctOcr(id, text, java.util.UUID.randomUUID().toString())
+        }
 
     suspend fun ocrVersions(id: String, offset: Int = 0, limit: Int = 16): List<OcrVersion> =
         withContext(Dispatchers.IO) { store.ocrVersions(id, offset, limit) }
@@ -237,6 +241,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         ) _state.value = latest.copy(status = null, error = false, importResult = null, ocrQueuedCount = null)
     }
     fun trash(id: String) = action(R.string.moved_to_trash) { store.trash(id, true) }
+    fun trashSelected(ids: Set<String>, saved: () -> Unit) =
+        action(R.string.moved_to_trash, onSuccess = saved) { store.trashSelected(ids) }
     fun restore(id: String) = action(R.string.restored) { store.trash(id, false) }
     fun delete(id: String) = action(R.string.deleted) { store.destroy(id) }
     fun review(row: Capture, data: String, excluded: Boolean, saved: () -> Unit = {}) =

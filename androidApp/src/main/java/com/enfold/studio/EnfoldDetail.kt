@@ -3,7 +3,6 @@ package com.enfold.studio
 import com.enfold.studio.design.EnfoldTextButton
 
 import com.enfold.studio.design.WallIconAction
-import com.enfold.studio.design.controlFinish
 import com.enfold.studio.design.rememberConnectedControls
 import androidx.compose.foundation.interaction.MutableInteractionSource
 
@@ -57,6 +56,13 @@ internal fun Detail(
     var title by rememberSaveable(row.id) { mutableStateOf(row.title) }
     var note by rememberSaveable(row.id) { mutableStateOf(row.note) }
     var menu by remember { mutableStateOf(false) }
+    var summaryOpen by remember(row.id) { mutableStateOf(false) }
+    val summaryAllowed = !row.trashed && !row.excluded &&
+        reviewData(row.review).optString("zone") != "private" && row.evidence().isNotBlank()
+    val context = LocalContext.current
+    val hasSummaryEngine by produceState(false, context, summaryAllowed) {
+        value = if (summaryAllowed) withContext(Dispatchers.IO) { LocalSummary.unavailable(context) == null } else false
+    }
     var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
     val detailScroll = rememberScrollState()
     val attachment = row.asset?.let(model::asset)
@@ -129,6 +135,10 @@ internal fun Detail(
                                         DropdownMenuItem(text = { Text(stringResource(R.string.ocr_retry)) }, enabled = !state.busy,
                                             onClick = { menu = false; model.queueOcr(row.id) })
                                     }
+                                    if (summaryAllowed && hasSummaryEngine) {
+                                        DropdownMenuItem(text = { Text(stringResource(R.string.local_ai_summarize)) },
+                                            enabled = !state.busy, onClick = { menu = false; summaryOpen = true })
+                                    }
                                     DropdownMenuItem(text = { Text(stringResource(R.string.move_to_trash)) }, enabled = !state.busy,
                                         onClick = { menu = false; back(); model.trash(row.id) })
                                 }
@@ -166,23 +176,14 @@ internal fun Detail(
                                 if (row.canRecognize()) DetailSection {
                                     DetailOcr(row, model, state.busy)
                                 }
-                                OutlinedTextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
-                                    modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
-                                    colors = OutlinedTextFieldDefaults.colors(
-                                        focusedContainerColor = colors.surface, unfocusedContainerColor = colors.surface,
-                                        unfocusedBorderColor = colors.surfaceVariant,
+                                TextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
+                                    modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.input,
+                                    colors = TextFieldDefaults.colors(
+                                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                                     ),
                                     label = { Text(stringResource(R.string.note)) },
                                     placeholder = { Text(stringResource(R.string.detail_note_hint)) }, minLines = 2)
-                                if (!row.trashed) {
-                                    HorizontalDivider()
-                                    DetailLabel(stringResource(R.string.review_source))
-                                    ReviewPanel(row, model, state, inline = true)
-                                    if (!row.excluded && reviewData(row.review).optString("zone") != "private") {
-                                        ExtractPanel(row)
-                                        if (row.evidence().isNotBlank()) MapHandoff(row)
-                                    }
-                                }
                             }
                         }
                         if (split && showPreview) {
@@ -196,6 +197,11 @@ internal fun Detail(
                         }
                     }
                 }
+            }
+        }
+        if (summaryOpen && summaryAllowed && hasSummaryEngine) {
+            ScrollDialog(stringResource(R.string.local_ai_title), { summaryOpen = false }) {
+                LocalSummaryPanel(row)
             }
         }
         if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {
@@ -311,7 +317,7 @@ private fun DetailActionButton(
     Surface(
         onClick = action.click, enabled = !busy,
         interactionSource = interaction,
-        modifier = modifier.heightIn(min = DetailDesign.actionHeight).controlFinish(shape, interaction, !busy),
+        modifier = modifier.heightIn(min = DetailDesign.actionHeight),
         shape = shape,
         color = if (action.dominant) colors.primaryContainer else colors.secondaryContainer,
         contentColor = if (action.dominant) colors.onPrimaryContainer else colors.onSecondaryContainer,
@@ -345,19 +351,23 @@ private fun DetailLabel(label: String) {
 @Composable
 private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     val recognized = row.searchableOcr().orEmpty()
-    var correction by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
-    var session by rememberSaveable(row.id) { mutableStateOf("") }
-    var focused by remember(row.id) { mutableStateOf(false) }
-    var offset by rememberSaveable(row.id) { mutableIntStateOf(0) }
-    val pageSize = 4
-    val versions by produceState(emptyList<OcrVersion>(), row.id, offset, row.ocrCorrection, row.ocrText) {
-        value = if (row.ocrText == null && row.ocrCorrection == null) emptyList()
-        else model.ocrVersions(row.id, offset, pageSize + 1)
+    var draft by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
+    var historyOpen by rememberSaveable(row.id) { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        Box(Modifier.weight(1f)) { DetailLabel(stringResource(R.string.ocr_heading)) }
+        val edited = draft
+        if (!row.trashed && edited != null && edited != recognized) {
+            WallIconAction(R.drawable.ic_ocr_confirm, R.string.save, action = {
+                if (!busy) model.saveOcrCorrection(row.id, edited) { draft = null }
+            })
+        } else if (!row.trashed && edited == null && recognized.isNotBlank()) {
+            EnfoldTextButton(onClick = { draft = recognized }, enabled = !busy) {
+                Text(stringResource(R.string.ocr_edit))
+            }
+        }
     }
-    LaunchedEffect(recognized, focused) {
-        if (!focused && correction == recognized) correction = null
-    }
-    DetailLabel(stringResource(R.string.ocr_heading))
     val status = when (row.ocrState) {
         "queued" -> R.string.ocr_pending
         "cancelled" -> R.string.ocr_cancelled
@@ -366,55 +376,86 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     }
     status?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
     if (row.ocrPartial) Text(stringResource(R.string.ocr_partial), style = MaterialTheme.typography.bodySmall)
-    if (!row.trashed) {
+    if (!row.trashed && draft != null) {
         TextField(
-            value = correction ?: recognized,
-            onValueChange = {
-                if (it.length <= MAX_OCR) {
-                    if (session.isEmpty()) session = java.util.UUID.randomUUID().toString()
-                    correction = it
-                    model.correctOcr(row.id, it, session)
-                }
-            },
-            enabled = !busy,
-            modifier = Modifier.fillMaxWidth().onFocusChanged { focus ->
-                if (focused && !focus.isFocused) {
-                    model.flushDetailEdit(row.id)
-                    session = ""
-                }
-                focused = focus.isFocused
-            },
-            minLines = 2,
-            maxLines = 10,
-            shape = EnfoldDesign.input,
-            label = { Text(stringResource(R.string.ocr_edit)) },
-            colors = TextFieldDefaults.colors(
-                focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-            ),
+            value = draft.orEmpty(), onValueChange = { if (it.length <= MAX_OCR) draft = it },
+            enabled = !busy, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
+            shape = EnfoldDesign.input, label = { Text(stringResource(R.string.ocr_edit)) },
+            colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
         )
-    } else if (recognized.isNotBlank()) SelectionContainer { Text(recognized) }
-    if (row.ocrText != null || versions.isNotEmpty()) {
-        DetailLabel(stringResource(R.string.history))
-        if (offset == 0) row.ocrText?.takeUnless { it == recognized }?.let { original ->
-            SelectionContainer { Text(original, style = MaterialTheme.typography.bodySmall) }
+        EnfoldTextButton(onClick = { draft = null }, enabled = !busy, modifier = Modifier) {
+            Text(stringResource(R.string.cancel))
         }
-        for (version in versions.take(pageSize)) {
-            val timestamp = runCatching {
-                java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
-                    .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(version.recordedAt))
-            }.getOrNull()
-            val kind = stringResource(if (version.manual) R.string.ocr_edit else R.string.ocr_heading)
-            Text(listOfNotNull(timestamp, kind).joinToString(" · "), style = MaterialTheme.typography.labelMedium)
-            SelectionContainer { Text(version.text, style = MaterialTheme.typography.bodySmall) }
+    } else if (recognized.isNotBlank()) {
+        Surface(shape = EnfoldDesign.card, color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            SelectionContainer {
+                Text(recognized.take(700), Modifier.padding(EnfoldDesign.large), maxLines = 4,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            }
         }
-        if (offset > 0 || versions.size > pageSize) FlowRow {
-            if (offset > 0) EnfoldTextButton(onClick = { offset -= pageSize }) { Text(stringResource(R.string.previous_page)) }
-            if (versions.size > pageSize) EnfoldTextButton(onClick = { offset += pageSize }) { Text(stringResource(R.string.next_page)) }
+    } else if (!row.trashed && row.ocrState != "queued") {
+        EnfoldTextButton(enabled = !busy, onClick = { draft = "" }) {
+            Text(stringResource(R.string.ocr_edit))
         }
     }
+    if (row.ocrText != null || row.ocrCorrection != null) {
+        com.enfold.studio.design.SettingsDestination(R.string.history,
+            summary = R.string.ocr_history_hint, icon = R.drawable.ic_restore) { historyOpen = true }
+    }
+    if (historyOpen) OcrHistory(row, model) { historyOpen = false }
 }
 
+@Composable
+private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
+    var offset by rememberSaveable(row.id) { mutableIntStateOf(0) }
+    var chosen by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
+    val pageSize = 8
+    val revisions by produceState<List<OcrVersion>?>(null, row.id, offset, row.ocrCorrection, row.ocrText) {
+        value = model.ocrVersions(row.id, offset, pageSize + 1)
+    }
+    val page = revisions
+    val before = page?.firstOrNull { it.id == chosen }?.text ?: row.ocrText.orEmpty()
+    val current = row.searchableOcr().orEmpty()
+    val diff = remember(before, current) { ocrDifference(before, current) }
+    ScrollDialog(stringResource(R.string.history), dismiss) {
+        EnfoldTextButton(onClick = { chosen = null }, enabled = chosen != null) {
+            Text(stringResource(R.string.ocr_history_original))
+        }
+        if (page == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+        else {
+            page.take(pageSize).forEach { version ->
+                val time = runCatching {
+                    java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
+                        .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(version.recordedAt))
+                }.getOrElse { version.recordedAt }
+                val caption = (if (version.id == chosen) "• " else "") + time
+                EnfoldTextButton(onClick = { chosen = version.id }) { Text(caption) }
+            }
+            if (offset > 0 || page.size > pageSize) FlowRow {
+                if (offset > 0) EnfoldTextButton(onClick = { offset -= pageSize; chosen = null }) {
+                    Text(stringResource(R.string.previous_page))
+                }
+                if (page.size > pageSize) EnfoldTextButton(onClick = { offset += pageSize; chosen = null }) {
+                    Text(stringResource(R.string.next_page))
+                }
+            }
+        }
+        HorizontalDivider()
+        DetailLabel(stringResource(R.string.ocr_compare))
+        if (diff == null) Text(stringResource(R.string.ocr_no_changes))
+        else {
+            val (oldPart, newPart) = diff
+            DetailLabel(stringResource(R.string.ocr_before))
+            SelectionContainer { Text(oldPart.ifEmpty { stringResource(R.string.ocr_no_text) }) }
+            DetailLabel(stringResource(R.string.ocr_after))
+            SelectionContainer { Text(newPart.ifEmpty { stringResource(R.string.ocr_no_text) }) }
+        }
+        HorizontalDivider()
+        DetailLabel(stringResource(R.string.ocr_version_text))
+        SelectionContainer { Text(before.ifEmpty { stringResource(R.string.ocr_no_text) }) }
+    }
+}
 @Composable
 private fun TextAttachment(file: File) {
     val chunkSize = 8192

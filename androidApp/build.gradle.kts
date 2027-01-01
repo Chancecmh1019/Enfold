@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
 }
+val includeLocalAi = providers.gradleProperty("enfoldLocalAi").orNull == "true"
+val llamaRevision = "c5d32a1369bd50305e1371f745d0068dea36de29"
 android {
     namespace = "com.enfold.studio"
     compileSdk { version = release(37) { minorApiLevel = 1 } }
@@ -29,6 +31,22 @@ android {
     buildTypes.named("release") {
         isDebuggable = false
         isMinifyEnabled = false
+    }
+    if (includeLocalAi) {
+        assetPacks += setOf(":local_ai")
+        ndkVersion = "28.2.13676358"
+        val llamaSource = layout.buildDirectory.dir("local-ai-inputs/llama.cpp-$llamaRevision").get().asFile
+        require(llamaSource.resolve("include/llama.h").isFile) { "Run scripts/prepare-local-ai.sh first." }
+        val model = rootProject.file("local_ai/src/main/assets/Qwen3.5-0.8B-Q4_0.gguf")
+        require(model.length() == 563036064L) { "The pinned model pack is missing. Run scripts/prepare-local-ai.sh." }
+        defaultConfig.externalNativeBuild.cmake {
+            abiFilters += setOf("arm64-v8a", "x86_64")
+            arguments += listOf("-DENFOLD_LLAMA_SOURCE=${llamaSource.absolutePath}", "-DANDROID_STL=c++_static")
+        }
+        externalNativeBuild.cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
     buildFeatures { compose = true }
 }
@@ -82,6 +100,9 @@ abstract class PreparePrivacyAsset : DefaultTask() {
     @get:InputFile
     abstract val privacyFile: RegularFileProperty
 
+    @get:InputFile
+    abstract val privacyFileZhTw: RegularFileProperty
+
     @get:OutputDirectory
     abstract val outputDirectory: DirectoryProperty
 
@@ -90,11 +111,13 @@ abstract class PreparePrivacyAsset : DefaultTask() {
         val directory = outputDirectory.get().asFile
         directory.mkdirs()
         privacyFile.get().asFile.copyTo(directory.resolve("privacy.md"), overwrite = true)
+        privacyFileZhTw.get().asFile.copyTo(directory.resolve("privacy.zh-TW.md"), overwrite = true)
     }
 }
 
 val preparePrivacyAsset by tasks.registering(PreparePrivacyAsset::class) {
     privacyFile.set(rootProject.layout.projectDirectory.file("docs/play/privacy.md"))
+    privacyFileZhTw.set(rootProject.layout.projectDirectory.file("docs/play/privacy.zh-TW.md"))
     outputDirectory.set(layout.buildDirectory.dir("generated/privacy-assets"))
 }
 androidComponents {

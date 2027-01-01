@@ -9,6 +9,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -51,5 +53,23 @@ internal fun Modifier.enfoldReveal(trigger: Any?, lift: Dp = 0.dp): Modifier {
     return graphicsLayer {
         alpha = progress.value
         translationY = liftPx * (1f - progress.value)
+    }
+}
+
+
+// Keep scroll and focus owners mounted; only the incoming surface is painted in motion.
+@Composable
+internal fun Modifier.enfoldPageEnter(route: Any, reverse: Boolean = false): Modifier {
+    val animate = android.animation.ValueAnimator.areAnimatorsEnabled()
+    val progress = remember(route, animate) { Animatable(if (animate) 0f else 1f) }
+    val direction = (if (reverse) -1 else 1) *
+        (if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1)
+    val distance = with(LocalDensity.current) { 24.dp.toPx() } * direction
+    LaunchedEffect(progress) {
+        if (animate) progress.animateTo(1f, ReferenceMotion.reveal())
+    }
+    return graphicsLayer {
+        alpha = 0.25f + progress.value * 0.75f
+        translationX = distance * (1f - progress.value)
     }
 }

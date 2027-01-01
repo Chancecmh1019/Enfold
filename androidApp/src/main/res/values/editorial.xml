@@ -16,7 +16,7 @@
     <string name="adaptive_glass">Adaptive glass</string>
     <string name="adaptive_glass_desc">Use a glass navigation bar in the inbox on supported phones.</string>
     <string name="adaptive_glass_unavailable">Requires Android 12 or newer.</string>
-    <string name="intro_headline">Keep what matters close</string>
+    <string name="intro_headline">Keep notes and files together</string>
     <string name="intro_first_note">Write a first note</string>
     <string name="intro_begin_setup">Set up Enfold</string>
     <string name="intro_setup_title">Set up your inbox</string>
@@ -30,4 +30,17 @@
     <string name="settings_privacy_summary">Check local data handling and supported app handoffs</string>
     <string name="settings_group_open">Expanded</string>
     <string name="settings_group_closed">Collapsed</string>
+    <string name="intro_progress">Step %1$d of %2$d</string>
+    <string name="intro_permissions">Permissions and access</string>
+    <string name="intro_permissions_body">Microphone access is optional. You only need it to record voice notes.</string>
+    <string name="intro_allow_microphone">Allow microphone access</string>
+    <string name="intro_microphone_allowed">Microphone access is allowed.</string>
+    <string name="intro_restore">Restore from a backup</string>
+    <string name="intro_restore_body">Preview an Enfold backup before importing. Existing items are kept.</string>
+    <string name="intro_ready">Your inbox is ready</string>
+    <string name="intro_ready_body">Try saving a note, or share a link or photo to Enfold from another app.</string>
+    <string name="intro_next">Next</string>
+    <string name="intro_system_access">No extra permission</string>
+    <string name="intro_system_files">Use Android pickers to share only the photos, files or contact you select.</string>
+    <string name="intro_system_camera_calendar">The system camera and calendar handle their own confirmations.</string>
 </resources>

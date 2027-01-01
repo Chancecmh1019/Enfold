@@ -15,7 +15,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
@@ -26,11 +25,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerType
@@ -42,28 +36,6 @@ import kotlinx.coroutines.launch
 
 internal val LocalControlGlass = staticCompositionLocalOf { GlassTier.Flat }
 internal val LocalCaptureRoll = staticCompositionLocalOf<() -> Float> { { 0f } }
-
-/** The visual finish is shared by solid-background controls. An actual backdrop lens, when present, is drawn separately. */
-@Composable
-internal fun Modifier.controlFinish(
-    shape: androidx.compose.ui.graphics.Shape,
-    interaction: MutableInteractionSource? = null,
-    enabled: Boolean = true,
-): Modifier {
-    if (LocalControlGlass.current == GlassTier.Flat || !enabled) return this
-    val pressed = interaction?.collectIsPressedAsState()?.value ?: false
-    val intensity by animateFloatAsState(if (pressed && ValueAnimator.areAnimatorsEnabled()) 1f else 0f,
-        animationSpec = ReferenceMotion.fast(), label = "Control highlight")
-    return drawWithContent {
-        drawContent()
-        val outline = shape.createOutline(size, layoutDirection, this)
-        drawOutline(outline, Brush.linearGradient(
-            colors = listOf(Color.White.copy(alpha = 0.32f + 0.18f * intensity),
-                Color.White.copy(alpha = 0.04f), Color.Black.copy(alpha = 0.14f)),
-            start = Offset.Zero, end = Offset(size.width, size.height),
-        ), style = Stroke(1.dp.toPx()))
-    }
-}
 
 /** Transfer width only between immediate neighbors; the row and gutter keep their total width. */
 internal fun connectedWeights(base: List<Float>, presses: List<Float>): List<Float> {

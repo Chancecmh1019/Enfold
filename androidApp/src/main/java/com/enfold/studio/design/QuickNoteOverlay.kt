@@ -14,7 +14,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -53,7 +52,7 @@ internal fun QuickNoteOverlay(
     ) {
         val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { dialogWindow?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
-        val dim = if (colors.background.luminance() < 0.2f) 0.20f else 0.62f
+        val dim = if (LocalControlGlass.current == GlassTier.Flat || android.os.Build.VERSION.SDK_INT < 31) 0.84f else 0.66f
         val focus = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
         LaunchedEffect(Unit) {
@@ -125,8 +124,10 @@ internal fun QuickNoteOverlay(
                         Text(error, Modifier.padding(EnfoldDesign.medium), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
-                EnfoldTextButton(enabled = !busy, onClick = onDismiss,
-                    colors = ButtonDefaults.textButtonColors(contentColor = EnfoldDesign.dark.onSurface)) {
+                EnfoldFilledTonalButton(
+                    enabled = !busy,
+                    onClick = onDismiss,
+                ) {
                     Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge)
                 }
             }

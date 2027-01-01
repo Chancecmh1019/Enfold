@@ -59,16 +59,8 @@ not include private captures, backups, identifiers, or other sensitive details.
 
 ## Optional microphone and manual handoff
 
-Only Start recording requests microphone access. Recording ends when stopped
-or when the activity stops. Interrupted drafts can remain in private storage
+Enfold requests microphone access only after you explicitly choose to enable it in setup or choose to record. Recording ends when stopped or when you leave the app. Interrupted drafts can remain in private storage
 until recovered. Audio, manual terms, reviews, model files and transcripts
 stay on this device unless you export or share their contents. Imported
 model files and the personal word list are separate from capture backups.
 A confirmed calendar handoff opens another app with the displayed fields.
-
-## 選用的麥克風和手動交接
-
-僅在按下開始錄音時要求麥克風權限。停止錄音或離開畫面時結束錄音。
-若錄音中斷，未復原的草稿可能留在私人儲存空間。音訊、個人詞庫、
-審閱資料、模型及逐字稿保留於裝置，除非您主動匯出或分享內容。
-擷取備份不包含匯入的模型與個人詞庫。確認行事曆交接後，會將顯示的欄位送至其他應用程式。

@@ -64,6 +64,7 @@
     <string name="ocr_all">Recognize all</string>
     <string name="ocr_partial">Partial text: the recognition result reached the size limit. The original is unchanged.</string>
     <string name="draft_write_failed">Could not write the draft to this device.</string>
+    <string name="privacy_policy_summary">How Enfold handles stored content and permissions</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="choose_capture">Select a capture</string>
     <string name="close">Close</string>
@@ -220,4 +221,25 @@
     <string name="voice_starting">Preparing microphone…</string>
     <string name="voice_saving">Saving recording…</string>
     <string name="attach_voice_note">Record an attached voice note</string>
+    <string name="memory_settings">Memory and background processing</string>
+    <string name="memory_settings_help">Choose a capture to set its visibility, memory and device processing rules.</string>
+    <string name="capture_action_heading">Suggested action</string>
+    <string name="memory_settings_summary">Visibility and local memory</string>
+    <string name="model_settings_summary">Manage installed offline models</string>
+    <string name="trash_settings_summary">Restore or permanently remove captures</string>
+    <string name="ocr_history_hint">Browse saved versions and compare changes</string>
+    <string name="ocr_history_original">Original recognition</string>
+    <string name="ocr_compare">Compare with current text</string>
+    <string name="ocr_no_changes">No differences</string>
+    <string name="ocr_before">Before</string>
+    <string name="ocr_after">After</string>
+    <string name="ocr_no_text">No text</string>
+    <string name="ocr_version_text">Selected version</string>
+    <string name="selection_count">%1$d selected</string>
+    <string name="select_all_items">Select all</string>
+    <string name="deselect_all">Deselect all</string>
+    <string name="selection_export">Export</string>
+    <string name="selection_compare">Compare</string>
+    <string name="selection_trash">Trash</string>
+    <string name="selection_trash_confirmation">Move %1$d selected items to Trash? You can restore them later.</string>
 </resources>

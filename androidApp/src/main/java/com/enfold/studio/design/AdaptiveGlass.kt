@@ -122,7 +122,7 @@ internal fun GlassScene(tier: GlassTier, backdrop: @Composable () -> Unit,
 @Composable
 internal fun Modifier.enfoldGlass(
     surface: Color, edge: Color, movement: () -> Float, lightCenter: (() -> Offset)? = null,
-    shape: Shape? = null,
+    shape: Shape? = null, tintedControl: Boolean = false,
 ): Modifier {
     val source = LocalGlassSource.current ?: return this
     val layer = rememberGraphicsLayer()
@@ -160,7 +160,17 @@ internal fun Modifier.enfoldGlass(
             } else {
                 drawRect(surface)
             }
-            drawRect(surface.copy(alpha = if (surface.luminance() < 0.25f) 0.68f else 0.72f))
+            val darkFace = surface.luminance() < 0.25f
+            val tint = when {
+                tintedControl || lens == null -> if (darkFace) 0.68f else 0.72f
+                darkFace -> 0.56f
+                else -> 0.60f
+            }
+            drawRect(surface.copy(alpha = tint))
+            drawRect(Brush.verticalGradient(listOf(
+                (if (darkFace) Color.White else Color.Black).copy(alpha = if (darkFace) 0.085f else 0.027f),
+                Color.Transparent, Color.Transparent,
+            )))
             val strength = movement().coerceIn(0f, 1f)
             if (strength > 0f && lightCenter != null) {
                 val focus = lightCenter().takeIf { it != Offset.Unspecified } ?: center
@@ -171,8 +181,9 @@ internal fun Modifier.enfoldGlass(
                 ))
             }
             drawPath(clip,
-                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), edge.copy(alpha = 0.18f))),
-                style = Stroke(width = 2.dp.toPx()))
+                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (darkFace) 0.25f else 0.44f),
+                    edge.copy(alpha = if (darkFace) 0.16f else 0.22f))),
+                style = Stroke(width = 1.dp.toPx()))
         }
         // Foreground icons and text never traverse the shader.
         drawContent()

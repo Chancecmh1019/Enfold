@@ -3,7 +3,6 @@ package com.enfold.studio
 import com.enfold.studio.design.EnfoldFilledTonalButton
 
 import com.enfold.studio.design.Editorial
-import com.enfold.studio.design.controlFinish
 import com.enfold.studio.design.ReferenceChrome
 import com.enfold.studio.design.capturePageAnchor
 import com.enfold.studio.design.EnfoldDesign
@@ -76,7 +75,6 @@ internal fun WallFilters(selected: CaptureFilter, showFiles: Boolean, select: (C
         CaptureFilter.entries.filter { showFiles || it != CaptureFilter.File }.forEach { filter ->
             val active = selected == filter
             Surface(selected = active, onClick = { select(filter) }, shape = EnfoldDesign.pill,
-                modifier = Modifier.controlFinish(EnfoldDesign.pill),
                 color = if (active) scheme.primary else scheme.secondaryContainer,
                 contentColor = if (active) scheme.onPrimary else scheme.onSecondaryContainer) {
                 Box(Modifier.heightIn(min = 48.dp)

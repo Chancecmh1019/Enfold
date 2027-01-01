@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import com.enfold.studio.design.*
 
 internal fun chronologicalInbox(rows: List<Capture>): List<Capture> =
@@ -37,7 +38,7 @@ internal fun EditorialHome(
     rows: List<Capture>, model: CaptureModel, grid: LazyStaggeredGridState,
     columns: Int, short: Boolean, busy: Boolean, activeId: String?,
     open: (String) -> Unit, selectForExport: (String?) -> Unit, openSearch: () -> Unit,
-    add: () -> Unit, note: () -> Unit, review: () -> Unit,
+    review: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     var kind by rememberSaveable { mutableStateOf(InboxKind.All) }
@@ -107,8 +108,7 @@ internal fun EditorialHome(
                     InboxKind.entries.forEach { type ->
                         val selected = kind == type
                         Surface(selected = selected, onClick = { kind = type }, shape = EnfoldDesign.pill,
-                            modifier = Modifier.controlFinish(EnfoldDesign.pill),
-                            color = if (selected) colors.onSurface else colors.surfaceContainerHigh,
+                                        color = if (selected) colors.onSurface else colors.surfaceContainerHigh,
                             contentColor = if (selected) colors.surface else colors.onSurface) {
                             Box(Modifier.heightIn(min = 48.dp).padding(horizontal = EnfoldDesign.large,
                                 vertical = EnfoldDesign.small), contentAlignment = Alignment.Center) {
@@ -120,18 +120,15 @@ internal fun EditorialHome(
             }
             if (busy) item("progress", span = StaggeredGridItemSpan.FullLine) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             if (captures.isEmpty() && !busy) item("empty", span = StaggeredGridItemSpan.FullLine) {
-                Column(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.section),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                    Text(stringResource(if (rows.isEmpty()) R.string.wall_empty_title else R.string.wall_no_filter_match),
-                        style = MaterialTheme.typography.titleLarge)
-                    if (rows.isEmpty()) {
-                        Text(stringResource(R.string.quick_capture_empty), color = colors.onSurfaceVariant)
-                        EnfoldButton(onClick = note, shape = EnfoldDesign.pill) {
-                            Text(stringResource(R.string.quick_capture_note))
-                        }
-                        EnfoldTextButton(onClick = add) { Text(stringResource(R.string.capture_wall)) }
-                    }
+                Box(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.section),
+                    contentAlignment = Alignment.TopCenter) {
+                    Text(
+                        text = stringResource(if (rows.isEmpty()) R.string.quick_capture_empty else R.string.wall_no_filter_match),
+                        modifier = Modifier.widthIn(max = 360.dp).padding(horizontal = EnfoldDesign.medium),
+                        textAlign = TextAlign.Center,
+                        color = colors.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
             }
             items(captures, key = { "capture/" + it.id }, contentType = { it.kind }) { capture ->

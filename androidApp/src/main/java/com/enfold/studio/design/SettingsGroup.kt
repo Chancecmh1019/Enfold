@@ -38,7 +38,7 @@ internal fun SettingsDestination(
 /** A non-clickable settings group whose contents are directly operable. */
 @Composable
 internal fun SettingsContentCard(
-    title: Int, icon: Int, featured: Boolean = false,
+    title: Int, icon: Int, featured: Boolean = false, showHeading: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -46,7 +46,7 @@ internal fun SettingsContentCard(
         modifier = Modifier.fillMaxWidth().enfoldReveal(title)) {
         Column(Modifier.padding(if (featured) EnfoldDesign.section else EnfoldDesign.large),
             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-            Row(verticalAlignment = Alignment.CenterVertically,
+            if (showHeading) Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                 Surface(shape = CaptureWheelShape, color = colors.primaryContainer,
                     contentColor = colors.onPrimaryContainer) {
@@ -58,6 +58,32 @@ internal fun SettingsContentCard(
                     else MaterialTheme.typography.titleLarge)
             }
             content()
+        }
+    }
+}
+
+/** A category opens an independent settings destination without exposing its controls on the index. */
+@Composable
+internal fun SettingsCategoryTile(
+    title: Int, summary: Int, icon: Int, modifier: Modifier = Modifier, featured: Boolean = false, open: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = open,
+        modifier = modifier,
+        shape = EnfoldDesign.card,
+        color = if (featured) colors.primaryContainer else colors.surfaceContainer,
+        contentColor = if (featured) colors.onPrimaryContainer else colors.onSurface,
+    ) {
+        Column(
+            Modifier.heightIn(min = if (featured) 145.dp else 112.dp).padding(EnfoldDesign.large),
+            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small, Alignment.Bottom),
+        ) {
+            Icon(painterResource(icon), null, Modifier.size(if (featured) 36.dp else 27.dp))
+            Text(stringResource(title), style = if (featured) MaterialTheme.typography.headlineSmall
+                else MaterialTheme.typography.titleMedium)
+            Text(stringResource(summary), style = MaterialTheme.typography.bodySmall,
+                color = if (featured) colors.onPrimaryContainer else colors.onSurfaceVariant)
         }
     }
 }

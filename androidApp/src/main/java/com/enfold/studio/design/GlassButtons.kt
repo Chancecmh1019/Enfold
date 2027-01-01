@@ -23,7 +23,7 @@ internal fun EnfoldButton(
 ) {
     val interactions = remember { MutableInteractionSource() }
     androidx.compose.material3.Button(
-        onClick = onClick, modifier = modifier.controlFinish(shape, interactions, enabled),
+        onClick = onClick, modifier = modifier,
         enabled = enabled, shape = shape, colors = colors, contentPadding = contentPadding,
         interactionSource = interactions, content = content,
     )
@@ -41,7 +41,7 @@ internal fun EnfoldFilledTonalButton(
 ) {
     val interactions = remember { MutableInteractionSource() }
     androidx.compose.material3.FilledTonalButton(
-        onClick = onClick, modifier = modifier.controlFinish(shape, interactions, enabled),
+        onClick = onClick, modifier = modifier,
         enabled = enabled, shape = shape, colors = colors, contentPadding = contentPadding,
         interactionSource = interactions, content = content,
     )
@@ -59,7 +59,7 @@ internal fun EnfoldOutlinedButton(
 ) {
     val interactions = remember { MutableInteractionSource() }
     androidx.compose.material3.OutlinedButton(
-        onClick = onClick, modifier = modifier.controlFinish(shape, interactions, enabled),
+        onClick = onClick, modifier = modifier,
         enabled = enabled, shape = shape, colors = colors, contentPadding = contentPadding,
         interactionSource = interactions, content = content,
     )
@@ -77,7 +77,7 @@ internal fun EnfoldTextButton(
 ) {
     val interactions = remember { MutableInteractionSource() }
     androidx.compose.material3.TextButton(
-        onClick = onClick, modifier = modifier.controlFinish(shape, interactions, enabled),
+        onClick = onClick, modifier = modifier,
         enabled = enabled, shape = shape, colors = colors, contentPadding = contentPadding,
         interactionSource = interactions, content = content,
     )
@@ -94,7 +94,7 @@ internal fun EnfoldIconButton(
 ) {
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     androidx.compose.material3.IconButton(
-        onClick = onClick, modifier = modifier.controlFinish(shape, interactions, enabled),
+        onClick = onClick, modifier = modifier,
         enabled = enabled, shape = shape, interactionSource = interactions, content = content,
     )
 }
@@ -110,7 +110,7 @@ internal fun EnfoldFilledIconButton(
 ) {
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     androidx.compose.material3.FilledIconButton(
-        onClick = onClick, modifier = modifier.controlFinish(shape, interactions, enabled),
+        onClick = onClick, modifier = modifier,
         enabled = enabled, shape = shape, interactionSource = interactions, content = content,
     )
 }
@@ -126,7 +126,7 @@ internal fun EnfoldFilledTonalIconButton(
 ) {
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     androidx.compose.material3.FilledTonalIconButton(
-        onClick = onClick, modifier = modifier.controlFinish(shape, interactions, enabled),
+        onClick = onClick, modifier = modifier,
         enabled = enabled, shape = shape, interactionSource = interactions, content = content,
     )
 }

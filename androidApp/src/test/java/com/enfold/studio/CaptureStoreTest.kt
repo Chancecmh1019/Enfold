@@ -142,6 +142,33 @@ class CaptureStoreTest {
         }
     }
 
+    @Test fun batchTrashMovesOnlySelectedItemsAndKeepsTheirAttachments() = runBlocking {
+        val (_, records, store) = fixture()
+        store.capture(listOf(
+            CaptureInput("text", "entry", text = "first"),
+            CaptureInput("file", "entry", name = "note.txt", mime = "text/plain",
+                open = { "original".byteInputStream() }),
+            CaptureInput("text", "entry", text = "keep"),
+        ))
+        val kept = records.rows.values.single { it.text == "keep" }
+        val attachment = records.rows.values.single { it.asset != null }
+        val moved = records.rows.keys - kept.id
+        store.trashSelected(moved)
+        assertEquals(moved, store.list(true, "").map(Capture::id).toSet())
+        assertEquals(listOf(kept.id), store.list(false, "").map(Capture::id))
+        assertEquals("original", store.asset(requireNotNull(attachment.asset)).readText())
+        store.trash(attachment.id, false)
+        assertTrue(store.list(false, "").any { it.id == attachment.id })
+    }
+
+    @Test fun comparisonRequiresTwoToFiftyEligibleSelectedItems() {
+        assertFalse(canCompareSelection(1, 1))
+        assertFalse(canCompareSelection(2, 1))
+        assertFalse(canCompareSelection(51, 51))
+        assertTrue(canCompareSelection(2, 2))
+        assertTrue(canCompareSelection(50, 50))
+    }
+
     @Test fun readableExportPagesAndEscapesCellsWithoutChangingOriginals() = runBlocking {
         val (_, records, store) = fixture()
         repeat(4) { page ->

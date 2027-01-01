@@ -64,6 +64,7 @@
     <string name="ocr_all">辨識全部未處理項目</string>
     <string name="ocr_partial">僅保留部分文字：辨識結果已達大小上限，原始檔案未變更。</string>
     <string name="draft_write_failed">無法將草稿寫入此裝置。</string>
+    <string name="privacy_policy_summary">瞭解 Enfold 如何處理儲存的內容與權限</string>
     <string name="privacy_policy">隱私政策</string>
     <string name="choose_capture">請選擇一筆擷取項目</string>
     <string name="close">關閉</string>
@@ -220,4 +221,25 @@
     <string name="voice_starting">正在準備麥克風…</string>
     <string name="voice_saving">正在儲存錄音…</string>
     <string name="attach_voice_note">補錄語音筆記</string>
+    <string name="memory_settings">記憶與背景處理</string>
+    <string name="memory_settings_help">選擇一筆資料，即可調整它的可見範圍、記憶與裝置端處理規則。</string>
+    <string name="capture_action_heading">行動建議</string>
+    <string name="memory_settings_summary">管理資料可見範圍與本機記憶</string>
+    <string name="model_settings_summary">管理已安裝的離線模型</string>
+    <string name="trash_settings_summary">還原或永久刪除擷取項目</string>
+    <string name="ocr_history_hint">查看歷次儲存內容並比對差異</string>
+    <string name="ocr_history_original">原始辨識</string>
+    <string name="ocr_compare">與目前文字比對</string>
+    <string name="ocr_no_changes">沒有差異</string>
+    <string name="ocr_before">修改前</string>
+    <string name="ocr_after">修改後</string>
+    <string name="ocr_no_text">沒有文字</string>
+    <string name="ocr_version_text">所選版本</string>
+    <string name="selection_count">已選取 %1$d 筆</string>
+    <string name="select_all_items">全選</string>
+    <string name="deselect_all">取消全選</string>
+    <string name="selection_export">匯出</string>
+    <string name="selection_compare">比較</string>
+    <string name="selection_trash">移至垃圾桶</string>
+    <string name="selection_trash_confirmation">要將選取的 %1$d 筆項目移至垃圾桶嗎？之後仍可還原。</string>
 </resources>

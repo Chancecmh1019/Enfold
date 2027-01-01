@@ -22,6 +22,9 @@ internal enum class Template(val label: Int, val columns: List<String>) {
     Meeting(R.string.meeting, listOf("date", "email", "phone", "address")),
 }
 
+internal fun canCompareSelection(selectedCount: Int, eligibleCount: Int): Boolean =
+    selectedCount in 2..50 && eligibleCount == selectedCount
+
 internal suspend fun compare(rows: List<Capture>, template: Template): List<List<CompareCell>> =
     RuleEngine().use { engine ->
         rows.filterNot { it.excluded || it.trashed }.map { row ->

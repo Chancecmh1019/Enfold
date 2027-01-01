@@ -37,6 +37,7 @@ internal fun StoragePanel(model: CaptureModel, rows: List<Capture>, busy: Boolea
                     StorageLine(R.string.storage_originals, Formatter.formatFileSize(context, stats.originals))
                     StorageLine(R.string.storage_database, Formatter.formatFileSize(context, stats.database))
                     StorageLine(R.string.storage_temporary, Formatter.formatFileSize(context, stats.temporary))
+                    StorageLine(R.string.storage_models, Formatter.formatFileSize(context, stats.modelCache))
                     StorageLine(R.string.storage_free, Formatter.formatFileSize(context, stats.available))
                     Text(stringResource(R.string.storage_note), style = MaterialTheme.typography.bodySmall)
                 }

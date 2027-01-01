@@ -8,7 +8,7 @@
     <string name="camera_save_error">無法準備照片儲存空間。</string>
     <string name="share_unavailable">無法分享此項目。</string>
     <string name="intro_title">歡迎使用 Enfold</string>
-    <string name="intro_body">將筆記、照片、連結與檔案集中收好。您可以在此新增，也可以從其他應用程式分享至 Enfold。除非您主動分享或匯出，內容只會保留在這部裝置上。</string>
+    <string name="intro_body">從其他 App 分享到 Enfold，或在收件匣直接新增。除非您分享或匯出，內容只留在這部裝置上。</string>
     <string name="intro_continue">開始使用</string>
     <string name="intro_skip">略過</string>
 </resources>

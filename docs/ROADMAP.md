@@ -514,3 +514,21 @@ a nullable Room column (migration 6 to 7) and archive schema 6. Android
 still reads archives 1 to 5; older Enfold versions cannot read schema 6
 archives, and the desktop schema-4 reader is unchanged. Device capture
 gestures, physical recording tests and multi-attachment editing remain open.
+
+### Local-first follow-up after `a18e765`
+
+The original requirement tables above are a baseline, not the current release
+score. Use [CHECKLIST.md](CHECKLIST.md) and the gates below for current status.
+
+| IDs | Status | Evidence and open work |
+| --- | --- | --- |
+| AI-03, AI-05, AI-06, G03, G17 | Partial | `LocalSummary`, JNI, and `local_ai` implement one approved Qwen text summary model without user-supplied files. The pinned asset hash matched inside the generated install-time pack; an ARM64 native build passed ELF alignment and the same JNI bridge processed a Taiwanese Chinese sample on the Linux host. That is not Android inference, comparative model quality, or Play delivery. Current model cache size and explicit cleanup cover only generated model files. Multi-model updates and rollback, latency/quality across devices, and a signed installation test are still open. |
+| 9.1, 9.2, 9.5, M05, M07, M10 | Partial | Settings overview, separate Trash/policy, first-run permissions and restore, quick-note blur, and incoming page motion are implemented; see `EnfoldScreen` and `EnfoldIntro`. JVM tab-direction regression tests pass. No revised device screenshot, gesture, or motion recording is claimed. |
+| 06, M3-R01, R04 | Partial | A launcher shortcut and system share remain the supported local entry points. Test OEM trigger assignment on real devices. Screen capture remains a separate opt-in platform and permission decision. |
+| I03–I12, AI-09, MCP-03, SEC-02, SEC-06 | Blocked for remote scope | No authorization to add Internet permission, accounts, a relay, or hosted data transfer. Existing on-device functionality and manual handoffs stay available. |
+| REL-02, REL-05, G06, G15 | Partial or blocked | Play model delivery eligibility, policy, existing signer, 16 KiB device runtime and accessibility remain release gates. Paid features and public rollout are not part of the local implementation. |
+
+The capture detail now ends at its note editor. Suggested actions and
+automatic extraction no longer appear below the note. Existing saved
+records are not changed; action review remains separate. On-device summary
+is explicitly requested from the overflow menu on supported configurations.

@@ -10,6 +10,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import com.enfold.studio.design.EnfoldDesign
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -40,11 +43,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
     if (!opened && !inline) return
     val zoneId = ZoneId.systemDefault()
     val suggestion = remember(row, zoneId) { if (row.excluded) null else row.proposal(zoneId) }
-    var zone by rememberSaveable(row.id) { mutableStateOf(saved.optString("zone", "personal")) }
-    var disabled by rememberSaveable(row.id) { mutableStateOf(row.excluded) }
-    var mcp by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("mcp")) }
-    var pinned by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("pin")) }
-    var expires by rememberSaveable(row.id) { mutableStateOf(saved.optString("expires")) }
+    val zone = saved.optString("zone", "personal")
     val prefilledDate = suggestion?.takeUnless { it.requiresYearConfirmation }?.date
     var date by rememberSaveable(row.id) { mutableStateOf(saved.optString("date", prefilledDate?.toString().orEmpty())) }
     var time by rememberSaveable(row.id) { mutableStateOf(saved.optString("time", suggestion?.time?.toString().orEmpty())) }
@@ -52,8 +51,8 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
     var allDay by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("allDay")) }
     var weekly by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("weekly")) }
     var confirm by remember { mutableStateOf(false) }
-    val excluded = disabled || zone == "private"
-    val valid = !state.busy && (expires.isBlank() || runCatching { LocalDate.parse(expires) }.isSuccess)
+    val excluded = row.excluded || zone == "private"
+    val valid = !state.busy
     val localDate = runCatching { LocalDate.parse(date) }.getOrNull()
     val start = runCatching {
         val local = requireNotNull(localDate)
@@ -107,8 +106,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
         }
     }
     fun persist(decision: String) {
-        val next = JSONObject(row.review).put("zone", zone).put("pin", pinned && !excluded)
-            .put("mcp", mcp && !excluded).put("expires", expires).put("subject", subject).put("date", date).put("time", time)
+        val next = JSONObject(row.review).put("subject", subject).put("date", date).put("time", time)
             .put("allDay", allDay).put("weekly", weekly).put("timezone", zoneId.id).put("state", decision)
         val entry = JSONObject().put("at", Instant.now().toString()).put("decision", decision)
             .put("destination", if (decision == "confirmed") "calendar-insert" else "local")
@@ -117,16 +115,6 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
         model.review(row, next.put("audit", JSONArray().put(entry)).toString(), excluded) { opened = false }
     }
     val fields: @Composable () -> Unit = {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf("personal" to R.string.personal_zone, "work" to R.string.work_zone, "private" to R.string.private_zone)
-                .forEach { (id, label) ->
-                    FilterChip(selected = id == zone, onClick = { zone = id }, label = { Text(stringResource(label)) })
-                }
-        }
-        ToggleLine(R.string.exclude_item, excluded, zone != "private") { disabled = it }
-        ToggleLine(R.string.allow_mcp, mcp && !excluded, !excluded) { mcp = it }
-        ToggleLine(R.string.pin_memory, pinned && !excluded, !excluded) { pinned = it }
-        EditLine(expires, R.string.expires_on) { expires = it }
         if (!excluded) {
             val evidence = row.evidence()
             val range = suggestion?.span
@@ -153,9 +141,10 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
             if (start == null) Text(stringResource(R.string.fill_ambiguous))
             if (!inline) WallAction(R.string.calendar_review, { confirm = true }, valid && start != null && subject.isNotBlank())
         }
-        FlowRow {
-            EnfoldButton(onClick = { persist(if (excluded) "" else "draft") }, enabled = valid) { Text(stringResource(R.string.save)) }
-            if (!excluded) EnfoldTextButton(onClick = { persist("rejected") }, enabled = valid) { Text(stringResource(R.string.reject)) }
+        if (!excluded) FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
+            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+            EnfoldButton(onClick = { persist("draft") }, enabled = valid) { Text(stringResource(R.string.save)) }
+            EnfoldTextButton(onClick = { persist("rejected") }, enabled = valid) { Text(stringResource(R.string.reject)) }
             if (!inline) EnfoldTextButton(onClick = { opened = false }) { Text(stringResource(R.string.cancel)) }
         }
         audit.forEach { savedAudit ->
@@ -209,8 +198,10 @@ private fun InferredDateOption(proposal: ProposedDate?, date: String, confirm: (
 
 @Composable
 internal fun EditLine(value: String, label: Int, update: (String) -> Unit) {
-    OutlinedTextField(value, { if (it.length <= 255) update(it) }, singleLine = true,
-        modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(label)) })
+    TextField(value, { if (it.length <= 255) update(it) }, singleLine = true,
+        modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(label)) }, shape = EnfoldDesign.input,
+        colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent))
 }
 
 @Composable
@@ -218,5 +209,64 @@ internal fun ToggleLine(label: Int, value: Boolean, enabled: Boolean = true, upd
     Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Text(stringResource(label), Modifier.weight(1f))
         Switch(value, update, enabled = enabled)
+    }
+}
+
+/** Memory and visibility are settings, not part of the capture's action form. */
+@Composable
+internal fun MemorySettings(rows: List<Capture>, model: CaptureModel, busy: Boolean) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val active = remember(rows) { rows.filterNot(Capture::trashed) }
+    val selected = active.firstOrNull { it.id == selectedId }
+    Text(stringResource(R.string.memory_settings_help), style = MaterialTheme.typography.bodyMedium)
+    EditLine(query, R.string.editorial_search) { query = it; selectedId = null }
+    if (active.isEmpty()) {
+        Text(stringResource(R.string.wall_empty_title), style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    if (selected == null) {
+        val matches = remember(active, query) {
+            active.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
+        }
+        if (matches.isEmpty()) Text(stringResource(R.string.no_matches))
+        matches.take(8).forEach { row ->
+            EnfoldTextButton(onClick = { selectedId = row.id }) {
+                Text(row.title.ifBlank { stringResource(R.string.untitled) }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    } else key(selected.id) {
+        val saved = remember(selected.review) { reviewData(selected.review) }
+        var zone by rememberSaveable { mutableStateOf(saved.optString("zone", "personal")) }
+        var disabled by rememberSaveable { mutableStateOf(selected.excluded) }
+        var pinned by rememberSaveable { mutableStateOf(saved.optBoolean("pin")) }
+        var mcp by rememberSaveable { mutableStateOf(saved.optBoolean("mcp")) }
+        var expiry by rememberSaveable { mutableStateOf(saved.optString("expires")) }
+        val excluded = disabled || zone == "private"
+        val dirty = zone != saved.optString("zone", "personal") || excluded != selected.excluded ||
+            (pinned && !excluded) != saved.optBoolean("pin") || (mcp && !excluded) != saved.optBoolean("mcp") ||
+            expiry != saved.optString("expires")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(selected.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (dirty) EnfoldButton(enabled = !busy && (expiry.isBlank() || runCatching { LocalDate.parse(expiry) }.isSuccess),
+                onClick = {
+                    val updated = JSONObject(selected.review).put("zone", zone).put("pin", pinned && !excluded)
+                        .put("mcp", mcp && !excluded).put("expires", expiry)
+                    model.review(selected, updated.toString(), excluded) { selectedId = null }
+                }) { Text(stringResource(R.string.save)) }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+            listOf("personal" to R.string.personal_zone, "work" to R.string.work_zone, "private" to R.string.private_zone)
+                .forEach { (id, label) ->
+                    FilterChip(selected = id == zone, onClick = { zone = id }, label = { Text(stringResource(label)) })
+                }
+        }
+        ToggleLine(R.string.exclude_item, excluded, zone != "private") { disabled = it }
+        ToggleLine(R.string.allow_mcp, mcp && !excluded, !excluded) { mcp = it }
+        ToggleLine(R.string.pin_memory, pinned && !excluded, !excluded) { pinned = it }
+        EditLine(expiry, R.string.expires_on) { expiry = it }
+
     }
 }

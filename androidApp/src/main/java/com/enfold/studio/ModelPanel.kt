@@ -1,10 +1,7 @@
 package com.enfold.studio
 
-import com.enfold.studio.design.EnfoldTextButton
 
-import android.app.ActivityManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,7 +16,6 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import org.json.JSONObject
 
 internal val heavyJob = Mutex()
@@ -62,57 +58,52 @@ internal class ModelFiles(private val root: File) {
 @Composable
 internal fun ModelPanel() {
     val context = LocalContext.current
-    val models = remember { ModelFiles(File(context.filesDir, "models")) }
-    var sha by remember { mutableStateOf("") }
-    var identity by remember { mutableStateOf("") }
-    var refresh by remember { mutableIntStateOf(0) }
-    var message by remember { mutableIntStateOf(0) }
-    var job by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
-    val files by produceState(emptyList<File>(), refresh) { value = withContext(Dispatchers.IO) { models.packages() } }
-    val memory = remember(refresh) {
-        ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it) }
+    var revision by remember { mutableIntStateOf(0) }
+    var clearing by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val status by produceState<Int?>(R.string.local_ai_checking, context) {
+        value = withContext(Dispatchers.IO) { LocalSummary.unavailable(context) }
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) job = scope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    heavyJob.withLock {
-                        requireNotNull(context.contentResolver.openInputStream(uri)).use { models.install(it, sha, identity) }
-                    }
-                }
-                message = R.string.hash_ok
-                refresh++
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { message = R.string.package_error }
-            finally { job = null }
-        }
+    val cacheSize by produceState(0L, context, revision) {
+        value = withContext(Dispatchers.IO) { LocalSummary.cacheBytes(context) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.memory_report, memory.availMem shr 20, memory.totalMem shr 20,
-            context.filesDir.usableSpace shr 20))
-        Text(stringResource(R.string.model_guidance))
-        EditLine(identity, R.string.model_identity) { if (job == null) identity = it }
-        EditLine(sha, R.string.checksum) { if (job == null) sha = it.trim().lowercase() }
-        if (job == null) WallAction(R.string.add_model, { picker.launch(arrayOf("*/*")) },
-            SHA.matches(sha) && identity.isNotBlank())
-        else {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-            WallAction(R.string.cancel, { job?.cancel() })
+        Text(LocalSummary.modelName, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(status ?: R.string.local_ai_ready))
+        if (status == null) {
+            Text(stringResource(R.string.local_ai_delivery))
+            Text(stringResource(R.string.local_ai_pack_size, Formatter.formatFileSize(context, LocalSummary.bytes)))
         }
-        if (message != 0) Text(stringResource(message))
-        files.forEach { file ->
-            Text(file.name + " · " + (File(file, "package").length() shr 20) + " MiB")
-            EnfoldTextButton(enabled = job == null, onClick = {
-                job = scope.launch {
-                    val ok = withContext(Dispatchers.IO) { heavyJob.withLock { file.deleteRecursively() } }
-                    message = if (ok) R.string.deleted else R.string.operation_error
-                    refresh++
-                    job = null
+        Text(stringResource(R.string.local_ai_cache_size, Formatter.formatFileSize(context, cacheSize)))
+        if (cacheSize > 0) WallAction(R.string.local_ai_cache_clear, { confirm = true }, !clearing)
+        if (clearing) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (failed) Text(stringResource(R.string.operation_error), color = MaterialTheme.colorScheme.error)
+    }
+    if (confirm) ScrollDialog(stringResource(R.string.local_ai_cache_clear), { confirm = false }) {
+        Text(stringResource(R.string.local_ai_cache_warning))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WallAction(R.string.local_ai_cache_clear, {
+                confirm = false
+                clearing = true
+                scope.launch {
+                    try {
+                        failed = !LocalSummary.clearCache(context.applicationContext)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        failed = true
+                    } finally {
+                        revision++
+                        clearing = false
+                    }
                 }
-            }) { Text(stringResource(R.string.remove_model)) }
+            })
+            WallAction(R.string.cancel, { confirm = false })
         }
     }
+
 }
 
 @Composable

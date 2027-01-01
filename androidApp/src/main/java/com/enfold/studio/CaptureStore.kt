@@ -264,6 +264,15 @@ internal class CaptureStore(
         changed()
     }
 
+    suspend fun trashSelected(ids: Set<String>) = lock.withLock {
+        if (ids.isNotEmpty()) {
+            records.atomically {
+                for (id in ids) records.trash(id, true)
+            }
+            changed()
+        }
+    }
+
     suspend fun destroy(id: String) = lock.withLock {
         records.delete(id)
         changed()

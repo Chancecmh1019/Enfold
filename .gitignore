@@ -5,3 +5,7 @@
 local.properties
 *.apk
 *.jks
+/local_ai/src/main/assets/*.gguf
+/local_ai/src/main/assets/*.gguf.part
+
+**/.cxx/
