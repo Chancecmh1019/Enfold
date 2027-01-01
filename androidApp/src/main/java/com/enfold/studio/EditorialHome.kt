@@ -120,15 +120,20 @@ internal fun EditorialHome(
                 verticalItemSpacing = EnfoldDesign.medium,
             ) {
                 if (captures.isEmpty() && !busy) item("empty", span = StaggeredGridItemSpan.FullLine) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.section),
-                        contentAlignment = Alignment.TopCenter) {
-                        Text(
-                            text = stringResource(if (rows.isEmpty()) R.string.quick_capture_empty else R.string.wall_no_filter_match),
-                            modifier = Modifier.widthIn(max = 360.dp).padding(horizontal = EnfoldDesign.medium),
-                            textAlign = TextAlign.Center,
-                            color = colors.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
+                    if (rows.isEmpty()) {
+                        // Keep the empty inbox and empty collection on the same typography and spacing.
+                        WallEmpty(R.string.quick_capture_empty)
+                    } else {
+                        Box(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.section),
+                            contentAlignment = Alignment.TopCenter) {
+                            Text(
+                                text = stringResource(R.string.wall_no_filter_match),
+                                modifier = Modifier.widthIn(max = 360.dp).padding(horizontal = EnfoldDesign.medium),
+                                textAlign = TextAlign.Center,
+                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
                     }
                 }
                 items(captures, key = { "capture/" + it.id }, contentType = { it.kind }) { capture ->
