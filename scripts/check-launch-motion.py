@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from xml.etree import ElementTree as ET
+import zlib
 
 SPEC = importlib.util.spec_from_file_location(
     "emulator_review", Path(__file__).with_name("capture-emulator-screenshots.py"))
@@ -87,7 +88,7 @@ def record_observed_motion(output, name, trigger, visible, seconds=16):
         raise RuntimeError(f"Missing valid AOSP MP4 launch recording: {name}")
 
 
-def sample_colors(raw, x_range, y_range):
+def raw_frame_dimensions(raw):
     # AOSP screencap writes uint32 width, height, pixel format, and data space,
     # followed by tightly packed rows. RGB888, RGBX8888 and RGBA8888 start RGB.
     if len(raw) < 16:
@@ -96,6 +97,11 @@ def sample_colors(raw, x_range, y_range):
     bpp = {1: 4, 2: 4, 3: 3}.get(pixel_format)
     if not bpp or width < 240 or height < 360 or len(raw) != 16 + width * height * bpp:
         raise RuntimeError(f"Unexpected AOSP frame geometry: {width}×{height}, format {pixel_format}")
+    return width, height, bpp
+
+
+def sample_colors(raw, x_range, y_range):
+    width, height, bpp = raw_frame_dimensions(raw)
     sample = bytearray()
     for row in range(18):
         y = int(height * (y_range[0] + (y_range[1] - y_range[0]) * (row + 0.5) / 18))
@@ -145,7 +151,7 @@ def find_start_button(tree, material, require_focus=False):
                  and (not require_focus or node.get("focused") == "true")), None)
 
 
-def assert_start_material(material, require_focus=False):
+def assert_start_material(material, require_focus=False, include_target=False):
     node = ui.poll(f"{material} start capsule (keyboard focus: {require_focus})",
                    lambda: find_start_button(ui.snapshot(), material, require_focus), seconds=20)
     bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
@@ -156,7 +162,10 @@ def assert_start_material(material, require_focus=False):
     # the text glyph bounds. Leave one px of rounding for density conversion.
     if right - left < 310 or bottom - top < 111 or not (0 <= left < right <= 720 and 0 <= top < bottom <= 1600):
         raise RuntimeError(f"Start button is undersized or clipped: {bounds.group()}")
-    return [right - left, bottom - top]
+    dimensions = [right - left, bottom - top]
+    if include_target:
+        return dimensions, ((left + right) // 2, (top + bottom) // 2)
+    return dimensions
 
 
 def sample_start():
@@ -175,24 +184,71 @@ def see_first_run_and_language():
     tap_enter()
 
 
-def tap_during_illustration(output):
-    # Use the system animation scale only in this functional check, so UI
-    # Automator can sample a real mid-scene frame; the demo runs at scale one.
-    tree = wait_exact(ENTER_LABEL, INTRO_PHRASE)
-    def moving_paper():
-        return sample_colors(ui.adb("exec-out", "screencap", binary=True), (0.18, 0.82), (0.18, 0.50))
-    first = moving_paper()
-    time.sleep(0.4)
-    second = moving_paper()
-    movement = mean_rgb_change(first, second)
-    if movement < 0.14:
-        raise RuntimeError(f"No visible paper motion before early CTA tap: delta {movement:.3f}")
-    finished_frame(output, "first-run-active-illustration")
-    matched = ui.matching(tree, (ENTER_LABEL,), package=ui.PACKAGE)
-    if not any(ui.click_node(node) for node in matched):
-        raise RuntimeError("The single CTA was not tappable during the illustration")
+def preserve_raw_png(raw, target):
+    width, height, bpp = raw_frame_dimensions(raw)
+    pixels = bytearray(raw[16:])
+    if bpp == 4:
+        pixels[3::4] = b"\xff" * (width * height)
+    stride = width * bpp
+    rows = b"".join(b"\0" + pixels[y:y + stride] for y in range(0, len(pixels), stride))
+
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data)))
+
+    color_type = 6 if bpp == 4 else 2
+    header = struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)
+    target.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+                       + chunk(b"IDAT", zlib.compress(rows, level=3)) + chunk(b"IEND", b""))
+
+
+def paper_appearance(raw):
+    # Excludes the wordmark and center seal: this area changes as paper rises.
+    return sample_colors(raw, (0.18, 0.82), (0.18, 0.40))
+
+
+def horizon_appearance(raw):
+    return sample_colors(raw, (0.10, 0.90), (0.80, 0.95))
+
+
+def tap_during_illustration(output, settled_paper, settled_horizon, start_target):
+    # UI Automator waits for accessibility idle and can miss a rendered phase
+    # entirely. Start from the resumed app and sample the guest display first.
+    previous = None
+    largest = 0.0
+
+    def observe_paper():
+        nonlocal previous, largest
+        raw = ui.adb("exec-out", "screencap", binary=True, timeout=5)
+        horizon = horizon_appearance(raw)
+        if mean_rgb_change(settled_horizon, horizon) > 32.0:
+            previous = None
+            return None  # No app horizon yet: ignore Launcher3 and platform splash.
+        current = paper_appearance(raw)
+        if previous is None:
+            previous = current
+            return None
+        movement = mean_rgb_change(previous, current)
+        previous = current
+        largest = max(largest, movement)
+        distance_from_rest = mean_rgb_change(settled_paper, current)
+        if movement >= 0.14 and distance_from_rest >= 0.35:
+            return raw, movement, distance_from_rest
+        return None
+
+    try:
+        raw, movement, distance_from_rest = ui.poll(
+            "visibly moving paper before the settled frame", observe_paper, seconds=31
+        )
+    except RuntimeError as failure:
+        raise RuntimeError(f"No visible unsettled paper motion; largest frame delta {largest:.3f}") from failure
+    # The unchanged capsule center was already verified by resource id and
+    # clickable bounds on this device. Tap it before waiting for accessibility.
+    ui.shell("input", "tap", *map(str, start_target))
+    preserve_raw_png(raw, output / "first-run-active-illustration.png")
+    print(f"Early Start tap: paper delta {movement:.3f}; from settled {distance_from_rest:.3f}", flush=True)
     wait_exact(LANGUAGE_LABEL)
-    return movement
+    return movement, distance_from_rest
 
 
 def main():
@@ -217,8 +273,9 @@ def main():
     launcher()
     wait_exact(ENTER_LABEL)
     time.sleep(3.3)
-    light_start_size = assert_start_material("glass")
+    light_start_size, light_start_target = assert_start_material("glass", include_target=True)
     wallpaper_palette = capture_palette(output, "first-run-system-colors")
+    settled_paper = paper_appearance(ui.adb("exec-out", "screencap", binary=True))
     cta_glass = sample_start()
     ui.shell("dumpsys", "battery", "unplug")
     try:
@@ -255,7 +312,9 @@ def main():
     ui.shell("settings", "put", "global", "animator_duration_scale", "5")
     cold()
     launcher()
-    paper_movement = tap_during_illustration(output)
+    paper_movement, paper_from_rest = tap_during_illustration(
+        output, settled_paper, wallpaper_palette, light_start_target
+    )
     for scale in scales:
         ui.shell("settings", "put", "global", scale, "0")
     cold()
@@ -333,6 +392,7 @@ def main():
         "locale": "zh-TW",
         "settledHorizonMeanRgbAbsoluteDifference": round(palette_delta, 3),
         "movingPaperMeanRgbAbsoluteDifferenceBeforeEarlyTap": round(paper_movement, 3),
+        "paperMeanRgbAbsoluteDifferenceFromSettledAtEarlyTap": round(paper_from_rest, 3),
         "startCapsulePixelsLight": light_start_size,
         "startCapsulePixelsDarkFont200": dark_start_size,
         "startGlassVsPowerSaverMeanRgbAbsoluteDifference": round(glass_delta, 3),
