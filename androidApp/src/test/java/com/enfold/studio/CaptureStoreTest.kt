@@ -142,6 +142,30 @@ class CaptureStoreTest {
         }
     }
 
+    @Test fun trashOperationsRestoreAndUnlinkOnlyUnreferencedFiles() = runBlocking {
+        val (_, records, store) = fixture()
+        store.capture(listOf(file("shared"), file("shared"), file("unique")))
+        val (first, second, third) = records.rows.values.toList()
+        val shared = store.asset(first.asset!!)
+        val unique = store.asset(third.asset!!)
+        assertEquals(second.asset, first.asset)
+        store.trashSelected(setOf(first.id, third.id))
+        store.restoreSelected(setOf(third.id))
+        assertFalse(records.rows.getValue(third.id).trashed)
+        assertTrue(unique.isFile)
+
+        assertEquals(listOf(first.id), store.destroySelected(setOf(first.id, second.id, third.id)))
+        assertFalse(first.id in records.rows)
+        assertTrue(shared.isFile)
+        assertTrue(unique.isFile)
+
+        store.trashSelected(setOf(second.id, third.id))
+        assertEquals(setOf(second.id, third.id), store.destroySelected(setOf(second.id, third.id)).toSet())
+        assertFalse(shared.exists())
+        assertFalse(unique.exists())
+        assertTrue(records.rows.isEmpty())
+    }
+
     @Test fun stagesOrganizerForEveryNewCaptureButNeverDropsAnOriginalOnQueueFailure() = runBlocking {
         val (_, records, store) = fixture()
         val staged = mutableListOf<Capture>()

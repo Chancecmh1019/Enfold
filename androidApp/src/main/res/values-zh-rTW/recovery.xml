@@ -103,4 +103,6 @@
     <string name="capture_origin">來源</string>
     <string name="capture_time">擷取時間</string>
     <string name="reset_image_zoom">重設縮放</string>
+    <string name="manage_trash_items">選取項目</string>
+    <string name="confirm_delete_selected">要從 Enfold 永久刪除這 %1$d 筆嗎？仍供其他項目使用的原檔會保留。此操作無法復原。</string>
 </resources>

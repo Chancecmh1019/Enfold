@@ -103,4 +103,6 @@
     <string name="capture_origin">Source</string>
     <string name="capture_time">Captured at</string>
     <string name="reset_image_zoom">Reset zoom</string>
+    <string name="manage_trash_items">Select items</string>
+    <string name="confirm_delete_selected">Permanently delete %1$d item(s) from Enfold? Copies shared by another capture stay. This cannot be undone.</string>
 </resources>

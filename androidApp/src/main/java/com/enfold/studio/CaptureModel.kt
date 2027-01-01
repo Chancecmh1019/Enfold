@@ -270,8 +270,13 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun trash(id: String) = action(R.string.moved_to_trash) { store.trash(id, true) }
     fun trashSelected(ids: Set<String>, saved: () -> Unit) =
         action(R.string.moved_to_trash, onSuccess = saved) { store.trashSelected(ids) }
-    fun restore(id: String) = action(R.string.restored) { store.trash(id, false) }
-    fun delete(id: String) = action(R.string.deleted) { store.destroy(id) }
+    fun restore(id: String, saved: () -> Unit = {}) = restoreSelected(setOf(id), saved)
+    fun restoreSelected(ids: Set<String>, saved: () -> Unit = {}) =
+        action(R.string.restored, onSuccess = saved) { store.restoreSelected(ids) }
+    fun deleteSelected(ids: Set<String>, saved: () -> Unit = {}) =
+        action(R.string.deleted, onSuccess = saved) {
+            automaticOrganizer.discard(store.destroySelected(ids))
+        }
     fun review(row: Capture, data: String, excluded: Boolean, saved: () -> Unit = {}) =
         action(R.string.saved, onSuccess = saved) { store.saveReview(row, data, excluded) }
 

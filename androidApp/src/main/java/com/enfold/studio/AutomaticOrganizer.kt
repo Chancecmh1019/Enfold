@@ -117,6 +117,8 @@ internal class AutomaticOrganizer(
         true
     }
 
+    fun discard(ids: List<String>) { ids.forEach(::remove) }
+
     private fun remove(id: String) = synchronized(disk) {
         entry(id).delete()
         epoch.value++

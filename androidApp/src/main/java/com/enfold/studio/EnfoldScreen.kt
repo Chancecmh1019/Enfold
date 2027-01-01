@@ -181,7 +181,7 @@ internal fun EnfoldScreen(
                 consumeCaptureMenu()
             }
         }
-        var confirming by rememberSaveable { mutableStateOf(false) }
+        var pendingDestroyIds by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
         var center by rememberSaveable { mutableStateOf(false) }
         var searchFocus by remember { mutableStateOf(false) }
         val inTrash = destination == Destination.Trash
@@ -276,7 +276,7 @@ internal fun EnfoldScreen(
                 return
             }
             selected?.let(model::flushDetailEdit)
-            confirming = false
+            pendingDestroyIds = null
             if (next != destination) {
                 endSelection()
                 if (destination == Destination.Inbox) closeSearch()
@@ -399,6 +399,33 @@ internal fun EnfoldScreen(
                                     if (inTrash) trashFilter = it else inboxFilter = it
                                 }
                             }
+                            if (inTrash && (matching.isNotEmpty() || selectingExport)) {
+                                if (selectingExport) {
+                                    val allSelected = matching.isNotEmpty() && matching.size == selectedItems.size
+                                    Text(stringResource(R.string.selection_count, selectedItems.size),
+                                        style = MaterialTheme.typography.labelLarge)
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                                        EnfoldTextButton(enabled = !state.busy, onClick = {
+                                            exportIds = if (allSelected) arrayListOf() else ArrayList(matching.map(Capture::id))
+                                        }) {
+                                            Text(stringResource(if (allSelected) R.string.deselect_all else R.string.select_all_items))
+                                        }
+                                        EnfoldTextButton(enabled = !state.busy && selectedIds.isNotEmpty(), onClick = {
+                                            model.restoreSelected(selectedIds, ::endSelection)
+                                        }) { Text(stringResource(R.string.restore)) }
+                                        EnfoldTextButton(enabled = !state.busy && selectedIds.isNotEmpty(),
+                                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                                            onClick = { pendingDestroyIds = ArrayList(selectedIds) }) {
+                                            Text(stringResource(R.string.delete_forever))
+                                        }
+                                        EnfoldTextButton(onClick = ::endSelection) { Text(stringResource(R.string.cancel)) }
+                                    }
+                                } else {
+                                    EnfoldTextButton(enabled = !state.busy, onClick = { startSelection(null) }) {
+                                        Text(stringResource(R.string.manage_trash_items))
+                                    }
+                                }
+                            }
                             if (!inTrash) {
                                 if (selectingExport) {
                                     val allSelected = matching.isNotEmpty() && matching.size == selectedItems.size
@@ -517,7 +544,12 @@ internal fun EnfoldScreen(
         val detail: @Composable (Boolean, Boolean, () -> Unit) -> Unit = { short, inSheet, dismissDetail ->
             if (detailRow != null) {
                 paneState.SaveableStateProvider("detail/$inTrash/${detailRow.id}") {
-                    Detail(detailRow, model, state, short, dismissDetail, { confirming = true }, onShare,
+                    Detail(detailRow, model, state, short, dismissDetail, {
+                        if (detailRow.trashed) {
+                            closeDetail()
+                            pendingDestroyIds = arrayListOf(detailRow.id)
+                        }
+                    }, onShare,
                         inSheet = inSheet,
                         export = { exportChoice = BackupScope.Items(setOf(detailRow.id)) },
                         removeFromCollection = collection?.takeIf { inCollections }?.let { current ->
@@ -707,7 +739,7 @@ internal fun EnfoldScreen(
         } else Modifier
         Surface(color = MaterialTheme.colorScheme.background, modifier =
             Modifier.fillMaxSize().then(draftBackdrop).onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || adding || state.writing || confirming) {
+            if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed || adding || state.writing || pendingDestroyIds != null) {
                 false
             } else when (event.key) {
                 Key.F -> {
@@ -997,21 +1029,24 @@ internal fun EnfoldScreen(
                 },
             )
         }
-        if (confirming && selectedRow != null) {
-            ScrollDialog(stringResource(R.string.delete_forever), { confirming = false }) {
-                Text(stringResource(R.string.confirm_delete))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EnfoldButton(colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError), onClick = {
-                        confirming = false
-                        closeDetail()
-                        paneState.removeState("detail/$inTrash/${selectedRow.id}")
-                        model.delete(selectedRow.id)
-                    }) { Text(stringResource(R.string.delete_forever)) }
-                    EnfoldTextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel)) }
+        pendingDestroyIds?.let { ids ->
+            ScrollDialog(stringResource(R.string.delete_forever), { pendingDestroyIds = null }) {
+                Text(stringResource(R.string.confirm_delete_selected, ids.size))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                    EnfoldButton(enabled = !state.busy, colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                        onClick = {
+                            pendingDestroyIds = null
+                            model.deleteSelected(ids.toSet()) {
+                                ids.forEach { paneState.removeState("detail/true/$it") }
+                                endSelection()
+                            }
+                        }) { Text(stringResource(R.string.delete_forever)) }
+                    EnfoldTextButton(onClick = { pendingDestroyIds = null }) { Text(stringResource(R.string.cancel)) }
                 }
             }
         }
+
     }
 }
 

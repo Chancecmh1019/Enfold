@@ -137,12 +137,7 @@ internal fun Detail(
                                     text = { Text(stringResource(R.string.save_original)) }, enabled = !state.busy,
                                     onClick = { menu = false; saveOriginal.launch(row.name ?: "attachment") },
                                 )
-                                if (row.trashed) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.restore)) }, enabled = !state.busy,
-                                        onClick = { menu = false; back(); model.restore(row.id) })
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.delete_forever)) }, enabled = !state.busy,
-                                        onClick = { menu = false; confirm() })
-                                } else {
+                                if (!row.trashed) {
                                     if (!row.excluded && row.canRecognize() && row.ocrState != "queued") {
                                         DropdownMenuItem(text = { Text(stringResource(R.string.ocr_retry)) }, enabled = !state.busy,
                                             onClick = { menu = false; model.queueOcr(row.id) })
@@ -175,9 +170,20 @@ internal fun Detail(
                                 if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
                                     VoicePanel(row, model)
                                 }
-                                DetailActions(
+                                if (row.trashed) {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                                        com.enfold.studio.design.EnfoldButton(enabled = !state.busy,
+                                            onClick = { model.restore(row.id, back) }) {
+                                            Text(stringResource(R.string.restore))
+                                        }
+                                        EnfoldTextButton(enabled = !state.busy, onClick = confirm,
+                                            colors = ButtonDefaults.textButtonColors(contentColor = colors.error)) {
+                                            Text(stringResource(R.string.delete_forever))
+                                        }
+                                    }
+                                } else DetailActions(
                                     row, model, state.busy, copyable != null, copy, { share(row) },
-                                    addToCollection.takeUnless { row.trashed }, imageFirst = photo != null,
+                                    addToCollection, imageFirst = photo != null,
                                 )
                                 if (photo != null) DetailMetadata(row, grouped = true)
                                 if (row.kind == "url" || row.isTextAttachment()) {

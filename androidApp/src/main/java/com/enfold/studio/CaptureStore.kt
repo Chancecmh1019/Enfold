@@ -282,6 +282,46 @@ internal class CaptureStore(
         reclaim()
     }
 
+    suspend fun restoreSelected(ids: Set<String>) = lock.withLock {
+        records.atomically {
+            for (id in ids) {
+                if (records.find(id)?.trashed == true) records.trash(id, false)
+            }
+        }
+        changed()
+    }
+
+    suspend fun destroySelected(ids: Set<String>) = lock.withLock {
+        val deleted = mutableListOf<String>()
+        val originals = records.atomically {
+            val hashes = linkedSetOf<String>()
+            for (id in ids) {
+                val row = records.find(id) ?: continue
+                if (!row.trashed) continue
+                hashes += row.assetReferences()
+                records.delete(id)
+                deleted += id
+            }
+            hashes
+        }
+        changed()
+        if (originals.isNotEmpty()) {
+            val referenced = records.assetHashes().toHashSet()
+            var removed = false
+            try {
+                for (hash in originals - referenced) {
+                    val path = asset(hash)
+                    if (!path.exists()) continue
+                    if (!path.delete() && path.exists()) throw IOException("Could not remove an unreferenced original")
+                    removed = true
+                }
+            } finally {
+                if (removed) syncDirectory(assets)
+            }
+        }
+        deleted
+    }
+
     private fun Capture.queuedForOcr() = copy(ocrState = "queued", ocrTicket = UUID.randomUUID().toString(), ocrAttempts = 0)
 
     suspend fun beginNextOcr(): Capture? = lock.withLock {
