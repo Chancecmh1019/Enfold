@@ -12,6 +12,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,6 +70,8 @@ internal fun Detail(
     val detailScroll = rememberScrollState()
     val attachment = row.asset?.let(model::asset)
     val media = attachment?.takeIf { row.canRecognize() }
+    val photo = media?.takeIf { row.kind == "image" }
+    var viewingPhoto by rememberSaveable(row.id) { mutableStateOf(false) }
     val seed = if (!row.excluded && media != null) EnfoldMediaColor(media, row.kind) else null
     val base = MaterialTheme.colorScheme
     val colors = remember(base, seed, inSheet) {
@@ -114,7 +117,8 @@ internal fun Detail(
                             if (inSheet) R.string.close else R.string.back,
                             back,
                         )
-                        Text(title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f).padding(horizontal = 12.dp)
+                        if (photo != null) Spacer(Modifier.weight(1f))
+                        else Text(title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f).padding(horizontal = 12.dp)
                             .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Box {
@@ -139,7 +143,7 @@ internal fun Detail(
                                     DropdownMenuItem(text = { Text(stringResource(R.string.delete_forever)) }, enabled = !state.busy,
                                         onClick = { menu = false; confirm() })
                                 } else {
-                                    if (!row.excluded && recognized != null && row.canRecognize() && row.ocrState != "queued") {
+                                    if (!row.excluded && row.canRecognize() && row.ocrState != "queued") {
                                         DropdownMenuItem(text = { Text(stringResource(R.string.ocr_retry)) }, enabled = !state.busy,
                                             onClick = { menu = false; model.queueOcr(row.id) })
                                     }
@@ -156,11 +160,16 @@ internal fun Detail(
                         verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
                         val showPreview = media != null || row.kind == "text" || row.kind == "url"
                         val preview: @Composable (Modifier) -> Unit = { modifier ->
-                            DetailPreview(row, media, short, modifier, sharedPreview)
+                            DetailPreview(row, media, short, modifier, sharedPreview,
+                                openPhoto = photo?.let { { viewingPhoto = true } })
                         }
                         val material: @Composable (Modifier) -> Unit = { modifier ->
                             Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                                DetailMetadata(row)
+                                if (photo == null) DetailMetadata(row)
+                                else if (title.isNotBlank() && title != row.name) {
+                                    Text(title, Modifier.semantics { heading() },
+                                        style = MaterialTheme.typography.headlineSmall)
+                                }
                                 if (row.allowsOrganization()) LocalSummaryPanel(row, model)
                                 if (summaryAllowed) RecoveredEvidencePanel(row)
                                 if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
@@ -168,8 +177,9 @@ internal fun Detail(
                                 }
                                 DetailActions(
                                     row, model, state.busy, copyable != null, copy, { share(row) },
-                                    addToCollection.takeUnless { row.trashed },
+                                    addToCollection.takeUnless { row.trashed }, imageFirst = photo != null,
                                 )
+                                if (photo != null) DetailMetadata(row, grouped = true)
                                 if (row.kind == "url" || row.isTextAttachment()) {
                                     DetailSection {
                                         DetailLabel(stringResource(R.string.original))
@@ -185,12 +195,14 @@ internal fun Detail(
                             }
                         }
                         if (split && showPreview) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.section)) {
+                            Row(Modifier.fillMaxWidth().padding(start = if (photo == null) 0.dp else inset),
+                                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.section)) {
                                 preview(Modifier.weight(1.1f))
                                 material(Modifier.weight(1f))
                             }
                         } else {
-                            if (showPreview) preview(Modifier.fillMaxWidth())
+                            if (showPreview) preview(Modifier.fillMaxWidth()
+                                .padding(horizontal = if (photo == null) 0.dp else inset))
                             material(Modifier.fillMaxWidth())
                         }
                     }
@@ -207,6 +219,9 @@ internal fun Detail(
                 }
             }
         }
+        if (viewingPhoto && photo != null) {
+            FullImagePreview(photo, { viewingPhoto = false }) { DetailMetadata(row, grouped = true) }
+        }
         if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {
             OutlinedTextField(title, { if (it.length <= 255) editTitle(it) }, modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.title)) })
@@ -216,13 +231,25 @@ internal fun Detail(
 }
 
 @Composable
-private fun DetailPreview(row: Capture, media: File?, short: Boolean, modifier: Modifier, sharedPreview: Modifier) {
+private fun DetailPreview(
+    row: Capture, media: File?, short: Boolean, modifier: Modifier, sharedPreview: Modifier,
+    openPhoto: (() -> Unit)?,
+) {
     val shape = RoundedCornerShape(DetailDesign.previewRadius)
     Column(modifier) {
         if (media != null) {
-            EnfoldMediaPreview(media, row.kind, row.name, Modifier.fillMaxWidth().then(sharedPreview),
+            val openLabel = stringResource(R.string.open_original_image)
+            val hero = Modifier.fillMaxWidth().then(sharedPreview).then(
+                if (openPhoto == null) Modifier else Modifier.clip(shape).clickable(onClickLabel = openLabel, onClick = openPhoto),
+            )
+            EnfoldMediaPreview(media, row.kind,
+                if (openPhoto == null) row.name else stringResource(R.string.original), hero,
                 large = true, contentScale = ContentScale.Fit,
-                previewHeightLimit = if (short) DetailDesign.shortPreviewHeight else DetailDesign.maxPreviewHeight)
+                previewHeightLimit = when {
+                    short -> DetailDesign.shortPreviewHeight
+                    openPhoto != null -> DetailDesign.photoPreviewHeight
+                    else -> DetailDesign.maxPreviewHeight
+                }, fittedImageShape = if (openPhoto != null) shape else null)
         } else if (row.kind == "text" || row.kind == "url") {
             Surface(
                 modifier = Modifier.fillMaxWidth().then(sharedPreview),
@@ -246,7 +273,7 @@ private fun DetailPreview(row: Capture, media: File?, short: Boolean, modifier: 
 }
 
 @Composable
-private fun DetailMetadata(row: Capture) {
+private fun DetailMetadata(row: Capture, grouped: Boolean = false) {
     val kind = stringResource(kindLabel(row))
     val source = stringResource(when (row.source) {
         "share" -> R.string.source_share
@@ -259,6 +286,21 @@ private fun DetailMetadata(row: Capture) {
     val date = remember(row.created, locale) { DateFormat.getDateTimeInstance(
         DateFormat.MEDIUM, DateFormat.SHORT, locale,
     ).format(Date(row.created)) }
+    if (grouped) {
+        val colors = MaterialTheme.colorScheme
+        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
+            Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                for ((label, value) in listOf(R.string.capture_origin to source, R.string.capture_time to date)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                        Text(value, Modifier.weight(2f), style = MaterialTheme.typography.bodyMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    }
+                }
+            }
+        }
+        return
+    }
     Text(stringResource(R.string.metadata, kind, source, date), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onBackground)
 }
@@ -268,12 +310,13 @@ private data class DetailAction(val label: Int, val dominant: Boolean = false, v
 @Composable
 private fun DetailActions(
     row: Capture, model: CaptureModel, busy: Boolean, hasText: Boolean,
-    copy: () -> Unit, share: () -> Unit, collect: (() -> Unit)?,
+    copy: () -> Unit, share: () -> Unit, collect: (() -> Unit)?, imageFirst: Boolean = false,
 ) {
     val queued = row.canRecognize() && row.ocrState == "queued" && !row.trashed
     val recognizable = !row.excluded && row.canRecognize() && !row.trashed
     val primary = when {
         hasText -> DetailAction(R.string.m4a_detail_copy, true, copy)
+        imageFirst -> DetailAction(R.string.m4a_detail_share, true, share)
         queued -> DetailAction(R.string.ocr_cancel, true) { model.cancelOcr(row.id) }
         recognizable -> DetailAction(if (row.ocrState == "idle") R.string.ocr_run else R.string.ocr_retry, true) {
             model.queueOcr(row.id)

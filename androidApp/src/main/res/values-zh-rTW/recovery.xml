@@ -99,4 +99,8 @@
     <string name="organizer_no_text">目前沒有可整理的文字，原始內容已保留。</string>
     <string name="organizer_unsupported_file">這種檔案格式目前無法離線擷取文字，原始檔案已保留。</string>
     <string name="organizer_auto_transcribing">正在這部裝置上轉錄語音</string>
+    <string name="open_original_image">開啟原始圖片</string>
+    <string name="capture_origin">來源</string>
+    <string name="capture_time">擷取時間</string>
+    <string name="reset_image_zoom">重設縮放</string>
 </resources>
