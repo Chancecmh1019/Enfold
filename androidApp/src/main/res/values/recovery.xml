@@ -120,4 +120,5 @@
     <string name="settings_group_library">Library</string>
     <string name="settings_group_device">On this device</string>
     <string name="settings_group_controls">Access and diagnostics</string>
+    <string name="capture_title_generating">Generating title</string>
 </resources>

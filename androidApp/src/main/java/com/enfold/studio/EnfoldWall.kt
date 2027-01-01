@@ -95,6 +95,8 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
     val linked = remember(row.text) {
         row.text?.let { runCatching { Uri.parse(it.trim()).host }.getOrNull() }
     }
+    val progress = captureTitleProgress(row, model)
+    val visibleTitle = shownCaptureTitle(row, progress)
     val attachmentPreview = if (row.isTextAttachment() && file != null) EnfoldTextPreview(file) else null
     val recognized = row.searchableOcr()?.takeIf(String::isNotBlank)
     val annotation = row.note.takeIf(String::isNotBlank)
@@ -104,7 +106,7 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
         recognized != null -> recognized
         row.isTextAttachment() -> attachmentPreview
         row.text != null -> row.text
-        else -> row.note.takeIf(String::isNotBlank) ?: row.name?.takeUnless { it == row.title }
+        else -> row.note.takeIf(String::isNotBlank) ?: row.transcript()?.takeIf(String::isNotBlank)
     }
     val media = file != null && row.canRecognize()
     val shape = if (featured) Editorial.featureShape else EnfoldDesign.card
@@ -121,13 +123,13 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
                 cropAspectRatio = if (featured) Editorial.featureMediaRatio else null)
             Column(Modifier.padding(if (featured) Editorial.edge else EnfoldDesign.medium),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f),
+                if (visibleTitle != null) {
+                    Text(visibleTitle,
                         style = if (featured) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = if (progress?.working == true) FontWeight.Normal else FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                preview?.takeIf { it.isNotBlank() && it != row.title && (rich || !media) }?.let {
+                preview?.takeIf { it.isNotBlank() && it != visibleTitle && (rich || !media) }?.let {
                     Text(it.take(768), style = if (rich) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
                         color = if (featured) scheme.onPrimaryContainer else
                             if (row.kind == "url") scheme.primary else scheme.onSurfaceVariant,
@@ -152,11 +154,12 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
     }
 }
 
-internal fun kindLabel(row: Capture): Int = when (row.kind) {
-    "url" -> R.string.kind_link
-    "image" -> R.string.kind_image
-    "pdf" -> R.string.kind_pdf
-    "file" -> if (row.isTextAttachment()) R.string.kind_text else R.string.kind_file
+internal fun kindLabel(row: Capture): Int = when {
+    row.mime?.startsWith("audio/") == true -> R.string.voice
+    row.kind == "url" -> R.string.kind_link
+    row.kind == "image" -> R.string.kind_image
+    row.kind == "pdf" -> R.string.kind_pdf
+    row.kind == "file" -> if (row.isTextAttachment()) R.string.kind_text else R.string.kind_file
     else -> R.string.kind_text
 }
 

@@ -63,7 +63,10 @@ internal fun Detail(
     addToCollection: (() -> Unit)? = null,
     inSheet: Boolean = false,
 ) {
-    var title by rememberSaveable(row.id) { mutableStateOf(row.title) }
+    var edit by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
+    val progress = captureTitleProgress(row, model)
+    val visibleTitle = edit?.takeIf(String::isNotBlank) ?: shownCaptureTitle(row, progress)
+    val title = edit ?: userCaptureTitle(row.title, row.name, row.text) ?: progress?.title.orEmpty()
     var menu by remember { mutableStateOf(false) }
     val summaryAllowed = !row.trashed && !row.excluded &&
         reviewData(row.review).optString("zone") != "private" && row.evidence().isNotBlank()
@@ -92,7 +95,7 @@ internal fun Detail(
         }
     }
     fun editTitle(newTitle: String) {
-        title = newTitle
+        edit = newTitle
         model.edit(row.id, newTitle, row.note)
     }
 
@@ -118,8 +121,8 @@ internal fun Detail(
                             if (inSheet) R.string.close else R.string.back,
                             back,
                         )
-                        if (photo != null) Spacer(Modifier.weight(1f))
-                        else Text(title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f).padding(horizontal = 12.dp)
+                        if (photo != null || visibleTitle == null) Spacer(Modifier.weight(1f))
+                        else Text(visibleTitle, Modifier.weight(1f).padding(horizontal = 12.dp)
                             .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Box {
@@ -162,8 +165,8 @@ internal fun Detail(
                         val material: @Composable (Modifier) -> Unit = { modifier ->
                             Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                                 if (photo == null) DetailMetadata(row)
-                                else if (title.isNotBlank() && title != row.name) {
-                                    Text(title, Modifier.semantics { heading() },
+                                else if (visibleTitle != null) {
+                                    Text(visibleTitle, Modifier.semantics { heading() },
                                         style = MaterialTheme.typography.headlineSmall)
                                 }
                                 if (row.allowsOrganization()) LocalSummaryPanel(row, model)

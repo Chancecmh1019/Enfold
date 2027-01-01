@@ -120,4 +120,5 @@
     <string name="settings_group_library">資料庫</string>
     <string name="settings_group_device">裝置端功能</string>
     <string name="settings_group_controls">權限與診斷</string>
+    <string name="capture_title_generating">標題生成中</string>
 </resources>

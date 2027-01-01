@@ -11,6 +11,8 @@ import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONArray
@@ -44,6 +46,7 @@ internal class AutomaticOrganizer(
     private val epoch = MutableStateFlow(0L)
     val updates = epoch.asStateFlow()
     private val disk = Any()
+    private val titleObservers = mutableMapOf<String, MutableSet<MutableStateFlow<CaptureTitleProgress?>>>()
     private val active = MutableStateFlow<Map<String, OrganizerPhase>>(emptyMap())
 
     fun start() {
@@ -89,6 +92,32 @@ internal class AutomaticOrganizer(
         read(id)?.let { job -> job.copy(phase = active.value[job.ticket]) }
     }
 
+    /** Only visible consumers request an initial disk read and receive changes for their item. */
+    fun observeTitle(id: String): Flow<CaptureTitleProgress?> = flow {
+        val updates = MutableStateFlow<CaptureTitleProgress?>(null)
+        try {
+            withContext(Dispatchers.IO) {
+                synchronized(disk) {
+                    updates.value = read(id)?.titleProgress()
+                    titleObservers.getOrPut(id) { mutableSetOf() }.add(updates)
+                }
+            }
+            updates.collect { emit(it) }
+        } finally {
+            synchronized(disk) {
+                titleObservers[id]?.let { observers ->
+                    observers.remove(updates)
+                    if (observers.isEmpty()) titleObservers.remove(id)
+                }
+            }
+        }
+    }
+
+    private fun OrganizationJob.titleProgress() = CaptureTitleProgress(
+        title = draft?.title?.takeIf { status == "done" && it.isNotBlank() },
+        working = status == "queued" || status == "running" || status == "transcribing",
+    )
+
     private fun entry(id: String): AtomicFile {
         require(ID.matches(id))
         return AtomicFile(File(directory, "$id.json"))
@@ -128,6 +157,7 @@ internal class AutomaticOrganizer(
             file.failWrite(stream)
             throw failure
         }
+        titleObservers[job.id]?.forEach { it.value = job.titleProgress() }
         epoch.update { it + 1 }
         true
     }
@@ -136,6 +166,7 @@ internal class AutomaticOrganizer(
 
     private fun remove(id: String) = synchronized(disk) {
         entry(id).delete()
+        titleObservers[id]?.forEach { it.value = null }
         epoch.update { it + 1 }
     }
 

@@ -98,3 +98,13 @@ Privacy policy and licenses are reachable from About only. Personal terms
 are edited in Settings using the existing on-device preference; a voice
 item keeps the saved terms as transcript insertion shortcuts, not an
 editor for global settings and not an automatic recognition dictionary.
+
+### Capture titles
+
+Cards and details use the organizer's existing generated title when the
+stored title is blank or still matches its initial first line or filename.
+Only a genuinely pending job shows “Generating title”; unavailable work
+leaves the heading blank. A distinct user title always takes precedence.
+The title is a display projection, not an overwrite of the stored title
+or attachment name. Derived titles do not change backup contents or the
+search index. Visible components subscribe only to their own title updates.
