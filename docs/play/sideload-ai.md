@@ -12,7 +12,7 @@ policies. The sideload profile is intended for an APK rather than Play upload.
 bash scripts/prepare-local-ai.sh --engine-only
 # Optional: package the existing offline Mandarin speech recognizer.
 bash scripts/prepare-test-speech.sh
-./gradlew --no-daemon -PenfoldSideloadAi=true :androidApp:testReleaseUnitTest :androidApp:lintRelease :androidApp:assembleRelease
+./gradlew --no-daemon -PenfoldSideloadAi=true :androidApp:testDebugUnitTest :androidApp:lintRelease :androidApp:assembleRelease
 ```
 
 The profile uses the existing release signing setup. A build without the

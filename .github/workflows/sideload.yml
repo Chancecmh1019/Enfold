@@ -46,7 +46,7 @@ jobs:
           set -euo pipefail
           unset ENFOLD_RELEASE_STORE_FILE ENFOLD_KEYSTORE_PASSWORD ENFOLD_KEYSTORE_B64
           ./gradlew --no-daemon --max-workers=2 -PenfoldSideloadAi=true \
-            :androidApp:assembleRelease :androidApp:testReleaseUnitTest :androidApp:lintRelease
+            :androidApp:assembleRelease :androidApp:testDebugUnitTest :androidApp:lintRelease
           apk=androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
           bash scripts/check-apk.sh "$apk" sideload
           bash scripts/check-sideload-profile.sh "$apk"

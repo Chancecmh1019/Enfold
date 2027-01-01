@@ -176,7 +176,7 @@ android {
 }
 androidComponents {
     beforeVariants(selector().withBuildType("debug")) { variant ->
-        if (includePlayAi || includeSideloadAi) variant.enable = false
+        if (includePlayAi) variant.enable = false
     }
     beforeVariants(selector().withBuildType("preview")) { variant ->
         variant.enable = reAlignedPreview || speechPreview
