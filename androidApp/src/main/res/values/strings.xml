@@ -260,4 +260,8 @@
     <string name="screen_capture_entry_error">Could not switch capture shortcuts. Try again.</string>
     <string name="screen_capture_asus">On supported ZenFone or ROG phones, choose an app in Smart Key or AirTriggers. Select Enfold screen capture if listed.</string>
     <string name="screen_capture_htc">On supporting HTC phones, open Settings, Edge Sense, and choose the app to open on squeeze. Select Enfold screen capture if listed.</string>
+    <string name="screen_capture_system_keys">You can also press Power and Volume Down together, then share the system screenshot to Enfold. Enfold never changes those buttons.</string>
+    <string name="screen_capture_verify_key_title">Check that the phone shortcut is free</string>
+    <string name="screen_capture_verify_key_body">Enfold cannot read your phone shortcut assignments. Continue only after checking in Android Settings that the press or gesture you intend to use is available. Keep the Quick Settings button if it is assigned or you are unsure.</string>
+    <string name="screen_capture_verify_key_confirm">I checked that it is free</string>
 </resources>

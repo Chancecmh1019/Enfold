@@ -15,7 +15,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.enfold.studio.design.EnfoldOutlinedButton
+import com.enfold.studio.design.EnfoldTextButton
 
 class ScreenCaptureTile : TileService() {
     @SuppressLint("StartActivityAndCollapseDeprecated")
@@ -90,6 +93,7 @@ internal fun ScreenLaunchControls() {
     }
     var useHardware by remember(context) { mutableStateOf(shortcutEnabled(context)) }
     var feedback by remember { mutableStateOf<Int?>(null) }
+    var needsCheck by remember { mutableStateOf(false) }
     fun choose(hardware: Boolean) {
         if (hardware == useHardware) return
         try {
@@ -107,7 +111,7 @@ internal fun ScreenLaunchControls() {
         Column(Modifier.fillMaxWidth().selectableGroup()) {
             ScreenEntryOption(R.string.screen_capture_tile_choice, !useHardware) { choose(false) }
             if (instructions != null) {
-                ScreenEntryOption(R.string.screen_capture_shortcut_setting, useHardware) { choose(true) }
+                ScreenEntryOption(R.string.screen_capture_shortcut_setting, useHardware) { if (!useHardware) needsCheck = true }
             }
         }
     }
@@ -140,12 +144,26 @@ internal fun ScreenLaunchControls() {
         }
     }
     feedback?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+    Text(stringResource(R.string.screen_capture_system_keys), style = MaterialTheme.typography.bodySmall)
+    if (needsCheck) {
+        AlertDialog(onDismissRequest = { needsCheck = false },
+            title = { Text(stringResource(R.string.screen_capture_verify_key_title)) },
+            text = { Text(stringResource(R.string.screen_capture_verify_key_body)) },
+            confirmButton = {
+                EnfoldTextButton(onClick = { needsCheck = false; choose(true) }) {
+                    Text(stringResource(R.string.screen_capture_verify_key_confirm))
+                }
+            },
+            dismissButton = {
+                EnfoldTextButton(onClick = { needsCheck = false }) { Text(stringResource(R.string.cancel)) }
+            })
+    }
 }
 
 @Composable
 private fun ScreenEntryOption(label: Int, selected: Boolean, choose: () -> Unit) {
     Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = choose)
-        .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        .heightIn(min = 48.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected, onClick = null)
         Text(stringResource(label), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
     }

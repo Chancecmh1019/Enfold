@@ -63,3 +63,11 @@ and HTC. Selecting hardware disables the Enfold capture tile and enables the
 optional launcher alias; selecting the tile reverses those states. The hardware
 choice does not configure the OS binding automatically. Other phones default
 to the same Quick Settings button, not a remapped power or volume button.
+
+
+The standard [Power + Volume Down screenshot](https://support.google.com/android/answer/9075928)
+remains an Android system action; select Share and then Enfold to open the common
+review. An ordinary app has no public cross-OEM query for other shortcut
+assignments. The hardware entry is not enabled without an explicit check by
+the user in the phone's settings. Enfold does not filter global key events or
+modify assignments.

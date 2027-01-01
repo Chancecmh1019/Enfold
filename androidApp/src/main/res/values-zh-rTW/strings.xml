@@ -260,4 +260,8 @@
     <string name="screen_capture_entry_error">無法切換擷取入口，請再試一次。</string>
     <string name="screen_capture_asus">支援的 ZenFone 或 ROG Phone 可在智慧鍵或 AirTriggers 設定要開啟的應用程式。若清單有「Enfold 螢幕擷取」即可選用。</string>
     <string name="screen_capture_htc">支援的 HTC 手機可在設定中的 Edge Sense，指定擠壓手機時開啟的應用程式。若清單有「Enfold 螢幕擷取」即可選用。</string>
+    <string name="screen_capture_system_keys">也可同時按電源鍵與音量減鍵，再從系統截圖的「分享」選擇 Enfold。Enfold 不會變更這組按鍵。</string>
+    <string name="screen_capture_verify_key_title">確認手機快捷鍵未被使用</string>
+    <string name="screen_capture_verify_key_body">Enfold 無法讀取您手機的按鍵設定。請先到 Android 設定確認您要使用的按鍵或手勢沒有指派給其他功能。若已有用途或不確定，請保留下拉快速設定按鈕。</string>
+    <string name="screen_capture_verify_key_confirm">已確認未被使用</string>
 </resources>
