@@ -210,7 +210,8 @@ internal object LocalSummary {
                 val started = android.os.SystemClock.elapsedRealtime()
                 val prompt = if (structure == null) RecoveredOrganizer.prompt(excerpts, locale, organizerContext)
                     else StructuredPrompt.build(structure, chineseInstructions = true,
-                        preferences = organizerContext.preferences, spellings = organizerContext.spellings)
+                        preferences = organizerContext.preferences, spellings = organizerContext.spellings,
+                        relatedTitles = organizerContext.relatedTitles)
                 timing.buildInfo = nativeBuildInfo()
                 timing.invoked = true
                 val bytes = nativeSummarize(
@@ -224,7 +225,15 @@ internal object LocalSummary {
                     val output = bytes.decodeToString(throwOnInvalidSequence = true).trim()
                     if (structure == null) RecoveredOrganizer.read(output, excerpts, locale, organizerContext)
                     else OrganizedDoc.read(output, structure, locale, organizerContext.deadlinesFirst).let { doc ->
-                        val titled = doc.copy(title = preferredTitleSpelling(doc.title, organizerContext.spellings))
+                        val title = if (organizerContext.isEmpty || structure.any { it.text.contains(doc.title, ignoreCase = true) }) {
+                            doc.title
+                        } else {
+                            val original = (doc.evidence.firstOrNull() ?: structure.first().text)
+                                .filterNot(Char::isISOControl).trim()
+                            original.take(original.offsetByCodePoints(0, minOf(24, original.codePointCount(0, original.length))))
+                                .ifBlank { doc.title }
+                        }
+                        val titled = doc.copy(title = preferredTitleSpelling(title, organizerContext.spellings))
                         OrganizerDraft(titled.title, "general", titled.evidence, titled)
                     }
                 }

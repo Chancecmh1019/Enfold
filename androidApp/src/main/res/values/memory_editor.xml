@@ -1,0 +1,9 @@
+<resources>
+    <string name="memory_manage_preferences">Edit saved preferences</string>
+    <string name="memory_remove_preference">Remove preference: %1$s</string>
+    <string name="memory_editor_help">Add one preference at a time. Changes stay here until you select Save.</string>
+    <string name="memory_discard_warning">You have unsaved changes to your preferences.</string>
+    <string name="memory_editor_conflict">The saved preferences changed elsewhere. Reopen this editor before saving.</string>
+    <string name="memory_editor_limit">You can save up to eight preferences. Remove one first.</string>
+    <string name="memory_editor_invalid">Enter a new single-line preference.</string>
+</resources>

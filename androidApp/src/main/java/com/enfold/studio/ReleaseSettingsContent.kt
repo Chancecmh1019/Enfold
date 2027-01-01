@@ -111,8 +111,20 @@ internal fun MicrophoneSettings(model: CaptureModel) {
     val microphone = remember(focused, context) {
         context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
     }
-    SettingsSection(R.string.release_microphone) {
-        Text(stringResource(if (microphone) R.string.connection_mic_granted else R.string.connection_mic_not_granted))
+    val network = remember(context) {
+        try {
+            val info = context.packageManager.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
+            info.requestedPermissions.orEmpty().contains(Manifest.permission.INTERNET)
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+    SettingsSection(R.string.permissions_android_access) {
+        PermissionExplanation(R.string.release_microphone,
+            if (microphone) R.string.connection_mic_granted else R.string.connection_mic_not_granted)
+        Text(stringResource(R.string.permissions_mic_usage), style = MaterialTheme.typography.bodySmall)
         EnfoldOutlinedButton(onClick = {
             try {
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
@@ -122,6 +134,28 @@ internal fun MicrophoneSettings(model: CaptureModel) {
                 model.platformFailure(R.string.operation_error)
             }
         }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.connection_android_settings)) }
+        HorizontalDivider()
+        PermissionExplanation(R.string.intro_access_photos, R.string.intro_access_photos_body)
+        PermissionExplanation(R.string.intro_access_camera, R.string.intro_access_camera_body)
+        PermissionExplanation(R.string.permissions_files, R.string.permissions_files_body)
+        PermissionExplanation(R.string.permissions_contacts, R.string.permissions_contacts_body)
+        PermissionExplanation(R.string.permissions_calendar, R.string.permissions_calendar_body)
+        PermissionExplanation(R.string.permissions_notifications, R.string.permissions_notifications_body)
+        PermissionExplanation(R.string.permissions_internet, when (network) {
+            true -> R.string.permissions_internet_optional
+            false -> R.string.permissions_internet_offline
+            null -> R.string.permissions_internet_unknown
+        })
+    }
+}
+
+@Composable
+private fun PermissionExplanation(title: Int, summary: Int) {
+    Column(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.tiny),
+        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+        Text(stringResource(title), style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(summary), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
