@@ -34,14 +34,9 @@ DETAILS = (
 
 
 def route(label):
-    """Select the exposed rail action, not a decorative copy of its label."""
-    def action():
-        matching = ui.matching(ui.snapshot(), (label,), ui.PACKAGE)
-        return next((node for node in matching if node.get("clickable") == "true"), None)
-
-    chosen = ui.poll(f"rail action {label}", action, seconds=18)
-    if not ui.click_node(chosen):
-        raise RuntimeError(f"Could not select {label}.")
+    # Compose may expose the caption as a non-clickable child of the rail item.
+    # The established adaptive reviewer clicks the caption's real screen bounds.
+    ui.tap_label(label, seconds=22)
 
 
 def close_detail():
