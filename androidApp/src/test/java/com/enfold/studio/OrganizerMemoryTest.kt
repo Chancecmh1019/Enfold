@@ -38,6 +38,28 @@ class OrganizerMemoryTest {
             focus, focus.title, candidates).relatedTitles.isEmpty())
     }
 
+    @Test fun allSavedPreferencesReachThePromptAndOptOutRemovesThem() {
+        val saved = List(MAX_SAVED_MEMORIES) { SavedMemory(it.toString(), "排列偏好 ${it + 1}") }
+        val settings = prefs.copy(saved = saved, referencePinned = false)
+        val originals = listOf("登記到一月五日", "請勿寄送附件")
+        val active = selectOrganizerContext(settings, false, focus, originals.joinToString("\n"), emptyList())
+        assertEquals(saved.map(SavedMemory::text), active.preferences)
+        val prompt = RecoveredOrganizer.prompt(originals, true, active).decodeToString()
+        assertTrue(saved.all { it.text in prompt })
+        val disabled = selectOrganizerContext(settings, true, focus, originals.first(), emptyList())
+        assertFalse(RecoveredOrganizer.prompt(originals, true, disabled).decodeToString().contains("排列偏好"))
+    }
+
+    @Test fun deadlinePreferenceReordersOnlySelectedOriginalsAndHonorsOptOut() {
+        val source = listOf("請勿寄送附件", "印刷費用 120 元", "繳交截止日為 1 月 15 日 15:00")
+        val json = """{"title":"印刷費用 120 元","category":"work","highlights":[1,2,3]}"""
+        val settings = prefs.copy(deadlinesFirst = true, referencePinned = false)
+        fun evidence(skip: Boolean) = RecoveredOrganizer.read(json, source, true,
+            selectOrganizerContext(settings, skip, focus, source.joinToString(), emptyList())).evidence
+        assertEquals(listOf(source[2], source[0], source[1]), evidence(false))
+        assertEquals(source, evidence(true))
+    }
+
     @Test fun memoryContextCannotBecomeEvidenceOrAddForeignFactsToTitle() {
         val source = listOf("登記到一月五日", "請勿寄送附件")
         val context = OrganizerContext(listOf("先列截止日"), listOf("歷史：十月三日送件"))

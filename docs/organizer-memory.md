@@ -10,7 +10,10 @@ is enabled. It does not mine new memories or train model weights. The
 preferences are saved atomically in device-private storage, outside both
 Android backup and Enfold's capture ZIP. Turning memory off preserves entries
 unless the user explicitly forgets them. The one-draft opt-out excludes both
-preferences and related titles.
+preferences and related titles. Each draft can receive all eight saved
+preferences; entries are capped at 120 characters each. The optional deadline-first
+setting stably reorders selected current-source excerpts with explicit deadline
+wording. It does not infer dates, add highlights, or alter saved content.
 
 The separate reference option can include up to two relevant pinned **titles**.
 It matches only eligible captures in the same personal/work zone, excluding

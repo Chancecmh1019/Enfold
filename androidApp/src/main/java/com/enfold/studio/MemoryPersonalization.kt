@@ -41,6 +41,10 @@ internal fun MemoryPersonalization(model: CaptureModel, busy: Boolean, openItemA
                 model.changeOrganizerMemory { it.copy(enabled = enabled) }
             }
             HorizontalDivider()
+            ToggleLine(R.string.memory_deadlines_first, settings.deadlinesFirst, settings.enabled && !busy) { enabled ->
+                model.changeOrganizerMemory { it.copy(deadlinesFirst = enabled) }
+            }
+            HorizontalDivider()
             ToggleLine(R.string.memory_pinned_reference, settings.referencePinned,
                 settings.enabled && !busy) { enabled ->
                 model.changeOrganizerMemory { it.copy(referencePinned = enabled) }

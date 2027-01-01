@@ -90,4 +90,5 @@
     <string name="connection_contacts_heading">Contacts</string>
     <string name="connection_contact_scope">Choose one phone number in the system picker. Enfold does not read your full address book.</string>
     <string name="connection_contact_confirm">The name and number will be saved locally only after you confirm.</string>
+    <string name="memory_deadlines_first">Show deadline highlights first</string>
 </resources>

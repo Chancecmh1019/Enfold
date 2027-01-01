@@ -10,6 +10,7 @@ internal data class OrganizerMemory(
     val enabled: Boolean = false,
     val referencePinned: Boolean = false,
     val saved: List<SavedMemory> = emptyList(),
+    val deadlinesFirst: Boolean = false,
 )
 
 internal data class OrganizerReference(
@@ -20,6 +21,7 @@ internal data class OrganizerReference(
 internal data class OrganizerContext(
     val preferences: List<String> = emptyList(),
     val relatedTitles: List<String> = emptyList(),
+    val deadlinesFirst: Boolean = false,
 ) {
     val isEmpty get() = preferences.isEmpty() && relatedTitles.isEmpty()
 }
@@ -39,8 +41,8 @@ internal fun selectOrganizerContext(
     if (!memory.enabled || sessionOptOut || subject.zone !in setOf("personal", "work") ||
         subject.excluded || subject.trashed) return OrganizerContext()
     val preferences = memory.saved.asSequence().map { it.text.trim().take(MAX_MEMORY_CHARS) }
-        .filter(String::isNotBlank).distinct().take(4).toList()
-    if (!memory.referencePinned) return OrganizerContext(preferences)
+        .filter(String::isNotBlank).distinct().take(MAX_SAVED_MEMORIES).toList()
+    if (!memory.referencePinned) return OrganizerContext(preferences, deadlinesFirst = memory.deadlinesFirst)
     val query = memoryTerms(source + "\n" + subject.title)
     val matches = candidates.asSequence()
         .filter { it.id != subject.id && it.pinned && it.zone == subject.zone && !it.excluded && !it.trashed && !it.expired }
@@ -50,5 +52,5 @@ internal fun selectOrganizerContext(
         .sortedWith(compareByDescending<Pair<OrganizerReference, Int>> { it.second }
             .thenByDescending { it.first.created }.thenBy { it.first.id })
         .map { it.first.title.take(80) }.distinct().take(2).toList()
-    return OrganizerContext(preferences, matches)
+    return OrganizerContext(preferences, matches, memory.deadlinesFirst)
 }

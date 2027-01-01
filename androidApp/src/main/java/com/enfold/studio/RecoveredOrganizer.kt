@@ -5,6 +5,10 @@ import org.json.JSONObject
 internal data class OrganizerDraft(val title: String, val category: String, val evidence: List<String>)
 
 internal object RecoveredOrganizer {
+    private val deadlineCue = Regex(
+        """截止|期限|最後繳交|最晚|\bdeadline\b|\bdue\s+(?:on|by|before)\b""",
+        RegexOption.IGNORE_CASE,
+    )
     private val categories = setOf("work", "study", "personal", "reference", "general")
 
     fun excerpts(source: String): List<String> = source.take(LocalSummary.inputLimit)
@@ -69,6 +73,9 @@ internal object RecoveredOrganizer {
             else evidence.first().let { line ->
                 line.take(line.offsetByCodePoints(0, minOf(56, line.codePointCount(0, line.length))))
             }
-        return OrganizerDraft(GeneratedChineseText.draft(safeTitle, traditionalChinese), category, evidence)
+        val ordered = if (context.deadlinesFirst) {
+            evidence.partition(deadlineCue::containsMatchIn).let { (deadlines, remaining) -> deadlines + remaining }
+        } else evidence
+        return OrganizerDraft(GeneratedChineseText.draft(safeTitle, traditionalChinese), category, ordered)
     }
 }
