@@ -1,6 +1,10 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldLaunchHandoff
+import com.enfold.studio.design.EnfoldLaunchScene
 import com.enfold.studio.design.EnfoldTheme
+import com.enfold.studio.design.isEnfoldLauncherEntry
+import com.enfold.studio.design.launchMotionEnabled
 import com.enfold.studio.design.appearancePreferences
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -52,6 +56,7 @@ class MainActivity : ComponentActivity() {
         },
         replayIntro = { introVisible = true },
     )
+    private var launchScene by mutableStateOf<EnfoldLaunchScene?>(null)
     private var introVisible by mutableStateOf(false)
     private var pendingWebLink by mutableStateOf<String?>(null)
     private var captureMenuRequested by mutableStateOf(false)
@@ -105,6 +110,21 @@ class MainActivity : ComponentActivity() {
         introVisible = savedInstanceState?.getBoolean(INTRO_VISIBLE)
             ?: (!introPreferences.getBoolean(INTRO_SEEN, false) &&
                 (intent.action == Intent.ACTION_MAIN || intent.action == null))
+        val restoreFirstLaunch = savedInstanceState?.getBoolean(FIRST_LAUNCH_VISIBLE) == true
+        if (restoreFirstLaunch) {
+            launchScene = EnfoldLaunchScene.FirstRun
+        } else if (savedInstanceState == null && isEnfoldLauncherEntry(intent)) {
+            if (introVisible && !introPreferences.getBoolean(FIRST_LAUNCH_PLAYED, false)) {
+                launchScene = EnfoldLaunchScene.FirstRun
+                introPreferences.edit().putBoolean(FIRST_LAUNCH_PLAYED, true).apply()
+            } else if (launchMotionEnabled()) {
+                launchScene = EnfoldLaunchScene.Return
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 31 && launchScene != null) {
+            // The native window owns cold-start readiness. The first app frame continues its exit.
+            splashScreen.setOnExitAnimationListener { it.remove() }
+        }
         enableEdgeToEdge()
         setContent {
             val lightBars = !preferences.theme.isDark(isSystemInDarkTheme())
@@ -133,18 +153,20 @@ class MainActivity : ComponentActivity() {
                     }
                 },
             ) {
-                if (introVisible) {
-                    EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
-                        finishIntro()
-                        model.openDraft()
-                    }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
-                } else {
-                    EnfoldScreen(
-                        model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
-                        onPickAttachment = { uri, source -> openAttachment { contentResolver.fileInput(uri, source) } },
-                        captureMenuRequested = captureMenuRequested,
-                        consumeCaptureMenu = { captureMenuRequested = false },
-                    )
+                EnfoldLaunchHandoff(launchScene, !lightBars, restoreFirstLaunch, { launchScene = null }) {
+                    if (introVisible) {
+                        EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
+                            finishIntro()
+                            model.openDraft()
+                        }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
+                    } else {
+                        EnfoldScreen(
+                            model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
+                            onPickAttachment = { uri, source -> openAttachment { contentResolver.fileInput(uri, source) } },
+                            captureMenuRequested = captureMenuRequested,
+                            consumeCaptureMenu = { captureMenuRequested = false },
+                        )
+                    }
                 }
                 pendingWebLink?.let { url ->
                     EnfoldTheme(dynamic = true) {
@@ -168,6 +190,7 @@ class MainActivity : ComponentActivity() {
         outState.putString(PENDING_WEB_LINK, pendingWebLink)
         outState.putString(PENDING_PHOTO, pendingPhoto?.name)
         outState.putBoolean(INTRO_VISIBLE, introVisible)
+        outState.putBoolean(FIRST_LAUNCH_VISIBLE, launchScene == EnfoldLaunchScene.FirstRun)
         super.onSaveInstanceState(outState)
     }
 
@@ -303,6 +326,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (!isEnfoldLauncherEntry(intent)) launchScene = null
         dispatchCapture(intent)
     }
 
@@ -311,5 +335,7 @@ class MainActivity : ComponentActivity() {
         const val PENDING_PHOTO = "pending_camera_photo"
         const val INTRO_VISIBLE = "intro_visible"
         const val INTRO_SEEN = "intro_seen"
+        const val FIRST_LAUNCH_VISIBLE = "first_launch_visible"
+        const val FIRST_LAUNCH_PLAYED = "first_launch_played"
     }
 }

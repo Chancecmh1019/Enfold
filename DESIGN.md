@@ -91,8 +91,11 @@ generic blur as Liquid Glass.
 ## Lifecycle and motion
 
 Use the OS-owned Android splash and a startup surface that matches the brand
-canvas. Do not insert a second splash route; existing onboarding remains
-separate. Dynamic wallpaper color may differ from the native startup surface.
+canvas. Do not insert a second splash activity. The in-place launcher handoff
+uses the Enfold mark and a short green arc; first launch adds a one-time original
+illustration before the existing language-first onboarding. Direct capture skips
+the handoff. See `@docs/design/LAUNCH-MOTION.md`. Dynamic wallpaper color may
+differ from the native startup surface.
 Read `@docs/design/MORNYE-PARITY.md` before changing reference-derived
 controls and motion. Open the selected capture without a zoom or page slide. Keep navigation
 selection stationary and tap-driven. Inside Collections, slide content left to
