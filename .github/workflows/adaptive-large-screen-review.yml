@@ -1,0 +1,58 @@
+name: Enfold adaptive large-screen review
+
+on:
+  push:
+    branches: [fix/adaptive-large-screen]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  adaptive:
+    if: github.ref == 'refs/heads/fix/adaptive-large-screen'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the adaptive review APK
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
+          python3 -B scripts/check-design.py
+          ./gradlew --no-daemon --max-workers=2 :androidApp:assembleDebug
+      - name: Enable KVM
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Exercise live viewport changes on a dedicated Pixel C
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_c
+          ram-size: 3072M
+          cores: 2
+          emulator-boot-timeout: 420
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: false
+          script: >-
+            python3 -B scripts/capture-adaptive-large-screen.py
+            androidApp/build/outputs/apk/debug/androidApp-debug.apk
+            build/adaptive-review
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Enfold-adaptive-review
+          path: build/adaptive-review/
+          if-no-files-found: warn
