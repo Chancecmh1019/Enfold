@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.*
@@ -10,7 +11,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -107,11 +107,8 @@ internal fun EditorialHome(
                 else frame.enfoldGlass(colors.surfaceContainer, colors.outline, { 0f },
                     shape = headerShape, tintedControl = true, fadeBackdropTowardBottom = true)
             Column(layer.pointerInput(Unit) {
-                // Join the top sibling's hit path even in blank regions. Leave events
-                // unconsumed so search, the menu and the chips keep their own gestures.
-                awaitPointerEventScope {
-                    while (true) awaitPointerEvent(PointerEventPass.Final)
-                }
+                // Descendant buttons handle taps first. Blank header taps stop here.
+                detectTapGestures(onTap = {})
             }.padding(start = Editorial.edge, end = Editorial.edge,
                 top = EnfoldDesign.small, bottom = EnfoldDesign.small + Editorial.inboxHeaderSideDrop),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
