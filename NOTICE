@@ -10,3 +10,16 @@ JNA 5.18.1 (net.java.dev.jna:jna) · Apache License 2.0 option
 https://github.com/java-native-access/jna
 Apache License text in docs/licenses/Apache-2.0.txt.
 These are runtime libraries. No speech model is distributed by Enfold.
+
+The optional debug recovery profile uses ReAligned with its bundled notice.
+Generated Mandarin text normalization uses OpenCC4J and OpenCC dictionaries;
+license copies are included in Android assets.
+
+The optional debug speech preview uses Vosk small Chinese 0.22 (Apache 2.0).
+https://alphacephei.com/vosk/models
+
+Open Essential (MIT License), copyright (c) 2026 Open Essential contributors.
+https://github.com/X0D4N/Open-Essential/tree/b6ff737
+The model engine's Android optimization and ARM feature gate are adapted from
+that revision. The complete license and copyright notice are bundled at
+androidApp/src/main/assets/licenses/open-essential-mit.txt.

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_ai_title">On-device summary</string>
+    <string name="local_ai_summarize">Summarize on device</string>
+    <string name="local_ai_checking">Checking model availability…</string>
+    <string name="local_ai_ready">Included model is ready. Text stays on this device.</string>
+    <string name="local_ai_not_packaged">This version does not include local AI on this device.</string>
+    <string name="local_ai_cpu_unsupported">Local AI is not supported on this phone.</string>
+    <string name="local_ai_device">Local AI needs a supported 64-bit device with more memory.</string>
+    <string name="local_ai_delivery">Google Play installs the model with Enfold. No account, model file or checksum entry is needed.</string>
+    <string name="local_ai_excerpt">Only the first %1$d characters are used.</string>
+    <string name="local_ai_error">Could not summarize. Free some memory or storage and try again.</string>
+    <string name="local_ai_review">AI draft. Check against the original.</string>
+    <string name="storage_models">Local AI cache</string>
+    <string name="local_ai_pack_size">Installed model: %1$s</string>
+    <string name="local_ai_cache_size">Prepared model copy: %1$s</string>
+    <string name="local_ai_cache_clear">Clear prepared model copy</string>
+    <string name="local_ai_cache_warning">This frees the copy used for inference. The model installed by Google Play stays in place; Enfold prepares it again when you request a summary. Captures, backups and recordings are not deleted.</string>
+</resources>

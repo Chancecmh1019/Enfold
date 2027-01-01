@@ -1,0 +1,25 @@
+<resources>
+    <string name="organized_type_event">活動</string>
+    <string name="organized_type_receipt">收據</string>
+    <string name="organized_type_notice">公告</string>
+    <string name="organized_type_chat">對話</string>
+    <string name="organized_type_article">文章</string>
+    <string name="organized_type_note">筆記</string>
+    <string name="organized_type_other">其他</string>
+    <string name="organized_head_time">時間</string>
+    <string name="organized_head_place">地點</string>
+    <string name="organized_head_todo">待辦</string>
+    <string name="organized_head_warning">注意事項</string>
+    <string name="organized_head_cost">金額</string>
+    <string name="organized_head_contact">聯絡資訊</string>
+    <string name="organized_head_key">重點</string>
+    <string name="organized_head_other">其他</string>
+    <string name="organized_draft_replace">採用新的整理</string>
+    <string name="organized_draft_replace_explanation">這會取代您已編輯的整理內容，原始資料不會變更。</string>
+    <string name="organized_facts_heading">原文中的資訊</string>
+    <string name="organizer_nothing_worth">沒有需要整理的內容。</string>
+    <string name="organizer_force">仍要整理</string>
+    <string name="capture_image_title">圖片 %1$s</string>
+    <string name="organizer_structured_experiment">實驗功能：結構化整理</string>
+    <string name="organizer_structured_experiment_note">只影響接下來的整理。實驗版分組可能漏掉重點，原始資料不會變更。</string>
+</resources>

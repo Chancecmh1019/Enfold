@@ -1,0 +1,4 @@
+prefix_tokens=128 total_tokens=210 checkpoint_bytes=21778036
+round=0 cold_prefill_ms=1558.31 restore_ms=2.02907 restored_prefill_ms=715.777 top_token_matches=1 max_logit_delta=0
+round=1 cold_prefill_ms=1625.58 restore_ms=2.74851 restored_prefill_ms=647.919 top_token_matches=1 max_logit_delta=0
+round=2 cold_prefill_ms=1625.78 restore_ms=2.07437 restored_prefill_ms=615.293 top_token_matches=1 max_logit_delta=0

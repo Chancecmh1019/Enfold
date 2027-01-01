@@ -1,0 +1,96 @@
+P0|01 M3-R02 DATA-03|Archive|CaptureStoreTest|ZIP 6 with streamed records and history. Validate high volume restore across physical devices and compare conflicting IDs before confirmation.
+P0|BASE-02 LIB-04|CaptureStore|CaptureStoreTest|Shared asset lifetime and manual Trash. Exercise interrupted permanent deletion on device.
+P0|DATA-01 R03 G10|Records|MigrationTest|Room 7 migrations and separate history. Test storage exhaustion and cold-start rollback during migration.
+P0|SEC-03 G09|Archive|HistoryIntegrityTest|Bounded ZIP entries and history validation. Verify hostile provider and failure paths end to end.
+P0|SEC-04|PerformanceDiagnostics|EnfoldPerfTest|Local performance counters. Audit redaction across intents, system logs, caches and delegated SDKs.
+P0|SEC-05|docs/third-party-notices.md|scripts/check-apk.sh|Notices and manifest guard. Reconcile resolved dependencies with notices and establish disclosure and secret scanning.
+P0|05 R09|CaptureHistory|HistoryIntegrityTest|Separate OCR revisions and review audit. Add complete speech edit provenance and refusal UX.
+P0|N3 N5|OrganizerMemory|OrganizerMemoryTest|Reference filtering exists. Integrate per-source, type, purpose and zone defaults with immediate revocation.
+P0|M21-A1|DraftStore|-|Debounced writes. Verify ordered flush and abrupt process loss during edits.
+P0|BASE-03 M21-A2|BoundedOcrText|CaptureStoreTest|Bounded text prefix. Exercise a late-page failure with original recovery on device.
+P0|M21-A3 M21-A4|CaptureStore|CaptureStoreTest|OCR ticket and attempt budget. Dot owns paused queue and retry UI. Verify process kill and manual bulk retry.
+P0|04 M3-R03 R18|OfflineOcr|CaptureStoreTest|Single OCR drain. Persist multi-engine checkpoints, slot limits, held jobs and backoff.
+P1|BASE-04 M2.1|EnfoldScreen|CaptureStoreTest|Existing adaptive surfaces and draft work. Test recreation, fold changes and interrupted OCR together.
+P1|M2.2 M22-NAV M21-B1 9.1|EnfoldScreen|ReferencePageTest|Window-driven navigation. Test folding, hinge and selected-state recovery.
+P1|M21-B2 M21-B3|QuickNoteOverlay|-|IME-aware text entry. Verify editing and every action under keyboard and 200% type.
+P1|M21-B4|androidApp/src/main/AndroidManifest.xml|-|No forced orientation. Verify pointer and focus on ChromeOS.
+P1|M21-B5|androidApp/src/main/res/mipmap-anydpi-v26/ic_launcher.xml|-|Launcher resources. Check API 26 and monochrome rendering on a launcher.
+P1|02 N2 G18|ActionReviewIntegrity|ActionReviewIntegrityTest|Start conflicts use instants or civil dates. Dot owns recurrence comparisons. Add duration, ambiguity and concurrent change acceptance.
+P1|M5 9.8 I02|ActionPanel|ActionReviewIntegrityTest|Review and calendar handoff. Confirm payload and external editor cancellation behavior. No saved-event claim.
+P1|N1|Review|ActionReviewIntegrityTest|Date expiry helper. Show stale warranty and price warnings without rewriting originals.
+P1|03|OrganizerMemory|OrganizerMemoryTest|Pinned references and context bounds. Validate revocation, explanations and per-hit citations in the app.
+P1|DATA-02 9.7 G02|CaptureStore|CaptureStoreTest|CJK index and literal checks. Integrate scoped ranking and exercise index lifecycle at scale.
+P1|LOCALE-01 AI-02|LocaleParser|LocaleParserIntegrityTest|Civil date parser. Validate mixed scripts, locales and address ambiguities on representative Taiwan data.
+P1|06 M3-03 I01|CapturePlatform|CaptureStoreTest|Intents and picker. Verify interrupted grants, repeated delivery, camera and external share with receiving apps.
+P1|N4|CapturePlatform|-|Original-only handoff. Confirm recipient access and grant lifetime.
+Gate|M3-R01 R04|MainActivity|-|Launcher entry exists. Need OEM trigger hardware. Screen capture requires separate platform consent and owner approval.
+P1|M3.1-01|CaptureWidget|OfflineLinkTest|Widget and confirmed link entry. Exercise launcher and locked-device handling.
+P1|M3.1-02|CaptureStore|CaptureStoreTest|Scoped export and prepared preview. Verify cancellation and simultaneous local edits in UI.
+P1|M3.1-03|StorageBreakdown|-|Read-only breakdown. Verify shared-file accounting and cleanup boundaries on disk.
+P1|M3-04 SEC-06|EncryptedBackup|EncryptedBackupTest|User-held password backup. Verify loss and recovery on separate devices. No remote revocation.
+P1|M3 LIB-01 M3-01|EnfoldLibrary|CaptureStoreTest|Membership and collections. Verify navigation and membership after restore on device.
+P1|M3-02 LIB-02|EnfoldScreen|InboxOrderTest|Chronological ordering. Recheck timeline controls and grouping after timezone change.
+Retired|LIB-03|EnfoldScreen|-|The old Settings-only scope was replaced by the current settings directory.
+P1|M3-05 9.2|EnfoldIntro|-|Skippable introduction. Check denied permissions and first-run restore.
+P1|M4 12.1 12.3 UI-M23-01|EnfoldTheme|scripts/check-design.py|Semantic dynamic colors. Dot owns current surfaces. Verify both color schemes across routes.
+P1|M22-FONT|EnfoldTypography|scripts/check-design.py|Bundled family. Verify fallback, mixed text and glyph weight on device.
+P1|9.3 UI-M23-02 M4a-03|EditorialHome|InboxOrderTest|Compact Inbox with pills. Dot owns filter sizing and scroll edge. Verify selection and search at narrow widths.
+P1|9.4 12.2 12.5 R16|AdaptiveGlass|scripts/check-design.py|Automatic adaptive chrome exists. Verify actual fallback on low RAM, power saver and contrast. No new appearance switch.
+P1|9.5 UI-M23-04|QuickCapturePanel|-|Capture actions. Verify reachability and busy cancellation with large type.
+P1|9.6 M4a-02|EnfoldDetail|ConnectedControlsTest|Original preview and actions. Verify edit flush and large-font detail on device.
+P1|UI-M23-03|EnfoldMediaPreview|OfflineLinkTest|Local preview. Exercise missing files and PDF failure with no network.
+P1|9.12 M15|EnfoldScreen|CaptureStoreTest|Existing error states. Check inline retries after cancellation and permission loss.
+P1|12.4 M01|ControlMotion|ConnectedControlsTest|Control press behavior. Verify frame pacing and reduced motion.
+P1|M02 M16|EnfoldWall|InboxOrderTest|Check durable save precedes insertion and first-item motion respects focus.
+Retired|M03 M4a-01 M4a-04|CaptureDetailSheet|-|Current design removes hero promotion and zoom. Verify sheet dismissal and wide detail separately.
+P1|M04|EnfoldScreen|-|Verify predictive back and unsaved edits on API 26 and current API.
+P1|M05|CapturePageMotion|ReferencePageTest|Dot owns Settings transitions. Test nested return and reduced motion.
+P1|M06 M07|QuickCapturePanel|-|Check selector and keyboard transitions with reduced motion.
+P1|M08|DetailPalette|-|Validate local palette contrast and fallback.
+P1|M09|EnfoldDetail|-|Inspect fixed title, clipping and scroll accessibility.
+P1|M10|EnfoldWall|-|Verify search focus and keyboard on reopening.
+P1|M11|ActionPanel|ActionReviewIntegrityTest|Confirm local feedback never implies undo in another app.
+P1|M12|VoicePanel|VoiceIntegrityTest|Recording level exists. Test interruptions and animation on hardware.
+P1|M13|EnfoldTheme|-|Check system theme change while editing with animations disabled.
+P1|M14 M17|EnfoldLibrary|-|Verify visible-only group transitions and deliberate drag semantics before enabling.
+P1|M18 12.6 G15|ReferenceMotion|scripts/check-design.py|Test global animation scale, keyboard, TalkBack, jank and high contrast on actual devices.
+P1|12.7 UI-M23-05|docs/design/SYSTEM.md|scripts/capture-emulator-screenshots.py|Historical images predate the current UI. Inspect a fresh screen matrix.
+Retired|M4a-05|EnfoldScreen|-|Restore moved to Settings. Keep it out of capture and test large-type restore there.
+P1|M6 AI-03|LocalEngine|EngineTest|Rules and local engine interface. Dot owns capability selection, cancellation and fallback.
+P1|AI-01 R17 G05|OfflineOcr|CaptureStoreTest|Bundled recognition. Test real offline OCR without GMS, large PDFs and corrupt media.
+P1|AI-04|RecoveredEvidence|RecoveredEvidenceTest|Source hygiene. Test abstention, fidelity and version review across actual engines.
+Gate|AI-05 AI-07 G03 R08|docs/testing/structured-organizer-results.md|StructuredOrganizerTest|Development results only. Dot needs licensed holdout, fixed variants, phone quality, timing and thermal evidence.
+Gate|AI-06 G17|LocalModelCache|LocalModelCacheTest|Pinned cache. Dot needs device install, corruption, resume and rollback evidence.
+P1|N6 G08|LocalAiCpu|LocalAiCpuTest|CPU and resource probes. Need actual memory, battery, heat and fallback observations.
+P1|M7 09 9.9|VoicePanel|VoiceIntegrityTest|User recording and corrections. Test timestamps, lexicon edits and saved-state survival.
+Gate|AI-08 G04|VoiceWork|VoiceIntegrityTest|Need approved speech model, consented mixed-language audio and device interruption trial.
+Gate|R05 R06 R07 R10 R11|docs/EVALUATION.md|-|No alternate runtime approved. Require model-specific licenses, comparable variants, runtime availability and fixed evaluation sets.
+P2|07 M8 9.10 I09|Connections|OfflineLinkTest|Manual intents only. Test contacts, maps, feed documents and visible destination review.
+Gate|I03 I04 I10 I12 R12|docs/CONNECTIONS.md|-|Need provider registrations, client IDs, restricted-scope review, consent and separate network approval.
+Gate|I05 I06|CaptureIntents|scripts/check-offline.py|Manual sharing only. Message readers and listener permissions are prohibited.
+Gate|I07 I08 I11 G13|docs/CONNECTIONS.md|-|Manual SAF and copy paths. Need provider-specific consent, retention and revoke testing before API integration.
+Gate|AI-09 SEC-02|androidApp/src/main/AndroidManifest.xml|scripts/check-offline.py|No direct Internet. Require separate cloud, credentials, endpoint and cost approval.
+P1|SEC-01 G07|MainActivity|VoiceIntegrityTest|Use-time permission paths. Validate denial and revocation across lifecycle.
+P2|08 MCP-01 MCP-02 G14 R14|desktop/enfold.py|desktop/test_enfold.py|Local scoped stdio and expiry. Dot owns ZIP 4-6. Test client disconnect, revocation and bounded extra queries.
+Gate|MCP-03 12|EncryptedBackup|EncryptedBackupTest|Local copies only. Need owner approval for pairing, key recovery and remote transport.
+P2|10|Focus|-|No active general rule builder. Integrate foreground proposals only after atomic consent and replay storage.
+Retired|N8|Focus|-|Daily focus presentation was removed. Do not expose old helpers.
+P2|M9 11 N7|Readable|CaptureStoreTest|Dot owns evidence CSV. Separate editable templates require chooser and range navigation integration.
+Gate|Later PLATFORM-01 G16|desktop/viewer.py|desktop/test_enfold.py|Desktop snapshot reader. Require desktop UI and recovery trials, staffing and approval for additional platforms.
+Gate|G01 G06 R02 M21-C2|scripts/check-apk.sh|EnfoldPerfTest|APK checks cover alignment. Need API/OEM matrix, 16 KiB runtime and physical startup budgets.
+Gate|BASE-05 M21-C1 M21-C4 REL-02|docs/play/release-checklist.md|scripts/check-aab.sh|Need signer and store delivery confirmation, SDK disclosures and internal track access.
+Gate|REL-05 G11|docs/BLOCKED.md|-|No commerce approval. Need pricing, entitlement, market and test-account decisions.
+Gate|G12|docs/BLOCKED.md|-|Need consented longitudinal study and retention criteria.
+P1|9.11|ModelPanel|LocalModelCacheTest|Inspect storage, fallback and privacy disclosures on eligible hardware.
+P1|REL-03 REL-04 R19|docs/SPEC.md|MigrationTest|Update release evidence and rollback constraints for every integrated change.
+Policy|BASE-01 R01 REL-01|androidApp/build.gradle.kts|.github/workflows/android.yml|Build identity and SDK pins. Recheck resolved dependencies and migrations each release.
+Policy|R13|androidApp/src/main/AndroidManifest.xml|scripts/check-offline.py|Keep restricted SMS and call-log permissions absent. Inspect merged manifest each release.
+Policy|M21-C3 M21-C5|docs/play/release-checklist.md|-|Release and signer documentation only. Revalidate policy with owner before distribution.
+Policy|R15|docs/third-party-notices.md|-|Reference-only approach. Review license provenance before adding assets.
+Policy|R20|docs/ROADMAP.md|docs/CHECKLIST.md|Preserve all requirement and evaluation IDs in subsequent reviews.
+Gate|DEC-01|docs/play/release-checklist.md|-|Owner selects Play signing and verifies existing key continuity.
+Gate|DEC-02|androidApp/src/main/AndroidManifest.xml|scripts/check-offline.py|Keep Internet disabled pending a new network decision.
+Gate|DEC-03|docs/CONNECTIONS.md|-|Owner approves individual provider scopes and permissions before implementation.
+Gate|DEC-04|docs/play/ai-delivery-gate.md|-|Model redistribution, actual device acceptance and delivery approval required.
+Gate|DEC-05|docs/BLOCKED.md|-|No billing or identity processing without business approval.
+Gate|DEC-06|docs/BLOCKED.md|-|Key recovery, provider hosting and platform expansion require owner decisions.

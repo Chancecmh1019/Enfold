@@ -39,7 +39,7 @@ internal object Archive {
         val hashes = linkedSetOf<String>()
         ZipOutputStream(out.buffered()).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFEST))
-            zip.write(JSONObject().put("schemaVersion", 5).put("recordCount", count).toString().toByteArray())
+            zip.write(JSONObject().put("schemaVersion", 6).put("recordCount", count).toString().toByteArray())
             zip.closeEntry()
             zip.putNextEntry(ZipEntry(RECORDS))
             var cursor = ""
@@ -49,7 +49,7 @@ internal object Archive {
                 for (row in rows) {
                     zip.write(row.encode().toString().toByteArray(Charsets.UTF_8))
                     zip.write('\n'.code)
-                    row.asset?.let { hashes.add(it) }
+                    hashes.addAll(row.assetReferences())
                 }
                 cursor = rows.last().id
             }
@@ -122,6 +122,7 @@ internal object Archive {
         val versions = hashMapOf<String, Long>()
         val audit = hashMapOf<String, Long>()
         var embeddedHistoryFound = false
+        var voiceReferenceFound = false
         fun writeHistory(kind: String, value: JSONObject, captureId: String, position: Long) {
             val preceding = if (kind == OCR_VERSIONS) versions else audit
             require(position > preceding.getOrDefault(captureId, 0L)) { "Repeated or unordered history position" }
@@ -145,7 +146,8 @@ internal object Archive {
                     }
                     RECORDS -> forEachRecord(zip) { row ->
                         require(ids.add(row.id)) { "Repeated record ID within backup" }
-                        row.asset?.let { required.add(it) }
+                        required.addAll(row.assetReferences())
+                        if (row.voiceAsset != null) voiceReferenceFound = true
                         val parts = splitCaptureHistory(row.id, row.review)
                         if (parts.review != row.review) embeddedHistoryFound = true
                         parts.versions.forEach { writeHistory(OCR_VERSIONS, it.encode(), it.captureId, it.position) }
@@ -190,7 +192,7 @@ internal object Archive {
         }
         val info = requireNotNull(manifest)
         val version = info.getInt("schemaVersion")
-        require(RECORDS in seen && version in 1..5 && info.getLong("recordCount") == ids.size.toLong())
+        require(RECORDS in seen && version in 1..6 && info.getLong("recordCount") == ids.size.toLong())
         require(if (version >= 3) COLLECTIONS in seen && ITEMS in seen else COLLECTIONS !in seen && ITEMS !in seen)
         require(if (version >= 5) OCR_VERSIONS in seen && REVIEW_AUDIT in seen && !embeddedHistoryFound
             else OCR_VERSIONS !in seen && REVIEW_AUDIT !in seen)
@@ -200,6 +202,7 @@ internal object Archive {
         require(items.all { it.collectionId in collections && it.captureId in ids }) {
             "Collection membership refers to an absent record"
         }
+        require(!voiceReferenceFound || version >= 6) { "Voice attachments require backup version 6" }
         require(required == hashes) { "Backup contents do not match record references" }
         return CollectionBackup(collections.values.toList(), items.toList())
     }
@@ -266,6 +269,7 @@ internal object Archive {
         .put("title", title).put("note", note).put("text", text ?: JSONObject.NULL)
         .put("name", name ?: JSONObject.NULL).put("mime", mime ?: JSONObject.NULL)
         .put("asset", asset ?: JSONObject.NULL).put("trashed", trashed)
+        .put("voiceAsset", voiceAsset ?: JSONObject.NULL)
         .put("ocrText", ocrText ?: JSONObject.NULL)
         .put("ocrCorrection", ocrCorrection ?: JSONObject.NULL)
         .put("ocrPartial", ocrPartial)
@@ -293,6 +297,8 @@ internal object Archive {
         val hash = string("asset", 64, true)
         require(if (kind == "text" || kind == "url") text != null && hash == null
             else text == null && hash != null && SHA.matches(hash))
+        val voiceHash = if (has("voiceAsset")) string("voiceAsset", 64, true) else null
+        require(voiceHash == null || kind in setOf("image", "pdf") && SHA.matches(voiceHash))
         val stamp = get("created")
         val trashed = get("trashed")
         require((stamp is Int || stamp is Long) && trashed is Boolean)
@@ -314,6 +320,6 @@ internal object Archive {
         return Capture(id, kind, source, created, string("title", 255)!!, string("note", MAX_TEXT)!!,
             text, string("name", 255, true), string("mime", 150, true), hash, trashed,
             ocrText = ocrText, ocrCorrection = ocrCorrection,
-            ocrState = if (ocrText != null) "done" else "idle", ocrPartial = partial, review = review, excluded = excluded)
+            ocrState = if (ocrText != null) "done" else "idle", ocrPartial = partial, review = review, excluded = excluded, voiceAsset = voiceHash)
     }
 }

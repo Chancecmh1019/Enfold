@@ -85,7 +85,12 @@ class CaptureStoreTest {
         override suspend fun count() = rows.size.toLong()
         override suspend fun pageAfter(id: String) =
             rows.values.asSequence().filter { it.id > id }.sortedBy(Capture::id).take(32).toList()
-        override suspend fun assetHashes() = rows.values.mapNotNull(Capture::asset).distinct()
+        override suspend fun assetHashes() = rows.values.flatMap(Capture::assetReferences).distinct()
+        override suspend fun attachVoice(id: String, hash: String): Int {
+            val row = rows[id]?.takeIf { it.canRecognize() && !it.trashed && it.voiceAsset == null } ?: return 0
+            rows[id] = row.copy(voiceAsset = hash)
+            return 1
+        }
         override suspend fun exists(id: String) = id in rows
         override suspend fun <T> atomically(work: suspend () -> T): T {
             val previousOcrHistory = ocrHistory.toList()
@@ -137,6 +142,69 @@ class CaptureStoreTest {
         }
     }
 
+    @Test fun trashOperationsRestoreAndUnlinkOnlyUnreferencedFiles() = runBlocking {
+        val (_, records, store) = fixture()
+        store.capture(listOf(file("shared"), file("shared"), file("unique")))
+        val (first, second, third) = records.rows.values.toList()
+        val shared = store.asset(first.asset!!)
+        val unique = store.asset(third.asset!!)
+        assertEquals(second.asset, first.asset)
+        store.trashSelected(setOf(first.id, third.id))
+        store.restoreSelected(setOf(third.id))
+        assertFalse(records.rows.getValue(third.id).trashed)
+        assertTrue(unique.isFile)
+
+        assertEquals(listOf(first.id), store.destroySelected(setOf(first.id, second.id, third.id)))
+        assertFalse(first.id in records.rows)
+        assertTrue(shared.isFile)
+        assertTrue(unique.isFile)
+
+        store.trashSelected(setOf(second.id, third.id))
+        assertEquals(setOf(second.id, third.id), store.destroySelected(setOf(second.id, third.id)).toSet())
+        assertFalse(shared.exists())
+        assertFalse(unique.exists())
+        assertTrue(records.rows.isEmpty())
+    }
+
+    @Test fun stagesOrganizerForEveryNewCaptureButNeverDropsAnOriginalOnQueueFailure() = runBlocking {
+        val (_, records, store) = fixture()
+        val staged = mutableListOf<Capture>()
+        store.stageNewOrganization = { rows ->
+            check(rows.none { it.id in records.rows })
+            staged += rows
+            throw IOException("Organizer journal unavailable")
+        }
+        store.capture(listOf(
+            CaptureInput("text", "entry", text = "Meeting"),
+            CaptureInput("url", "entry", text = "https://example.com/"),
+            CaptureInput("image", "photo", name = "photo.jpg", mime = "image/jpeg") { byteArrayOf(1).inputStream() },
+            CaptureInput("pdf", "file", name = "letter.pdf", mime = "application/pdf") { byteArrayOf(2).inputStream() },
+            CaptureInput("file", "entry", name = "voice.wav", mime = "audio/wav") { byteArrayOf(3).inputStream() },
+        ))
+        assertEquals(5, staged.size)
+        assertEquals(staged.map(Capture::id).toSet(), records.rows.keys)
+        assertEquals(listOf("queued", "queued"), staged.filter(Capture::canRecognize).map(Capture::ocrState))
+    }
+
+    @Test fun batchTrashMovesOnlySelectedItemsAndKeepsTheirAttachments() = runBlocking {
+        val (_, records, store) = fixture()
+        store.capture(listOf(
+            CaptureInput("text", "entry", text = "first"),
+            CaptureInput("file", "entry", name = "note.txt", mime = "text/plain",
+                open = { "original".byteInputStream() }),
+            CaptureInput("text", "entry", text = "keep"),
+        ))
+        val kept = records.rows.values.single { it.text == "keep" }
+        val attachment = records.rows.values.single { it.asset != null }
+        val moved = records.rows.keys - kept.id
+        store.trashSelected(moved)
+        assertEquals(moved, store.list(true, "").map(Capture::id).toSet())
+        assertEquals(listOf(kept.id), store.list(false, "").map(Capture::id))
+        assertEquals("original", store.asset(requireNotNull(attachment.asset)).readText())
+        store.trash(attachment.id, false)
+        assertTrue(store.list(false, "").any { it.id == attachment.id })
+    }
+
     @Test fun readableExportPagesAndEscapesCellsWithoutChangingOriginals() = runBlocking {
         val (_, records, store) = fixture()
         repeat(4) { page ->
@@ -156,6 +224,39 @@ class CaptureStoreTest {
             }
             assertNull(zip.nextEntry)
         }
+    }
+
+    @Test fun evidenceCsvLinksExactUtf16SpansAndOmitsPrivateCaptures() = runBlocking {
+        val (_, records, store) = fixture()
+        fun text(value: String) = CaptureInput("text", "entry", text = value)
+        val original = "𠀀one\r\n\n =SUM(1,2)\rfinal"
+        store.capture(listOf(text(original), text("Private input"), text("Excluded input"), text("Trashed input")))
+        val (item, privateRow, excluded, trashed) = records.rows.values.toList()
+        records.rows[privateRow.id] = privateRow.copy(review = """{"zone":"private"}""")
+        records.rows[excluded.id] = excluded.copy(excluded = true)
+        store.trash(trashed.id, true)
+        // The OCR and human correction must keep their own coordinates and content.
+        store.capture(listOf(CaptureInput("image", "photo", name = "page.png") { "image".byteInputStream() }))
+        val image = records.rows.values.last()
+        records.rows[image.id] = image.copy(ocrText = "Amount: NT$30", ocrCorrection = "Amount: NT$32")
+
+        val bytes = ByteArrayOutputStream()
+        store.readable(bytes, Readable.Evidence)
+        val lines = bytes.toString("UTF-8").lineSequence().filter(String::isNotBlank).toList()
+        assertEquals(6, lines.size)
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(original.toByteArray()).hex()
+        val prefix = listOf(item.id, java.time.Instant.ofEpochMilli(item.created).toString(), "text", "entry",
+            "", "original", digest)
+        val expected = listOf(
+            listOf("0", "5", "𠀀one"),
+            listOf("8", "18", " =SUM(1,2)"),
+            listOf("19", "24", "final"),
+        )
+        expected.forEach { tail -> assertTrue((prefix + tail).csv().trimEnd() in lines) }
+        assertTrue(lines.any { it.contains("\"ocr\"") && it.contains("\"Amount: NT\$30\"") })
+        assertTrue(lines.any { it.contains("\"ocr_correction\"") && it.contains("\"Amount: NT\$32\"") })
+        assertFalse(lines.any { it.contains(privateRow.id) || it.contains(excluded.id) || it.contains(trashed.id) })
+        assertEquals(original, records.rows.getValue(item.id).text)
     }
 
     @Test fun reviewBackupRoundTripAndLegacyVersions() = runBlocking {
@@ -209,6 +310,104 @@ class CaptureStoreTest {
 
     private fun file(content: String = "original bytes") =
         CaptureInput("file", "file", name = "臺灣備忘.txt", mime = "text/plain") { content.byteInputStream() }
+
+    @Test fun compoundCaptureKeepsOriginalOcrNoteAndVoiceThroughBackup() = runBlocking {
+        val (_, records, source) = fixture()
+        val original = byteArrayOf(1, 2, 3)
+        val voice = wavHeader(4) + byteArrayOf(9, 8, 7, 6)
+        source.capture(listOf(CaptureInput("image", "share", name = "screen.png", mime = "image/png") {
+            original.inputStream()
+        }))
+        val parent = records.rows.values.single()
+        source.edit(parent.id, "Screen", "A local note")
+        records.updateOcr(records.rows.getValue(parent.id).copy(ocrText = "Recognized text", ocrState = "done"))
+        source.attachVoice(parent.id, voice.inputStream())
+        val attached = records.rows.values.single()
+        assertArrayEquals(original, source.asset(requireNotNull(attached.asset)).readBytes())
+        assertArrayEquals(voice, source.asset(requireNotNull(attached.voiceAsset)).readBytes())
+        assertEquals(attached.voiceAsset, source.transcriptionSource(parent.id))
+        assertTrue(runCatching { source.attachVoice(parent.id, voice.inputStream()) }.isFailure)
+
+        val backup = ByteArrayOutputStream()
+        source.export(backup, BackupScope.Items(setOf(parent.id)))
+        val (_, restoredRecords, restored) = fixture()
+        restored.import(backup.toByteArray().inputStream())
+        val imported = restoredRecords.rows.values.single()
+        assertEquals("A local note", imported.note)
+        assertEquals("Recognized text", imported.ocrText)
+        assertEquals(attached.voiceAsset, imported.voiceAsset)
+        assertArrayEquals(voice, restored.asset(requireNotNull(imported.voiceAsset)).readBytes())
+        restored.trash(parent.id, true)
+        restored.destroy(parent.id)
+        assertFalse(restored.asset(requireNotNull(imported.voiceAsset)).exists())
+    }
+
+    @Test fun sharedVoiceBytesStayUntilTheLastParentIsRemoved() = runBlocking {
+        val (_, records, source) = fixture()
+        val voice = wavHeader(4) + byteArrayOf(5, 4, 3, 2)
+        source.capture(List(2) { n ->
+            CaptureInput("image", "share", name = "screen-$n.png") { byteArrayOf(n.toByte()).inputStream() }
+        })
+        val ids = records.rows.keys.toList()
+        ids.forEach { source.attachVoice(it, voice.inputStream()) }
+        val hash = records.rows.getValue(ids[1]).voiceAsset!!
+        source.trash(ids[0], true)
+        source.destroy(ids[0])
+        assertArrayEquals(voice, source.asset(hash).readBytes())
+        source.trash(ids[1], true)
+        assertTrue(runCatching { source.attachVoice(ids[1], voice.inputStream()) }.isFailure)
+        source.destroy(ids[1])
+        assertFalse(source.asset(hash).exists())
+    }
+
+    @Test fun interruptedRestoreRollsBackPublishedAssetsAndCanBeRetried() = runBlocking {
+        val (_, sourceRows, source) = fixture()
+        source.capture(listOf(file("already present"), file("new restore asset")))
+        val (shared, incoming) = sourceRows.rows.values.toList()
+        val collection = source.createCollection("Restored collection")
+        source.setCollectionItem(collection, incoming.id, true)
+        val bytes = ByteArrayOutputStream().also { source.export(it) }.toByteArray()
+
+        val root = temporary.newFolder()
+        val records = MemoryRecords()
+        val interruption = AssertionError("Simulated failure after restoring collection membership")
+        var interrupt = true
+        val failingRecords = object : Records by records {
+            override suspend fun putCollectionItem(item: CollectionItem) {
+                records.putCollectionItem(item)
+                if (interrupt) throw interruption
+            }
+        }
+        val destination = CaptureStore(root, failingRecords) {}
+        destination.capture(listOf(file("already present")))
+        val before = records.rows.toMap()
+        val stableRevision = destination.changes.value
+        val sharedAsset = destination.asset(checkNotNull(shared.asset))
+        val incomingAsset = destination.asset(checkNotNull(incoming.asset))
+
+        val preview = destination.prepareRestore(bytes.inputStream())
+        assertEquals(2L, preview.preview.itemCount)
+        assertFalse(incomingAsset.exists())
+        assertSame(interruption, runCatching { destination.importPrepared(preview) }.exceptionOrNull())
+        assertEquals(before, records.rows)
+        assertTrue(destination.library().collections.isEmpty())
+        assertTrue(destination.library().items.isEmpty())
+        assertEquals(stableRevision, destination.changes.value)
+        assertEquals("already present", sharedAsset.readText())
+        assertFalse("Failed restore must not leave its published asset behind", incomingAsset.exists())
+        assertTrue(File(root, "staging").listFiles().orEmpty().isEmpty())
+        assertTrue(runCatching { destination.importPrepared(preview) }.exceptionOrNull() is IllegalStateException)
+
+        interrupt = false
+        destination.prepareRestore(bytes.inputStream()).use { retry ->
+            assertEquals(ImportResult(2, 0), destination.importPrepared(retry))
+        }
+        assertEquals(before + sourceRows.rows, records.rows)
+        assertEquals(source.library(), destination.library())
+        assertEquals("new restore asset", incomingAsset.readText())
+        assertEquals("already present", sharedAsset.readText())
+        assertTrue(File(root, "staging").listFiles().orEmpty().isEmpty())
+    }
 
     @Test fun interruptedSaveLeavesNoRecordOrPublishedAsset() = runBlocking {
         val (root, records, store) = fixture()
@@ -557,6 +756,41 @@ class CaptureStoreTest {
         destination.import(zip.toByteArray().inputStream())
         assertEquals(result.text, copied.rows.getValue(job.id).ocrText)
         assertTrue(copied.rows.getValue(job.id).ocrPartial)
+    }
+
+    @Test fun pausedRecognitionLetsInFlightWorkFinishAndPreservesTheQueueAcrossReopen() = runBlocking {
+        val (root, records, store) = fixture()
+        fun image(name: String) = CaptureInput("image", "photo", name = "$name.png") { name.byteInputStream() }
+        store.capture(listOf(image("active")))
+        val active = checkNotNull(store.beginNextOcr())
+        val activeTicket = checkNotNull(active.ocrTicket)
+
+        store.setOcrPaused(true)
+        store.capture(listOf(image("waiting")))
+        val waiting = records.rows.values.single { it.id != active.id }
+        assertEquals(true, store.ocrPaused.value)
+        assertTrue(store.stillQueued(active.id, activeTicket))
+        store.completeOcr(active.id, activeTicket, "Recognized active item")
+        assertNull(store.beginNextOcr())
+
+        val syncedDirectories = mutableListOf<File>()
+        val reopened = CaptureStore(root, records) { syncedDirectories += it }
+        assertNull(reopened.beginNextOcr())
+        assertEquals(true, reopened.ocrPaused.value)
+        assertEquals(0, records.rows.getValue(waiting.id).ocrAttempts)
+        assertEquals(waiting.ocrTicket, records.rows.getValue(waiting.id).ocrTicket)
+        assertEquals("Recognized active item", records.rows.getValue(active.id).ocrText)
+        assertEquals("waiting", reopened.asset(checkNotNull(waiting.asset)).readText())
+
+        val priorRevision = reopened.changes.value
+        reopened.setOcrPaused(false)
+        assertEquals(listOf(root), syncedDirectories)
+        assertTrue(reopened.changes.value > priorRevision)
+        assertEquals(false, reopened.ocrPaused.value)
+        val resumed = checkNotNull(CaptureStore(root, records) {}.beginNextOcr())
+        assertEquals(waiting.id, resumed.id)
+        assertEquals(waiting.ocrTicket, resumed.ocrTicket)
+        assertEquals(1, resumed.ocrAttempts)
     }
 
     @Test fun twoUnfinishedOcrAttemptsFailAndManualRetryResetsTheCounter() = runBlocking {

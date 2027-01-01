@@ -1,5 +1,7 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldFilledTonalButton
+
 import com.enfold.studio.design.Editorial
 import com.enfold.studio.design.ReferenceChrome
 import com.enfold.studio.design.capturePageAnchor
@@ -7,6 +9,7 @@ import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.enfoldPress
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +24,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,67 +89,77 @@ internal fun WallFilters(selected: CaptureFilter, showFiles: Boolean, select: (C
 
 @Composable
 internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, selecting: Boolean = false,
-    query: String = "", modifier: Modifier = Modifier, featured: Boolean = false, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
+    query: String = "", modifier: Modifier = Modifier, featured: Boolean = false, rich: Boolean = false, longPress: (() -> Unit)? = null, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val file = row.asset?.let(model::asset)
     val linked = remember(row.text) {
         row.text?.let { runCatching { Uri.parse(it.trim()).host }.getOrNull() }
     }
+    val progress = captureTitleProgress(row, model)
+    val visibleTitle = shownCaptureTitle(row, progress)
     val attachmentPreview = if (row.isTextAttachment() && file != null) EnfoldTextPreview(file) else null
     val recognized = row.searchableOcr()?.takeIf(String::isNotBlank)
+    val annotation = row.note.takeIf(String::isNotBlank)
     val preview = when {
         row.kind == "url" -> linked ?: row.text
+        rich && annotation != null -> annotation
         recognized != null -> recognized
         row.isTextAttachment() -> attachmentPreview
         row.text != null -> row.text
-        else -> row.note.takeIf(String::isNotBlank) ?: row.name?.takeUnless { it == row.title }
+        else -> row.note.takeIf(String::isNotBlank) ?: row.transcript()?.takeIf(String::isNotBlank)
     }
     val media = file != null && row.canRecognize()
     val shape = if (featured) Editorial.featureShape else EnfoldDesign.card
     Surface(shape = shape,
         modifier = modifier.fillMaxWidth().then(capturePageAnchor(row.id, Editorial.outer))
+            .then(if (selecting) Modifier.semantics { selected = active } else Modifier)
             .enfoldPress(Editorial.outer, restShape = shape, keepsShape = true, onLongClick = longPress, onClick = onClick),
-        color = if (active || featured) scheme.primaryContainer else scheme.surface,
-        contentColor = if (active || featured) scheme.onPrimaryContainer else scheme.onSurface) {
+        color = if (featured) scheme.primaryContainer else if (rich) scheme.surfaceContainer else scheme.surface,
+        contentColor = if (featured) scheme.onPrimaryContainer else scheme.onSurface,
+        border = if (selecting && active) BorderStroke(1.dp, scheme.primary) else null) {
         Column {
             if (file != null && media) EnfoldMediaPreview(file, row.kind, row.name,
                 Modifier.fillMaxWidth(),
                 cropAspectRatio = if (featured) Editorial.featureMediaRatio else null)
             Column(Modifier.padding(if (featured) Editorial.edge else EnfoldDesign.medium),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f),
+                if (visibleTitle != null) {
+                    Text(visibleTitle,
                         style = if (featured) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = if (progress?.working == true) FontWeight.Normal else FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (selecting) Checkbox(checked = active, onCheckedChange = null,
-                        modifier = Modifier.padding(start = EnfoldDesign.small))
                 }
-                preview?.takeIf { it.isNotBlank() && it != row.title && !media }?.let {
-                    Text(it.take(768), style = MaterialTheme.typography.bodySmall,
-                        color = if (active || featured) scheme.onPrimaryContainer else
+                preview?.takeIf { it.isNotBlank() && it != visibleTitle && (rich || !media) }?.let {
+                    Text(it.take(768), style = if (rich) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodySmall,
+                        color = if (featured) scheme.onPrimaryContainer else
                             if (row.kind == "url") scheme.primary else scheme.onSurfaceVariant,
                         maxLines = if (row.kind == "url") 2 else 4, overflow = TextOverflow.Ellipsis)
                 }
                 if (query.isNotBlank()) Text(stringResource(R.string.matched_field,
                     stringResource(row.matchReason(com.enfold.studio.shared.SearchText.normalize(query.trim())))),
-                    color = if (active || featured) scheme.onPrimaryContainer else scheme.primary,
+                    color = if (featured) scheme.onPrimaryContainer else scheme.primary,
                     style = MaterialTheme.typography.labelMedium)
                 if (row.expired()) Text(stringResource(R.string.stale),
-                    color = if (active || featured) scheme.onPrimaryContainer else scheme.error)
-                Text(stringResource(R.string.wall_meta, stringResource(kindLabel(row)), wallDate(row.created)),
-                    modifier = Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall,
-                    color = if (active || featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    color = if (featured) scheme.onPrimaryContainer else scheme.error)
+                Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                    Text(stringResource(R.string.wall_meta, stringResource(kindLabel(row)), wallDate(row.created)),
+                        modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                        color = if (featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant, maxLines = 2,
+                        overflow = TextOverflow.Ellipsis)
+                    if (selecting) Checkbox(checked = active, onCheckedChange = null, modifier = Modifier.size(20.dp))
+                }
             }
         }
     }
 }
 
-internal fun kindLabel(row: Capture): Int = when (row.kind) {
-    "url" -> R.string.kind_link
-    "image" -> R.string.kind_image
-    "pdf" -> R.string.kind_pdf
-    "file" -> if (row.isTextAttachment()) R.string.kind_text else R.string.kind_file
+internal fun kindLabel(row: Capture): Int = when {
+    row.mime?.startsWith("audio/") == true -> R.string.voice
+    row.kind == "url" -> R.string.kind_link
+    row.kind == "image" -> R.string.kind_image
+    row.kind == "pdf" -> R.string.kind_pdf
+    row.kind == "file" -> if (row.isTextAttachment()) R.string.kind_text else R.string.kind_file
     else -> R.string.kind_text
 }
 
@@ -167,7 +181,7 @@ internal fun wallDate(created: Long): String {
 @Composable
 internal fun WallAction(label: Int, onClick: () -> Unit, enabled: Boolean = true) {
     val scheme = MaterialTheme.colorScheme
-    FilledTonalButton(onClick = onClick, enabled = enabled, shape = ReferenceChrome.control,
+    EnfoldFilledTonalButton(onClick = onClick, enabled = enabled, shape = ReferenceChrome.control,
         contentPadding = ReferenceChrome.buttonPadding,
         colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.secondaryContainer,
             contentColor = scheme.onSecondaryContainer)) { Text(stringResource(label)) }

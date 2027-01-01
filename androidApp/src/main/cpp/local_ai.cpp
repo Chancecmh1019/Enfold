@@ -1,0 +1,243 @@
+#if !defined(__OPTIMIZE__)
+#error "enfold_ai must be compiled with optimization"
+#endif
+#include "ggml_build_info.h"
+#include <jni.h>
+#include <llama.h>
+#include <ggml-backend.h>
+#include <algorithm>
+#include <chrono>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+namespace {
+constexpr int kContext = 2048;
+constexpr int kLegacyOutput = 128;
+constexpr int kStructuredOutput = 176;
+using Clock = std::chrono::steady_clock;
+// Numeric telemetry only. Keep the layout in sync with InferenceTiming.
+struct NativeTiming {
+    JNIEnv *env;
+    jlongArray output;
+    Clock::time_point start = Clock::now();
+    jlong value[13] = {};
+    NativeTiming(JNIEnv *env, jlongArray output) : env(env), output(output) {
+#if defined(__OPTIMIZE__)
+        value[0] = 1;
+#endif
+        value[2] = 3; // Decode threads; unchanged in the baseline.
+        value[10] = 1; // Invalid input unless a later stage is reached.
+    }
+    ~NativeTiming() {
+        value[9] = us(start);
+        if (output && !env->ExceptionCheck() && env->GetArrayLength(output) == 13)
+            env->SetLongArrayRegion(output, 0, 13, value);
+    }
+    static jlong us(Clock::time_point started) {
+        return std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - started).count();
+    }
+};
+bool deadline_reached(void *data) {
+    return Clock::now() >= *static_cast<const Clock::time_point *>(data);
+}
+// The model can select source indexes but cannot write replacement evidence.
+constexpr const char *kDraftGrammar = R"gbnf(
+root ::= "{" ws "\"title\"" ws ":" ws "\"" title-char{1,64} "\"" ws "," ws "\"category\"" ws ":" ws category ws "," ws "\"highlights\"" ws ":" ws "[" ws index (ws "," ws index){0,3} ws "]" ws "}"
+title-char ::= [^"\\\x00-\x1f]
+category ::= "\"work\"" | "\"study\"" | "\"personal\"" | "\"reference\"" | "\"general\""
+ws ::= [ \t\r\n]{0,8}
+)gbnf";
+constexpr const char *kStructuredGrammar = R"gbnf(
+root ::= "{" ws "\"type\"" ws ":" ws (basic-type ws "," ws title ws "," ws "\"sections\"" ws ":" ws regular-list | prose-type ws "," ws title ws "," ws "\"sections\"" ws ":" ws prose-list) ws "}"
+title ::= "\"title\"" ws ":" ws "\"" ch{1,24} "\""
+basic-type ::= "\"event\"" | "\"receipt\"" | "\"notice\"" | "\"chat\"" | "\"other\""
+prose-type ::= "\"article\"" | "\"note\""
+regular-list ::= "[" ws (regular-section (ws "," ws regular-section){0,3})? ws "]"
+prose-list ::= "[" ws (prose-section (ws "," ws prose-section){0,3})? ws "]"
+regular-section ::= "{" ws "\"h\"" ws ":" ws head ws "," ws ids ws "}"
+prose-section ::= "{" ws "\"h\"" ws ":" ws (head | "\"" ch{2,8} "\"") ws "," ws ids ws "}"
+head ::= "\"time\"" | "\"place\"" | "\"todo\"" | "\"warning\"" | "\"cost\"" | "\"contact\"" | "\"key\"" | "\"other\""
+ids ::= "\"ids\"" ws ":" ws "[" ws index (ws "," ws index){0,5} ws "]"
+ch ::= [^"\\\x00-\x1f]
+ws ::= [ \t\r\n]{0,8}
+)gbnf";
+
+std::string allowed_indices(int count) {
+    std::string result = "index ::= ";
+    for (int index = 1; index <= count; ++index) {
+        if (index > 1) result += " | ";
+        result += "\"" + std::to_string(index) + "\"";
+    }
+    return result + "\n";
+}
+std::once_flag backend;
+void quiet(ggml_log_level, const char *, void *) {}
+void init_cpu() {
+    std::call_once(backend, [] { llama_log_set(quiet, nullptr); llama_backend_init(); });
+}
+
+struct Decode {
+    llama_batch batch;
+    Decode() : batch(llama_batch_init(128, 0, 1)) {}
+    ~Decode() { llama_batch_free(batch); }
+
+    int run(llama_context *context, const llama_token *tokens, int count, int position) {
+        batch.n_tokens = count;
+        for (int i = 0; i < count; ++i) {
+            batch.token[i] = tokens[i];
+            batch.pos[i] = position + i;
+            batch.n_seq_id[i] = 1;
+            batch.seq_id[i][0] = 0;
+            batch.logits[i] = i == count - 1;
+        }
+        return llama_decode(context, batch);
+    }
+};
+}  // namespace
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_enfold_studio_LocalSummary_nativeBuildInfo(JNIEnv *env, jobject) {
+    try {
+        init_cpu();
+        const auto info = std::string("ggml_cxx_flags=") + kGgmlBuildFlags +
+            "\nllama_system_info=" + llama_print_system_info();
+        return env->NewStringUTF(info.c_str());
+    } catch (...) {
+        return nullptr;
+    }
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_com_enfold_studio_LocalSummary_nativeSummarize(
+    JNIEnv *env, jobject, jstring path, jbyteArray prompt, jobject cancelled,
+    jint line_count, jboolean structured, jobject model_ready, jlong budget_ms, jlongArray timing_out
+) {
+    NativeTiming timing(env, timing_out);
+    try {
+        const jsize size = env->GetArrayLength(prompt);
+        const int output_limit = structured ? kStructuredOutput : kLegacyOutput;
+        if (size == 0 || size > 8000 || line_count < 1 || line_count > (structured ? 24 : 8) || !model_ready) return nullptr;
+        const jclass cls = env->GetObjectClass(cancelled);
+        if (cls == nullptr) return nullptr;
+        const jmethodID check = env->GetMethodID(cls, "get", "()Z");
+        if (check == nullptr) return nullptr;
+        if (budget_ms <= 0) return nullptr;
+        auto deadline = Clock::now() + std::chrono::milliseconds(budget_ms);
+        auto stop = [&]() {
+            if (deadline_reached(&deadline)) { timing.value[10] = 8; return true; }
+            if (env->CallBooleanMethod(cancelled, check) || env->ExceptionCheck()) {
+                timing.value[10] = 9;
+                return true;
+            }
+            return false;
+        };
+        if (stop()) return nullptr;
+        std::string input(size, '\0');
+        env->GetByteArrayRegion(prompt, 0, size, reinterpret_cast<jbyte *>(input.data()));
+        if (env->ExceptionCheck()) return nullptr;
+        init_cpu();
+        timing.value[1] = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU) != nullptr ? 1 : 0;
+        timing.value[10] = 2;
+        const char *location = env->GetStringUTFChars(path, nullptr);
+        if (location == nullptr) return nullptr;
+        auto params = llama_model_default_params();
+        params.n_gpu_layers = 0;
+        params.progress_callback = [](float, void *data) { return !deadline_reached(data); };
+        params.progress_callback_user_data = &deadline;
+        const auto loadStart = Clock::now();
+        auto *raw = llama_model_load_from_file(location, params);
+        timing.value[3] = NativeTiming::us(loadStart);
+        env->ReleaseStringUTFChars(path, location);
+        std::unique_ptr<llama_model, decltype(&llama_model_free)> model(raw, llama_model_free);
+        if (stop() || !model) return nullptr;
+        const auto *vocab = llama_model_get_vocab(model.get());
+        std::vector<llama_token> tokens(kContext - output_limit);
+        timing.value[10] = 3;
+        int count = llama_tokenize(vocab, input.data(), size, tokens.data(), tokens.size(), false, true);
+        if (count <= 0) return nullptr;
+        timing.value[4] = count;
+        timing.value[10] = 4;
+        auto config = llama_context_default_params();
+        config.n_ctx = kContext;
+        config.n_batch = 128;
+        config.n_ubatch = 128;
+        config.n_threads = 3;
+        config.n_threads_batch = 3;
+        config.abort_callback = deadline_reached;
+        config.abort_callback_data = &deadline;
+        const auto contextStart = Clock::now();
+        std::unique_ptr<llama_context, decltype(&llama_free)> context(
+            llama_init_from_model(model.get(), config), llama_free);
+        timing.value[11] = NativeTiming::us(contextStart);
+        if (stop() || !context) return nullptr;
+        const jclass ready_cls = env->GetObjectClass(model_ready);
+        if (!ready_cls) return nullptr;
+        const jmethodID run = env->GetMethodID(ready_cls, "run", "()V");
+        if (!run) return nullptr;
+        env->CallVoidMethod(model_ready, run);
+        if (stop()) return nullptr;
+        Decode batch;
+        timing.value[10] = 5;
+        const auto prefillStart = Clock::now();
+        for (int offset = 0; offset < count;) {
+            const int chunk = std::min(count - offset, 128);
+            const bool failed = stop() || batch.run(context.get(), tokens.data() + offset, chunk, offset) != 0;
+            timing.value[5] = NativeTiming::us(prefillStart);
+            if (failed) { stop(); return nullptr; }
+            offset += chunk;
+            timing.value[12] = offset;
+        }
+        timing.value[10] = 6;
+        std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
+            llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
+        if (!sampler) return nullptr;
+        const auto grammar_text = std::string(structured ? kStructuredGrammar : kDraftGrammar) + allowed_indices(line_count);
+        auto *grammar = llama_sampler_init_grammar(vocab, grammar_text.c_str(), "root");
+        if (!grammar) return nullptr;
+        llama_sampler_chain_add(sampler.get(), grammar);
+        auto *greedy = llama_sampler_init_greedy();
+        if (!greedy) return nullptr;
+        llama_sampler_chain_add(sampler.get(), greedy);
+        std::string output;
+        bool inside_string = false;
+        int depth = 0;
+        timing.value[10] = 7;
+        auto firstToken = Clock::now();
+        for (int i = 0; i < output_limit; ++i) {
+            if (stop()) return nullptr;
+            const auto token = llama_sampler_sample(sampler.get(), context.get(), -1);
+            if (llama_vocab_is_eog(vocab, token)) break;
+            if (timing.value[7]++ == 0) {
+                firstToken = Clock::now();
+                timing.value[6] = NativeTiming::us(timing.start);
+            }
+            timing.value[8] = NativeTiming::us(firstToken);
+            char piece[512];
+            const int length = llama_token_to_piece(vocab, token, piece, sizeof(piece), 0, false);
+            if (length < 0) return nullptr;
+            for (int j = 0; j < length; ++j) {
+                const char next = piece[j];
+                output.push_back(next);
+                // The grammar disallows escapes. A brace inside a title does not end the object.
+                if (next == '"') inside_string = !inside_string;
+                if (!inside_string && next == '{') ++depth;
+                if (!inside_string && next == '}' && --depth == 0) break;
+            }
+            if (!inside_string && depth == 0 && !output.empty() && output.back() == '}') break;
+            if (i + 1 < output_limit && batch.run(context.get(), &token, 1, count + i) != 0) {
+                stop();
+                return nullptr;
+            }
+        }
+        auto *result = env->NewByteArray(output.size());
+        if (result != nullptr) env->SetByteArrayRegion(result, 0, output.size(),
+            reinterpret_cast<const jbyte *>(output.data()));
+        if (result && !env->ExceptionCheck()) timing.value[10] = 0;
+        return result;
+    } catch (...) {
+        timing.value[10] = 7;
+        return nullptr;
+    }
+}

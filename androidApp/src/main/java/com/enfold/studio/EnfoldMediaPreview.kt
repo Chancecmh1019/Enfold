@@ -1,5 +1,9 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.WallIconAction
+
 import android.annotation.TargetApi
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -11,9 +15,21 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,12 +42,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -66,6 +94,7 @@ internal fun EnfoldMediaPreview(
     showPageControls: Boolean = large,
     cropAspectRatio: Float? = null,
     previewHeightLimit: Dp? = null,
+    fittedImageShape: Shape? = null,
 ) {
     var page by rememberSaveable(file.absolutePath) { mutableIntStateOf(0) }
     var pages by rememberSaveable(file.absolutePath) { mutableIntStateOf(0) }
@@ -95,6 +124,13 @@ internal fun EnfoldMediaPreview(
     ) {
         val bitmap = preview?.bitmap
         when {
+            bitmap != null && fittedImageShape != null -> BoxWithConstraints(Modifier.matchParentSize(),
+                contentAlignment = Alignment.Center) {
+                val width = minOf(maxWidth, maxHeight * natural)
+                val height = minOf(maxHeight, maxWidth / natural)
+                Image(bitmap.asImageBitmap(), description ?: stringResource(R.string.original),
+                    Modifier.size(width, height).clip(fittedImageShape), contentScale = ContentScale.Fit)
+            }
             bitmap != null -> Image(
                 bitmap = bitmap.asImageBitmap(),
                 contentDescription = description ?: stringResource(R.string.original),
@@ -114,15 +150,72 @@ internal fun EnfoldMediaPreview(
     }
     if (showPageControls && pages > 1) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(enabled = preview != null && page > 0, onClick = { page-- }) {
+            EnfoldTextButton(enabled = preview != null && page > 0, onClick = { page-- }) {
                 Text(stringResource(R.string.previous_page))
             }
             Text(
                 stringResource(R.string.page_number, page + 1, pages),
                 modifier = Modifier.padding(top = 12.dp),
             )
-            TextButton(enabled = preview != null && page + 1 < pages, onClick = { page++ }) {
+            EnfoldTextButton(enabled = preview != null && page + 1 < pages, onClick = { page++ }) {
                 Text(stringResource(R.string.next_page))
+            }
+        }
+    }
+}
+
+/** A separate local image viewer. Pinching never edits the capture. */
+@Composable
+internal fun FullImagePreview(file: File, dismiss: () -> Unit, metadata: @Composable () -> Unit) {
+    val request = remember(file) { MediaRequest(file, "image", 0, 2048) }
+    val media by produceState(MediaPreviews.cached(request), request) {
+        if (value == null) value = MediaPreviews.load(request)
+    }
+    var zoom by remember(file) { mutableFloatStateOf(1f) }
+    var pan by remember(file) { mutableStateOf(Offset.Zero) }
+    var viewport by remember(file) { mutableStateOf(IntSize.Zero) }
+    val bitmap = media?.bitmap
+    val gestures = rememberTransformableState { factor, movement, _ ->
+        val next = (zoom * factor).coerceIn(1f, 4f)
+        val fit = bitmap?.let { minOf(viewport.width.toFloat() / it.width, viewport.height.toFloat() / it.height) } ?: 0f
+        val limitX = ((bitmap?.width ?: 0) * fit * next - viewport.width).coerceAtLeast(0f) / 2f
+        val limitY = ((bitmap?.height ?: 0) * fit * next - viewport.height).coerceAtLeast(0f) / 2f
+        pan = Offset((pan.x + movement.x).coerceIn(-limitX, limitX),
+            (pan.y + movement.y).coerceIn(-limitY, limitY))
+        zoom = next
+    }
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val showMetadata = maxHeight >= 480.dp
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.small),
+                    verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        WallIconAction(R.drawable.ic_wall_close, R.string.close, dismiss)
+                        Spacer(Modifier.weight(1f))
+                        if (zoom > 1f) EnfoldTextButton(onClick = { zoom = 1f; pan = Offset.Zero }) {
+                            Text(stringResource(R.string.reset_image_zoom))
+                        }
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth().clip(EnfoldDesign.card).clipToBounds()
+                        .onSizeChanged { size -> if (size != viewport) { viewport = size; zoom = 1f; pan = Offset.Zero } }
+                        .transformable(gestures),
+                        contentAlignment = Alignment.Center) {
+                        when {
+                            bitmap != null -> Image(bitmap.asImageBitmap(), stringResource(R.string.original),
+                                Modifier.matchParentSize().graphicsLayer {
+                                    scaleX = zoom; scaleY = zoom
+                                    translationX = pan.x; translationY = pan.y
+                                }, contentScale = ContentScale.Fit)
+                            media == null -> CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 2.dp)
+                            else -> Text(stringResource(R.string.preview_error),
+                                textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    if (showMetadata) metadata()
+                }
             }
         }
     }

@@ -1,14 +1,14 @@
 # Review checklist
 
-Baseline 4e6840a. The status covers the entire original row. Done requires evidence from a test or a verified run, Partial means incomplete implementation or evidence, Blocked requires a decision, external resource or device. No physical device, real model, or ASR claim. See [blocked work](BLOCKED.md).
+Baseline 4e6840a. The status covers the entire original row. Done requires evidence from a test or a verified run, Partial means incomplete implementation or evidence, Blocked requires a decision, external resource or device. See the latest ROADMAP evidence for separately measured phone/model diagnostics; this checklist does not imply an ASR or device-matrix pass. See [blocked work](BLOCKED.md).
 
 * **A** EditorialHome, EnfoldScreen, EnfoldWall, design/ and fonts. See design/REFERENCES.md. Device performance and accessibility testing remain open.
 * **B** Readable, OCR queue and migration suite. Unverified physical lifecycle, OEM, high-volume and Play checks.
 * **C** ActionPanel and Review. Local drafts, pin, exclusion, expiry and conflict hints. No calendar result tracking or account access.
-* **D** LocalEngine and ModelPanel. Literal spans and verified files. No generative engine or semantic ranking. Synthetic fixtures only.
+* **D** LocalEngine, ModelPanel and LocalSummary. Literal spans and verified files; real model preview with bounded source-linked output. No verified production model or measured semantic ranking.
 * **E** Voice and VoicePanel. Recording, playback, Vosk and terms. No actual audio or model run.
 * **F** Connections and desktop/enfold.py. Local handoffs and scoped read-only search. No provider credentials or remote access.
-* **G** Focus and Compare, desktop/viewer.py. In-app digest, source-linked CSV and snapshot viewer. No automatic sync.
+* **G** Source evidence CSV and scoped desktop snapshots. Capture comparison and the former daily focus UI remain removed. No automatic sync.
 * **H** See BLOCKED.md and release evidence below. Publication and untested device claims remain on hold.
 
 ## Data integrity review
@@ -20,10 +20,14 @@ Baseline 4e6840a. The status covers the entire original row. Done requires evide
 - Voice: see `VoiceIntegrityTest` for stale review handling, eligibility and
   retained work/drafts with a fake engine. Physical recording, Android rotation
   and native ASR output remain unverified.
-- Calendar review: see `ActionReviewIntegrityTest`. The tests cover the local
-  decision and launch order, not an external app actually saving an event.
-- Desktop snapshots: `desktop/test_enfold.py` exercises the existing ZIP 4
-  scope and revocation. The desktop reader does not import ZIP 5.
+- Calendar review: see `ActionReviewIntegrityTest`. Covers strict civil times,
+  time-zone and weekly hints, same-instant duplicates and handoff launch order.
+  It does not prove that an external app saves an event.
+- OCR queue and provenance: see `CaptureStoreTest` for persisted pause,
+  resume, source offsets and explicit privacy exclusions.
+- Desktop snapshots: `desktop/test_enfold.py` covers ZIP 4–6 scope,
+  malformed/unsupported archives and revocation. No real desktop window pass
+  or encrypted desktop restore is claimed.
 - CI runs the offline checks, six synthetic fixture templates, and desktop
   tests before Gradle. Fixture validation is not a model evaluation.
 
@@ -53,16 +57,16 @@ Baseline 4e6840a. The status covers the entire original row. Done requires evide
 | M21-C2 | Partial | B | Keep all existing ABIs; `check-apk.sh` and `check-aab.sh` verify package policy, in addition to any later device checks. |
 | M21-C4 | Blocked | H | Privacy, Data safety, dual-language listing, and checklist exist; `PreparePrivacyAsset` and `EnfoldScreen` package and display the privacy text offline. Public policy hosting, final SDK declaration and app-store operation remain separate owner tasks. |
 | 01 | Partial | B | Portable database and complete export, 93 (Core/P1) |
-| 02 | Partial | C | Trusted Action Center, 92 (P1) |
+| 02 | Partial | C | Trusted Action Center: local drafts, bounded weekly and cross-zone conflict hints, external editor handoff; external launch/save still needs device testing. |
 | 03 | Partial | C | Provenance and user-controlled memory, 91 (P1) |
-| 04 | Partial | B | Durable work queue and recovery, 90 (Core) |
+| 04 | Partial | B | Durable OCR queue with persistent pause/resume; multi-engine scheduling and device recovery acceptance remain. |
 | 05 | Partial | C | Faithful capture of sensitive content, 90 (Core) |
 | 06 | Partial | B | Cross-brand capture, 88 (Core) |
 | 07 | Partial | F | User-authorized integrations, 81 (P2) |
 | 08 | Partial | F | Constrained read-only MCP, 81 (P2/experimental) |
 | 09 | Partial | E | Taiwan Traditional Chinese offline speech and lexicon, 80 (P2) |
 | 10 | Partial | G | User-defined conditional automation, 75 (P3) |
-| 11 | Partial | G | Source-linked smart tables, 75 (P3) |
+| 11 | Partial | G | Source-linked evidence CSV is implemented; editable templates and full source-linked tables remain. |
 | 12 | Partial | G | Cross-device continuity / E2EE sync, 75 (P3) |
 | N1 | Partial | C | Expiry and stale-content notices (03/02) |
 | N2 | Partial | C | Conflicting sources (02/03) |
@@ -132,8 +136,8 @@ Baseline 4e6840a. The status covers the entire original row. Done requires evide
 | AI-02 | Partial | C | LocaleParser for dates/time zone/relative dates/calendars, money/currency, email/URL/phone/address; unambiguous result or no answer. |
 | AI-03 | Partial | D | Reusable request/response adapters, capability/memory probe, warm-up/run/cancel/release, one heavy job initially; typed DecisionEngine separate from text completion; schema, URI and source validation; safe unavailable/refused/partial/failed paths. |
 | AI-04 | Partial | C | Keep original, extracted raw text, corrections, model outputs and refusal distinct; track engine/quantization/prompt/source hash, timings, uncertainty and discoverable source spans. Preserve input script; ask or abstain on unsupported/conflicting facts. Separate untrusted content from directions. |
-| AI-05 | Blocked | H | Research roles and device tiers, not shipping defaults: Granite 350M/1B; Qwen3.5-0.8B/ReAligned; LFM2.5 1.2B/LFM3 1.7B, d1/d1-Omni typed decisions, MiniCPM5-2B; Gemma 4 E2B; Nano/AICore gated fallback; Granite 97M R2 vs 107M retrieval. Check 4/6/8/12 GB, load/context/heat and license separately. |
-| AI-06 | Partial | D | Versioned model manifest (producer/license snapshot, ABI/runtime, RAM/space/context/tasks/languages, projector, SHA-256, source/version and GMS/network requirements), opted-in downloads, health/verify/cancel/resume, independent deletion and rollback; reindex without destroying old analyses. |
+| AI-05 | Partial | D/H | One pinned Qwen candidate has a local build profile and host smoke test; no verified Play default. Research roles and device tiers: Granite 350M/1B; Qwen3.5-0.8B/ReAligned; LFM2.5 1.2B/LFM3 1.7B, d1/d1-Omni typed decisions, MiniCPM5-2B; Gemma 4 E2B; Nano/AICore gated fallback; Granite 97M R2 vs 107M retrieval. Check 4/6/8/12 GB, load/context/heat and license separately. |
+| AI-06 | Partial | D | Pinned install-time delivery, displayed cache size, and independently clearable prepared copy. Remaining: versioned model manifest (producer/license snapshot, ABI/runtime, RAM/space/context/tasks/languages, projector, SHA-256, source/version and GMS/network requirements), opted-in downloads, health/verify/cancel/resume, independent deletion and rollback; reindex without destroying old analyses. |
 | AI-07 | Partial | D | Comparable model acceptance: T1 ordinary, T2 temporal/action, T3 Traditional Chinese/mixed script, T4 lawful sensitive, T5 untrusted inputs, T6 ambiguity/conflicts (50 each). Licensed/anonymized fixtures, gold spans and expected abstention; fixed hardware/parameters; compare accuracy, refusals, schema, time, memory, heat and battery. Separate retrieval set and OCR/ASR test sets when warranted. Small-sample targets are research hypotheses, not product rates. |
 | AI-08 | Partial | E | ASR candidates Whisper Tiny/Base and sherpa-onnx SenseVoice/Paraformer; Qwen3-ASR/Fun-ASR Nano research only. Evaluate Taiwanese speech, mixed-language, names, noise and time alignment before selecting. |
 | AI-09 | Blocked | H | Optional BYOK route only after confirming selected content, destination, quote/cost/limits and sensitive-zone exclusion; secrets separately vaulted, no original-save dependence. |

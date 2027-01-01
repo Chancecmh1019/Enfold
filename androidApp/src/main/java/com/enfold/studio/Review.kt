@@ -14,7 +14,7 @@ internal fun reviewData(raw: String): JSONObject {
     return obj
 }
 
-internal fun Capture.transcript(): String? = if (mime == "audio/wav") reviewData(review).let {
+internal fun Capture.transcript(): String? = if (voiceSource() != null) reviewData(review).let {
     it.optString("transcript", it.optString("asr")).takeIf(String::isNotBlank)
 } else null
 internal fun Capture.evidence() = text ?: searchableOcr() ?: transcript().orEmpty()

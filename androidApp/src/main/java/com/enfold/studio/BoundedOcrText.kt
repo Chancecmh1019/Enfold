@@ -1,6 +1,8 @@
 package com.enfold.studio
 
-internal data class OcrResult(val text: String, val partial: Boolean)
+internal data class OcrResult(
+    val text: String, val partial: Boolean, val layout: List<OrganizerOcrLine>? = null,
+)
 
 internal class BoundedOcrText(private val limit: Int = MAX_OCR) {
     private val text = StringBuilder()

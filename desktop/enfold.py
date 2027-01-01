@@ -36,20 +36,39 @@ def lines(archive, name):
             yield decode(data)
 
 
+def snapshot_manifest(archive):
+    """Validate the metadata boundary without reading assets or history."""
+    names = archive.namelist()
+    entries = set(names)
+    if len(names) != len(entries) or len(names) > 50000:
+        raise ValueError("Unexpected entries")
+    limits = {"manifest.json": 4096, "collections.jsonl": 64 << 20,
+              "collection-items.jsonl": 64 << 20, "records.jsonl": 64 << 20}
+    if not limits.keys() <= entries:
+        raise ValueError("Incomplete collection export")
+    if any(archive.getinfo(name).file_size > limit for name, limit in limits.items()):
+        raise ValueError("Use a smaller selected export")
+    info = decode(archive.read("manifest.json"))
+    if not isinstance(info, dict):
+        raise ValueError("Invalid manifest")
+    version = info.get("schemaVersion")
+    if type(version) is not int or version not in (4, 5, 6):
+        raise ValueError("Choose a plaintext Enfold ZIP 4, 5, or 6 collection export")
+    count = info.get("recordCount")
+    if type(count) is not int or count < 0:
+        raise ValueError("Invalid record count")
+    history = {"ocr-versions.jsonl", "review-audit.jsonl"}
+    if history & entries != (history if version >= 5 else set()):
+        raise ValueError("History streams do not match the archive version")
+    return info
+
+
 def snapshot(file, collection):
     """Read only bounded metadata streams. Never extract a file or open a URL."""
     if str(UUID(collection)) != collection:
         raise ValueError("Expected a collection UUID")
     with ZipFile(file) as archive:
-        names = archive.namelist()
-        if len(names) != len(set(names)) or len(names) > 50000:
-            raise ValueError("Unexpected entries")
-        for name in ["manifest.json", "collections.jsonl", "collection-items.jsonl", "records.jsonl"]:
-            if archive.getinfo(name).file_size > (4096 if name == "manifest.json" else 64 << 20):
-                raise ValueError("Use a smaller selected export")
-        info = decode(archive.read("manifest.json"))
-        if info.get("schemaVersion") != 4:
-            raise ValueError("Re-export with privacy fields using ZIP 4")
+        info = snapshot_manifest(archive)
         collections = [c["id"] for c in lines(archive, "collections.jsonl")]
         if collections.count(collection) != 1:
             raise ValueError("Unknown or repeated collection")

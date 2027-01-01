@@ -14,7 +14,7 @@
     <string name="adaptive_glass">自適應玻璃</string>
     <string name="adaptive_glass_desc">在支援的手機上，讓收件匣的導覽列使用玻璃效果。</string>
     <string name="adaptive_glass_unavailable">需要 Android 12 或更新版本。</string>
-    <string name="intro_headline">值得留下的，先收進來</string>
+    <string name="intro_headline">收好筆記與檔案</string>
     <string name="intro_first_note">寫下第一則筆記</string>
     <string name="intro_begin_setup">開始設定</string>
     <string name="intro_setup_title">設定您的收件匣</string>
@@ -28,4 +28,17 @@
     <string name="settings_privacy_summary">了解資料如何保留在裝置上，以及可用的交接方式</string>
     <string name="settings_group_open">已展開</string>
     <string name="settings_group_closed">已收合</string>
+    <string name="intro_progress">步驟 %1$d／%2$d</string>
+    <string name="intro_permissions">權限與存取</string>
+    <string name="intro_permissions_body">只有錄製語音筆記才需要麥克風權限。不錄音可直接按「下一步」。</string>
+    <string name="intro_allow_microphone">允許使用麥克風</string>
+    <string name="intro_microphone_allowed">已允許使用麥克風。</string>
+    <string name="intro_restore">從備份還原</string>
+    <string name="intro_restore_body">可先預覽備份再匯入，既有項目會保留。</string>
+    <string name="intro_ready">收件匣準備好了</string>
+    <string name="intro_ready_body">可以先寫一則筆記，也可以從其他應用程式分享連結或照片到 Enfold。</string>
+    <string name="intro_next">下一步</string>
+    <string name="intro_system_access">不需額外授權</string>
+    <string name="intro_system_files">照片、檔案和聯絡人只會讀取您在系統選取器選取的內容。</string>
+    <string name="intro_system_camera_calendar">拍照與新增行程交由系統相機、行事曆處理。</string>
 </resources>

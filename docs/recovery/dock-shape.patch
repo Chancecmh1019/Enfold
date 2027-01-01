@@ -1,0 +1,48 @@
+diff --git a/androidApp/src/main/java/com/enfold/studio/design/ControlMotion.kt b/androidApp/src/main/java/com/enfold/studio/design/ControlMotion.kt
+--- a/androidApp/src/main/java/com/enfold/studio/design/ControlMotion.kt
++++ b/androidApp/src/main/java/com/enfold/studio/design/ControlMotion.kt
+@@ -1,5 +1,14 @@
+ package com.enfold.studio.design
+ 
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Outline
++import androidx.compose.ui.graphics.Path
++import androidx.compose.ui.unit.Density
++import androidx.compose.ui.unit.LayoutDirection
++import kotlin.math.PI
++import kotlin.math.cos
++import kotlin.math.sin
+ import android.animation.ValueAnimator
+ import androidx.compose.animation.core.animateFloatAsState
+ import androidx.compose.foundation.gestures.awaitEachGesture
+@@ -155,5 +164,25 @@
+ 
+-/** A shared footprint with small silhouette differences between destinations. */
+-internal val CaptureWheelShape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(42)
+-internal val CollectionDockShape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(32)
+-internal val AboutDockShape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(38)
++/** Use the original capture face for every dock destination. */
++internal object CaptureWheelShape : Shape {
++    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
++        val center = Offset(size.width / 2f, size.height / 2f)
++        val radius = size.minDimension * 0.49f
++        val vertices = List(6) { index ->
++            val angle = (index * 60.0 - 90.0) * PI / 180.0
++            center + Offset(cos(angle).toFloat() * radius, sin(angle).toFloat() * radius)
++        }
++        fun towards(from: Offset, to: Offset) = from + (to - from) * 0.26f
++        return Outline.Generic(Path().apply {
++            vertices.forEachIndexed { index, point ->
++                val entry = towards(point, vertices[(index + 5) % 6])
++                val exit = towards(point, vertices[(index + 1) % 6])
++                if (index == 0) moveTo(entry.x, entry.y) else lineTo(entry.x, entry.y)
++                quadraticTo(point.x, point.y, exit.x, exit.y)
++            }
++            close()
++        })
++    }
++}
++
++internal val CollectionDockShape: Shape = CaptureWheelShape
++internal val AboutDockShape: Shape = CaptureWheelShape

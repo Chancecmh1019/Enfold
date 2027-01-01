@@ -1,15 +1,19 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.design.EnfoldFilledTonalButton
+
 import com.enfold.studio.design.WallIconAction
+import com.enfold.studio.design.rememberConnectedControls
+import androidx.compose.foundation.interaction.MutableInteractionSource
 
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,19 +25,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextOverflow
 import com.enfold.studio.design.DetailDesign
-import com.enfold.studio.design.pressed
+import com.enfold.studio.design.GlassScene
+import com.enfold.studio.design.GlassTier
+import com.enfold.studio.design.enfoldGlass
+import com.enfold.studio.design.glassTier
+import com.enfold.studio.design.historyHighlight
 import com.enfold.studio.design.Editorial
 import com.enfold.studio.design.EnfoldDesign
 import java.io.File
@@ -49,22 +61,25 @@ internal fun Detail(
     removeFromCollection: (() -> Unit)?, copied: () -> Unit,
     sharedPreview: Modifier = Modifier,
     addToCollection: (() -> Unit)? = null,
+    inSheet: Boolean = false,
 ) {
-    var title by rememberSaveable(row.id) { mutableStateOf(row.title) }
-    var note by rememberSaveable(row.id) { mutableStateOf(row.note) }
+    var edit by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
+    val progress = captureTitleProgress(row, model)
+    val visibleTitle = edit?.takeIf(String::isNotBlank) ?: shownCaptureTitle(row, progress)
+    val title = edit ?: userCaptureTitle(row.title, row.name, row.text) ?: progress?.title.orEmpty()
     var menu by remember { mutableStateOf(false) }
+    val summaryAllowed = !row.trashed && !row.excluded &&
+        reviewData(row.review).optString("zone") != "private" && row.evidence().isNotBlank()
     var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
+    val detailScroll = rememberScrollState()
     val attachment = row.asset?.let(model::asset)
     val media = attachment?.takeIf { row.canRecognize() }
+    val photo = media?.takeIf { row.kind == "image" }
+    var viewingPhoto by rememberSaveable(row.id) { mutableStateOf(false) }
     val seed = if (!row.excluded && media != null) EnfoldMediaColor(media, row.kind) else null
     val base = MaterialTheme.colorScheme
-    val colorSeed = remember(row.kind, row.text, row.name, row.title) {
-        val source = (row.text ?: row.name ?: row.title).take(512)
-        val domain = if (row.kind == "url") Uri.parse(source).host else null
-        Color.hsl(Math.floorMod((domain ?: source).hashCode(), 360).toFloat(), 0.42f, 0.40f)
-    }
-    val colors = remember(base, seed, colorSeed, media, row.excluded) {
-        if (row.excluded) base else DetailDesign.colors(base, seed ?: if (media != null) base.primary else colorSeed)
+    val colors = remember(base, seed, inSheet) {
+        if (inSheet) base.copy(background = base.surface) else seed?.let { DetailDesign.colors(base, it) } ?: base
     }
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
@@ -79,10 +94,9 @@ internal fun Detail(
             copied()
         }
     }
-    fun edit(newTitle: String, newNote: String) {
-        title = newTitle
-        note = newNote
-        model.edit(row.id, newTitle, newNote)
+    fun editTitle(newTitle: String) {
+        edit = newTitle
+        model.edit(row.id, newTitle, row.note)
     }
 
     MaterialTheme(colorScheme = colors) {
@@ -90,16 +104,27 @@ internal fun Detail(
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val split = !short && maxWidth >= DetailDesign.splitWidth && LocalDensity.current.fontScale < 1.55f
                 val inset = if (short) EnfoldDesign.medium else EnfoldDesign.large
-                Column(
-                    Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxWidth().fillMaxHeight()
-                        .verticalScroll(rememberScrollState())
-                        .padding(top = inset, bottom = EnfoldDesign.section),
-                    verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large),
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = inset), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        WallIconAction(R.drawable.ic_wall_back, R.string.back, back)
-                        Text(title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f).padding(horizontal = 12.dp)
-                            .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                val tier = glassTier(enabled = true)
+                val density = LocalDensity.current
+                var headerPixels by remember { mutableIntStateOf(0) }
+                val toolbarHeight = if (headerPixels == 0) 56.dp else with(density) { headerPixels.toDp() }
+                val header: @Composable (Modifier, Boolean) -> Unit = { modifier, glass ->
+                    val frame = modifier.fillMaxWidth().onSizeChanged { headerPixels = it.height }
+                    val toolbarModifier = if (glass) frame.enfoldGlass(colors.surface, colors.outline,
+                        movement = { 0f }, shape = androidx.compose.ui.graphics.RectangleShape,
+                        tintedControl = true, backdropBlur = 14.dp)
+                    else frame.background(colors.surface)
+                    Row(toolbarModifier.padding(horizontal = inset, vertical = EnfoldDesign.tiny),
+                        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        WallIconAction(
+                            if (inSheet) R.drawable.ic_wall_close else R.drawable.ic_wall_back,
+                            if (inSheet) R.string.close else R.string.back,
+                            back,
+                        )
+                        if (photo != null || visibleTitle == null) Spacer(Modifier.weight(1f))
+                        else Text(visibleTitle, Modifier.weight(1f).padding(horizontal = 12.dp)
+                            .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Box {
                             WallIconAction(R.drawable.ic_wall_more, R.string.more) { menu = true }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -116,13 +141,8 @@ internal fun Detail(
                                     text = { Text(stringResource(R.string.save_original)) }, enabled = !state.busy,
                                     onClick = { menu = false; saveOriginal.launch(row.name ?: "attachment") },
                                 )
-                                if (row.trashed) {
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.restore)) }, enabled = !state.busy,
-                                        onClick = { menu = false; back(); model.restore(row.id) })
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.delete_forever)) }, enabled = !state.busy,
-                                        onClick = { menu = false; confirm() })
-                                } else {
-                                    if (!row.excluded && recognized != null && row.canRecognize() && row.ocrState != "queued") {
+                                if (!row.trashed) {
+                                    if (!row.excluded && row.canRecognize() && row.ocrState != "queued") {
                                         DropdownMenuItem(text = { Text(stringResource(R.string.ocr_retry)) }, enabled = !state.busy,
                                             onClick = { menu = false; model.queueOcr(row.id) })
                                     }
@@ -132,73 +152,118 @@ internal fun Detail(
                             }
                         }
                     }
-                    val preview: @Composable (Modifier) -> Unit = { modifier ->
-                        DetailPreview(row, media, short, modifier, sharedPreview)
-                    }
-                    val material: @Composable (Modifier) -> Unit = { modifier ->
-                        Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                            DetailMetadata(row)
-                            if (row.asset != null && row.mime?.startsWith("audio/") == true) VoicePanel(row, model)
-                            DetailActions(
-                                row, model, state.busy, copyable != null, copy, { share(row) },
-                                addToCollection.takeUnless { row.trashed },
-                            )
-                            if (row.kind == "url" || row.isTextAttachment()) {
-                                DetailSection {
-                                    DetailLabel(stringResource(R.string.original))
-                                    row.text?.let { value -> SelectionContainer { Text(value) } }
-                                    if (row.isTextAttachment() && attachment != null) {
-                                        key(row.id) { TextAttachment(attachment) }
+                }
+                val content: @Composable () -> Unit = {
+                    Column(Modifier.fillMaxSize().verticalScroll(detailScroll)
+                        .padding(top = toolbarHeight, bottom = EnfoldDesign.section),
+                        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                        val showPreview = media != null || row.kind == "text" || row.kind == "url"
+                        val preview: @Composable (Modifier) -> Unit = { modifier ->
+                            DetailPreview(row, media, short, modifier, sharedPreview,
+                                openPhoto = photo?.let { { viewingPhoto = true } })
+                        }
+                        val material: @Composable (Modifier) -> Unit = { modifier ->
+                            Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                                if (photo == null) DetailMetadata(row)
+                                else if (visibleTitle != null) {
+                                    Text(visibleTitle, Modifier.semantics { heading() },
+                                        style = MaterialTheme.typography.headlineSmall)
+                                }
+                                if (row.allowsOrganization()) LocalSummaryPanel(row, model)
+                                if (summaryAllowed) RecoveredEvidencePanel(row)
+                                if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
+                                    VoicePanel(row, model)
+                                }
+                                if (row.trashed) {
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                                        com.enfold.studio.design.EnfoldButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
+                                            onClick = { model.restore(row.id, back) }) {
+                                            Text(stringResource(R.string.restore))
+                                        }
+                                        EnfoldTextButton(enabled = !state.busy, onClick = confirm, modifier = Modifier.fillMaxWidth(),
+                                            colors = ButtonDefaults.textButtonColors(contentColor = colors.error)) {
+                                            Text(stringResource(R.string.delete_forever))
+                                        }
+                                    }
+                                } else DetailActions(
+                                    row, model, state.busy, copyable != null, copy, { share(row) },
+                                    addToCollection, imageFirst = photo != null,
+                                )
+                                if (photo != null) DetailMetadata(row, grouped = true)
+                                if (row.kind == "url" || row.isTextAttachment()) {
+                                    DetailSection {
+                                        DetailLabel(stringResource(R.string.original))
+                                        row.text?.let { value -> SelectionContainer { Text(value) } }
+                                        if (row.isTextAttachment() && attachment != null) {
+                                            key(row.id) { TextAttachment(attachment) }
+                                        }
                                     }
                                 }
+                                if (row.canRecognize()) DetailSection {
+                                    DetailOcr(row, model, state.busy)
+                                }
                             }
-                            if (row.canRecognize()) DetailSection {
-                                DetailOcr(row, model, state.busy)
+                        }
+                        if (split && showPreview) {
+                            Row(Modifier.fillMaxWidth().padding(start = if (photo == null) 0.dp else inset),
+                                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.section)) {
+                                preview(Modifier.weight(1.1f))
+                                material(Modifier.weight(1f))
                             }
-                            if (!row.trashed) ReviewPanel(row, model, state)
-                            if (!row.trashed && !row.excluded) {
-                                ExtractPanel(row)
-                                if (row.evidence().isNotBlank()) MapHandoff(row)
-                            }
-                            OutlinedTextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
-                                modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedContainerColor = colors.surface, unfocusedContainerColor = colors.surface,
-                                    unfocusedBorderColor = colors.surfaceVariant,
-                                ),
-                                label = { Text(stringResource(R.string.note)) },
-                                placeholder = { Text(stringResource(R.string.detail_note_hint)) }, minLines = 2)
+                        } else {
+                            if (showPreview) preview(Modifier.fillMaxWidth()
+                                .padding(horizontal = if (photo == null) 0.dp else inset))
+                            material(Modifier.fillMaxWidth())
                         }
                     }
-                    if (split) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.section)) {
-                            preview(Modifier.weight(1.1f))
-                            material(Modifier.weight(1f))
-                        }
+                }
+                Box(Modifier.widthIn(max = DetailDesign.maxWidth).fillMaxSize()) {
+                    if (tier == GlassTier.Flat) {
+                        content()
+                        header(Modifier.align(Alignment.TopCenter), false)
                     } else {
-                        preview(Modifier.fillMaxWidth())
-                        material(Modifier.fillMaxWidth())
+                        GlassScene(GlassTier.Frosted, backdrop = content) {
+                            header(Modifier.align(Alignment.TopCenter), true)
+                        }
                     }
                 }
             }
         }
+        if (viewingPhoto && photo != null) {
+            FullImagePreview(photo, { viewingPhoto = false }) { DetailMetadata(row, grouped = true) }
+        }
         if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {
-            OutlinedTextField(title, { if (it.length <= 255) edit(it, note) }, modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.title)) })
-            WallAction(R.string.close, onClick = { model.flushDetailEdit(row.id); titleEditor = false })
+            OutlinedTextField(title, { if (it.length <= 255) editTitle(it) }, modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.title)) }, shape = EnfoldDesign.input)
+            EnfoldFilledTonalButton(modifier = Modifier.fillMaxWidth(),
+                onClick = { model.flushDetailEdit(row.id); titleEditor = false }) {
+                Text(stringResource(R.string.close), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
         }
     }
 }
 
 @Composable
-private fun DetailPreview(row: Capture, media: File?, short: Boolean, modifier: Modifier, sharedPreview: Modifier) {
+private fun DetailPreview(
+    row: Capture, media: File?, short: Boolean, modifier: Modifier, sharedPreview: Modifier,
+    openPhoto: (() -> Unit)?,
+) {
     val shape = RoundedCornerShape(DetailDesign.previewRadius)
     Column(modifier) {
         if (media != null) {
-            EnfoldMediaPreview(media, row.kind, row.name, Modifier.fillMaxWidth().then(sharedPreview),
+            val openLabel = stringResource(R.string.open_original_image)
+            val hero = Modifier.fillMaxWidth().then(sharedPreview).then(
+                if (openPhoto == null) Modifier else Modifier.clip(shape).clickable(onClickLabel = openLabel, onClick = openPhoto),
+            )
+            EnfoldMediaPreview(media, row.kind,
+                if (openPhoto == null) row.name else stringResource(R.string.original), hero,
                 large = true, contentScale = ContentScale.Fit,
-                previewHeightLimit = if (short) DetailDesign.shortPreviewHeight else DetailDesign.maxPreviewHeight)
-        } else {
+                previewHeightLimit = when {
+                    short -> DetailDesign.shortPreviewHeight
+                    openPhoto != null -> DetailDesign.photoPreviewHeight
+                    else -> DetailDesign.maxPreviewHeight
+                }, fittedImageShape = if (openPhoto != null) shape else null)
+        } else if (row.kind == "text" || row.kind == "url") {
             Surface(
                 modifier = Modifier.fillMaxWidth().then(sharedPreview),
                 shape = shape, color = MaterialTheme.colorScheme.secondaryContainer,
@@ -221,7 +286,7 @@ private fun DetailPreview(row: Capture, media: File?, short: Boolean, modifier: 
 }
 
 @Composable
-private fun DetailMetadata(row: Capture) {
+private fun DetailMetadata(row: Capture, grouped: Boolean = false) {
     val kind = stringResource(kindLabel(row))
     val source = stringResource(when (row.source) {
         "share" -> R.string.source_share
@@ -234,6 +299,21 @@ private fun DetailMetadata(row: Capture) {
     val date = remember(row.created, locale) { DateFormat.getDateTimeInstance(
         DateFormat.MEDIUM, DateFormat.SHORT, locale,
     ).format(Date(row.created)) }
+    if (grouped) {
+        val colors = MaterialTheme.colorScheme
+        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
+            Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                for ((label, value) in listOf(R.string.capture_origin to source, R.string.capture_time to date)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                        Text(value, Modifier.weight(2f), style = MaterialTheme.typography.bodyMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    }
+                }
+            }
+        }
+        return
+    }
     Text(stringResource(R.string.metadata, kind, source, date), style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onBackground)
 }
@@ -243,12 +323,13 @@ private data class DetailAction(val label: Int, val dominant: Boolean = false, v
 @Composable
 private fun DetailActions(
     row: Capture, model: CaptureModel, busy: Boolean, hasText: Boolean,
-    copy: () -> Unit, share: () -> Unit, collect: (() -> Unit)?,
+    copy: () -> Unit, share: () -> Unit, collect: (() -> Unit)?, imageFirst: Boolean = false,
 ) {
     val queued = row.canRecognize() && row.ocrState == "queued" && !row.trashed
     val recognizable = !row.excluded && row.canRecognize() && !row.trashed
     val primary = when {
         hasText -> DetailAction(R.string.m4a_detail_copy, true, copy)
+        imageFirst -> DetailAction(R.string.m4a_detail_share, true, share)
         queued -> DetailAction(R.string.ocr_cancel, true) { model.cancelOcr(row.id) }
         recognizable -> DetailAction(if (row.ocrState == "idle") R.string.ocr_run else R.string.ocr_retry, true) {
             model.queueOcr(row.id)
@@ -257,12 +338,12 @@ private fun DetailActions(
     }
     val side = if (primary.label != R.string.m4a_detail_share) DetailAction(R.string.m4a_detail_share, click = share) else null
     val trailing = collect?.let { DetailAction(R.string.m4a_detail_collection, click = it) }
-    val actions = listOfNotNull(side, primary, trailing)
+    val actions = listOfNotNull(primary, side, trailing)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stack = LocalDensity.current.fontScale >= 1.55f || maxWidth < 300.dp
         if (stack) {
             Column(verticalArrangement = Arrangement.spacedBy(DetailDesign.actionGap)) {
-                listOfNotNull(primary, side, trailing).forEachIndexed { index, action ->
+                actions.forEachIndexed { index, action ->
                     val top = if (index == 0) Editorial.outer else Editorial.inner
                     val bottom = if (index == actions.lastIndex) Editorial.outer else Editorial.inner
                     DetailActionButton(action, busy, Modifier.fillMaxWidth(),
@@ -270,13 +351,16 @@ private fun DetailActions(
                 }
             }
         } else {
+            val (sources, weights, group) = rememberConnectedControls(
+                actions.map { if (it.dominant) 1.4f else 1f }, actions.map { it.label }, enabled = !busy,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(DetailDesign.actionGap), verticalAlignment = Alignment.CenterVertically) {
                 actions.forEachIndexed { index, action ->
                     val start = if (index == 0) Editorial.outer else Editorial.inner
                     val end = if (index == actions.lastIndex) Editorial.outer else Editorial.inner
-                    DetailActionButton(action, busy, Modifier.weight(if (action.dominant) 1.4f else 1f),
-                        if (action.dominant) RoundedCornerShape(Editorial.outer) else
-                            RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end))
+                    DetailActionButton(action, busy, Modifier.weight(weights[index]).then(group.target(index, !busy)),
+                        RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end),
+                        interaction = sources[index])
                 }
             }
         }
@@ -284,17 +368,16 @@ private fun DetailActions(
 }
 
 @Composable
-private fun DetailActionButton(action: DetailAction, busy: Boolean, modifier: Modifier, shape: RoundedCornerShape) {
+private fun DetailActionButton(
+    action: DetailAction, busy: Boolean, modifier: Modifier, shape: RoundedCornerShape,
+    interaction: MutableInteractionSource? = null,
+) {
     val colors = MaterialTheme.colorScheme
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val progress by animateFloatAsState(
-        if (pressed) 1f else 0f, Editorial.settle(), label = "Detail press",
-    )
-    val motionShape = shape.pressed(progress)
     Surface(
-        onClick = action.click, enabled = !busy, modifier = modifier.heightIn(min = DetailDesign.actionHeight),
-        shape = motionShape, interactionSource = interaction,
+        onClick = action.click, enabled = !busy,
+        interactionSource = interaction,
+        modifier = modifier.heightIn(min = DetailDesign.actionHeight),
+        shape = shape,
         color = if (action.dominant) colors.primaryContainer else colors.secondaryContainer,
         contentColor = if (action.dominant) colors.onPrimaryContainer else colors.onSecondaryContainer,
     ) {
@@ -314,10 +397,8 @@ private fun DetailActionButton(action: DetailAction, busy: Boolean, modifier: Mo
 
 @Composable
 private fun DetailSection(content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape = RoundedCornerShape(Editorial.outer), modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
-            content = content)
-    }
+    Column(Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small), content = content)
 }
 
 @Composable
@@ -328,71 +409,161 @@ private fun DetailLabel(label: String) {
 
 @Composable
 private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
-    var editing by rememberSaveable(row.id) { mutableStateOf(false) }
-    var correction by rememberSaveable(row.id) { mutableStateOf("") }
-    var session by rememberSaveable(row.id) { mutableStateOf("") }
-    val recognized = row.searchableOcr()?.takeIf { it.isNotBlank() }
-    DetailLabel(stringResource(R.string.ocr_heading))
-    var history by rememberSaveable(row.id) { mutableStateOf(false) }
-    var offset by rememberSaveable(row.id) { mutableStateOf(0) }
-    val pageSize = 4
-    val versions by produceState(emptyList<OcrVersion>(), row.id, history, offset, row.ocrCorrection, row.ocrText) {
-        value = if (history) model.ocrVersions(row.id, offset, pageSize + 1) else emptyList()
-    }
-    if (row.ocrText != null || row.ocrCorrection != null || history) {
-        TextButton(onClick = { history = !history; offset = 0 }) { Text(stringResource(R.string.history)) }
-    }
-    if (history) {
-        if (offset == 0) row.ocrText?.let { SelectionContainer { Text(it) } }
-        for (version in versions.take(pageSize)) {
-            val timestamp = runCatching {
-                java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
-                    .withZone(java.time.ZoneId.systemDefault()).format(java.time.Instant.parse(version.recordedAt))
-            }.getOrNull()
-            val kind = stringResource(if (version.manual) R.string.ocr_edit else R.string.ocr_heading)
-            Text(listOfNotNull(timestamp, kind).joinToString(" · "))
-            SelectionContainer { Text(version.text) }
-        }
-        if (offset > 0 || versions.size > pageSize) Row {
-            if (offset > 0) TextButton(onClick = { offset -= pageSize }) { Text(stringResource(R.string.previous_page)) }
-            if (versions.size > pageSize) TextButton(onClick = { offset += pageSize }) { Text(stringResource(R.string.next_page)) }
+    val recognized = row.searchableOcr().orEmpty()
+    var draft by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
+    var historyOpen by rememberSaveable(row.id) { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val edited = draft
+    val editing = !row.trashed && edited != null
+    val canEdit = !row.trashed && (row.ocrState != "queued" || recognized.isNotBlank())
+    val canSave = edited != null && edited != recognized && (recognized.isNotBlank() || edited.isNotBlank())
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        Box(Modifier.weight(1f)) { DetailLabel(stringResource(R.string.ocr_heading)) }
+        if (editing && canSave && edited != null) {
+            EnfoldTextButton(enabled = !busy, onClick = {
+                model.saveOcrCorrection(row.id, edited) { draft = null }
+            }) {
+                Text(stringResource(R.string.save))
+            }
+        } else if (!editing && canEdit) {
+            EnfoldTextButton(onClick = { draft = recognized }, enabled = !busy) {
+                Text(stringResource(if (recognized.isBlank()) R.string.ocr_add_text else R.string.ocr_edit))
+            }
         }
     }
     val status = when (row.ocrState) {
         "queued" -> R.string.ocr_pending
         "cancelled" -> R.string.ocr_cancelled
         "failed" -> R.string.ocr_failed
-        "done" -> if (recognized == null) R.string.ocr_empty
-            else if (row.ocrCorrection != null) R.string.ocr_corrected else null
-        else -> R.string.ocr_idle
+        else -> if (!editing && recognized.isBlank()) R.string.ocr_empty else null
     }
     status?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
     if (row.ocrPartial) Text(stringResource(R.string.ocr_partial), style = MaterialTheme.typography.bodySmall)
     if (editing) {
-        OutlinedTextField(correction, {
-            if (it.length <= MAX_OCR) {
-                correction = it
-                model.correctOcr(row.id, it, session)
+        TextField(
+            value = edited.orEmpty(), onValueChange = { if (it.length <= MAX_OCR) draft = it },
+            enabled = !busy, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
+            shape = EnfoldDesign.input,
+            label = { Text(stringResource(if (recognized.isBlank()) R.string.ocr_add_text else R.string.ocr_edit)) },
+            colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            EnfoldTextButton(onClick = { draft = null }, enabled = !busy) {
+                Text(stringResource(R.string.cancel))
             }
-        }, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
-            label = { Text(stringResource(R.string.ocr_edit)) })
-        WallAction(R.string.close, onClick = {
-            model.flushDetailEdit(row.id)
-            editing = false
-        })
-    } else {
-        recognized?.let { value -> SelectionContainer { Text(value) } }
-        if (!row.trashed) FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-            if (recognized != null && row.ocrState == "queued") {
-                TextButton(enabled = !busy, onClick = { model.cancelOcr(row.id) }) {
-                    Text(stringResource(R.string.ocr_cancel))
+        }
+    } else if (recognized.isNotBlank()) {
+        Surface(shape = EnfoldDesign.card, color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            SelectionContainer {
+                Text(recognized.take(700), Modifier.padding(EnfoldDesign.large), maxLines = 4,
+                    overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+    if (row.ocrText != null || row.ocrCorrection != null) {
+        com.enfold.studio.design.SettingsDestination(R.string.history,
+            summary = R.string.ocr_history_hint, icon = R.drawable.ic_restore) { historyOpen = true }
+    }
+    if (historyOpen) OcrHistory(row, model) { historyOpen = false }
+}
+
+@Composable
+private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
+    var offset by rememberSaveable(row.id) { mutableIntStateOf(0) }
+    var chosen by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
+    var showCurrent by rememberSaveable(row.id) { mutableStateOf(true) }
+    var menu by remember { mutableStateOf(false) }
+    val pageSize = 8
+    val page by produceState<List<OcrVersion>?>(null, row.id, offset, row.ocrCorrection, row.ocrText) {
+        value = null
+        value = model.ocrVersions(row.id, offset, pageSize + 1)
+    }
+    val saved = page?.firstOrNull { it.id == chosen }
+    val before = saved?.text ?: row.ocrText.orEmpty()
+    val current = row.searchableOcr().orEmpty()
+    val colors = MaterialTheme.colorScheme
+    val locale = LocalConfiguration.current.locales[0]
+    val timeFormatter = remember(locale) {
+        java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
+            .withLocale(locale).withZone(java.time.ZoneId.systemDefault())
+    }
+    fun timeOf(version: OcrVersion) = runCatching {
+        timeFormatter.format(java.time.Instant.parse(version.recordedAt))
+    }.getOrElse { version.recordedAt }
+    var highlights by remember(before, current) { mutableStateOf<OcrHighlights?>(null) }
+    LaunchedEffect(before, current) {
+        highlights = withContext(Dispatchers.Default) { ocrHighlights(before, current) }
+    }
+    val matching = page.orEmpty().take(pageSize)
+    ScrollDialog(stringResource(R.string.history), dismiss) {
+        if (page == null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        } else if (matching.isNotEmpty() || offset > 0) {
+            Box(Modifier.fillMaxWidth()) {
+                com.enfold.studio.design.EnfoldOutlinedButton(
+                    onClick = { menu = true }, modifier = Modifier.fillMaxWidth(),
+                ) { Text(saved?.let(::timeOf) ?: stringResource(R.string.ocr_history_original)) }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.ocr_history_original)) },
+                        onClick = { chosen = null; menu = false })
+                    matching.forEach { version ->
+                        DropdownMenuItem(text = { Text(timeOf(version)) },
+                            onClick = { chosen = version.id; menu = false })
+                    }
                 }
             }
-            WallAction(R.string.ocr_edit, enabled = !busy, onClick = {
-                correction = row.searchableOcr().orEmpty()
-                session = java.util.UUID.randomUUID().toString()
-                editing = true
-            })
+            if (offset > 0 || page.orEmpty().size > pageSize) FlowRow {
+                if (offset > 0) EnfoldTextButton(onClick = { offset -= pageSize; chosen = null }) {
+                    Text(stringResource(R.string.previous_page))
+                }
+                if (page.orEmpty().size > pageSize) EnfoldTextButton(onClick = { offset += pageSize; chosen = null }) {
+                    Text(stringResource(R.string.next_page))
+                }
+            }
+        } else {
+            Text(stringResource(R.string.ocr_history_original), style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant)
+        }
+        val diff = highlights
+        when {
+            diff == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            before == current -> Text(stringResource(R.string.ocr_no_changes),
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            else -> {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                    FilterChip(selected = showCurrent, onClick = { showCurrent = true },
+                        label = { Text(stringResource(R.string.ocr_current_text)) })
+                    FilterChip(selected = !showCurrent, onClick = { showCurrent = false },
+                        label = { Text(stringResource(R.string.ocr_version_text)) })
+                }
+                val legend = if (diff.approximate) R.string.ocr_highlight_approximate
+                    else if (showCurrent) R.string.ocr_highlight_added else R.string.ocr_highlight_removed
+                val ranges = if (showCurrent) diff.added else diff.removed
+                if (ranges.isNotEmpty() || diff.approximate) {
+                    Text(stringResource(legend), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                }
+            }
+        }
+        val showAfter = before == current || showCurrent
+        val text = if (showAfter) current else before
+        val ranges = if (showAfter) diff?.added.orEmpty() else diff?.removed.orEmpty()
+        val (highlight, highlightInk) = historyHighlight(added = showAfter)
+        val emptyText = stringResource(R.string.ocr_no_text)
+        val rendered = remember(text, ranges, highlight, highlightInk, emptyText) {
+            buildAnnotatedString {
+                append(text.ifEmpty { emptyText })
+                ranges.forEach { range ->
+                    if (!range.isEmpty()) addStyle(SpanStyle(color = highlightInk, background = highlight),
+                        range.first, range.last + 1)
+                }
+            }
+        }
+        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainerHigh) {
+            SelectionContainer {
+                Text(rendered, Modifier.padding(EnfoldDesign.large), style = MaterialTheme.typography.bodyLarge)
+            }
         }
     }
 }
@@ -430,10 +601,10 @@ private fun TextAttachment(file: File) {
         else -> {
             androidx.compose.foundation.text.selection.SelectionContainer { Text(page.first) }
             if (offset > 0 || page.second) FlowRow {
-                TextButton(enabled = offset > 0, onClick = { offset -= chunkSize }) {
+                EnfoldTextButton(enabled = offset > 0, onClick = { offset -= chunkSize }) {
                     Text(stringResource(R.string.previous_page))
                 }
-                TextButton(enabled = page.second, onClick = { offset += chunkSize }) {
+                EnfoldTextButton(enabled = page.second, onClick = { offset += chunkSize }) {
                     Text(stringResource(R.string.next_page))
                 }
             }

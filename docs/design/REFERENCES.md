@@ -59,3 +59,60 @@ Material sheet behavior. M10 has focus handling without a dedicated morph.
 M12 displays live amplitude. M17 drag grouping and Glass are absent.
 Test clipping at 200 percent, directional focus, TalkBack and frame pacing on
 target devices before release.
+
+### Settings hierarchy for the performance redesign
+
+The owner's two current screenshots confirm that the repeated full-width
+tiles give memory, models, privacy text, licenses and Trash the same visual
+weight. About already opens privacy and third-party notices; keep that route
+and remove both duplicate entries from Settings (including the policy shortcut
+inside Privacy and connections). Do not remove actionable per-item privacy.
+
+At M's pinned revision, `settings_tab.dart:915–985` gives search and the profile
+row distinct roles, then spaces groups rather than making every destination
+a full-size tile. `settings_tab.dart:1378–1406` gives individual categories
+small icon backgrounds, 24 px on phone and 20 px on desktop. The row
+implementation in `lib/widgets/settings_category_row.dart` separates a
+title-only row from the subtitle case. Use the hierarchy, not its assets.
+
+Enfold wireframe: one larger status surface for on-device AI, showing
+availability and the most useful next action; compact linked rows beneath
+Library, Capture, On-device AI and About/Diagnostics; allow an explanatory
+row to grow only when needed, with reading-width bounds on tablet. The existing
+About sheet is the single entry point for policy and notices. At 200% font size
+all rows may wrap, without a fixed-height text box or duplicate destinations.
+Implement and compare screenshots after the measurement and performance steps;
+this entry is planning, not visual validation.
+
+## Settings overview
+
+Mornye `settings_tab.dart` 915–982 gives a distinct, taller profile entry
+room above compact category groups; 1378–1406 gives categories their own
+small icon tile. Its `settings_category_row.dart` keeps the icon and chevron
+beside the text, rather than making each category a promotional tile.
+Enfold uses one taller on-device model entry and smaller connected rows in
+three named groups. The overview stays one column on phones and switches
+to two bounded columns only with enough space and normal text size.
+Enfold does not copy Mornye's profile, icon artwork, layout code or colors.
+Privacy policy and licenses are reachable from About only. Personal terms
+are edited in Settings using the existing on-device preference; a voice
+item keeps the saved terms as transcript insertion shortcuts, not an
+editor for global settings and not an automatic recognition dictionary.
+
+### Capture titles
+
+Cards and details use the organizer's existing generated title when the
+stored title is blank or still matches its initial first line or filename.
+Only a genuinely pending job shows “Generating title”; unavailable work
+leaves the heading blank. A distinct user title always takes precedence.
+The title is a display projection, not an overwrite of the stored title
+or attachment name. Derived titles do not change backup contents or the
+search index. Visible components subscribe only to their own title updates.
+
+### Inbox scroll edge
+
+[Apple's Liquid Glass adoption guide](https://developer.apple.com/documentation/TechnologyOverviews/adopting-liquid-glass)
+separates scroll-edge legibility from the material of floating controls.
+Enfold uses a blurred and shaded backdrop on the pinned header, without
+the button-like reflective rim. Interactive controls remain distinct and
+the body retains its original text scale.

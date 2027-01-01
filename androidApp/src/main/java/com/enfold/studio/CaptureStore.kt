@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import com.enfold.studio.shared.SearchText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -82,12 +83,19 @@ internal class CaptureStore(
     private val root: File, private val records: Records, private val syncDirectory: (File) -> Unit,
 ) {
     private val lock = Mutex()
+    internal var stageNewOrganization: (List<Capture>) -> Unit = {}
     private val revision = MutableStateFlow(0L)
     val changes = revision.asStateFlow()
     private fun changed() { revision.value++ }
 
     private val assets = File(root, "assets")
+    private val ocrLayouts = File(root, "ocr-layouts")
+    private val layoutId = Regex("[a-zA-Z0-9_-]{1,128}")
     private val staging = File(root, "staging")
+    // Device-local setting, independent of the exported library and database schema.
+    private val ocrPauseMarker = File(root, "ocr-paused")
+    private val _ocrPaused = MutableStateFlow<Boolean?>(null)
+    val ocrPaused = _ocrPaused.asStateFlow()
 
     private fun dirs() {
         if (!root.isDirectory) {
@@ -192,6 +200,8 @@ internal class CaptureStore(
                     if (row.canRecognize()) row.queuedForOcr() else row
                 }
             }
+            // Even if the optional derived-work journal cannot be written, preserve the original.
+            runCatching { stageNewOrganization(staged) }
             records.insert(staged)
             changed()
         } catch (e: Exception) {
@@ -199,6 +209,25 @@ internal class CaptureStore(
             throw e
         } finally {
             temporary.forEach { it.delete() }
+        }
+    }
+
+    suspend fun attachVoice(id: String, input: InputStream) = lock.withLock {
+        val parent = requireNotNull(records.find(id)) { "Target capture is missing" }
+        require(parent.canRecognize() && !parent.trashed && parent.voiceAsset == null)
+        dirs()
+        val (tmp, hash) = stage(input, MAX_ASSET)
+        try {
+            publish(tmp, hash)
+            records.atomically {
+                check(records.attachVoice(id, hash) == 1) { "Target capture no longer accepts audio" }
+            }
+            changed()
+        } catch (error: Exception) {
+            runCatching { reclaim() }
+            throw error
+        } finally {
+            tmp.delete()
         }
     }
 
@@ -245,15 +274,88 @@ internal class CaptureStore(
         changed()
     }
 
+    suspend fun trashSelected(ids: Set<String>) = lock.withLock {
+        if (ids.isNotEmpty()) {
+            records.atomically {
+                for (id in ids) records.trash(id, true)
+            }
+            changed()
+        }
+    }
+
     suspend fun destroy(id: String) = lock.withLock {
         records.delete(id)
+        removeLayout(id)
         changed()
         reclaim()
     }
 
+    suspend fun restoreSelected(ids: Set<String>) = lock.withLock {
+        records.atomically {
+            for (id in ids) {
+                if (records.find(id)?.trashed == true) records.trash(id, false)
+            }
+        }
+        changed()
+    }
+
+    suspend fun destroySelected(ids: Set<String>) = lock.withLock {
+        val deleted = mutableListOf<String>()
+        val originals = records.atomically {
+            val hashes = linkedSetOf<String>()
+            for (id in ids) {
+                val row = records.find(id) ?: continue
+                if (!row.trashed) continue
+                hashes += row.assetReferences()
+                records.delete(id)
+                deleted += id
+            }
+            hashes
+        }
+        deleted.forEach(::removeLayout)
+        changed()
+        if (originals.isNotEmpty()) {
+            val referenced = records.assetHashes().toHashSet()
+            var removed = false
+            try {
+                for (hash in originals - referenced) {
+                    val path = asset(hash)
+                    if (!path.exists()) continue
+                    if (!path.delete() && path.exists()) throw IOException("Could not remove an unreferenced original")
+                    removed = true
+                }
+            } finally {
+                if (removed) syncDirectory(assets)
+            }
+        }
+        deleted
+    }
+
     private fun Capture.queuedForOcr() = copy(ocrState = "queued", ocrTicket = UUID.randomUUID().toString(), ocrAttempts = 0)
 
+    suspend fun setOcrPaused(paused: Boolean) = lock.withLock {
+        val wasPaused = ocrPauseMarker.exists()
+        _ocrPaused.value = wasPaused
+        if (wasPaused == paused) return@withLock
+        if (paused) {
+            dirs()
+            check(ocrPauseMarker.createNewFile()) { "Could not pause text recognition" }
+        } else {
+            check(ocrPauseMarker.delete()) { "Could not resume text recognition" }
+        }
+        try {
+            syncDirectory(root)
+        } finally {
+            _ocrPaused.value = paused
+            // Resume must wake the worker even if no capture changed.
+            changed()
+        }
+    }
+
     suspend fun beginNextOcr(): Capture? = lock.withLock {
+        val paused = ocrPauseMarker.exists()
+        _ocrPaused.value = paused
+        if (paused) return@withLock null
         var candidate = records.nextOcr()
         while (candidate != null && candidate.ocrAttempts >= 2) {
             records.updateOcr(candidate.copy(ocrState = "failed", ocrTicket = null))
@@ -284,22 +386,89 @@ internal class CaptureStore(
         if (it.ocrState == "queued") it.copy(ocrState = "cancelled", ocrTicket = null) else it
     }
 
-    suspend fun completeOcr(id: String, ticket: String, text: String?, partial: Boolean = false) =
-        changeOcr(id, preserveRecognition = true) {
-            if (it.ocrTicket != ticket || it.ocrState != "queued") it
-            else if (text == null) it.copy(ocrState = "failed", ocrTicket = null)
-            else {
-                require(text.length <= MAX_OCR)
-                it.copy(ocrState = "done", ocrText = text, ocrTicket = null, ocrPartial = partial)
-            }
+    suspend fun completeOcr(
+        id: String, ticket: String, text: String?, partial: Boolean = false,
+        layout: List<OrganizerOcrLine>? = null,
+    ) = changeOcr(id, preserveRecognition = true, afterCommit = { reviseLayout(it, layout) }) {
+        if (it.ocrTicket != ticket || it.ocrState != "queued") it
+        else if (text == null) it.copy(ocrState = "failed", ocrTicket = null)
+        else {
+            require(text.length <= MAX_OCR)
+            it.copy(ocrState = "done", ocrText = text, ocrTicket = null, ocrPartial = partial)
         }
+    }
 
     suspend fun correctOcr(id: String, text: String, sessionId: String = UUID.randomUUID().toString()) =
-        changeOcr(id, editSession = sessionId) {
+        changeOcr(id, editSession = sessionId, afterCommit = { removeLayout(id) }) {
             require(text.length <= MAX_OCR)
             require(UUID.fromString(sessionId).toString() == sessionId)
             if (it.canRecognize() && !it.trashed) it.copy(ocrCorrection = text) else it
         }
+
+    /** Returns geometry only for the exact, uncorrected raw result currently in the store. */
+    suspend fun organizerLayout(row: Capture): List<OrganizerOcrLine>? = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val current = records.find(row.id) ?: return@withLock null
+            val raw = current.ocrText ?: return@withLock null
+            val hash = current.asset ?: return@withLock null
+            if (!current.canUseLayout() || !row.canUseLayout() ||
+                current.asset != row.asset || raw != row.ocrText
+            ) return@withLock null
+            val file = layoutFile(current.id) ?: return@withLock null
+            try {
+                if (file.length() !in 1L..OrganizerOcrLayout.maxBytes.toLong()) return@withLock null
+                OrganizerOcrLayout.decode(raw, hash, file.readBytes())
+            } catch (_: IOException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            }
+        }
+    }
+
+    private fun Capture.canUseLayout() =
+        kind == "image" && ocrState == "done" && ocrCorrection == null && !trashed && !excluded &&
+            runCatching { reviewData(review).optString("zone") != "private" }.getOrDefault(false)
+
+    private fun layoutFile(id: String) = if (layoutId.matches(id)) File(ocrLayouts, "$id.bin") else null
+
+    private fun removeLayout(id: String) {
+        try { layoutFile(id)?.delete() } catch (_: SecurityException) { /* Optional geometry. */ }
+    }
+
+    // Invoked only after a matching OCR ticket commits, while the capture lock is held
+    // and before the organizer is notified. A cache-write failure never loses raw OCR.
+    private fun reviseLayout(row: Capture, layout: List<OrganizerOcrLine>?) {
+        val target = layoutFile(row.id) ?: return
+        val asset = row.asset
+        val raw = row.ocrText
+        if (layout == null || asset == null || raw == null || !row.canUseLayout()) {
+            removeLayout(row.id)
+            return
+        }
+        val bytes = OrganizerOcrLayout.encode(raw, asset, layout)
+        if (bytes == null) {
+            removeLayout(row.id)
+            return
+        }
+        var temporary: File? = null
+        try {
+            if (!ocrLayouts.isDirectory && !ocrLayouts.mkdir()) {
+                removeLayout(row.id)
+                return
+            }
+            temporary = File.createTempFile("ocr-layout-", ".part", staging)
+            // This cache is optional; an interrupted write can be discarded independently of OCR.
+            temporary.writeBytes(bytes)
+            Files.move(temporary.toPath(), target.toPath(), ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: IOException) {
+            removeLayout(row.id)
+        } catch (_: SecurityException) {
+            removeLayout(row.id)
+        } finally {
+            try { temporary?.delete() } catch (_: SecurityException) { /* Recovered with other staging files. */ }
+        }
+    }
 
     suspend fun ocrVersions(id: String, offset: Int, limit: Int): List<OcrVersion> = lock.withLock {
         require(offset >= 0 && limit in 1..64)
@@ -312,6 +481,9 @@ internal class CaptureStore(
     }
 
     suspend fun hasCalendarHandoff(eventKey: String): Boolean = lock.withLock {
+        val candidate = org.json.JSONArray(eventKey).let { array ->
+            (0 until array.length()).map { array.optString(it) }
+        }
         for (row in records.list(false)) {
             if (row.excluded || reviewData(row.review).optString("zone") == "private") continue
             var cursor = 0L
@@ -323,7 +495,9 @@ internal class CaptureStore(
                     val payload = org.json.JSONObject(entry.payload)
                     payload.optString("destination") == "calendar-insert" &&
                         payload.optString("decision") == "confirmed" &&
-                        payload.optJSONArray("event")?.toString() == eventKey
+                        payload.optJSONArray("event")?.let { prior ->
+                            sameCalendarHandoff(candidate, (0 until prior.length()).map { prior.optString(it) })
+                        } == true
                 }) return@withLock true
                 cursor = entries.last().position
             }
@@ -333,6 +507,7 @@ internal class CaptureStore(
 
     private suspend fun changeOcr(
         id: String, editSession: String? = null, preserveRecognition: Boolean = false,
+        afterCommit: (Capture) -> Unit = {},
         transform: (Capture) -> Capture,
     ) = lock.withLock {
         val old = records.find(id) ?: return@withLock
@@ -350,6 +525,7 @@ internal class CaptureStore(
             ))
             records.updateOcr(revised)
         }
+        afterCommit(revised)
         changed()
     }
 
@@ -373,11 +549,12 @@ internal class CaptureStore(
             }
             records.writeReview(source.id, metadata, excluded)
         }
+        if (excluded) removeLayout(source.id)
         changed()
     }
 
     suspend fun transcriptionSource(id: String): String? = lock.withLock {
-        records.find(id)?.takeIf(Capture::allowsTranscription)?.asset
+        records.find(id)?.takeIf(Capture::allowsTranscription)?.voiceSource()
     }
 
     suspend fun saveRecognition(id: String, original: String, text: String, model: String): Boolean {
@@ -405,7 +582,7 @@ internal class CaptureStore(
     ): Boolean = lock.withLock {
         val saved = records.atomically {
             val row = records.find(id) ?: return@atomically false
-            if (!row.allowsTranscription() || original != null && row.asset != original) return@atomically false
+            if (!row.allowsTranscription() || original != null && row.voiceSource() != original) return@atomically false
             val data = reviewData(row.review)
             if (!patch(data)) return@atomically false
             val updated = data.toString()
@@ -430,14 +607,22 @@ internal class CaptureStore(
     }
 
     suspend fun createCollection(name: String): String = lock.withLock {
+        val clean = validatedName(name)
         val id = UUID.randomUUID().toString()
-        records.putCollection(ManualCollection(id, validatedName(name)))
+        records.atomically {
+            require(records.collections().none { it.name.trim().equals(clean, ignoreCase = true) })
+            records.putCollection(ManualCollection(id, clean))
+        }
         changed()
         id
     }
 
     suspend fun renameCollection(id: String, name: String) = lock.withLock {
-        records.renameCollection(id, validatedName(name))
+        val clean = validatedName(name)
+        records.atomically {
+            require(records.collections().none { it.id != id && it.name.trim().equals(clean, ignoreCase = true) })
+            records.renameCollection(id, clean)
+        }
         changed()
     }
 
@@ -451,6 +636,18 @@ internal class CaptureStore(
             if (records.find(captureId)?.trashed != false) return@withLock
             records.putCollectionItem(CollectionItem(collectionId, captureId))
         } else records.removeCollectionItem(collectionId, captureId)
+        changed()
+    }
+
+    suspend fun findCurrentForOrganizer(id: String): Capture? = lock.withLock { records.find(id) }
+
+    suspend fun addCollectionItems(collectionId: String, ids: Set<String>) = lock.withLock {
+        records.atomically {
+            require(records.collections().any { it.id == collectionId })
+            ids.forEach { id ->
+                if (records.find(id)?.trashed == false) records.putCollectionItem(CollectionItem(collectionId, id))
+            }
+        }
         changed()
     }
 
@@ -582,6 +779,7 @@ internal class CaptureStore(
     private suspend fun importStagedLocked(
         spool: File, historySpool: File, staged: Map<String, File>, library: CollectionBackup,
     ): ImportResult {
+        val newAssets = linkedSetOf<String>()
         try {
             var imported = 0L
             var skipped = 0L
@@ -596,14 +794,16 @@ internal class CaptureStore(
                         if (records.exists(row.id)) {
                             skipped++
                         } else {
-                            val hash = row.asset
-                            if (hash != null && published.add(hash)) {
+                            for (hash in row.assetReferences().filter(published::add)) {
                                 val tmp = staged.getValue(hash)
                                 val current = asset(hash)
                                 if (current.exists()) {
                                     val digest = MessageDigest.getInstance("SHA-256")
                                     current.inputStream().use { transfer(it, NullOutput, MAX_ASSET, digest) }
                                     require(digest.digest().hex() == hash) { "Existing asset checksum mismatch" }
+                                } else {
+                                    // A move can succeed before directory sync throws.
+                                    newAssets += hash
                                 }
                                 publish(tmp, hash)
                             }
@@ -632,9 +832,19 @@ internal class CaptureStore(
             }
             if (imported > 0 || library.collections.isNotEmpty()) changed()
             return ImportResult(imported, skipped)
-        } catch (e: Exception) {
-            withContext(NonCancellable) { runCatching { reclaim() } }
-            throw e
+        } catch (failure: Throwable) {
+            // The database has unwound. Never reclaim files outside this restore.
+            if (newAssets.isNotEmpty()) withContext(NonCancellable) {
+                runCatching {
+                    val referenced = records.assetHashes().toHashSet()
+                    var removed = false
+                    for (hash in newAssets - referenced) {
+                        if (asset(hash).delete()) removed = true
+                    }
+                    if (removed) syncDirectory(assets)
+                }
+            }
+            throw failure
         }
     }
 }

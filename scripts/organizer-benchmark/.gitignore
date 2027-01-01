@@ -1,0 +1,10 @@
+/build/
+/deps/
+/generated/
+/__pycache__/
+*.jar
+*.so
+*.gguf
+*.part
+
+/probe-prefix

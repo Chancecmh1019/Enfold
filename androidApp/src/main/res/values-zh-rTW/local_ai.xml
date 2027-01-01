@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_ai_title">裝置端摘要</string>
+    <string name="local_ai_summarize">在裝置上產生摘要</string>
+    <string name="local_ai_checking">正在檢查模型…</string>
+    <string name="local_ai_ready">內附模型可使用，文字只留在這部裝置。</string>
+    <string name="local_ai_not_packaged">這個版本未提供適用於此裝置的本地模型。</string>
+    <string name="local_ai_cpu_unsupported">這支手機不支援本地 AI 所需的處理器指令。</string>
+    <string name="local_ai_device">本地模型需要受支援的 64 位元裝置及更多記憶體。</string>
+    <string name="local_ai_delivery">Google Play 會隨 Enfold 安裝模型，不用登入、找檔案或填入校驗碼。</string>
+    <string name="local_ai_excerpt">只使用前 %1$d 個字元。</string>
+    <string name="local_ai_error">無法產生摘要。請釋出部分記憶體或儲存空間後重試。</string>
+    <string name="local_ai_review">AI 草稿，請與原文核對。</string>
+    <string name="storage_models">本地 AI 快取</string>
+    <string name="local_ai_pack_size">已安裝的模型：%1$s</string>
+    <string name="local_ai_cache_size">供推論使用的模型副本：%1$s</string>
+    <string name="local_ai_cache_clear">清除模型副本</string>
+    <string name="local_ai_cache_warning">會釋出供推論使用的副本空間。Google Play 安裝的模型會保留，下次產生摘要時，Enfold 會重新準備副本。不會刪除任何擷取項目、備份或錄音。</string>
+</resources>

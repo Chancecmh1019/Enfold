@@ -21,9 +21,14 @@ import kotlinx.coroutines.withContext
 
 internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val resolver = app.contentResolver
-    private val store = CaptureService.get(app)
+    private val services = CaptureService.get(app)
+    private val store = services.store
+    val automaticOrganizer = services.organizer
     private val mutex = Mutex()
     private val drafts = DraftStore.get(app.filesDir)
+    private val organizerMemoryStore = services.memory
+    val organizerMemory = organizerMemoryStore.state
+    val organizerMemoryReadFailed = organizerMemoryStore.readFailed
     private val _state = MutableStateFlow(InboxState(draft = drafts.snapshot.value?.text.orEmpty()))
     val state = _state.asStateFlow()
     private var pending = 0
@@ -38,10 +43,22 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
 
     init {
         action { store.recover() }
+        loadOrganizerMemory()
         viewModelScope.launch { store.changes.collect { refresh() } }
         viewModelScope.launch { drafts.snapshot.collect { _state.value = _state.value.copy(draft = it?.text.orEmpty()) } }
         viewModelScope.launch { drafts.writeFailed.collect { _state.value = _state.value.copy(draftWriteFailed = it) } }
     }
+
+    fun loadOrganizerMemory() = viewModelScope.launch {
+        try { organizerMemoryStore.load() }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { platformFailure(R.string.memory_read_failed) }
+    }
+
+    fun changeOrganizerMemory(onSaved: () -> Unit = {}, transform: (OrganizerMemory) -> OrganizerMemory) =
+        action(failure = R.string.memory_write_failed, onSuccess = onSaved) {
+            organizerMemoryStore.change(transform)
+        }
 
     fun capture(intent: Intent) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
@@ -61,7 +78,13 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun manual(value: String) = action(R.string.saved) { store.capture(listOf(textInput(value, "entry"))) }
+    fun manual(value: String, onSaved: () -> Unit = {}) =
+        action(R.string.saved, onSuccess = onSaved) { store.capture(listOf(textInput(value, "entry"))) }
+
+    fun savePastedLink(url: String, onSaved: () -> Unit) = action(R.string.saved, onSuccess = onSaved) {
+        val validated = requireNotNull(offlineLink(url))
+        store.capture(listOf(CaptureInput("url", "entry", text = validated.value)))
+    }
 
     fun saveViewedLink(url: String) = action(R.string.saved) {
         store.capture(listOf(CaptureInput("url", "share", text = url)))
@@ -99,22 +122,51 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     }
 
     val mic = Microphone(app)
-    fun record() = mic.begin(viewModelScope) { file ->
-        if (file == null) platformFailure(R.string.mic_failed) else saveVoice(file)
+    private val _voiceCapture = kotlinx.coroutines.flow.MutableStateFlow(VoiceCapturePhase.Idle)
+    val voiceCapture = _voiceCapture.asStateFlow()
+
+    fun prepareVoiceCapture() {
+        if (!mic.busy && _voiceCapture.value != VoiceCapturePhase.Saving) {
+            _voiceCapture.value = VoiceCapturePhase.Idle
+        }
     }
 
-    fun saveVoice(file: File) = action(R.string.saved) {
-        require(!mic.busy && file.length() > 44)
-        java.io.RandomAccessFile(file, "rw").use {
-            it.write(wavHeader((it.length() - 44).toInt()))
-            it.fd.sync()
+    fun record() {
+        if (mic.busy || _voiceCapture.value == VoiceCapturePhase.Saving) return
+        _voiceCapture.value = VoiceCapturePhase.Starting
+        mic.begin(viewModelScope) { file ->
+            if (file == null) {
+                _voiceCapture.value = VoiceCapturePhase.Failed
+                platformFailure(R.string.mic_failed)
+            } else {
+                saveVoice(file)
+            }
         }
-        store.capture(listOf(CaptureInput("file", "entry", name = file.name, mime = "audio/wav") { file.inputStream() }))
-        file.delete()
+    }
+
+    fun saveVoice(file: File) {
+        if (mic.busy || _voiceCapture.value == VoiceCapturePhase.Saving) return
+        _voiceCapture.value = VoiceCapturePhase.Saving
+        var saved = false
+        action(R.string.saved, onSuccess = {
+            saved = true
+            _voiceCapture.value = VoiceCapturePhase.Saved
+        }, onFinally = {
+            if (!saved) _voiceCapture.value = VoiceCapturePhase.Failed
+        }) {
+            require(file.length() > 44)
+            java.io.RandomAccessFile(file, "rw").use {
+                it.write(wavHeader((it.length() - 44).toInt()))
+                it.fd.sync()
+            }
+            store.capture(listOf(CaptureInput("file", "entry", name = file.name, mime = "audio/wav") { file.inputStream() }))
+            file.delete()
+        }
     }
 
     val voice = VoiceWork(viewModelScope, store, { audio, packageDir ->
-        transcribe(audio, packageDir, app.cacheDir)
+        val recognized = transcribe(audio, packageDir, app.cacheDir)
+        withContext(Dispatchers.Default) { GeneratedChineseText.mandarinTranscript(recognized) }
     }) { issue ->
         platformFailure(if (issue == VoiceIssue.Unavailable) R.string.asr_unavailable else R.string.asr_error)
     }
@@ -139,7 +191,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(status = message, error = true, importResult = null, ocrQueuedCount = null)
     }
 
-    fun createCollection(name: String) = action {
+    fun createCollection(name: String, onCreated: () -> Unit = {}) = action(onSuccess = onCreated) {
         store.createCollection(name)
     }
     fun renameCollection(id: String, name: String) = action { store.renameCollection(id, name) }
@@ -147,6 +199,10 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun setCollectionItem(collectionId: String, captureId: String, included: Boolean) = action {
         store.setCollectionItem(collectionId, captureId, included)
     }
+
+
+    fun addCollectionItems(collectionId: String, ids: Set<String>, onAdded: () -> Unit) =
+        action(onSuccess = onAdded) { store.addCollectionItems(collectionId, ids) }
 
     suspend fun activeCaptures(): List<Capture> = withContext(Dispatchers.IO) { store.list(false, "") }
 
@@ -167,6 +223,11 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
 
     fun correctOcr(id: String, text: String, sessionId: String) =
         debounceDetailEdit(EditKey(id, ocr = true)) { store.correctOcr(id, text, sessionId) }
+
+    fun saveOcrCorrection(id: String, text: String, saved: () -> Unit) =
+        action(R.string.saved, onSuccess = saved) {
+            store.correctOcr(id, text, java.util.UUID.randomUUID().toString())
+        }
 
     suspend fun ocrVersions(id: String, offset: Int = 0, limit: Int = 16): List<OcrVersion> =
         withContext(Dispatchers.IO) { store.ocrVersions(id, offset, limit) }
@@ -205,8 +266,15 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         ) _state.value = latest.copy(status = null, error = false, importResult = null, ocrQueuedCount = null)
     }
     fun trash(id: String) = action(R.string.moved_to_trash) { store.trash(id, true) }
-    fun restore(id: String) = action(R.string.restored) { store.trash(id, false) }
-    fun delete(id: String) = action(R.string.deleted) { store.destroy(id) }
+    fun trashSelected(ids: Set<String>, saved: () -> Unit) =
+        action(R.string.moved_to_trash, onSuccess = saved) { store.trashSelected(ids) }
+    fun restore(id: String, saved: () -> Unit = {}) = restoreSelected(setOf(id), saved)
+    fun restoreSelected(ids: Set<String>, saved: () -> Unit = {}) =
+        action(R.string.restored, onSuccess = saved) { store.restoreSelected(ids) }
+    fun deleteSelected(ids: Set<String>, saved: () -> Unit = {}) =
+        action(R.string.deleted, onSuccess = saved) {
+            automaticOrganizer.discard(store.destroySelected(ids))
+        }
     fun review(row: Capture, data: String, excluded: Boolean, saved: () -> Unit = {}) =
         action(R.string.saved, onSuccess = saved) { store.saveReview(row, data, excluded) }
 
@@ -216,6 +284,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
             count = store.queueUnprocessedOcr()
         }
     }
+    val ocrPaused = store.ocrPaused
+    fun setOcrPaused(paused: Boolean) = action { store.setOcrPaused(paused) }
     fun queueOcr(id: String) = action { store.queueOcr(id) }
     fun cancelOcr(id: String) = action { store.cancelOcr(id) }
     fun asset(hash: String): File = store.asset(hash)
@@ -224,10 +294,6 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         requireNotNull(resolver.openOutputStream(uri, "w")).use { out ->
             store.saveOriginal(out, hash)
         }
-    }
-
-    fun csv(uri: Uri, content: String) = action(R.string.read_done) {
-        requireNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(content.toByteArray()) }
     }
 
     fun readable(uri: Uri, format: Readable) = action(R.string.read_done) {
@@ -388,13 +454,26 @@ internal data class InboxState(
     val restorePreview: RestorePreview? = null,
 )
 
-/** One database and one filesystem transaction lock for every activity in this process. */
+/** One database and one derived-work dispatcher for every activity in this process. */
 private object CaptureService {
-    private var instance: CaptureStore? = null
-    @Synchronized fun get(app: Application): CaptureStore = instance ?: CaptureStore(
-        File(app.filesDir, "inbox"), RoomRecords(CaptureDatabase.open(app)),
-    ) { dir ->
-        val fd = Os.open(dir.absolutePath, OsConstants.O_RDONLY, 0)
-        try { Os.fsync(fd) } finally { Os.close(fd) }
-    }.also { instance = it; OfflineOcr(it).start() }
+    data class Services(
+        val store: CaptureStore, val memory: OrganizerMemoryStore, val organizer: AutomaticOrganizer,
+    )
+
+    private var instance: Services? = null
+    @Synchronized fun get(app: Application): Services {
+        instance?.let { return it }
+        val store = CaptureStore(File(app.filesDir, "inbox"), RoomRecords(CaptureDatabase.open(app))) { dir ->
+            val fd = Os.open(dir.absolutePath, OsConstants.O_RDONLY, 0)
+            try { Os.fsync(fd) } finally { Os.close(fd) }
+        }
+        val memory = OrganizerMemoryStore(app.noBackupFilesDir)
+        val organizer = AutomaticOrganizer(app, store, memory)
+        store.stageNewOrganization = organizer::stage
+        return Services(store, memory, organizer).also {
+            instance = it
+            OfflineOcr(store).start()
+            organizer.start()
+        }
+    }
 }

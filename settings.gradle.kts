@@ -5,3 +5,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Enfold"
 include(":androidApp", ":shared")
+
+if (providers.gradleProperty("enfoldLocalAi").orNull == "true") include(":local_ai")

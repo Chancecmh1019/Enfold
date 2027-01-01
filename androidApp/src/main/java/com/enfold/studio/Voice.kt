@@ -25,6 +25,8 @@ internal fun wavHeader(length: Int): ByteArray =
         .putInt(16).putShort(1).putShort(1).putInt(16000).putInt(32000)
         .putShort(2).putShort(16).put("data".toByteArray()).putInt(length).array()
 
+internal enum class VoiceCapturePhase { Idle, Starting, Saving, Saved, Failed }
+
 internal data class MicStatus(val recording: Boolean = false, val ms: Long = 0, val peak: Float = 0f)
 
 internal class Microphone(private val context: Context) {
@@ -71,8 +73,7 @@ internal class Microphone(private val context: Context) {
                     val count = mic.read(buffer, 0, buffer.size)
                     if (count <= 0) break
                     out.write(buffer, 0, count)
-                    val peak = (1 until count step 2).maxOfOrNull { kotlin.math.abs(buffer[it].toInt()) } ?: 0
-                    state.value = MicStatus(true, (out.length()-44)/32, peak/128f)
+                    state.value = MicStatus(true, (out.length() - 44) / 32, pcm16Peak(buffer, count))
                 }
                 check(out.length() > 44)
                 out.seek(0)
@@ -86,6 +87,15 @@ internal class Microphone(private val context: Context) {
             if (file.length() <= 44) file.delete()
         }
     }
+}
+
+internal fun pcm16Peak(buffer: ByteArray, count: Int): Float {
+    var peak = 0
+    for (index in 1 until minOf(buffer.size, count) step 2) {
+        val sample = ((buffer[index].toInt() shl 8) or (buffer[index - 1].toInt() and 0xff)).toShort()
+        peak = maxOf(peak, kotlin.math.abs(sample.toInt()))
+    }
+    return peak / 32768f
 }
 
 internal suspend fun unpackModel(packageDir: File, temp: File): File {
@@ -132,40 +142,46 @@ internal suspend fun unpackModel(packageDir: File, temp: File): File {
     return temp.walkTopDown().single { File(it, "am/final.mdl").isFile && File(it, "conf/mfcc.conf").isFile }
 }
 
-internal suspend fun transcribe(audio: File, model: File, cache: File): String = withContext(Dispatchers.IO) {
-    heavyJob.withLock {
-        val stage = java.nio.file.Files.createTempDirectory(cache.toPath(), "speech-").toFile()
-        try {
-            val root = unpackModel(model, stage)
-            val lines = StringBuilder()
-            fun segment(json: String) {
-                val data = JSONObject(json)
-                val words = data.optJSONArray("result") ?: return
-                if (words.length() == 0) return
-                val start = (1000 * words.getJSONObject(0).getDouble("start")).toLong()
-                val end = (1000 * words.getJSONObject(words.length()-1).getDouble("end")).toLong()
-                lines.appendLine("[$start–$end ms] " + data.getString("text"))
-                require(lines.length <= 32768)
-            }
-            audio.inputStream().buffered().use { input ->
-                val header = ByteArray(44)
-                require(input.read(header) == 44 && header.contentEquals(wavHeader((audio.length()-44).toInt())))
-                Model(root.absolutePath).use { acoustic ->
-                    Recognizer(acoustic, 16000f).use { engine ->
-                        engine.setWords(true)
-                        val chunk = ByteArray(8000)
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val n = input.read(chunk)
-                            if (n < 0) break
-                            if (engine.acceptWaveForm(chunk, n)) segment(engine.result)
-                        }
-                        segment(engine.finalResult)
+internal suspend fun transcribe(audio: File, model: File, cache: File, budgetMs: Long? = null): String =
+    withContext(Dispatchers.IO) {
+        heavyJob.withLock {
+            if (budgetMs == null) decodeSpeech(audio, model, cache)
+            else withTimeout(budgetMs) { decodeSpeech(audio, model, cache) }
+        }
+    }
+
+private suspend fun decodeSpeech(audio: File, model: File, cache: File): String {
+    val stage = java.nio.file.Files.createTempDirectory(cache.toPath(), "speech-").toFile()
+    return try {
+        val root = unpackModel(model, stage)
+        val lines = StringBuilder()
+        fun segment(json: String) {
+            val data = JSONObject(json)
+            val words = data.optJSONArray("result") ?: return
+            if (words.length() == 0) return
+            val start = (1000 * words.getJSONObject(0).getDouble("start")).toLong()
+            val end = (1000 * words.getJSONObject(words.length()-1).getDouble("end")).toLong()
+            lines.appendLine("[$start–$end ms] " + data.getString("text"))
+            require(lines.length <= 32768)
+        }
+        audio.inputStream().buffered().use { input ->
+            val header = ByteArray(44)
+            require(input.read(header) == 44 && header.contentEquals(wavHeader((audio.length()-44).toInt())))
+            Model(root.absolutePath).use { acoustic ->
+                Recognizer(acoustic, 16000f).use { engine ->
+                    engine.setWords(true)
+                    val chunk = ByteArray(8000)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val n = input.read(chunk)
+                        if (n < 0) break
+                        if (engine.acceptWaveForm(chunk, n)) segment(engine.result)
                     }
+                    segment(engine.finalResult)
                 }
             }
-            require(lines.isNotBlank())
-            lines.toString()
-        } finally { stage.deleteRecursively() }
-    }
+        }
+        require(lines.isNotBlank())
+        lines.toString()
+    } finally { stage.deleteRecursively() }
 }

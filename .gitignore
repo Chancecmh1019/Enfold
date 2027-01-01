@@ -5,3 +5,11 @@
 local.properties
 *.apk
 *.jks
+/local_ai/src/main/assets/*.gguf
+/local_ai/src/main/assets/*.gguf.part
+
+**/.cxx/
+/androidApp/src/reAlignedPreview/assets/*.gguf
+/androidApp/src/reAlignedPreview/assets/*.gguf.part
+/androidApp/src/speechPreview/assets/*.zip
+/androidApp/src/speechPreview/assets/*.part

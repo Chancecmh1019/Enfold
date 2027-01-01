@@ -1,0 +1,20 @@
+<resources>
+    <string name="detail_tools">整理工具</string>
+    <string name="detail_tools_summary">行動建議、提醒與擷取資訊</string>
+    <string name="voice_desc">錄音並保存原始聲音</string>
+    <string name="inbox_add_short">新增</string>
+    <string name="appearance_reset">還原預設外觀</string>
+    <string name="intro_enter_inbox">進入收件匣</string>
+    <string name="intro_custom_appearance">自訂外觀</string>
+    <string name="appearance_summary">裝置配色與導覽列外觀</string>
+    <string name="backup_short_summary">匯入或匯出備份</string>
+    <string name="quick_capture_heading">快速擷取</string>
+    <string name="quick_capture_note">寫筆記</string>
+    <string name="quick_capture_empty">收件匣目前沒有項目。您新增或分享的內容會顯示在這裡。</string>
+    <string name="inbox_no_actions">沒有待確認的事項</string>
+    <string name="inbox_has_actions">有事項待確認</string>
+    <string name="inbox_action_empty">目前沒有需要確認的事項。</string>
+    <string name="inbox_action_ready">查看從收件內容整理出的建議動作。</string>
+    <string name="inbox_filter_notes">筆記</string>
+    <string name="inbox_review_heading">待確認事項</string>
+</resources>

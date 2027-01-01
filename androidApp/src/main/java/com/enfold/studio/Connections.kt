@@ -1,11 +1,25 @@
 package com.enfold.studio
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings
 import android.net.Uri
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.EnfoldFilledTonalButton
+import com.enfold.studio.design.EnfoldOutlinedButton
+import com.enfold.studio.design.EnfoldTextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -25,66 +39,153 @@ internal interface ExternalProvider {
 internal data class RemoteRequest(val excerpt: String, val destination: String, val estimatedCost: String)
 
 @Composable
-internal fun Connections(model: CaptureModel) {
-    var open by remember { mutableStateOf(false) }
+internal fun Connections(
+    model: CaptureModel, busy: Boolean, openItems: () -> Unit,
+    openFiles: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var contact by remember { mutableStateOf<String?>(null) }
+    var readingContact by remember { mutableStateOf(false) }
+    var address by remember { mutableStateOf("") }
+    var preview by remember { mutableStateOf<OfflineLink?>(null) }
+    var linkError by remember { mutableStateOf(false) }
+    // Re-read when focus returns from Android's app information page.
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val microphoneAllowed = remember(context, windowFocused) {
+        context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode != android.app.Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val uri = result.data?.data
-        if (result.resultCode == android.app.Activity.RESULT_OK && uri?.scheme == "content" &&
-            uri.authority == android.provider.ContactsContract.AUTHORITY) {
-            scope.launch {
+        contact = null
+        if (uri?.scheme != "content" || uri.authority != android.provider.ContactsContract.AUTHORITY) {
+            model.platformFailure(R.string.operation_error)
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            readingContact = true
+            try {
                 contact = withContext(Dispatchers.IO) {
                     runCatching {
                         context.contentResolver.query(uri, arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER),
-                            null, null, null)?.use {
-                            if (it.moveToFirst()) listOfNotNull(it.getString(0), it.getString(1))
-                                .joinToString("\n").take(512) else null
+                            null, null, null)?.use { cursor ->
+                            if (!cursor.moveToFirst()) null else {
+                                val number = cursor.getString(1)?.trim()?.takeIf(String::isNotBlank)
+                                number?.let { listOfNotNull(cursor.getString(0)?.takeIf(String::isNotBlank), it)
+                                    .joinToString("\n").take(512) }
+                            }
                         }
                     }.getOrNull()
                 }
                 if (contact.isNullOrBlank()) model.platformFailure(R.string.operation_error)
+            } finally {
+                readingContact = false
             }
         }
     }
-    WallAction(R.string.connections, { open = true })
-    if (open) ScrollDialog(stringResource(R.string.connections), { open = false; contact = null }) {
-        Text(stringResource(R.string.connections_help))
-        WallAction(R.string.pick_number, {
-            runCatching { pick.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)) }
-                .onFailure { model.platformFailure(R.string.operation_error) }
-        })
-        contact?.takeIf(String::isNotBlank)?.let { value ->
-            Text(value)
-            WallAction(R.string.save, {
-                model.manual(value)
-                contact = null
-                open = false
-            })
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+        ConnectionSection(R.string.connection_privacy_heading) {
+            Text(stringResource(R.string.connection_offline_scope), style = MaterialTheme.typography.bodyMedium)
+            HorizontalDivider()
+            Text(stringResource(if (microphoneAllowed) R.string.connection_mic_granted else R.string.connection_mic_not_granted),
+                style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.connection_temporary_access), style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
+            EnfoldOutlinedButton(onClick = {
+                try {
+                    context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + context.packageName)))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    model.platformFailure(R.string.operation_error)
+                } catch (_: SecurityException) {
+                    model.platformFailure(R.string.operation_error)
+                }
+            }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.connection_android_settings), textAlign = TextAlign.Center)
+            }
+            EnfoldTextButton(onClick = openItems, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.memory_item_scope))
+            }
         }
-        WallAction(R.string.close, { open = false; contact = null })
+        ConnectionSection(R.string.connection_capture_heading) {
+            Text(stringResource(R.string.connection_share_instructions), style = MaterialTheme.typography.bodyMedium)
+            EnfoldFilledTonalButton(onClick = openFiles, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.connection_select_files), textAlign = TextAlign.Center)
+            }
+            OutlinedTextField(address, {
+                address = it.take(2049)
+                linkError = it.length > 2048
+            }, modifier = Modifier.fillMaxWidth(), enabled = !busy, singleLine = true,
+                shape = EnfoldDesign.input, label = { Text(stringResource(R.string.connection_url_label)) },
+                isError = linkError)
+            if (linkError) Text(stringResource(R.string.link_capture_invalid), color = colors.error,
+                style = MaterialTheme.typography.bodySmall)
+            EnfoldOutlinedButton(onClick = {
+                val parsed = offlineLink(address)
+                linkError = parsed == null
+                preview = parsed
+            }, enabled = !busy && address.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.connection_preview_url))
+            }
+        }
+        ConnectionSection(R.string.connection_contacts_heading) {
+            Text(stringResource(R.string.connection_contact_scope), style = MaterialTheme.typography.bodyMedium)
+            EnfoldFilledTonalButton(onClick = {
+                runCatching { pick.launch(Intent(Intent.ACTION_PICK, Phone.CONTENT_URI)) }
+                    .onFailure { model.platformFailure(R.string.operation_error) }
+            }, enabled = !busy && !readingContact, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.pick_number), textAlign = TextAlign.Center)
+            }
+            if (readingContact) LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+    }
+    preview?.let { link ->
+        ScrollDialog(stringResource(R.string.connection_preview_url), { preview = null }, allowDismiss = { !busy }) {
+            Text(link.host, style = MaterialTheme.typography.titleMedium)
+            SelectionContainer { Text(link.value, style = MaterialTheme.typography.bodyMedium) }
+            Text(stringResource(R.string.connection_url_no_fetch), style = MaterialTheme.typography.bodySmall)
+            EnfoldButton(onClick = {
+                model.savePastedLink(link.value) { preview = null; address = "" }
+            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save)) }
+        }
+    }
+    contact?.let { value ->
+        ScrollDialog(stringResource(R.string.connection_contacts_heading), { contact = null }, allowDismiss = { !busy }) {
+            SelectionContainer { Text(value, style = MaterialTheme.typography.titleMedium) }
+            Text(stringResource(R.string.connection_contact_confirm), style = MaterialTheme.typography.bodySmall)
+            EnfoldButton(onClick = { model.manual(value) { contact = null } }, enabled = !busy,
+                modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.save)) }
+        }
+    }
+}
+
+@Composable
+private fun ConnectionSection(title: Int, content: @Composable ColumnScope.() -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
+            Column(Modifier.fillMaxWidth().padding(EnfoldDesign.large),
+                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small), content = content)
+        }
     }
 }
 
 @Composable
 internal fun MapHandoff(row: Capture) {
-    var query by remember { mutableStateOf<String?>(null) }
+    var query by androidx.compose.runtime.saveable.rememberSaveable(row.id) { mutableStateOf("") }
     val context = LocalContext.current
-    var failed by remember { mutableStateOf(false) }
-    WallAction(R.string.map_check, { query = row.evidence().take(160); failed = false })
-    query?.let { text ->
-        ScrollDialog(stringResource(R.string.map_check), { query = null }) {
-            EditLine(text, R.string.map_query) { query = it }
-            Text(stringResource(R.string.map_help))
-            if (failed) Text(stringResource(R.string.operation_error))
-            WallAction(R.string.map_send, {
-                runCatching {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(text))))
-                    query = null
-                }.onFailure { failed = true }
-            }, text.isNotBlank())
-            WallAction(R.string.cancel, { query = null })
-        }
-    }
+    var failed by remember(row.id) { mutableStateOf(false) }
+    Text(stringResource(R.string.map_check), style = MaterialTheme.typography.titleMedium)
+    EditLine(query, R.string.map_query) { query = it; failed = false }
+    Text(stringResource(R.string.map_help), style = MaterialTheme.typography.bodySmall)
+    if (failed) Text(stringResource(R.string.operation_error))
+    WallAction(R.string.map_send, {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(query.trim()))))
+            failed = false
+        }.onFailure { failed = true }
+    }, query.isNotBlank())
 }

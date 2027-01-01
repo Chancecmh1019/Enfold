@@ -2,20 +2,20 @@
 name: Enfold
 description: An offline-first personal inbox with a quiet editorial hierarchy.
 colors:
-  canvas-light: "#F7F3EF"
-  paper-light: "#FFFDFC"
-  ink-light: "#241C19"
-  primary-light: "#993B28"
+  canvas-light: "#F2F4F5"
+  paper-light: "#FFFFFF"
+  ink-light: "#14181A"
+  primary-light: "#0B6B58"
   on-primary-light: "#FFFFFF"
-  feature-light: "#F9DAD1"
-  on-feature-light: "#41190F"
-  canvas-dark: "#131110"
-  paper-dark: "#24201E"
-  ink-dark: "#F9EDE7"
-  primary-dark: "#FFB4A3"
-  on-primary-dark: "#521C12"
-  feature-dark: "#712C1F"
-  on-feature-dark: "#FFDAD1"
+  feature-light: "#CDEDE2"
+  on-feature-light: "#00201A"
+  canvas-dark: "#1B1B1B"
+  paper-dark: "#232323"
+  ink-dark: "#E8E8E8"
+  primary-dark: "#7FDBC2"
+  on-primary-dark: "#00382D"
+  feature-dark: "#0F4F42"
+  on-feature-dark: "#CDEDE2"
 typography:
   headline:
     fontFamily: Noto Serif
@@ -26,10 +26,10 @@ typography:
     fontSize: 15px
     fontWeight: 400
 rounded:
-  card: 20px
+  card: 28px
   connected-outer: 28px
   connected-inner: 6px
-  sheet: 32px
+  sheet: 40px
 spacing:
   tiny: 4px
   small: 8px
@@ -46,25 +46,28 @@ components:
 
 ## Hierarchy
 
-The inbox is a reading surface, not a toolbar. A dated, collapsible heading
-opens onto the latest capture, at most three connected recent entries, and
-a mosaic of earlier captures. An item belongs to one group only. Give the
-leading item a quiet tint; let previews, not ornaments, fill the rest.
-Search owns filters and layout choices. Selection stays in overflow or on
-long press. Empty and busy states never masquerade as sample content.
+The inbox is a chronological reading surface. Use a stable newest-first list,
+grouped by date, with a visible type and time on every row. A capture appears
+once and retains the same visual treatment; do not promote the newest item to
+an oversized card. Use one whole-row tap to open; use long press for selection
+or the visible overflow action. Inbox, Collections and Settings open with a left-aligned title set into the
+canvas. A large title settles into a compact header as the body actually
+scrolls. Use a borderless, rounded lower edge with a frosted backdrop on
+supported devices, or an opaque tonal surface otherwise. The Inbox utility
+row stays reachable under the title; selection takes its place.
 
 On phones use one adaptive pane; on wider devices keep the rail and do not
 reserve detail space before a selection. Bound wide reading surfaces, avoid
 running through a separating hinge, and simplify at 200% font scale. Detail
 may use local, contrast-checked content color; it cannot change the theme
 of the inbox. A dominant action and adjacent secondary actions replace
-competing banners. The capture sheet keeps all actions in the same scroll
-region, including backup import.
+competing banners. The capture sheet keeps capture actions in one scroll region. Backup import
+stays in Settings and restore confirmation opens as a scrollable bottom sheet.
 
 ## Color, type, and surfaces
 
-Compose's semantic roles are the shared API across the original warm-paper
-palette and optional Android dynamic color. Both support light and dark.
+Compose's semantic roles are the shared API across the current teal-and-neutral
+palette and optional Android dynamic color. Both support light and dark. Dark content uses neutral backgrounds, with wallpaper color reserved for accents.
 Tokens in this file describe the brand defaults; the Android equivalents
 are dp and sp. All app text uses the bundled Noto Serif family with Taiwanese
 Traditional Chinese coverage. Respect system font scaling, missing-glyph
@@ -72,10 +75,12 @@ fallback and unchanged user content. Use vector icons.
 
 Content, editable fields and detail backgrounds are always opaque. Navigation
 chrome is the only initial candidate for frosted or refractive treatment.
-Flat is the default. See `@docs/design/GLASS.md` for the optional, phone-only
-inbox experiment. Retain a solid fallback, contrast, touch targets and text
-clarity; test real device frame
-times and low-power behavior before enabling it. Do not label a tint or a
+Both device color and navigation glass are automatic; there are no appearance switches.
+Keep a solid navigation fallback when the device cannot render glass, flags low RAM,
+uses battery saving, or requests increased contrast. System wallpaper color is used
+where Android supports it; otherwise use the brand palette. Material renders only
+under the compact navigation controls, not through the foreground icons, the list
+or the detail surface. Real device optical and performance checks remain required. Do not label a tint or a
 generic blur as Liquid Glass.
 
 ## Lifecycle and motion
@@ -84,10 +89,12 @@ Use the OS-owned Android splash and a startup surface that matches the brand
 canvas. Do not insert a second splash route; existing onboarding remains
 separate. Dynamic wallpaper color may differ from the native startup surface.
 Read `@docs/design/MORNYE-PARITY.md` before changing reference-derived
-controls and motion. On compact phones, zoom the detail page from the selected
-capture; retain system Back, the finger-driven gesture, and reduced motion.
-Do not add a default bounce to ordinary rows. Glass controls have a separate
-spring and bounded deformation. Do not override Android animation scale.
+controls and motion. Open the selected capture without a zoom or page slide. Keep navigation
+selection stationary and tap-driven. Inside Collections, slide content left to
+open a collection and right to return, without moving the dock or replaying the
+tab transition. Use the short visible “Add” label inside a collection, with a
+descriptive accessible name. Use platform sheet motion and block a
+busy sheet from dismissing rather than hiding and reopening it. Glass is stationary and automatic on eligible windows. Do not override Android animation scale.
 
 ## Review
 

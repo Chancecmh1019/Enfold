@@ -1,5 +1,8 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.EnfoldTextButton
+
 import com.enfold.studio.design.EnfoldDesign
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.*
@@ -34,6 +37,7 @@ internal fun StoragePanel(model: CaptureModel, rows: List<Capture>, busy: Boolea
                     StorageLine(R.string.storage_originals, Formatter.formatFileSize(context, stats.originals))
                     StorageLine(R.string.storage_database, Formatter.formatFileSize(context, stats.database))
                     StorageLine(R.string.storage_temporary, Formatter.formatFileSize(context, stats.temporary))
+                    StorageLine(R.string.storage_models, Formatter.formatFileSize(context, stats.modelCache))
                     StorageLine(R.string.storage_free, Formatter.formatFileSize(context, stats.available))
                     Text(stringResource(R.string.storage_note), style = MaterialTheme.typography.bodySmall)
                 }
@@ -47,7 +51,7 @@ internal fun StoragePanel(model: CaptureModel, rows: List<Capture>, busy: Boolea
 @Composable
 internal fun RestorePreviewDialog(preview: RestorePreview, busy: Boolean, dismiss: () -> Unit, confirm: () -> Unit) {
     val context = LocalContext.current
-    ScrollDialog(stringResource(R.string.restore_preview), dismiss) {
+    ScrollDialog(stringResource(R.string.restore_preview), dismiss, allowDismiss = { !busy }) {
         Text(stringResource(R.string.restore_preview_note))
         StorageLine(R.string.restore_items, stringResource(R.string.restore_count, preview.itemCount))
         StorageLine(R.string.restore_collections, stringResource(R.string.restore_count, preview.collectionCount))
@@ -56,8 +60,8 @@ internal fun RestorePreviewDialog(preview: RestorePreview, busy: Boolean, dismis
         StorageLine(R.string.restore_content_size, Formatter.formatFileSize(context, preview.contentBytes))
         StorageLine(R.string.storage_originals, Formatter.formatFileSize(context, preview.assetBytes))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = !busy, onClick = confirm) { Text(stringResource(R.string.restore)) }
-            TextButton(enabled = !busy, onClick = dismiss) { Text(stringResource(R.string.cancel)) }
+            EnfoldButton(enabled = !busy, onClick = confirm) { Text(stringResource(R.string.restore)) }
+            EnfoldTextButton(enabled = !busy, onClick = dismiss) { Text(stringResource(R.string.cancel)) }
         }
     }
 }

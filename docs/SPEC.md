@@ -223,7 +223,9 @@ ZIP 5 includes the separate histories in `ocr-versions.jsonl` and `review-audit.
 and move the embedded entries on import. Backup is separate from the
 database migration; take a verified pre-upgrade backup. Older Android builds
 cannot open a Room 6 database or import a ZIP 5 archive. The desktop snapshot
-reader remains ZIP 4 only. This integrity branch does not expand desktop or MCP access.
+reader accepts plaintext ZIP 4–6. It projects only explicitly opted-in,
+non-private, active records from a selected collection. It does not read
+attachments, history, or encrypted archives and does not expand MCP scope.
 
 An excluded record cannot start new OCR. Setting it invalidates an active
 ticket. Exclusion cannot undo recognition already performed. Privacy zones are
@@ -266,3 +268,49 @@ are inclusive UTF-16 ranges. CSV includes the source ID. Only single matches
 are proposed. The user can clear ambiguous values before exporting.
 Daily focus checks on active library refresh using the local clock. It can
 show one count per day in the app with no notification permission.
+
+### On-device organizer pipeline
+
+Save the original first. Use captured text or a URL as-is for extraction,
+wait for OCR on images and PDFs, and wait for a transcript on supported
+audio. Read supported text attachments locally. Do not fetch page content
+or claim to analyze binary files without an installed extractor.
+Before inference, normalize the working copy of Chinese prose to Taiwanese
+Traditional Chinese and full-width punctuation; preserve URLs, email,
+inline code and numeric literals as machine-readable data. Original text,
+OCR, and transcript records remain untouched by this formatting step.
+Use the app language for the generated title. Original evidence is selected
+by index, not written by the model.
+
+Allow at most two concurrent jobs on devices with at least four logical
+cores, 5 GiB of system-reported total RAM, and 2 GiB of available RAM
+when starting work, with no low-memory signal. Otherwise serialize heavy
+work. Allow only one text generation at a time; the second lane may extract
+text through OCR or speech recognition. Time limits count processing, not
+waiting to acquire a lane. Drafts and source excerpts are labeled separately.
+
+Scan up to 24,000 characters for source excerpts, but send only up to eight
+distinct excerpts or 720 source characters. Keep explicit deadlines and
+prohibitions ahead of general excerpts when selecting what fits, then emit
+the selected excerpts in source order. Mark the result partial whenever a
+cap omits unique source content. The model may still select only some
+highlights from its input, and the result is not proof of a missing deadline.
+
+
+## Offline queue, source export, and calendar handoff
+
+- Settings > Text recognition can pause future OCR starts. An already-claimed
+  OCR item may finish; its original, retry count and ticket are not changed by
+  pausing. This preference is device-local and intentionally not in a backup.
+- Settings > Library offers Source evidence CSV. Each row identifies its
+  capture, optional original asset, source lane, UTF-8 SHA-256 of that entire
+  lane, and half-open UTF-16 range before spreadsheet-safety escaping. OCR
+  and transcript corrections are distinct from recognition results. The export
+  excludes Private, excluded and trashed captures. It reads saved text rather
+  than opening original files and does not export generated drafts.
+- Calendar review uses a saved event's time zone instead of silently replacing
+  it after travel. Invalid times, including daylight saving gaps and overlaps,
+  are not normalized. Conflict hints compare start instants and all-day civil
+  dates in the device's display zone; weekly checks have an eight-week bound
+  from the later first date. Duration and the external calendar are not read.
+  A handoff to the external editor is not proof of a saved calendar event.

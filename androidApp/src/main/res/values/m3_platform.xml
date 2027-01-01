@@ -8,7 +8,7 @@
     <string name="camera_save_error">Could not prepare the camera output.</string>
     <string name="share_unavailable">Could not share this capture.</string>
     <string name="intro_title">Welcome to Enfold</string>
-    <string name="intro_body">Save notes, photos, links and files in one place. Add them here or share them from another app. Enfold keeps your captures on this device unless you share or export them.</string>
+    <string name="intro_body">Share a file to Enfold or add it from your inbox. Captures stay on this device unless you share or export them.</string>
     <string name="intro_continue">Get started</string>
     <string name="intro_skip">Skip</string>
 </resources>

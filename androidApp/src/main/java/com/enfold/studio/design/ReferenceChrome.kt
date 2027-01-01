@@ -10,6 +10,7 @@ internal object ReferenceChrome {
     val control = RoundedCornerShape(12.dp)
     val group = RoundedCornerShape(28.dp)
     val buttonPadding = PaddingValues(horizontal = 22.dp, vertical = 12.dp)
+    val modalBackdropBlur = 24.dp
     val sheetWidth = 640.dp
     val rowHorizontal = 16.dp
     val rowVertical = 10.dp

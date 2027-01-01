@@ -1,0 +1,8 @@
+ddbacdfffa25f56d012e165bf0e9a70aa8fc84ed06d0c7862db3a91758ec0faa  androidApp/src/main/java/com/enfold/studio/RecoveredOrganizer.kt
+d632c730746f306cc2fed3a6beb01a468ba53055a04d180f34af5aaf21723015  androidApp/src/main/java/com/enfold/studio/OrganizedDoc.kt
+2e0b50b5b56b43159faf5dd66ac622d81ba49410db127340f30895ff9f8b38f3  androidApp/src/main/java/com/enfold/studio/OrganizerSignals.kt
+19cb455148689ca206f112282b6ae0fa4491b971a8c619d495119eec435232d0  androidApp/src/main/java/com/enfold/studio/OrganizerOcrLayout.kt
+09511bb9ad3116d202d74d7d6babcb1dda4fcd5021100024bcdbdf4fadc9b5ed  androidApp/src/main/java/com/enfold/studio/OrganizerMemory.kt
+58959498fea7985c68fb7d3fa23535250a10e4379589d764c34be05a0276c6b3  androidApp/src/main/java/com/enfold/studio/GeneratedChineseText.kt
+c706b0ecd1eb86f7780d1065e74e1540f6d8a472fe86b1579876acf60af9c505  androidApp/src/main/java/com/enfold/studio/LocaleParser.kt
+52d73eb0ed61740ca42eab5b4b28906c1c91e8d77561abf35635d4ed29297086  androidApp/src/main/cpp/local_ai.cpp

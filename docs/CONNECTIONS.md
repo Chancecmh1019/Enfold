@@ -38,7 +38,7 @@ raw attachments, external transfers, mutation or automatic pairing.
 
 ## Desktop viewer and continuity
 
-Run python desktop/viewer.py with Tk support. Open a selected local ZIP 4,
+Run python desktop/viewer.py with Tk support. Open a selected local plaintext ZIP 4, 5, or 6,
 choose a collection, copy its ID for MCP or search opted-in snippets locally.
 It never uploads a file or opens network links. The viewer has no password
 reader. For device-to-device recovery use Enfold's encrypted backup and

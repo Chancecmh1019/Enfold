@@ -1,5 +1,27 @@
 # Enfold product roadmap
 
+## Offline completion pass
+
+This pass targets items already authorized for offline operation. Full-row status
+remains in the [checklist](CHECKLIST.md). The historical rows below are not the
+status of the latest build. Merge and release acceptance are tracked separately.
+
+| IDs | Completed engineering slice | Remaining acceptance or work |
+| --- | --- | --- |
+| 02, N2, I02, G18 | Compare timed starts as instants across event zones; preserve all-day civil dates and the saved time zone. Check weekly starts for eight weeks from the later start. Warn for equivalent one-off handoffs, including older audit rows. | Android calendar-app and time-zone-change behavior, other recurrence strategies, durations and external event IDs are not verified. The calendar editor alone can save. |
+| 04, M3-R03, G05, G07 | Pause new OCR starts from Settings and keep the pause across restart. Resuming wakes the worker even if no capture changed. The current item may finish. | Device UI, hard process death and low-resource tests; AI and transcription scheduling are separate. |
+| 01, 03, 05, 11, G09 | Export source-linked evidence as CSV from Library settings. Original text, OCR, ASR and corrections remain separate; each row carries a source-lane hash and text range. | This is evidence export, not an editable smart table or synchronization. Excel formula safety changes the spelling of dangerous spreadsheet cells. |
+| 08, MCP-02, PLATFORM-01, G14, G16 | Desktop viewer and scoped stdio reader now accept unencrypted Enfold ZIP 4–6 metadata, preserving explicit item opt-in and excluding Private, excluded and trashed captures. | Native desktop windows on supported systems, encrypted desktop restore, pairing and sync are not covered. The snapshots are not live data and cannot be recalled. |
+| 9.3, 9.4, G15 | Inbox, Collections and Settings share a scroll-responsive title. The Inbox retains its filter, search and selection actions. [Phone and tablet screenshots](https://github.com/Chancecmh1019/Enfold/actions/runs/53114991848) cover light/dark and 200% text. | TalkBack, foldable hardware and physical motion remain unverified. |
+| AI-05–07, G03, G17 | [Paired 30-case Traditional Chinese benchmark](testing/structured-organizer-results.md) and [Play delivery gate](play/ai-delivery-gate.md) are recorded. Keep the new grouping opt-in; a failed model-evidence gate does not authorize a shipped default or pack. | Better source-line recall on fresh cases, fair comparison between model variants, opt-in delivery and physical tests. |
+
+The owner-directed removal of the daily-focus presentation and capture-to-capture
+comparison still stands. Neither is resurrected by this pass. Existing local
+review and history remain available. New network scope, provider integrations,
+hosted sync, billing, platform expansion decisions and Play submission are
+[tracked separately](BLOCKED.md). This pass does not add permissions or change
+the Room or backup schema, app version, package identity or signing.
+
 ## Review branch from 4e6840a
 
 Owner authorized continuous A–H implementation on roadmap-complete. The tables below preserve the baseline. [Current per-ID status](CHECKLIST.md) supersedes baseline status. No release authorization.
@@ -16,7 +38,7 @@ Owner authorized continuous A–H implementation on roadmap-complete. The tables
 
 * F. Confirmed manual contacts/maps, integration boundaries and local scoped stdio MCP. See CONNECTIONS. No remote integrations or additional permissions.
 
-* G. Daily in-app draft count with test/disable and last execution, three comparison templates with source links and CSV, desktop snapshot viewer. Manual SAF recovery only. No new permissions or schema.
+* G. Daily in-app draft count with test/disable and last execution, and the desktop snapshot viewer. Capture-to-capture comparison is deferred; its app screen and CSV action have been removed. Standard readable exports and OCR version differences are unchanged. Manual SAF recovery only. No new permissions or schema.
 
 * H. No Later rollout conditions met. See BLOCKED and the per-ID checklist for engineering gaps, evidence and owner decisions.
 
@@ -253,7 +275,7 @@ disconnect. Provider status, official policies and approval are not interchangea
 | I06 / 10.6 | SMS/RCS/Google Messages: user share where available; no SMS/call-log permissions or workarounds. A default-handler product is separate and has no current milestone. | **Partial** for generic sharing only | M3/M8 policy verification if considered; **Decision required** before any scope expansion. |
 | I07 / 10.7 | Drive, OneDrive, Dropbox, Box, WebDAV/Nextcloud: user-picked SAF ZIP path when provider offers it. Optional provider APIs (such as narrow Drive file scope/Graph/Dropbox or WebDAV) only after individual review; encrypt before remote transfer, separate keys from ciphertext; no arbitrary overwrite. | **Partial** for SAF; provider-specific access **not started** | M3/M8/M9; **Decision required:** providers, Internet and sync security. |
 | I08 / 10.8 | Google Tasks, Microsoft To Do, Notion, Obsidian, Todoist: user-chosen handoff/standard export before service APIs. Scope workspace/database or Markdown directory, do not inspect private app DBs; prioritize creation drafts over destructive commands. | **Not started** | M5/M8; **Decision required:** which providers and scopes. |
-| I09 / 10.9 | User-directed maps/address intent, photos and documents, contacts picker, explicitly triggered browser capture, selected RSS feeds. No location tracking, full gallery scan, browser history collection or indiscriminate crawling. | **Partial**: Photo Picker/SAF; remaining routes not started | M3/M8; companion/web Later. |
+| I09 / 10.9 | User-directed maps/address intent, photos and documents, contacts picker, explicitly triggered browser capture, selected RSS feeds. No location tracking, full gallery scan, browser history collection or indiscriminate crawling. | **Partial**: Photo Picker/SAF, one-number contact preview and local save, validated manual URL preview and save, and user-initiated map intent. RSS and account connectors remain unavailable. External-device behavior still needs verification. | M3/M8; companion/web Later. |
 | I10 / 10.10 | GitHub, Slack, Teams and Discord server/team access: manual URLs/text initially; approved workspace OAuth, admin controls and member data boundaries before account integration. | **Partial** for generic URL/text intake; team integration **not started** | M8 research / Later for team mode; **Decision required**. |
 | I11 / 10.11 | Per-provider retention matrix: scopes, data types, local copies/derivatives, duration, sync, revocation, removal, audit and policy/version. Separate disconnect, provider revoke, remove local copy and explicitly authorized delete-at-source. | **Not started** | M8; **Decision required** per service. |
 | I12 / 10.12 | Official system browser / Custom Tabs or supported credential path; OAuth Authorization Code + PKCE, state/nonce/redirect validation, scoped tokens in protected storage, per-connector errors and revocation. No password capture or embedded secrets. | **Not started** | M8; **Decision required:** provider registration/verification. |
@@ -488,3 +510,90 @@ Debug APK size grew from 71,083,079 to 77,117,681 bytes in A. The compressed
 bold entry accounts for 6,048,437 bytes. E was 118,156,775 bytes including
 ASR runtimes. No release-size inference. Pinned versions and license references
 are in NOTICE. H documents status, no additional data migration.
+
+### Cross-device capture entry (06 / R04 / M3-R01)
+
+The Android launcher now publishes a **Quick capture** shortcut that opens the
+existing capture chooser without requesting a permission or starting hardware.
+This is an explicit local entry point, not verified vendor-key integration.
+Screenshots taken by Android can be shared to Enfold as images; the existing
+intake retains the original and queues offline OCR. Voice capture is explicit.
+A combined image, transcript and recording record, consent-driven screen
+capture, and real-device Pixel/Nothing trigger verification remain open.
+
+Focus digest and the home review summary use the same private-zone filter,
+even when a legacy record is missing the exclusion flag. The review list
+also omits private captures. This does not change the original records or
+implement background scheduling.
+
+### Compound local capture (06 / 09)
+
+Images and PDFs can now carry one original recording, without creating a
+second inbox row. The original media, OCR, editable note and optional audio
+remain independent. Audio uses existing local playback and eligible speech
+recognition; sharing the original keeps its existing behavior. This adds
+a nullable Room column (migration 6 to 7) and archive schema 6. Android
+still reads archives 1 to 5; older Enfold versions cannot read schema 6
+archives, and the desktop schema-4 reader is unchanged. Device capture
+gestures, physical recording tests and multi-attachment editing remain open.
+
+### Local-first follow-up after `a18e765`
+
+The original requirement tables above are a baseline, not the current release
+score. Use [CHECKLIST.md](CHECKLIST.md) and the gates below for current status.
+
+| IDs | Status | Evidence and open work |
+| --- | --- | --- |
+| AI-03, AI-05, AI-06, G03, G17 | Partial | `LocalSummary`, JNI, and `local_ai` implement one approved Qwen text summary model without user-supplied files. The pinned asset hash matched inside the generated install-time pack; an ARM64 native build passed ELF alignment and the same JNI bridge processed a Taiwanese Chinese sample on the Linux host. That is not Android inference, comparative model quality, or Play delivery. Current model cache size and explicit cleanup cover only generated model files. Multi-model updates and rollback, latency/quality across devices, and a signed installation test are still open. |
+| 9.1, 9.2, 9.5, M05, M07, M10 | Partial | Settings overview, separate Trash/policy, first-run permissions and restore, quick-note blur, and incoming page motion are implemented; see `EnfoldScreen` and `EnfoldIntro`. JVM tab-direction regression tests pass. No revised device screenshot, gesture, or motion recording is claimed. |
+| 06, M3-R01, R04 | Partial | A launcher shortcut and system share remain the supported local entry points. Test OEM trigger assignment on real devices. Screen capture remains a separate opt-in platform and permission decision. |
+| I03–I12, AI-09, MCP-03, SEC-02, SEC-06 | Blocked for remote scope | No authorization to add Internet permission, accounts, a relay, or hosted data transfer. Existing on-device functionality and manual handoffs stay available. |
+| REL-02, REL-05, G06, G15 | Partial or blocked | Play model delivery eligibility, policy, existing signer, 16 KiB device runtime and accessibility remain release gates. Paid features and public rollout are not part of the local implementation. |
+
+The capture detail now ends at its note editor. Suggested actions and
+automatic extraction no longer appear below the note. Existing saved
+records are not changed; action review remains separate. On-device summary
+is explicitly requested from the overflow menu on supported configurations.
+
+## Offline implementation and integration review
+
+The [per-ID audit](roadmap-codex/audit/CHECKLIST.md) reconciles 197 unique
+historical and current requirement IDs, including every row of the 158-row
+current [product checklist](CHECKLIST.md). It distinguishes partial work,
+external gates and retired requirements. It does not supersede the checklist
+or measure a percent complete. The lane reports and tests establish bounded
+evidence, not that users can reach a new capability in the app.
+
+| PR | Available groundwork | Product acceptance still open |
+| --- | --- | --- |
+| [#9](https://github.com/Chancecmh1019/Enfold/pull/9) | Source-linked table drafts, review and CSV conversion | Connect the review panel and storage/export entry point. Reject stale source revisions. |
+| [#10](https://github.com/Chancecmh1019/Enfold/pull/10) | Scoped lexical evidence ranking and comparison fixture | Connect Android search and verify exact sources, invalidation and exclusions. |
+| [#11](https://github.com/Chancecmh1019/Enfold/pull/11) | Typed automation previews and bounded replay history | Connect explicit review, a live recheck and atomic receipts. No unattended actions. |
+| [#12](https://github.com/Chancecmh1019/Enfold/pull/12) | AOSP review and draft restart tooling | Exercise device-specific capture, accessibility, IME, rotation and physical latency. |
+| [#13](https://github.com/Chancecmh1019/Enfold/pull/13) | Large restore fixture and a duplicate classifier | Integrate collision types into restore preview; verify real interrupted restore. |
+| [#14](https://github.com/Chancecmh1019/Enfold/pull/14) | Pure per-source eligibility policy | Wire the policy into every live processing and retrieval route and verify revocation. |
+| [#15](https://github.com/Chancecmh1019/Enfold/pull/15) | Retry and checkpoint state rules | Add durable checkpoints and enforce stale-work rejection in real workers. |
+| [#16](https://github.com/Chancecmh1019/Enfold/pull/16) | Requirements ledger and provider retention review | Close entries only with exact runtime and acceptance evidence. |
+| [#17](https://github.com/Chancecmh1019/Enfold/pull/17) | Debug dependency and packaged-notice inventory | Recheck the exact signed release distribution and Play disclosures. |
+| [#18](https://github.com/Chancecmh1019/Enfold/pull/18) | Bounded offline desktop excerpt projection and standalone grant CLI | Integrate per-operation approval and revocation in the desktop entry point. Do not broaden old search-only grants. |
+| [#19](https://github.com/Chancecmh1019/Enfold/pull/19) | Time-linked speech segments and review rules | Connect transcription and durable revision storage, then verify real Taiwanese Mandarin audio. |
+
+Integrate recovery and eligibility first, followed by checkpoint durability
+and timed speech. Offline retrieval, reviewed tables and automation depend
+on those source and consent boundaries. Maintain the no-network constraint.
+Model selection, Play model-pack delivery, Play submission, OEM triggers,
+third-party accounts, sync, billing and additional platforms remain separate
+acceptance or owner decisions.
+
+
+The restore rollback change from [PR #7](https://github.com/Chancecmh1019/Enfold/pull/7)
+was forward-ported without bringing back the retired comparison interface.
+The regression interrupts restore after collection membership has been written,
+checks that only this restore's newly published unreferenced assets are
+removed, and retries using a fresh preview. This is not a device power-loss test.
+
+The retired daily-focus and supplemental recording entry points and their
+localized labels are absent. Existing voice attachments and OCR revision
+history remain readable; this does not delete any saved content.
+The Processing page no longer previews pending-action titles. Manual review
+remains available from the Inbox and from the capture itself.

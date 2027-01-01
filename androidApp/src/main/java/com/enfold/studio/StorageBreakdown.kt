@@ -7,6 +7,7 @@ internal data class StorageBreakdown(
     val originals: Long,
     val database: Long,
     val temporary: Long,
+    val modelCache: Long,
     val available: Long,
 ) {
     companion object {
@@ -20,6 +21,7 @@ internal data class StorageBreakdown(
                 },
                 temporary = File(inbox, "staging").bytes() +
                     File(context.filesDir, "camera-output").bytes() + context.cacheDir.bytes(),
+                modelCache = LocalSummary.cacheBytes(context),
                 available = context.filesDir.usableSpace,
             )
         }

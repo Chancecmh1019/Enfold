@@ -29,10 +29,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -48,11 +51,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlin.math.roundToInt
-
-internal const val ADAPTIVE_GLASS = "adaptive_glass"
 
 internal enum class GlassTier { Flat, Frosted, Liquid }
 
@@ -122,11 +124,13 @@ internal fun GlassScene(tier: GlassTier, backdrop: @Composable () -> Unit,
 @Composable
 internal fun Modifier.enfoldGlass(
     surface: Color, edge: Color, movement: () -> Float, lightCenter: (() -> Offset)? = null,
+    shape: Shape? = null, tintedControl: Boolean = false, backdropBlur: Dp = 8.dp,
 ): Modifier {
     val source = LocalGlassSource.current ?: return this
     val layer = rememberGraphicsLayer()
     var origin by remember { mutableStateOf(Offset.Unspecified) }
-    val blurPx = with(LocalDensity.current) { 5.dp.toPx() }
+    val blurPx = with(LocalDensity.current) { backdropBlur.toPx() }
+    val bendPx = with(LocalDensity.current) { 3.dp.toPx() }
     val frosted = remember(blurPx) { BlurEffect(blurPx, blurPx, TileMode.Clamp) }
     val lens = remember(source.tier) {
         if (source.tier == GlassTier.Liquid && Build.VERSION.SDK_INT >= 33) {
@@ -136,7 +140,13 @@ internal fun Modifier.enfoldGlass(
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithContent {
         val backdrop = source.position()
         val radius = size.minDimension / 2f
-        val clip = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(radius))) }
+        val outline = shape?.createOutline(size, layoutDirection, this)
+        val clip = when (outline) {
+            is Outline.Generic -> outline.path
+            is Outline.Rounded -> Path().apply { addRoundRect(outline.roundRect) }
+            is Outline.Rectangle -> Path().apply { addRect(outline.rect) }
+            null -> Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(radius))) }
+        }
         clipPath(clip) {
             if (origin != Offset.Unspecified && backdrop != Offset.Unspecified && source.layer.size.width > 0) {
                 val offset = origin - backdrop
@@ -146,13 +156,23 @@ internal fun Modifier.enfoldGlass(
                     translate(margin - offset.x, margin - offset.y) { drawLayer(source.layer) }
                 }
                 layer.renderEffect = if (Build.VERSION.SDK_INT >= 33 && lens != null && movement() < 0.02f)
-                    lens.render(size.width, size.height, margin.toFloat(), blurPx) ?: frosted
+                    lens.render(size.width, size.height, margin.toFloat(), blurPx, bendPx) ?: frosted
                 else frosted
                 translate(-margin.toFloat(), -margin.toFloat()) { drawLayer(layer) }
             } else {
                 drawRect(surface)
             }
-            drawRect(surface.copy(alpha = if (surface.luminance() < 0.25f) 0.84f else 0.78f))
+            val darkFace = surface.luminance() < 0.25f
+            val tint = when {
+                tintedControl || lens == null -> if (darkFace) 0.68f else 0.72f
+                darkFace -> 0.56f
+                else -> 0.60f
+            }
+            drawRect(surface.copy(alpha = tint))
+            drawRect(Brush.verticalGradient(listOf(
+                (if (darkFace) Color.White else Color.Black).copy(alpha = if (darkFace) 0.085f else 0.027f),
+                Color.Transparent, Color.Transparent,
+            )))
             val strength = movement().coerceIn(0f, 1f)
             if (strength > 0f && lightCenter != null) {
                 val focus = lightCenter().takeIf { it != Offset.Unspecified } ?: center
@@ -163,10 +183,39 @@ internal fun Modifier.enfoldGlass(
                 ))
             }
             drawPath(clip,
-                brush = Brush.verticalGradient(listOf(edge.copy(alpha = 0.45f), edge.copy(alpha = 0.12f))),
-                style = Stroke(width = 2.dp.toPx()))
+                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (darkFace) 0.25f else 0.44f),
+                    edge.copy(alpha = if (darkFace) 0.16f else 0.22f))),
+                style = Stroke(width = 1.dp.toPx()))
         }
         // Foreground icons and text never traverse the shader.
+        drawContent()
+    }
+}
+
+/** A stationary, borderless frost for top chrome; only the backdrop is blurred. */
+@Composable
+internal fun Modifier.frostedHeader(surface: Color): Modifier {
+    val source = LocalGlassSource.current
+    val sample = rememberGraphicsLayer()
+    var origin by remember { mutableStateOf(Offset.Unspecified) }
+    val blurPx = with(LocalDensity.current) { 16.dp.toPx() }
+    val frost = remember(blurPx) { BlurEffect(blurPx, blurPx, TileMode.Clamp) }
+    return onGloballyPositioned { origin = it.positionInRoot() }.drawWithContent {
+        val backdrop = source?.position() ?: Offset.Unspecified
+        if (source != null && origin != Offset.Unspecified && backdrop != Offset.Unspecified &&
+            source.layer.size.width > 0 && size.width > 0f && size.height > 0f
+        ) {
+            val offset = origin - backdrop
+            val margin = (blurPx * 1.5f).roundToInt()
+            sample.record(size = IntSize(size.width.roundToInt() + 2 * margin, size.height.roundToInt() + 2 * margin)) {
+                translate(margin - offset.x, margin - offset.y) { drawLayer(source.layer) }
+            }
+            sample.renderEffect = frost
+            translate(-margin.toFloat(), -margin.toFloat()) { drawLayer(sample) }
+            drawRect(Brush.verticalGradient(listOf(surface.copy(alpha = 0.93f), surface.copy(alpha = 0.78f))))
+        } else {
+            drawRect(surface)
+        }
         drawContent()
     }
 }
@@ -189,25 +238,25 @@ private class Lens {
             float distance = length(radial);
             float rim = smoothstep(r * 0.53, r, distance);
             float2 bend = radial / max(distance, 1.0) * rim * rim * strength;
-            float2 uv = p - bend;
-            float2 delta = float2(strength * 0.29, 0.0);
-            half4 filtered = content.eval(uv) * 0.4;
-            filtered += (content.eval(uv + delta) + content.eval(uv - delta)
-                + content.eval(uv + delta.yx) + content.eval(uv - delta.yx)) * 0.15;
-            return filtered;
+            return content.eval(p - bend);
         }
         """.trimIndent(),
     )
     private var effect: androidx.compose.ui.graphics.RenderEffect? = null
     private var previous = emptyList<Float>()
 
-    fun render(width: Float, height: Float, padding: Float, bend: Float): androidx.compose.ui.graphics.RenderEffect? {
-        val current = listOf(width, height, padding, bend)
+    fun render(width: Float, height: Float, padding: Float, blur: Float, bend: Float): androidx.compose.ui.graphics.RenderEffect? {
+        val current = listOf(width, height, padding, blur, bend)
         if (current != previous) {
             shader.setFloatUniform("dimensions", width, height)
             shader.setFloatUniform("margin", padding)
             shader.setFloatUniform("strength", bend)
-            effect = runCatching { RenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect() }.getOrNull()
+            effect = runCatching {
+                // Blur before bending once. Sparse offset samples of sharp text produce visible duplicate edges.
+                val backdropBlur = RenderEffect.createBlurEffect(blur, blur, android.graphics.Shader.TileMode.CLAMP)
+                val lens = RenderEffect.createRuntimeShaderEffect(shader, "content")
+                RenderEffect.createChainEffect(lens, backdropBlur).asComposeRenderEffect()
+            }.getOrNull()
             previous = current
         }
         return effect

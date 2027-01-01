@@ -1,5 +1,8 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.EnfoldTextButton
+
 import com.enfold.studio.design.EnfoldDesign
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
@@ -44,8 +47,8 @@ internal fun ConfirmWebLink(url: String, onCancel: () -> Unit, onSave: () -> Uni
                 SelectionContainer { Text(url) }
             }
         },
-        confirmButton = { Button(onClick = onSave) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { EnfoldButton(onClick = onSave) { Text(stringResource(R.string.save)) } },
+        dismissButton = { EnfoldTextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) } },
         shape = EnfoldDesign.card,
     )
 }
