@@ -108,3 +108,11 @@ leaves the heading blank. A distinct user title always takes precedence.
 The title is a display projection, not an overwrite of the stored title
 or attachment name. Derived titles do not change backup contents or the
 search index. Visible components subscribe only to their own title updates.
+
+### Inbox scroll edge
+
+[Apple's Liquid Glass adoption guide](https://developer.apple.com/documentation/TechnologyOverviews/adopting-liquid-glass)
+separates scroll-edge legibility from the material of floating controls.
+Enfold uses a blurred and shaded backdrop on the pinned header, without
+the button-like reflective rim. Interactive controls remain distinct and
+the body retains its original text scale.

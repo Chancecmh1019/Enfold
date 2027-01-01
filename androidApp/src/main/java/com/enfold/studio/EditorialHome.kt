@@ -105,7 +105,7 @@ internal fun EditorialHome(
             val headerShape = Editorial.inboxHeaderShape
             val layer = if (tier == GlassTier.Flat) frame.background(colors.surfaceContainer, headerShape)
                 else frame.enfoldGlass(colors.surfaceContainer, colors.outline, { 0f },
-                    shape = headerShape, tintedControl = true, fadeBackdropTowardBottom = true)
+                    shape = headerShape, backdropBlur = 12.dp, fadeBackdropTowardBottom = true)
             Column(layer.pointerInput(Unit) {
                 // Descendant buttons handle taps first. Blank header taps stop here.
                 detectTapGestures(onTap = {})

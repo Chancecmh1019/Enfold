@@ -193,10 +193,12 @@ internal fun Modifier.enfoldGlass(
                     radius = size.maxDimension.coerceIn(40.dp.toPx(), 180.dp.toPx()),
                 ))
             }
-            drawPath(clip,
-                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (darkFace) 0.25f else 0.44f),
-                    edge.copy(alpha = if (darkFace) 0.16f else 0.22f))),
-                style = Stroke(width = 1.dp.toPx()))
+            if (!fadeBackdropTowardBottom) {
+                drawPath(clip,
+                    brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (darkFace) 0.25f else 0.44f),
+                        edge.copy(alpha = if (darkFace) 0.16f else 0.22f))),
+                    style = Stroke(width = 1.dp.toPx()))
+            }
         }
         // Foreground icons and text never traverse the shader.
         drawContent()
