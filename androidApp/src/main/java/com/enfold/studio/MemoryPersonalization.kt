@@ -51,6 +51,21 @@ internal fun MemoryPersonalization(model: CaptureModel, busy: Boolean, openItemA
             }
             Text(stringResource(R.string.memory_pinned_explainer), style = MaterialTheme.typography.bodySmall,
                 color = colors.onSurfaceVariant)
+            if (settings.referencePinned) {
+                Text(stringResource(R.string.memory_source_heading), style = MaterialTheme.typography.titleSmall)
+                for ((source, label) in listOf(
+                    MemorySource.Entered to R.string.memory_source_entered,
+                    MemorySource.Shared to R.string.memory_source_shared,
+                    MemorySource.Photos to R.string.memory_source_photos,
+                    MemorySource.Files to R.string.memory_source_files,
+                )) {
+                    ToggleLine(label, source in settings.referenceSources, settings.enabled && !busy) { allowed ->
+                        model.changeOrganizerMemory {
+                            it.copy(referenceSources = if (allowed) it.referenceSources + source else it.referenceSources - source)
+                        }
+                    }
+                }
+            }
             EnfoldTextButton(onClick = openItemAccess, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.memory_item_scope), textAlign = TextAlign.Center)
             }

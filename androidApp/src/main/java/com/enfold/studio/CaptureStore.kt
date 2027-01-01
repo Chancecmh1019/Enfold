@@ -43,11 +43,13 @@ internal sealed interface BackupScope {
 internal data class RestorePreview(
     val itemCount: Long,
     val collectionCount: Long,
-    val duplicateItemCount: Long,
+    val itemCollisions: RestoreCollisions,
     val duplicateCollectionCount: Long,
     val assetBytes: Long,
     val contentBytes: Long,
-)
+) {
+    val duplicateItemCount: Long get() = itemCollisions.total
+}
 
 /** A verified local snapshot. It can either be consumed once or abandoned. */
 internal class PreparedRestore(
@@ -639,6 +641,23 @@ internal class CaptureStore(
         changed()
     }
 
+    suspend fun previewCollectionRule(id: String, collectionId: String, signal: com.enfold.studio.roadmap.automation.Signal,
+        test: Boolean, today: java.time.LocalDate = java.time.LocalDate.now(),
+    ): CollectionRulePreview? = lock.withLock {
+        val row = records.find(id) ?: return@withLock null
+        val collection = records.collections().firstOrNull { it.id == collectionId } ?: return@withLock null
+        collectionRulePreview(row, collection, signal, today, test)
+    }
+
+    suspend fun decideCollectionRule(shown: CollectionRulePreview, choice: com.enfold.studio.roadmap.automation.Choice,
+        today: java.time.LocalDate = java.time.LocalDate.now(),
+    ): com.enfold.studio.roadmap.automation.Reason = lock.withLock {
+        records.applyCollectionRule(shown, choice, today).also {
+            if (it == com.enfold.studio.roadmap.automation.Reason.Confirmed ||
+                it == com.enfold.studio.roadmap.automation.Reason.Vetoed) changed()
+        }
+    }
+
     suspend fun findCurrentForOrganizer(id: String): Capture? = lock.withLock { records.find(id) }
 
     suspend fun addCollectionItems(collectionId: String, ids: Set<String>) = lock.withLock {
@@ -740,7 +759,7 @@ internal class CaptureStore(
         }
         try {
             var count = 0L
-            var duplicates = 0L
+            val collisions = RestoreCollisionCounter()
             var assetBytes = 0L
             var contentBytes = 0L
             val library = spool.outputStream().use { output ->
@@ -750,7 +769,8 @@ internal class CaptureStore(
                     val collectionBackup = Archive.read(input, checked, history, onRecord = { row ->
                         currentCoroutineContext().ensureActive()
                         count++
-                        if (records.exists(row.id)) duplicates++
+                        val local = records.find(row.id)
+                        if (local != null || records.exists(row.id)) collisions.add(row, local)
                     }, onEntrySize = { contentBytes = Math.addExact(contentBytes, it) }) { hash, stream, declared ->
                         if (declared >= 0) ensureSpace(declared)
                         val (tmp, actual) = stage(stream, MAX_ASSET, importing = true)
@@ -764,7 +784,7 @@ internal class CaptureStore(
                 }
             }
             val existingCollections = records.collections().mapTo(hashSetOf(), ManualCollection::id)
-            val preview = RestorePreview(count, library.collections.size.toLong(), duplicates,
+            val preview = RestorePreview(count, library.collections.size.toLong(), collisions.snapshot(),
                 library.collections.count { it.id in existingCollections }.toLong(), assetBytes,
                 contentBytes)
             return PreparedRestore(preview, this, ::cleanup) {

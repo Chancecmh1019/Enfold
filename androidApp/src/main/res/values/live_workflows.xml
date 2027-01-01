@@ -1,0 +1,29 @@
+<resources>
+    <string name="memory_source_heading">Pinned sources allowed in organizing</string>
+    <string name="memory_source_entered">Typed notes and recordings</string>
+    <string name="memory_source_shared">Content shared to Enfold</string>
+    <string name="memory_source_photos">Camera and photo picker</string>
+    <string name="memory_source_files">Files selected in Enfold</string>
+    <string name="local_rules_title">Review collection rules</string>
+    <string name="local_rules_summary">Preview and confirm adding a saved or expired item to a collection</string>
+    <string name="local_rules_help">Choose an item and a collection. Enfold changes nothing until you confirm. Private and excluded items are not shown.</string>
+    <string name="local_rules_loading">Loading available items…</string>
+    <string name="local_rules_create_collection">Create a collection before reviewing a rule.</string>
+    <string name="local_rules_saved_items">Saved items</string>
+    <string name="local_rules_expired_items">Expired items</string>
+    <string name="local_rules_find_item">Find an item by title</string>
+    <string name="local_rules_no_matches">No eligible items match. Try a different title or item type.</string>
+    <string name="local_rules_narrow">Search by title to find more items.</string>
+    <string name="local_rules_pick_collection">Choose a collection</string>
+    <string name="local_rules_preview">Review proposal</string>
+    <string name="local_rules_test">Preview without applying</string>
+    <string name="local_rules_proposal">Add “%1$s” to “%2$s”.</string>
+    <string name="local_rules_test_explainer">This preview cannot apply the change.</string>
+    <string name="local_rules_confirm">Confirm and add</string>
+    <string name="local_rules_decline_action">Decline this proposal</string>
+    <string name="local_rules_applied">Added to the collection.</string>
+    <string name="local_rules_declined">Proposal declined. Nothing was changed.</string>
+    <string name="local_rules_duplicate">This proposal was already reviewed.</string>
+    <string name="local_rules_changed">The item or collection changed. Review a new proposal.</string>
+    <string name="local_rules_unavailable">The proposal is not available. Check the item and try again.</string>
+</resources>

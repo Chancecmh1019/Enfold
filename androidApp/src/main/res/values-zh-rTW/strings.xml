@@ -122,6 +122,11 @@
     <string name="restore_items">備份內的項目</string>
     <string name="restore_collections">備份內的收藏集</string>
     <string name="restore_duplicate_items">將略過的既有項目</string>
+    <string name="restore_items_identical">擷取紀錄相符</string>
+    <string name="restore_original_conflicts">原始內容不同</string>
+    <string name="restore_metadata_conflicts">擷取資料不同</string>
+    <string name="restore_items_restricted">未比對</string>
+    <string name="restore_collision_note">比對擷取紀錄時，不包含歷程或收藏集成員。私人、已排除、在垃圾桶中或無法讀取的紀錄不會比對。識別碼相同的項目一律略過。</string>
     <string name="restore_duplicate_collections">將略過的既有收藏集</string>
     <string name="restore_content_size">解壓縮後的資料大小</string>
     <string name="restore_count">%1$,d</string>

@@ -658,7 +658,7 @@ class CaptureStoreTest {
             while (zip.nextEntry != null) total += zip.readBytes().size
             total
         }
-        assertEquals(RestorePreview(3, 2, 1, 1, expectedAssetBytes, expectedContentBytes), preview.preview)
+        assertEquals(RestorePreview(3, 2, RestoreCollisions(originalChanged = 1), 1, expectedAssetBytes, expectedContentBytes), preview.preview)
         assertEquals(mapOf(local.id to local), copied.rows)
         assertEquals(listOf(ManualCollection(collection, "Local collection name")), destination.library().collections)
         assertFalse(destination.asset(checkNotNull(second.asset)).exists())
@@ -684,6 +684,39 @@ class CaptureStoreTest {
             destination.library(),
         )
         assertTrue(staged.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun restorePreviewSeparatesCollisionKindsAndNeverOverwritesLiveRecords() = runBlocking {
+        val (_, sourceRecords, source) = fixture()
+        val (_, local, destination) = fixture()
+        source.capture((1..6).map { textInput("Source $it", "entry") })
+        val (same, changedOriginal, changedMetadata, restricted, lateDuplicate) = sourceRecords.rows.values.toList()
+        val newRow = sourceRecords.rows.values.last()
+        val originals = listOf(
+            same.copy(ocrAttempts = 2),
+            changedOriginal.copy(text = "Local original"),
+            changedMetadata.copy(note = "Local note"),
+            restricted.copy(review = """{"zone":"private"}""", excluded = true),
+        )
+        local.insert(originals)
+        val bytes = ByteArrayOutputStream().also { source.export(it) }.toByteArray()
+
+        destination.prepareRestore(bytes.inputStream()).use { prepared ->
+            assertEquals(6L, prepared.preview.itemCount)
+            assertEquals(4L, prepared.preview.duplicateItemCount)
+            assertEquals(RestoreCollisions(1, 1, 1, 1), prepared.preview.itemCollisions)
+            assertEquals(originals.associateBy(Capture::id), local.rows)
+
+            // Live state may change before the owner confirms; skipped IDs are checked again.
+            destination.edit(same.id, "Updated after preview", "Keep this edit")
+            val arrivedDuringPreview = lateDuplicate.copy(title = "Added locally while reviewing")
+            local.insert(listOf(arrivedDuringPreview))
+            assertEquals(ImportResult(1, 5), destination.importPrepared(prepared))
+            assertEquals("Keep this edit", local.rows.getValue(same.id).note)
+            originals.drop(1).forEach { assertEquals(it, local.rows.getValue(it.id)) }
+            assertEquals(arrivedDuringPreview, local.rows.getValue(lateDuplicate.id))
+            assertEquals(newRow, local.rows.getValue(newRow.id))
+        }
     }
 
     @Test fun recognizedTextIsSearchableAfterBackupRoundTrip() = runBlocking {

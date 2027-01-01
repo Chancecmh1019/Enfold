@@ -87,6 +87,7 @@ private enum class Destination(val label: Int, val icon: Int) {
 }
 
 private enum class SettingsCategory(val title: Int, val icon: Int, val summary: Int) {
+    RuleReview(R.string.local_rules_title, R.drawable.ic_nav_collections, R.string.local_rules_summary),
     Backup(R.string.backups, R.drawable.ic_restore, R.string.backup_short_summary),
     Library(R.string.settings_library, R.drawable.ic_nav_collections, R.string.settings_library_summary),
     Processing(R.string.background_tasks, R.drawable.ic_editorial_document, R.string.settings_processing_summary),
@@ -657,6 +658,7 @@ internal fun EnfoldScreen(
                                     if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
                                 }) { Text(stringResource(R.string.add_capture_widget)) }
                             }
+                            if (category == SettingsCategory.RuleReview) LocalRuleReviewPanel(model, state.library, state.busy)
                             if (category == SettingsCategory.Processing) SettingsContentCard(R.string.settings_processing, R.drawable.ic_editorial_document, showHeading = false) {
                                 EnfoldButton(enabled = !state.busy, onClick = model::recognizeAll,
                                     modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ocr_all)) }
@@ -756,7 +758,7 @@ internal fun EnfoldScreen(
                                     ) { openSettingsCategory(SettingsCategory.Models) }
                                     val library: @Composable () -> Unit = {
                                         SettingsCategories(R.string.settings_group_library, ::openSettingsCategory,
-                                            SettingsCategory.Library, SettingsCategory.Backup, SettingsCategory.Trash)
+                                            SettingsCategory.Library, SettingsCategory.Backup, SettingsCategory.Trash, SettingsCategory.RuleReview)
                                     }
                                     val device: @Composable () -> Unit = {
                                         SettingsCategories(R.string.settings_group_device, ::openSettingsCategory,

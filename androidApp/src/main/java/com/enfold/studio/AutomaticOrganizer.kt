@@ -335,9 +335,15 @@ internal class AutomaticOrganizer(
             active.update { it + (job.ticket to phase) }
             epoch.update { it + 1 }
         }
-        if (!job.skipMemory && saved != memory.state.value && memory.state.value != null) {
-            wake.trySend(Unit)
-            return job.copy(status = "queued", attempts = 0)
+        if (!job.skipMemory && (context.relatedTitles.isNotEmpty() ||
+                saved != memory.state.value && memory.state.value != null)) {
+            val latestMemory = memory.state.value ?: OrganizerMemory()
+            val latestRow = store.findCurrentForOrganizer(row.id)
+            val latestContext = latestRow?.let { organizationContextFor(store, latestMemory, it, source, false) }
+            if (latestContext != context) {
+                wake.trySend(Unit)
+                return job.copy(status = "queued", attempts = 0)
+            }
         }
         return job.copy(status = "done", draft = draft, fingerprint = fingerprint(row),
             preferences = context.preferences.size, references = context.relatedTitles.size,
@@ -371,7 +377,7 @@ internal class AutomaticOrganizer(
     }
 }
 
-private suspend fun organizationContextFor(
+internal suspend fun organizationContextFor(
     store: CaptureStore, memory: OrganizerMemory, row: Capture, source: String, skipMemory: Boolean,
 ): OrganizerContext {
     if (!memory.enabled || skipMemory) return OrganizerContext()
@@ -381,6 +387,6 @@ private suspend fun organizationContextFor(
         capture.expired(), capture.created,
     )
     val related = if (memory.referencePinned) store.list(false, "").asSequence()
-        .filterNot { it.trashed || it.excluded }.map(::reference).toList() else emptyList()
+        .filter { mayReferenceForMemory(memory, row, it) }.map(::reference).toList() else emptyList()
     return selectOrganizerContext(memory, skipMemory, reference(row), source, related)
 }
