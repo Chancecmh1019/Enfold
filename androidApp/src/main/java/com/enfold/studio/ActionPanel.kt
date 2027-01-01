@@ -53,17 +53,9 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
     var confirm by remember { mutableStateOf(false) }
     val excluded = row.excluded || zone == "private"
     val valid = !state.busy
-    val localDate = runCatching { LocalDate.parse(date) }.getOrNull()
-    val start = runCatching {
-        val local = requireNotNull(localDate)
-        require(local.year in 1..9999)
-        if (allDay) local.atStartOfDay(ZoneOffset.UTC) else {
-            val dt = local.atTime(LocalTime.parse(time))
-            require(zoneId.rules.getValidOffsets(dt).size == 1)
-            dt.atZone(zoneId)
-        }
-    }.getOrNull()
-    val candidate = CalendarProposal(subject, date, time, allDay, weekly, zoneId.id)
+    val eventZone = saved.optString("timezone").takeIf { it.isNotBlank() } ?: zoneId.id
+    val candidate = CalendarProposal(subject, date, time, allDay, weekly, eventZone)
+    val start = candidate.start()
     val sources by produceState<List<Capture>?>(null, model, state.rows, state.busy, row.id) {
         value = null
         try {
@@ -79,7 +71,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
     }
     fun JSONObject.savedEvent() = CalendarProposal(
         optString("subject"), optString("date"), optString("time"), optBoolean("allDay"),
-        optBoolean("weekly"), optString("timezone", zoneId.id),
+        optBoolean("weekly"), optString("timezone"),
     )
     val duplicate by produceState<Boolean?>(null, confirm, inline, start, candidate, sources) {
         value = null
@@ -107,7 +99,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
     }
     fun persist(decision: String) {
         val next = JSONObject(row.review).put("subject", subject).put("date", date).put("time", time)
-            .put("allDay", allDay).put("weekly", weekly).put("timezone", zoneId.id).put("state", decision)
+            .put("allDay", allDay).put("weekly", weekly).put("timezone", eventZone).put("state", decision)
         val entry = JSONObject().put("at", Instant.now().toString()).put("decision", decision)
             .put("destination", if (decision == "confirmed") "calendar-insert" else "local")
             .put("start", start?.toString()).put("weekly", weekly).put("allDay", allDay)
@@ -128,12 +120,12 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
             ToggleLine(R.string.all_day, allDay) { allDay = it }
             if (!allDay) EditLine(time, R.string.action_time) { time = it }
             ToggleLine(R.string.repeat_week, weekly) { weekly = it }
-            Text(zoneId.id)
+            if (!allDay) Text(eventZone)
             if (date.isNotBlank()) {
                 val eligible = sources.orEmpty().map { other -> other to reviewData(other.review) }
                     .filter { (_, data) -> data.optString("state") != "rejected" }
                     .map { (other, data) -> other to data.savedEvent() }
-                val reported = reviewConflicts(candidate, eligible.map { it.second }).toSet()
+                val reported = reviewConflicts(candidate, eligible.map { it.second }, zoneId).toSet()
                 eligible.filter { it.second in reported }.forEach { (other, event) ->
                     Text(stringResource(R.string.conflict, other.title, event.date, event.time))
                 }

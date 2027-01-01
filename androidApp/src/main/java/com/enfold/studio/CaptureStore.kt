@@ -455,6 +455,9 @@ internal class CaptureStore(
     }
 
     suspend fun hasCalendarHandoff(eventKey: String): Boolean = lock.withLock {
+        val candidate = org.json.JSONArray(eventKey).let { array ->
+            (0 until array.length()).map { array.optString(it) }
+        }
         for (row in records.list(false)) {
             if (row.excluded || reviewData(row.review).optString("zone") == "private") continue
             var cursor = 0L
@@ -466,7 +469,9 @@ internal class CaptureStore(
                     val payload = org.json.JSONObject(entry.payload)
                     payload.optString("destination") == "calendar-insert" &&
                         payload.optString("decision") == "confirmed" &&
-                        payload.optJSONArray("event")?.toString() == eventKey
+                        payload.optJSONArray("event")?.let { prior ->
+                            sameCalendarHandoff(candidate, (0 until prior.length()).map { prior.optString(it) })
+                        } == true
                 }) return@withLock true
                 cursor = entries.last().position
             }
