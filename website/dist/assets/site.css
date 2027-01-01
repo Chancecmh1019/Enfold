@@ -6,3 +6,19 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}.stage::before,.device,.stage[data-screen] .device,.card:hover,.glass button:active{transform:none!important}}
 @media(prefers-contrast:more){.glass{background:white!important;backdrop-filter:none!important}.stage figcaption{background:white}.card,.language{border:1px solid var(--ink)}}
 [hidden]{display:none!important}.stage{margin:0}.stage .glass{background:linear-gradient(150deg,#f7fff0df,#d5ead1b0)}.stage .device>img{aspect-ratio:auto}.footer a:hover,.policy a:hover,.headlinks a:hover{text-decoration:underline;text-underline-offset:.24em}
+
+/* Lay out the caption, screenshot, and controls in separate rows. */
+.stage{gap:24px;padding:24px 24px 32px}
+.stage figcaption{position:relative;inset:auto;justify-self:center;max-width:100%;text-align:center;line-height:1.4;background:#f2f4e9f2;color:var(--ink);padding:6px 12px}
+.stage .device{inline-size:min(53%,244px);height:auto;aspect-ratio:880 / 1800}
+.stage .device>img{object-fit:cover}
+@media(max-width:690px){
+  .hero.shell{width:calc(100% - 44px)}
+  .hero{gap:32px}
+  .hero h1{font-size:clamp(2.55rem,9.1vw,4.05rem);line-height:1.15}
+  .hero-copy p:not(.eyebrow){max-width:32ch}
+  .stage{gap:24px;padding:24px 18px 26px;min-height:auto}
+  .stage .device{inline-size:clamp(142px,44vw,215px);border-radius:22px;transform:none}
+  .stage .glass{gap:4px;padding:4px}
+}
+@media(max-width:350px){.hero.shell{width:calc(100% - 36px)}.hero h1{font-size:2.35rem}.stage{padding-inline:12px}}
