@@ -58,6 +58,7 @@ internal fun EditorialHome(
         val density = LocalDensity.current
         var headerPixels by remember { mutableIntStateOf(0) }
         val headerHeight = with(density) { headerPixels.toDp() }
+        val headerOffset = if (short) EnfoldDesign.tiny else Editorial.inboxHeaderOffset
         val tier = glassTier(!short)
         val backdrop: @Composable () -> Unit = {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -67,7 +68,7 @@ internal fun EditorialHome(
                     modifier = Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxSize(),
                     contentPadding = PaddingValues(
                         start = Editorial.edge, end = Editorial.edge,
-                        top = headerHeight + EnfoldDesign.small,
+                        top = headerOffset + headerHeight + EnfoldDesign.small,
                         bottom = Editorial.section + floatingInset,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
@@ -111,7 +112,8 @@ internal fun EditorialHome(
                 awaitPointerEventScope {
                     while (true) awaitPointerEvent(PointerEventPass.Final)
                 }
-            }.padding(horizontal = Editorial.edge, vertical = EnfoldDesign.small),
+            }.padding(start = Editorial.edge, end = Editorial.edge,
+                top = EnfoldDesign.small, bottom = EnfoldDesign.small + Editorial.inboxHeaderSideDrop),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                 Row(
                     Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -150,7 +152,8 @@ internal fun EditorialHome(
                             color = colors.onSurfaceVariant)
                     }
                 }
-                Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
+                Row(Modifier.align(Alignment.CenterHorizontally)
+                    .horizontalScroll(rememberScrollState()).selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                     InboxKind.entries.forEach { type ->
                         val selected = kind == type
@@ -167,12 +170,19 @@ internal fun EditorialHome(
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
+        val placedHeader: @Composable () -> Unit = {
+            Box(
+                Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxWidth()
+                    .padding(top = headerOffset, start = EnfoldDesign.small, end = EnfoldDesign.small),
+                contentAlignment = Alignment.TopCenter,
+            ) { header() }
+        }
         if (tier == GlassTier.Flat) {
             backdrop()
-            header()
+            placedHeader()
         } else {
             GlassScene(tier, backdrop = backdrop) {
-                Box(Modifier.align(Alignment.TopCenter)) { header() }
+                Box(Modifier.align(Alignment.TopCenter)) { placedHeader() }
             }
         }
     }
