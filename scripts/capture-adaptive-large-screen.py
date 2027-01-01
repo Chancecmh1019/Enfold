@@ -28,6 +28,12 @@ def dismiss_intro():
             break
     return False
 
+def bound_width(tree, suffix):
+    node = next(n for n in ui.find_nodes(tree, ui.PACKAGE)
+                if n.get("resource-id", "").endswith(suffix) and n.get("bounds"))
+    left, _, right, _ = map(int, re.findall(r"\d+", node.get("bounds")))
+    return right - left
+
 def has_tag(tree, suffix):
     return any(n.get("resource-id", "").endswith(suffix) for n in ui.find_nodes(tree, ui.PACKAGE))
 
@@ -55,6 +61,9 @@ def review(apk, out, check):
     ui.start_app()
     ui.poll("main navigation after optional onboarding", dismiss_intro, seconds=90)
 
+    native_width, native_height = map(int, re.search(r"(\d+)x(\d+)", ui.shell("wm", "size")).groups())
+    frame_width, frame_height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
+    transposed = (native_width > native_height) != (frame_width > frame_height)
     metrics = {"sdk": ui.shell("getprop", "ro.build.version.sdk"), "device": "Pixel C AOSP emulator",
                "method": "native tablet and live AOSP display viewport override; not native ChromeOS",
                "check": check, "screenshots": []}
@@ -74,8 +83,8 @@ def review(apk, out, check):
     def resize(width_dp, height_dp, density):
         # This exercises configuration changes on the same running task, not a screenshot crop.
         scale = density / 160
-        change = f"{round(width_dp * scale)}x{round(height_dp * scale)}"
-        ui.shell("wm", "size", change)
+        width, height = (height_dp, width_dp) if transposed else (width_dp, height_dp)
+        ui.shell("wm", "size", f"{round(width * scale)}x{round(height * scale)}")
 
     wait_width(840, 5000)
     # Seed the normal capture path through ACTION_SEND, without direct database writes.
@@ -120,6 +129,9 @@ def review(apk, out, check):
         shot("wide-appearance-dark-font200", "外觀", "主題")
         ui.tap_reachable("한국어", tap=False)
         shot("wide-appearance-controls-dark-font200", "外觀", "한국어")
+        resize(1080, 1020, density)
+        wait_width(840, 5000)
+        shot("settings-scroll-retained-after-live-resize", "外觀", "한국어")
         ui.tap_label("返回")
         ui.wait_labels("設定", "備份與匯出")
         # Keyboard events go to the running app, not to a screenshot offset.
@@ -128,8 +140,21 @@ def review(apk, out, check):
         focused = shot("wide-keyboard-focus-dark-font200", "設定")
         if check and not any(n.get("focused") == "true" for n in ui.find_nodes(focused, ui.PACKAGE)):
             raise RuntimeError("Keyboard Tab did not focus an Enfold control.")
+        ui.tap_label("收件匣")
+        ui.tap_label(NOTE, exact=False)
+        width = 240
+        ui.shell("wm", "density", width)
+        resize(1544, 900, width)
+        wait_width(1500, 1600)
+        bounded = shot("bounded-list-detail-dark-font200", NOTE, "返回")
+        resize(2248, 900, width)
+        wait_width(2100, 2400)
+        ultrawide = shot("ultrawide-list-detail-dark-font200", NOTE, "返回")
+        if check and bound_width(bounded, "adaptive-list-pane") != bound_width(ultrawide, "adaptive-list-pane"):
+            raise RuntimeError("The rendered list pane wider than the workspace cap changed width.")
     finally:
         ui.shell("wm", "size", "reset")
+        ui.shell("wm", "density", "reset")
 
 if __name__ == "__main__":
     apk = str(Path(sys.argv[1]).resolve(strict=True))
