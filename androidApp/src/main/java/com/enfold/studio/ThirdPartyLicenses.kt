@@ -41,6 +41,8 @@ private val entries = listOf(
         documents = listOf("font-licenses/NotoSerif-OFL.txt")),
     LicenseEntry("noto-tc", "Noto Serif TC", R.string.license_fonts, "SIL OFL 1.1",
         documents = listOf("font-licenses/NotoSerifTC-OFL.txt")),
+    LicenseEntry("noto-jp-kr", "Noto Serif JP / KR", R.string.license_fonts, "SIL OFL 1.1",
+        documents = listOf("font-licenses/NotoSerifJP-KR-OFL.txt")),
     LicenseEntry("compose", "Jetpack Compose / Compose Multiplatform", R.string.license_libraries, "Apache-2.0",
         documents = listOf(apache), website = "https://github.com/JetBrains/compose-multiplatform"),
     LicenseEntry("androidx", "AndroidX Activity, Room, SQLite and Window", R.string.license_libraries, "Apache-2.0",

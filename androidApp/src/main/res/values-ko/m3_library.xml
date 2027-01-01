@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="collections">컬렉션</string>
+    <string name="new_collection">새 컬렉션</string>
+    <string name="collection_name">컬렉션 이름</string>
+    <string name="create">만들기</string>
+    <string name="rename">이름 바꾸기</string>
+    <string name="no_collections">아직 컬렉션이 없습니다</string>
+    <string name="empty_collection">이 컬렉션에 저장된 항목이 없습니다</string>
+    <string name="add_captures">항목 추가</string>
+    <string name="remove_from_collection">컬렉션에서 제거</string>
+    <string name="delete_collection">컬렉션 삭제</string>
+    <string name="delete_collection_note">컬렉션만 삭제되고 안에 있는 항목은 받은편지함에 남습니다.</string>
+    <string name="done">완료</string>
+    <string name="cards">카드</string>
+    <string name="timeline">타임라인</string>
+    <string name="source_camera">시스템 카메라</string>
+    <string name="take_photo_desc">시스템 카메라 사용</string>
+    <string name="export_encrypted">암호화된 백업 내보내기</string>
+    <string name="unlock_backup">백업 잠금 해제</string>
+    <string name="backup_password">백업 비밀번호</string>
+    <string name="backup_password_confirm">비밀번호 확인</string>
+    <string name="backup_password_warning">12자 이상을 사용하고 안전한 곳에 보관하세요. 잊어버린 비밀번호는 복구할 수 없습니다.</string>
+    <string name="backup_password_import">이 백업을 암호화할 때 사용한 비밀번호를 입력하세요.</string>
+    <string name="backup_unlock_failed">비밀번호가 올바르지 않거나 백업이 손상되었거나 변경되었습니다. 가져온 항목이 없습니다.</string>
+    <string name="backup_enter_again">보안을 위해 백업 비밀번호를 다시 입력하세요.</string>
+    <string name="collection_name_in_use">같은 이름의 컬렉션이 이미 있습니다.</string>
+</resources>

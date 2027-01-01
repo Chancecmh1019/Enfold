@@ -33,7 +33,7 @@ private data class IntroShape(val form: IntroForm, val x: Float, val y: Float, v
     val tilt: Float, val ink: Int, val travel: Float)
 
 private fun IntroStage.figures() = when (this) {
-    IntroStage.Welcome -> listOf(
+    IntroStage.Language, IntroStage.Welcome -> listOf(
         IntroShape(IntroForm.Petal, .48f, .51f, .69f, -14f, 0, 1f),
         IntroShape(IntroForm.Leaf, .28f, .68f, .39f, 28f, 1, -.75f),
         IntroShape(IntroForm.Fold, .72f, .33f, .32f, 9f, 2, .5f),
@@ -74,7 +74,7 @@ private fun IntroStage.figures() = when (this) {
 internal fun IntroHero(stage: IntroStage, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val background = when (stage) {
-        IntroStage.Welcome, IntroStage.Ready -> colors.surfaceContainerHigh
+        IntroStage.Language, IntroStage.Welcome, IntroStage.Ready -> colors.surfaceContainerHigh
         IntroStage.Capture, IntroStage.Appearance, IntroStage.Models -> colors.secondaryContainer
         IntroStage.Permissions, IntroStage.Restore -> colors.tertiaryContainer
     }

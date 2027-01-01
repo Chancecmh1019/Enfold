@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="organized_type_event">일정</string>
+    <string name="organized_type_receipt">영수증</string>
+    <string name="organized_type_notice">공지</string>
+    <string name="organized_type_chat">대화</string>
+    <string name="organized_type_article">글</string>
+    <string name="organized_type_note">메모</string>
+    <string name="organized_type_other">기타</string>
+    <string name="organized_head_time">시간</string>
+    <string name="organized_head_place">장소</string>
+    <string name="organized_head_todo">할 일</string>
+    <string name="organized_head_warning">주의사항</string>
+    <string name="organized_head_cost">비용</string>
+    <string name="organized_head_contact">연락처</string>
+    <string name="organized_head_key">핵심 내용</string>
+    <string name="organized_head_other">기타</string>
+    <string name="organized_draft_replace">새 정리 결과 사용</string>
+    <string name="organized_draft_replace_explanation">편집한 정리 내용을 새 결과로 바꿉니다. 원본 항목은 바뀌지 않습니다.</string>
+    <string name="organized_facts_heading">원본에서 확인한 정보</string>
+    <string name="organizer_nothing_worth">정리할 내용이 없습니다.</string>
+    <string name="organizer_force">그래도 정리</string>
+    <string name="capture_image_title">이미지 %1$s</string>
+    <string name="organizer_structured_experiment">실험용 구조화 정리</string>
+    <string name="organizer_structured_experiment_note">새 정리 작업에만 적용합니다. 실험용 그룹화에서 관련 문장이 빠질 수 있습니다. 원본은 바뀌지 않습니다.</string>
+</resources>

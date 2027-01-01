@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.*
 
 internal enum class IntroStage(val title: Int, val body: Int) {
+    Language(R.string.app_language_title, R.string.app_language_intro_body),
     Welcome(R.string.intro_headline, R.string.intro_stage_welcome_body),
     Capture(R.string.intro_stage_capture_title, R.string.intro_stage_capture_body),
     Permissions(R.string.intro_permissions, R.string.intro_stage_permissions_body),
@@ -77,7 +78,7 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = colors.onSurfaceVariant)
                         if (skipVisible) EnfoldTextButton(enabled = !restoreActive, onClick = {
-                            if (permissionStage || stage == IntroStage.Models) turn(1) else onDismiss()
+                            if (permissionStage || stage == IntroStage.Models || stage == IntroStage.Language) turn(1) else onDismiss()
                         }) { Text(stringResource(R.string.intro_skip)) }
                         else Spacer(Modifier.width(ReferenceChrome.target))
                     }
@@ -92,6 +93,7 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                                 Text(stringResource(stage.body), color = colors.onSurfaceVariant,
                                     style = MaterialTheme.typography.bodyLarge)
                                 when (stage) {
+                                    IntroStage.Language -> AppLanguagePreference(showTitle = false)
                                     IntroStage.Welcome, IntroStage.Ready -> Unit
                                     IntroStage.Capture -> {
                                         HorizontalDivider(color = colors.outlineVariant)
@@ -145,7 +147,7 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                             }
                         } else {
                             Column(scroll, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
-                                IntroHero(stage, Modifier.fillMaxWidth().height(narrowHero))
+                                if (stage != IntroStage.Language) IntroHero(stage, Modifier.fillMaxWidth().height(narrowHero))
                                 copy()
                             }
                         }

@@ -65,7 +65,6 @@ internal fun persistEnfoldPreferences(prefs: SharedPreferences, current: EnfoldP
 internal val LocalEnfoldPreferences = staticCompositionLocalOf { EnfoldPreferences() }
 internal class EnfoldPreferenceActions(
     val update: ((EnfoldPreferences) -> EnfoldPreferences) -> Unit,
-    val openLanguage: () -> Unit,
     val replayIntro: () -> Unit,
 )
 internal val LocalEnfoldPreferenceActions = staticCompositionLocalOf<EnfoldPreferenceActions?> { null }
@@ -104,15 +103,6 @@ internal fun PrivacyWindowPreferencesControls() {
         actions.update { it.copy(secure = secure) }
     }
     Text(stringResource(R.string.settings_protect_screen_help), style = MaterialTheme.typography.bodySmall)
-}
-
-@Composable
-internal fun AppLanguagePreference() {
-    val actions = LocalEnfoldPreferenceActions.current ?: return
-    if (Build.VERSION.SDK_INT < 33) return
-    EnfoldTextButton(onClick = actions.openLanguage, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.settings_app_language))
-    }
 }
 
 @Composable

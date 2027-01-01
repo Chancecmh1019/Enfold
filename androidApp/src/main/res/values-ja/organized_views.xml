@@ -1,0 +1,28 @@
+<resources>
+    <string name="organized_view_cards">カード</string>
+    <string name="organized_view_checklist">チェックリスト</string>
+    <string name="organized_view_timeline">タイムライン</string>
+    <string name="organized_view_table">表</string>
+    <string name="organized_view_map">マインドマップ</string>
+    <string name="organized_view_outline">アウトライン</string>
+    <string name="organized_view_export">Markdown で書き出す</string>
+    <string name="organized_view_edit">整理結果を編集</string>
+    <string name="organized_view_source_line">原文の行：%1$s</string>
+    <string name="organized_view_empty">表示できる重要な行はありません。</string>
+    <string name="organized_view_item">原文の項目</string>
+    <string name="organized_view_amount">金額</string>
+    <string name="organized_view_map_help">ドラッグで移動し、ピンチで拡大・縮小できます。アウトラインに切り替えると、セクションごとに読めます。</string>
+    <string name="organized_view_map_fit">マップ全体を表示</string>
+    <string name="organized_view_map_open">%1$s を折りたたむ</string>
+    <string name="organized_view_map_closed">%1$s を展開</string>
+    <string name="organized_view_type">内容の種類</string>
+    <string name="organized_view_title">タイトル</string>
+    <string name="organized_view_title_limit">1～24 文字で入力してください。</string>
+    <string name="organized_view_edit_scope">変更は元の項目には反映されません。</string>
+    <string name="organized_view_edit_item">項目の操作</string>
+    <string name="organized_view_move_earlier">上に移動</string>
+    <string name="organized_view_move_later">下に移動</string>
+    <string name="organized_view_move_to">%1$s に移動</string>
+    <string name="organized_view_delete_item">整理結果から削除</string>
+    <string name="organized_view_edit_conflict">編集中に整理結果が更新されました。最新の結果を上書きしないよう、編集画面を開き直してください。</string>
+</resources>

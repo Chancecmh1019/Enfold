@@ -1,0 +1,13 @@
+<resources>
+    <string name="take_photo">写真を撮る</string>
+    <string name="share_capture">保存項目を共有</string>
+    <string name="shortcut_new_text">新規テキスト</string>
+    <string name="shortcut_new_photo">新規写真</string>
+    <string name="camera_unavailable">使用できるカメラアプリがありません。</string>
+    <string name="camera_save_error">撮影した写真の保存先を準備できませんでした。</string>
+    <string name="share_unavailable">この項目を共有できませんでした。</string>
+    <string name="intro_title">Enfold へようこそ</string>
+    <string name="intro_body">Enfold にファイルを共有するか、受信トレイから追加してください。共有や書き出しを行わない限り、保存した項目はこの端末に残ります。</string>
+    <string name="intro_continue">使い始める</string>
+    <string name="intro_skip">スキップ</string>
+</resources>

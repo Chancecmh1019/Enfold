@@ -213,11 +213,30 @@ def exercise_detail_layers(output, shots):
         raise RuntimeError(f"Inbox bounds changed on leaving selection: {before} -> {after_selection}")
     shots.append(screenshot_overlay(output, "inbox-after-selection.png", ("收件匣", text)))
 
+LANGUAGE_LABELS = ("系統預設", "繁體中文（臺灣）", "English", "日本語", "한국어")
+
+
+def exercise_language_picker(output, shots, prefix):
+    for option, title in (("English", "Choose a language"), ("日本語", "言語を選択"),
+                          ("한국어", "언어 선택"), ("系統預設", "選擇語言"), ("繁體中文（臺灣）", "選擇語言")):
+        ui.tap_label(option)
+        # Label values must not change even as the surrounding interface restarts in another locale.
+        ui.wait_labels(title, *LANGUAGE_LABELS)
+        shots.append(screenshot_overlay(output, f"{prefix}-language-{LANGUAGE_LABELS.index(option)}.png",
+                                        (title, *LANGUAGE_LABELS)))
+
+
 def exercise_first_run(output, shots, *, approve=False):
     prefix = "intro-granted" if approve else "intro"
     def stage(key, title, *required):
         shots.append(screenshot_overlay(output, f"{prefix}-{key}.png", (title, *required)))
 
+    initial = ui.snapshot()
+    if ui.has_labels(initial, "選擇語言"):
+        if not approve:
+            exercise_language_picker(output, shots, prefix)
+        stage("language", "選擇語言", "下一步")
+        ui.tap_label("下一步")
     stage("welcome", "收好筆記與檔案", "下一步")
     ui.tap_label("下一步")
     stage("capture", "擷取與收納", "下一步")
@@ -354,6 +373,7 @@ def review(apk, output):
         raise RuntimeError(f"Expected a compact AVD, got {root}dp.")
     shots = []
     completed = []
+    language_enabled = False
     for dark, scale in ((False, 1.0), (True, 1.0), (False, 2.0), (True, 2.0)):
         prefix = f"{'dark' if dark else 'light'}-font{int(scale * 100)}"
         ui.shell("am", "force-stop", ui.PACKAGE)
@@ -363,9 +383,10 @@ def review(apk, output):
         if not dark and scale == 1.0:
             def started():
                 tree = ui.snapshot()
-                return tree if ui.has_labels(tree, "收好筆記與檔案") or ui.has_labels(tree, SETTINGS, "收件匣") else None
+                return tree if ui.has_labels(tree, "收好筆記與檔案") or ui.has_labels(tree, "選擇語言") or ui.has_labels(tree, SETTINGS, "收件匣") else None
             initial = ui.poll("initial setup or the Inbox", started, seconds=60)
-            if ui.has_labels(initial, "收好筆記與檔案"):
+            language_enabled = ui.has_labels(initial, "選擇語言")
+            if ui.has_labels(initial, "收好筆記與檔案") or language_enabled:
                 exercise_first_run(output, shots)
                 ui.tap_label(SETTINGS)
                 seek("關於")
@@ -395,6 +416,15 @@ def review(apk, output):
         for index, (key, title) in enumerate(ROUTES):
             seek(title)
             shots.append(capture(output, f"{prefix}-{key}.png", title, dark, scale))
+            if language_enabled and key == "appearance" and not dark and scale == 1.0:
+                ui.tap_reachable("日本語")
+                ui.wait_labels("外観")
+                ui.tap_reachable("繁體中文（臺灣）")
+                page("外觀")
+                ui.tap_reachable("選擇語言", tap=False)
+                ui.tap_reachable("한국어", tap=False)
+                shots.append(screenshot_overlay(output, "settings-language.png",
+                                                ("繁體中文（臺灣）", "日本語", "한국어")))
             if key == "about":
                 for nested_key, nested_title in ABOUT_CHILDREN:
                     seek(nested_title)

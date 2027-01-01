@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="roadmap_tables_vendor">판매처</string>
+    <string name="roadmap_tables_total">합계</string>
+    <string name="roadmap_tables_quantity">수량</string>
+    <string name="roadmap_tables_event">일정</string>
+    <string name="roadmap_tables_date">날짜</string>
+    <string name="roadmap_tables_place">장소</string>
+    <string name="roadmap_tables_task">할 일</string>
+    <string name="roadmap_tables_deadline">마감일</string>
+    <string name="roadmap_tables_status">상태</string>
+    <string name="roadmap_tables_unknown">알 수 없음</string>
+    <string name="roadmap_tables_suggested">제안됨</string>
+    <string name="roadmap_tables_accepted">확인된 인용</string>
+    <string name="roadmap_tables_corrected">사용자가 수정함</string>
+    <string name="roadmap_tables_rejected">거부됨</string>
+    <string name="roadmap_tables_accept">수락</string>
+    <string name="roadmap_tables_reject">거부</string>
+    <string name="roadmap_tables_source">원본 보기</string>
+    <string name="roadmap_tables_stale">원본이 바뀌었거나 사용할 수 없습니다. 표를 다시 만드세요.</string>
+    <string name="roadmap_tables_csv">CSV 내보내기 확인</string>
+    <string name="roadmap_tables_markdown">Markdown 내보내기 확인</string>
+</resources>

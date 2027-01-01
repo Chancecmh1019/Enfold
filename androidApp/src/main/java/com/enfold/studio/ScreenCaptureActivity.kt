@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.media.projection.MediaProjectionConfig
@@ -66,6 +67,10 @@ class ScreenCaptureActivity : ComponentActivity() {
     }
     private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) model.record() else model.error = R.string.no_mic
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(EnfoldAppLanguages.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

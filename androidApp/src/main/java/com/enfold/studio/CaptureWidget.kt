@@ -1,14 +1,11 @@
 package com.enfold.studio
 
-import android.app.LocaleManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
-import android.os.Build
 import android.widget.RemoteViews
 
 class CaptureWidget : AppWidgetProvider() {
@@ -40,10 +37,16 @@ internal fun requestCaptureWidgetPin(context: Context): Boolean {
     }
 }
 
+internal fun refreshCaptureWidgetLanguage(context: Context) {
+    val manager = AppWidgetManager.getInstance(context)
+    val ids = manager.getAppWidgetIds(captureWidgetComponent(context))
+    if (ids.isNotEmpty()) manager.updateAppWidget(ids, captureViews(context))
+}
+
 private fun captureWidgetComponent(context: Context) = ComponentName(context, CaptureWidget::class.java)
 
 private fun captureViews(context: Context) = RemoteViews(context.packageName, R.layout.capture_widget).apply {
-    val labels = context.widgetStrings()
+    val labels = EnfoldAppLanguages.wrap(context)
     setTextViewText(R.id.widget_new_text, labels.getText(R.string.shortcut_new_text))
     setTextViewText(R.id.widget_new_photo, labels.getText(R.string.take_photo))
     setOnClickPendingIntent(R.id.widget_new_text, captureAction(context, ACTION_TEXT_CAPTURE, 1))
@@ -59,10 +62,3 @@ private fun captureAction(context: Context, captureAction: String, requestCode: 
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_IMMUTABLE,
     )
-
-private fun Context.widgetStrings(): Context {
-    if (Build.VERSION.SDK_INT < 33) return this
-    val locales = getSystemService(LocaleManager::class.java)?.applicationLocales ?: return this
-    if (locales.isEmpty) return this
-    return createConfigurationContext(Configuration(resources.configuration).apply { setLocales(locales) })
-}

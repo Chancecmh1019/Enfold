@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_text_organized">AI 정리 내용</string>
+    <string name="detail_text_copy_title">복사할 텍스트 선택</string>
+    <string name="detail_text_share_title">공유할 텍스트 선택</string>
+    <string name="detail_text_no_content">이 텍스트는 더 이상 사용할 수 없습니다.</string>
+</resources>

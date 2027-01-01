@@ -1,0 +1,5 @@
+<resources>
+    <string name="m4a_detail_share">共有</string>
+    <string name="m4a_detail_copy">テキストをコピー</string>
+    <string name="m4a_detail_collection">コレクションに追加</string>
+</resources>

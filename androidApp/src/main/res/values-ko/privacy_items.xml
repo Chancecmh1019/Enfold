@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_item_title">항목별 개인정보 보호</string>
+    <string name="privacy_item_help">개인정보 보호 설정을 변경할 항목을 여세요. 보관 중인 항목은 제목이나 파일 이름으로 검색할 수 있습니다.</string>
+    <string name="privacy_affected_items">해당하는 항목</string>
+    <string name="privacy_affected_empty">비공개 항목, 처리에서 제외된 항목, 만료된 항목이나 데스크톱 미리보기 권한이 없습니다.</string>
+    <string name="privacy_item_excluded">처리에서 제외됨</string>
+    <string name="privacy_excerpt_allowed">데스크톱 미리보기 권한 저장됨</string>
+    <string name="privacy_item_expired">만료됨</string>
+    <string name="privacy_reload">항목 다시 불러오기</string>
+    <string name="privacy_expiry_help">만료일은 항목이 오래되었음을 표시할 뿐입니다. 원본을 삭제하거나 숨기지 않습니다.</string>
+    <string name="privacy_choose_expiry">만료일 선택</string>
+    <string name="privacy_expiry_value">만료일: %1$s</string>
+    <string name="privacy_clear_expiry">날짜 지우기</string>
+    <string name="privacy_apply_date">선택한 날짜 사용</string>
+    <string name="privacy_terms_help">단어를 하나씩 추가하세요. 초안에서 삭제하려면 칩을 탭한 다음 변경사항을 저장하세요. 저장된 단어는 전사문 편집에 쓰는 바로가기이며, 자동 음성 인식 자체를 바꾸지는 않습니다.</string>
+    <string name="privacy_terms_empty">아직 저장된 단어가 없습니다.</string>
+    <string name="privacy_remove_term">%1$s 삭제</string>
+    <string name="privacy_new_term">새 단어</string>
+    <string name="privacy_add_term">단어 추가</string>
+    <string name="privacy_changed">다른 화면에서 개인정보 보호 설정이 변경되었습니다. 저장하기 전에 편집기를 닫았다가 다시 여세요.</string>
+    <string name="privacy_open_detail">항목 열기: %1$s</string>
+    <string name="privacy_exclude_control">텍스트 인식 및 제안에서 제외합니다. 이 항목은 백업에 계속 포함됩니다.</string>
+    <string name="privacy_excerpt_control">데스크톱 도구가 선택한 백업에서 제목과 최대 240자를 미리 볼 수 있도록 허용</string>
+    <string name="privacy_pin_control">정보를 정리할 때 이 항목 참조 허용</string>
+</resources>

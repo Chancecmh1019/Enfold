@@ -1,0 +1,8 @@
+<resources>
+    <string name="intro_access_web">ウェブリンク</string>
+    <string name="intro_access_web_body">リンクと共有されたテキストはオフラインで保存できます。ウェブページを読むにはブラウザを選択してください。Enfold がページを取得することはありません。</string>
+    <string name="detail_web_links">ウェブリンク</string>
+    <string name="detail_web_open">ブラウザで開く</string>
+    <string name="detail_web_open_host">%1$s をブラウザで開く</string>
+    <string name="detail_web_unavailable">このリンクを開けるブラウザがありません。</string>
+</resources>

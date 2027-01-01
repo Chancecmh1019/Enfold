@@ -1,0 +1,25 @@
+<resources>
+    <string name="organized_type_event">予定</string>
+    <string name="organized_type_receipt">領収書</string>
+    <string name="organized_type_notice">お知らせ</string>
+    <string name="organized_type_chat">会話</string>
+    <string name="organized_type_article">記事</string>
+    <string name="organized_type_note">メモ</string>
+    <string name="organized_type_other">その他</string>
+    <string name="organized_head_time">日時</string>
+    <string name="organized_head_place">場所</string>
+    <string name="organized_head_todo">やること</string>
+    <string name="organized_head_warning">注意事項</string>
+    <string name="organized_head_cost">費用</string>
+    <string name="organized_head_contact">連絡先</string>
+    <string name="organized_head_key">要点</string>
+    <string name="organized_head_other">その他</string>
+    <string name="organized_draft_replace">新しい整理結果を使用</string>
+    <string name="organized_draft_replace_explanation">編集した整理結果を置き換えます。元の項目は変更されません。</string>
+    <string name="organized_facts_heading">原文から抽出した情報</string>
+    <string name="organizer_nothing_worth">整理が必要な内容はありません。</string>
+    <string name="organizer_force">そのまま整理する</string>
+    <string name="capture_image_title">画像 %1$s</string>
+    <string name="organizer_structured_experiment">項目を分類して整理（試験機能）</string>
+    <string name="organizer_structured_experiment_note">今後の整理にのみ適用します。この試験機能では一部の関連行が省かれる場合があります。元のデータは変更されません。</string>
+</resources>

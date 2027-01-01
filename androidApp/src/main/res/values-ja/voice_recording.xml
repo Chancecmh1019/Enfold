@@ -1,0 +1,13 @@
+<resources>
+    <string name="voice_finish_recording">録音を停止</string>
+    <string name="voice_recording_now">録音中</string>
+    <string name="voice_preview">録音を確認</string>
+    <string name="voice_discard">録音を破棄</string>
+    <string name="voice_send">録音を受信トレイに保存</string>
+    <string name="voice_preparing">録音を準備中…</string>
+    <string name="voice_discarding">録音を破棄中…</string>
+    <string name="voice_pause_preview">試し聴きを一時停止</string>
+    <string name="voice_preview_failed">録音を再生できませんでした。下書きは保持されています。</string>
+    <string name="voice_review_failed">録音は保持されています。もう一度お試しいただくか、録音を破棄してください。</string>
+    <string name="voice_consent">録音は同意を得たうえで行ってください。録音を停止しただけでは保存されません。</string>
+</resources>

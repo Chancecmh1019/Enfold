@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intro_access_web">웹 링크</string>
+    <string name="intro_access_web_body">웹 링크와 공유받은 텍스트는 오프라인에 보관할 수 있습니다. 실제 웹페이지는 원하는 브라우저에서 여세요. Enfold가 직접 가져오지는 않습니다.</string>
+    <string name="detail_web_links">웹 링크</string>
+    <string name="detail_web_open">브라우저에서 열기</string>
+    <string name="detail_web_open_host">브라우저에서 %1$s 열기</string>
+    <string name="detail_web_unavailable">이 링크를 열 브라우저가 없습니다.</string>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="memory_manage_preferences">保存済みの整理設定を編集</string>
+    <string name="memory_remove_preference">整理設定「%1$s」を削除</string>
+    <string name="memory_editor_help">整理設定を 1 件ずつ追加してください。「保存」を選択するまで、変更はこの画面に保持されます。</string>
+    <string name="memory_discard_warning">整理設定に未保存の変更があります。</string>
+    <string name="memory_editor_conflict">別の画面で整理設定が変更されました。この編集画面を開き直してから保存してください。</string>
+    <string name="memory_editor_limit">保存できる整理設定は 8 件までです。先に 1 件削除してください。</string>
+    <string name="memory_editor_invalid">改行せずに、新しい整理設定を入力してください。</string>
+</resources>

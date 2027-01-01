@@ -1,0 +1,5 @@
+<resources>
+    <string name="intro_stage_capture_title">取り込みと保存</string>
+    <string name="intro_stage_microphone_note">任意の設定です。許可せずに続ける場合は、上部の「スキップ」を選択してください。</string>
+    <string name="intro_stage_system_apps">システムのカメラとカレンダー</string>
+</resources>

@@ -343,7 +343,7 @@ internal class AutomaticOrganizer(
         val saved = try { memory.load() } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { OrganizerMemory() }
         val context = organizationContextFor(store, saved, row, source, job.skipMemory)
-        val locale = RecoveredOrganizer.outputLocale(app.resources.configuration.locales[0])
+        val locale = RecoveredOrganizer.outputLocale(EnfoldAppLanguages.effective(app))
         put(job.copy(status = "running"), job.ticket)
         val input = if (evidence != null && structured) {
             OrganizerInput(inputLines.orEmpty().map(OrganizerLine::text), evidence.partial)
