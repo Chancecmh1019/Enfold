@@ -28,6 +28,14 @@ def dismiss_intro():
             break
     return False
 
+def has_tag(tree, suffix):
+    return any(n.get("resource-id", "").endswith(suffix) for n in ui.find_nodes(tree, ui.PACKAGE))
+
+def horizontal_center(tree, label):
+    node = next(n for n in ui.matching(tree, (label,), ui.PACKAGE) if n.get("bounds"))
+    left, _, right, _ = map(int, re.findall(r"\d+", node.get("bounds")))
+    return (left + right) / 2
+
 def wait_width(start, end):
     def ready():
         observed = ui.width_dp(ui.config())
@@ -72,30 +80,39 @@ def review(apk, out, check):
     wait_width(840, 5000)
     # Seed the normal capture path through ACTION_SEND, without direct database writes.
     ui.shell("am", "start", "-W", "-n", ui.ACTIVITY, "-a", "android.intent.action.SEND",
-             "-t", "text/plain", "--es", "android.intent.extra.TEXT", NOTE + "\\n" + BODY)
+             "-t", "text/plain", "--es", "android.intent.extra.TEXT", NOTE + "\n" + BODY)
     ui.wait_labels(NOTE)
     shot("tablet-inbox", "收件匣", NOTE)
     ui.tap_label(NOTE, exact=False)
-    tree = shot("tablet-list-detail", "收件匣", NOTE, "關閉")
+    tree = shot("tablet-list-detail", "收件匣", NOTE, "返回")
+    if check and not has_tag(tree, "adaptive-detail-pane"):
+        raise RuntimeError("Expanded-height tablet did not display two panes.")
     native = ui.shell("wm", "density")
     density = int(re.findall(r"\d+", native)[-1])
     try:
         resize(770, 660, density)
         wait_width(600, 840)
-        shot("medium-retains-selection", NOTE, "關閉")
+        medium = shot("medium-retains-selection", NOTE, "關閉")
+        if check and has_tag(medium, "adaptive-detail-pane"):
+            raise RuntimeError("The medium window retained a side pane instead of the selected sheet.")
         resize(1040, 410, density)
         wait_width(840, 5000)
         short = shot("short-retains-selection", NOTE, "關閉")
-        if check and not any("sheet" in str(n.get("resource-id", "")) for n in ui.find_nodes(short, ui.PACKAGE)):
-            # Compose ModalBottomSheet is a distinct window; all remaining app labels are its controls.
-            if "設定" in labels(short):
-                raise RuntimeError("Short window is still using an inline two-pane view.")
+        if check and has_tag(short, "adaptive-detail-pane"):
+            raise RuntimeError("Short window is still using an inline two-pane view.")
+        resize(1320, 880, density)
+        wait_width(840, 5000)
+        wide = shot("wide-selection-returns-to-inline", "收件匣", NOTE, "返回")
+        if check and not has_tag(wide, "adaptive-detail-pane"):
+            raise RuntimeError("Selected detail did not return to the inline pane after widening.")
         ui.shell("input", "keyevent", "KEYCODE_BACK")
         ui.wait_labels("收件匣", "設定")
         resize(1320, 880, density)
         wait_width(840, 5000)
         ui.tap_label("設定")
-        shot("wide-settings-index", "設定", "備份與匯出", "隱私與權限")
+        index = shot("wide-settings-index", "設定", "備份與匯出", "隱私與權限")
+        if check and horizontal_center(index, "備份與匯出") >= horizontal_center(index, "隱私與權限"):
+            raise RuntimeError("Wide Settings groups were not arranged in independent columns.")
         ui.tap_reachable("外觀")
         shot("wide-appearance", "外觀", "主題")
         ui.theme(True)
@@ -106,9 +123,11 @@ def review(apk, out, check):
         ui.tap_label("返回")
         ui.wait_labels("設定", "備份與匯出")
         # Keyboard events go to the running app, not to a screenshot offset.
-        ui.shell("input", "keyevent", "KEYCODE_TAB")
-        ui.shell("input", "keyevent", "KEYCODE_TAB")
-        shot("wide-keyboard-focus-dark-font200", "設定")
+        for _ in range(4):
+            ui.shell("input", "keyevent", "KEYCODE_TAB")
+        focused = shot("wide-keyboard-focus-dark-font200", "設定")
+        if check and not any(n.get("focused") == "true" for n in ui.find_nodes(focused, ui.PACKAGE)):
+            raise RuntimeError("Keyboard Tab did not focus an Enfold control.")
     finally:
         ui.shell("wm", "size", "reset")
 

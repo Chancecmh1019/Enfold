@@ -49,7 +49,7 @@ jobs:
           script: >-
             python3 -B scripts/capture-adaptive-large-screen.py
             androidApp/build/outputs/apk/debug/androidApp-debug.apk
-            build/adaptive-review
+            build/adaptive-review --check
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

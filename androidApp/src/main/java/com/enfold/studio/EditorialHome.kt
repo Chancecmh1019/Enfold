@@ -57,8 +57,8 @@ internal fun EditorialHome(
     val floatingInset = LocalFloatingChromeInset.current
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val count = when {
-            maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.6f -> 1
-            else -> columns.coerceIn(2, 4)
+            maxWidth < 300.dp -> 1
+            else -> columns.coerceIn(1, 4)
         }
         val pillInset = if (maxWidth < 440.dp) EnfoldDesign.small else EnfoldDesign.medium
         val largeType = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
@@ -148,7 +148,7 @@ internal fun EditorialHome(
                 }
             }
         }
-        Box(Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxSize()) {
+        Box(Modifier.widthIn(max = WIDE_OVERVIEW_MAX_DP.dp).fillMaxSize()) {
             PrimaryHeaderLayout(
                 R.string.inbox, metrics, scrollPx,
                 body = backdrop, controls = toolbar,
