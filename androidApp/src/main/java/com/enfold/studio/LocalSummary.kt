@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.EnfoldTextButton
@@ -156,12 +157,12 @@ internal fun LocalSummaryPanel(row: Capture) {
     val source = row.evidence()
     if (source.isBlank()) return
     val context = LocalContext.current
-    val chinese = context.resources.configuration.locales[0].language == "zh"
-    var generation by remember(row.id, source) { mutableIntStateOf(0) }
-    var requested by remember(row.id, source) { mutableStateOf(false) }
-    var summary by remember(row.id, source) { mutableStateOf<OrganizerDraft?>(null) }
-    var failed by remember(row.id, source) { mutableStateOf(false) }
-    LaunchedEffect(row.id, source, requested, generation) {
+    val chinese = LocalConfiguration.current.locales[0].language == "zh"
+    var generation by remember(row.id, source, chinese) { mutableIntStateOf(0) }
+    var requested by remember(row.id, source, chinese) { mutableStateOf(false) }
+    var summary by remember(row.id, source, chinese) { mutableStateOf<OrganizerDraft?>(null) }
+    var failed by remember(row.id, source, chinese) { mutableStateOf(false) }
+    LaunchedEffect(row.id, source, chinese, requested, generation) {
         if (requested) {
             summary = null
             failed = false
