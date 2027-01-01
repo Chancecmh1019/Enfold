@@ -1,5 +1,9 @@
 package com.enfold.studio.design
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.SpringSpec
@@ -79,4 +83,12 @@ internal fun Modifier.enfoldPageEnter(
         alpha = 0.25f + progress.value * 0.75f
         translationX = distance * (1f - progress.value)
     }
+}
+
+
+/** Follow the physical arrows in the collection navigation reference. */
+internal fun collectionPageSlide(opening: Boolean): ContentTransform {
+    val direction = if (opening) 1 else -1
+    return slideInHorizontally(ReferenceMotion.reveal()) { width -> -direction * width } togetherWith
+        slideOutHorizontally(ReferenceMotion.reveal()) { width -> direction * width }
 }

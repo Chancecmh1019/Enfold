@@ -11,6 +11,7 @@ import java.time.format.FormatStyle
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -130,7 +131,6 @@ internal fun EnfoldScreen(
         val inboxScroll = rememberLazyStaggeredGridState()
         val trashScroll = rememberLazyStaggeredGridState()
         val timelineScroll = rememberLazyStaggeredGridState()
-        val collectionScroll = rememberLazyStaggeredGridState()
         val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         val dayStyle = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale) }
         val zone = ZoneId.systemDefault()
@@ -328,7 +328,7 @@ internal fun EnfoldScreen(
                 else -> navigate(Destination.Inbox)
             }
         }
-        val listing: @Composable (Int, Boolean, Boolean) -> Unit = listing@{ columns, short, showBrand ->
+        val renderListing: @Composable (Int, Boolean, Boolean, ManualCollection?) -> Unit = listing@{ columns, short, showBrand, shownCollection ->
             if (homeActive) {
                 EditorialHome(
                     rows = visibleRows, model = model, grid = homeScroll, columns = columns,
@@ -342,10 +342,17 @@ internal fun EnfoldScreen(
             val groupedMode = destination == Destination.Inbox && timeline
             val scrollState = when {
                 inTrash -> trashScroll
-                inCollections -> collectionScroll
+                inCollections -> rememberLazyStaggeredGridState()
                 groupedMode -> timelineScroll
                 else -> inboxScroll
             }
+            val shownRows = if (!inCollections || shownCollection?.id == collection?.id) matching else
+                remember(visibleRows, state.library.items, shownCollection?.id) {
+                    val ids = state.library.items.asSequence().filter { it.collectionId == shownCollection?.id }
+                        .map { it.captureId }.toHashSet()
+                    visibleRows.filter { it.id in ids }
+                }
+            val isActiveRoute = !inCollections || shownCollection?.id == collection?.id
             val requester = remember { FocusRequester() }
             LaunchedEffect(searchFocus, filter) {
                 if (searchFocus) {
@@ -371,21 +378,24 @@ internal fun EnfoldScreen(
                     item("header", span = StaggeredGridItemSpan.FullLine) {
                         Column(verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else EnfoldDesign.medium)) {
                             if (inCollections) {
-                                if (collection == null) {
+                                if (shownCollection == null) {
                                     PaneTitle(R.string.collections, short)
                                 } else {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+                                    ) {
                                         WallIconAction(R.drawable.ic_wall_back, R.string.back, ::closeCollection)
-                                        Text(collection.name, Modifier.weight(1f),
+                                        Text(shownCollection.name, Modifier.weight(1f),
                                             style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                         Box {
                                             var menu by remember { mutableStateOf(false) }
                                             WallIconAction(R.drawable.ic_wall_more, R.string.more, { menu = true })
                                             DropdownMenu(menu, { menu = false }) {
                                                 DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, enabled = !state.busy,
-                                                    onClick = { menu = false; collectionEditor = collection.id })
+                                                    onClick = { menu = false; collectionEditor = shownCollection.id })
                                                 DropdownMenuItem(text = { Text(stringResource(R.string.export_collection)) }, enabled = !state.busy,
-                                                    onClick = { menu = false; exportChoice = BackupScope.Collection(collection.id) })
+                                                    onClick = { menu = false; exportChoice = BackupScope.Collection(shownCollection.id) })
                                                 DropdownMenuItem(text = { Text(stringResource(R.string.delete_collection), color = MaterialTheme.colorScheme.error) },
                                                     enabled = !state.busy, onClick = { menu = false; deletingCollection = true })
                                             }
@@ -432,12 +442,12 @@ internal fun EnfoldScreen(
                             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
                     }
-                    if (inCollections && collection == null) {
+                    if (inCollections && shownCollection == null) {
                         if (state.library.collections.isEmpty() && !state.busy) {
                             item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections, null) }
                         }
                         items(state.library.collections, key = { "collection/" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { entry ->
-                            Surface(onClick = { collectionId = entry.id; collectionDetail = false; collectionCaptureId = null },
+                            Surface(enabled = isActiveRoute, onClick = { collectionId = entry.id; collectionDetail = false; collectionCaptureId = null },
                                 shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surface,
                                 modifier = Modifier.fillMaxWidth()) {
                                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(EnfoldDesign.large),
@@ -457,7 +467,7 @@ internal fun EnfoldScreen(
                             }
                         }
                     } else {
-                        if (matching.isEmpty() && !state.busy) {
+                        if (shownRows.isEmpty() && !state.busy) {
                             item("empty", span = StaggeredGridItemSpan.FullLine) {
                                 WallEmpty(
                                     title = when {
@@ -487,18 +497,52 @@ internal fun EnfoldScreen(
                                         if (selectingExport) toggleExport(row.id) else select(row.id)
                                     })
                             }
-                        } else items(matching, key = { it.id }, contentType = { it.kind }) { row ->
+                        } else items(shownRows, key = { it.id }, contentType = { it.kind }) { row ->
                             CaptureCard(row, model,
                                     if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
                                     selecting = selectingExport, query = state.query,
-                                    longPress = { if (selectingExport) toggleExport(row.id) else startSelection(row.id) },
+                                    longPress = {
+                                        if (isActiveRoute) {
+                                            if (selectingExport) toggleExport(row.id) else startSelection(row.id)
+                                        }
+                                    },
                                     onClick = {
-                                        if (selectingExport) toggleExport(row.id) else select(row.id)
+                                        if (isActiveRoute) {
+                                            if (selectingExport) toggleExport(row.id) else select(row.id)
+                                        }
                                     })
                         }
                     }
                 }
             }
+        }
+        val listing: @Composable (Int, Boolean, Boolean) -> Unit = { columns, short, showBrand ->
+            if (inCollections) {
+                val animate = android.animation.ValueAnimator.areAnimatorsEnabled()
+                AnimatedContent(
+                    targetState = collection,
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
+                    contentKey = { it?.id },
+                    label = "Collection navigation",
+                    transitionSpec = {
+                        if (animate) collectionPageSlide(opening = targetState != null)
+                        else EnterTransition.None togetherWith ExitTransition.None
+                    },
+                ) { page ->
+                    val active = page?.id == collection?.id
+                    Box(Modifier.fillMaxSize().then(if (active) Modifier else Modifier
+                        .clearAndSetSemantics { }
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                            }
+                        })) {
+                        paneState.SaveableStateProvider("collections/" + (page?.id ?: "overview")) {
+                            renderListing(columns, short, showBrand, page)
+                        }
+                    }
+                }
+            } else renderListing(columns, short, showBrand, null)
         }
         val selectionDock: (@Composable (Modifier) -> Unit)? =
             if (!selectingExport) null else { modifier ->
@@ -738,7 +782,7 @@ internal fun EnfoldScreen(
         }) {
             val panes: @Composable () -> Unit = {
                 AdaptivePanes(fold, destination, destinationBackwards, ::navigate, selectedRow?.id, listing, detail, settings,
-                    listingRoute = searching to collection?.id, selectionDock = selectionDock, dismissDetail = ::closeDetail,
+                    searching = searching, selectionDock = selectionDock, dismissDetail = ::closeDetail,
                     add = {
                         when {
                             destination == Destination.Settings || inTrash -> aboutOpen = true
@@ -1092,7 +1136,7 @@ private fun AdaptivePanes(
     fold: FoldingFeature?, destination: Destination, reverse: Boolean, navigate: (Destination) -> Unit,
     selectedId: String?, listing: @Composable (Int, Boolean, Boolean) -> Unit,
     detail: @Composable (Boolean, Boolean, () -> Unit) -> Unit, settings: @Composable (Boolean) -> Unit,
-    listingRoute: Pair<Boolean, String?>, selectionDock: (@Composable (Modifier) -> Unit)?,
+    searching: Boolean, selectionDock: (@Composable (Modifier) -> Unit)?,
     dismissDetail: () -> Unit, add: () -> Unit, addLabel: Int, addEnabled: Boolean, snackbar: SnackbarHostState,
 ) {
     val hasSelection = selectedId != null
@@ -1193,10 +1237,10 @@ private fun AdaptivePanes(
                             }
                         }
                         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                            val internalBackwards = destination == Destination.Inbox && !listingRoute.first
-                            // Internal search/collection changes have their own motion, not a second tab animation.
+                            val internalBackwards = destination == Destination.Inbox && !searching
+                            // Keep collection page motion separate from the short inbox search reveal.
                             key(destination) {
-                                Box(Modifier.fillMaxSize().enfoldPageEnter(listingRoute,
+                                Box(Modifier.fillMaxSize().enfoldPageEnter(searching,
                                     reverse = internalBackwards, animateInitial = false)) {
                                     listing(gridColumns, short, !useRail)
                                 }
@@ -1413,7 +1457,7 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, addLabel: Int
     }
     val caption = when (displayed) {
         Destination.Settings, Destination.Trash -> R.string.about_action
-        else -> if (displayed == target && addLabel == R.string.add_to_collection_recovery) addLabel
+        else -> if (displayed == target && addLabel == R.string.add_to_collection_recovery) R.string.collection_add_short
             else R.string.inbox_add_short
     }
     EnfoldTooltip(label) {
@@ -1434,7 +1478,8 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, addLabel: Int
                     verticalArrangement = Arrangement.Center) {
                     Icon(painterResource(icon), null, Modifier.size(24.dp))
                     if (size >= 56.dp) Text(stringResource(caption), style = navigationCaption(),
-                        modifier = Modifier.clearAndSetSemantics { })
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = EnfoldDesign.tiny).clearAndSetSemantics { })
                 }
             }
         }

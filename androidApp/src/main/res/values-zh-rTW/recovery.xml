@@ -2,6 +2,7 @@
     <string name="about_enfold">關於 Enfold</string>
     <string name="about_action">關於</string>
     <string name="enfold_version">版本 %1$s</string>
+    <string name="collection_add_short">加入</string>
     <string name="add_to_collection_recovery">加入收藏集</string>
     <string name="collection_all_added">%1$s：已加入</string>
     <string name="no_items_to_add">目前沒有可加入的項目。</string>
