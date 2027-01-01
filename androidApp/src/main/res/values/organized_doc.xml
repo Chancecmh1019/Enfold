@@ -20,4 +20,6 @@
     <string name="organizer_nothing_worth">Nothing here needs organizing.</string>
     <string name="organizer_force">Organize anyway</string>
     <string name="capture_image_title">Image %1$s</string>
+    <string name="organizer_structured_experiment">Experimental structured organization</string>
+    <string name="organizer_structured_experiment_note">For new runs only. Experimental groupings may omit relevant lines. Originals are kept unchanged.</string>
 </resources>

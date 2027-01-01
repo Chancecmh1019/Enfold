@@ -20,4 +20,6 @@
     <string name="organizer_nothing_worth">沒有需要整理的內容。</string>
     <string name="organizer_force">仍要整理</string>
     <string name="capture_image_title">圖片 %1$s</string>
+    <string name="organizer_structured_experiment">實驗功能：結構化整理</string>
+    <string name="organizer_structured_experiment_note">只影響接下來的整理。實驗版分組可能漏掉重點，原始資料不會變更。</string>
 </resources>

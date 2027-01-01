@@ -301,9 +301,11 @@ internal class AutomaticOrganizer(
         val source = organizationSource(row)
         if (source.isBlank()) return job.copy(status = if (row.canRecognize() && row.ocrState == "failed") "ocr_failed"
             else if (row.kind == "file" && row.voiceSource() == null) "unsupported" else "empty")
-        // Structured output is opt-in via the preview variant until the quality comparison is reviewed.
-        val structured = BuildConfig.BUILD_TYPE == "preview"
-        val evidence = if (structured) prepareSource(row, source) else null
+        // Keep test-only model output opt-in while the controlled quality gate is open.
+        val preview = BuildConfig.BUILD_TYPE == "preview"
+        val structured = preview && app.getSharedPreferences("organizer_experiments", 0)
+            .getBoolean("structured", false)
+        val evidence = if (preview) prepareSource(row, source) else null
         val inputLines = if (evidence == null) null else when {
             evidence.lines.isNotEmpty() -> evidence.lines
             job.force -> OrganizerSignals.prepare(source, null, false, null,
@@ -325,9 +327,11 @@ internal class AutomaticOrganizer(
         val context = organizationContextFor(store, saved, row, source, job.skipMemory)
         val locale = RecoveredOrganizer.outputLocale(app.resources.configuration.locales[0])
         put(job.copy(status = "running"), job.ticket)
-        val input = if (evidence == null) RecoveredOrganizer.prepare(source)
-            else OrganizerInput(inputLines.orEmpty().map(OrganizerLine::text), evidence.partial)
-        val draft = LocalSummary.summarize(app, input.excerpts, locale, context, structure = inputLines) { phase ->
+        val input = if (evidence != null && structured) {
+            OrganizerInput(inputLines.orEmpty().map(OrganizerLine::text), evidence.partial)
+        } else RecoveredOrganizer.prepare(inputLines?.joinToString("\n") { it.text } ?: source)
+        val draft = LocalSummary.summarize(app, input.excerpts, locale, context,
+            structure = inputLines.takeIf { structured }) { phase ->
             active.update { it + (job.ticket to phase) }
             epoch.update { it + 1 }
         }
@@ -337,7 +341,7 @@ internal class AutomaticOrganizer(
         }
         return job.copy(status = "done", draft = draft, fingerprint = fingerprint(row),
             preferences = context.preferences.size, references = context.relatedTitles.size,
-            partial = input.partial)
+            partial = input.partial || evidence?.partial == true)
     }
 
     private fun organizationSource(row: Capture): String {
