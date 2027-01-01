@@ -43,3 +43,13 @@ Source: [paired JSONL](../../scripts/organizer-benchmark/realigned.jsonl) and
 Reproduction and provenance: [host harness](../../scripts/organizer-benchmark/README.md).
 The 30 cases are development samples, not a held-out set. No model weights
 or private captures are tracked.
+
+## Host 3 versus 4 threads
+
+An isolated micro-run used the same three prompts, the same one-example
+arm and CPU affinity, running 3 threads first then 4 threads. Median prefill
+was 139.44 versus 190.98 tokens/s; generation was 15.04 versus 17.36 tokens/s;
+native total 4.245 versus 3.434 seconds. The same source IDs were selected,
+but one case's heading changed from place to time. This is exploratory host
+data, not bit-identical output and not evidence to change the phone default.
+See [thread summary](../../scripts/organizer-benchmark/thread-summary.jsonl).
