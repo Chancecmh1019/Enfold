@@ -126,47 +126,103 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         store.capture(uris.map { resolver.fileInput(it, source) })
     }
 
-    val mic = Microphone(app)
-    private val _voiceCapture = kotlinx.coroutines.flow.MutableStateFlow(VoiceCapturePhase.Idle)
+    private val voiceFiles = CaptureService.get(app).voiceDrafts
+    private val voiceConfirmation = VoiceConfirmation(store)
+    val mic = Microphone(app, voiceFiles)
+    private val _voiceCapture = MutableStateFlow(VoiceCapturePhase.Idle)
     val voiceCapture = _voiceCapture.asStateFlow()
+    private val _voiceDraft = MutableStateFlow<File?>(null)
+    val voiceDraft = _voiceDraft.asStateFlow()
 
     fun prepareVoiceCapture() {
-        if (!mic.busy && _voiceCapture.value != VoiceCapturePhase.Saving) {
-            _voiceCapture.value = VoiceCapturePhase.Idle
+        if (mic.busy || _voiceCapture.value in setOf(VoiceCapturePhase.Preparing, VoiceCapturePhase.Saving,
+                VoiceCapturePhase.Discarding)) return
+        if (_voiceDraft.value != null) {
+            _voiceCapture.value = VoiceCapturePhase.Review
+            return
+        }
+        _voiceCapture.value = VoiceCapturePhase.Preparing
+        viewModelScope.launch {
+            var candidate: File? = null
+            try {
+                val draft = withContext(Dispatchers.IO) {
+                    while (true) {
+                        val file = voiceFiles.takeLatest() ?: break
+                        candidate = file
+                        voiceFiles.finalize(file)
+                        if (runCatching { voiceConfirmation.alreadySaved(file) }.getOrElse {
+                            if (it is CancellationException) throw it
+                            false
+                        }) {
+                            voiceFiles.remove(file)
+                            candidate = null
+                        } else break
+                    }
+                    candidate
+                }
+                _voiceDraft.value = draft
+                _voiceCapture.value = if (draft == null) VoiceCapturePhase.Idle else VoiceCapturePhase.Review
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _voiceCapture.value = VoiceCapturePhase.Failed
+                platformFailure(R.string.mic_failed)
+            } finally {
+                candidate?.takeUnless { it == _voiceDraft.value }?.let(voiceFiles::release)
+            }
         }
     }
 
     fun record() {
-        if (mic.busy || _voiceCapture.value == VoiceCapturePhase.Saving) return
+        if (mic.busy || _voiceDraft.value != null ||
+            _voiceCapture.value !in setOf(VoiceCapturePhase.Idle, VoiceCapturePhase.Failed)) return
         _voiceCapture.value = VoiceCapturePhase.Starting
         mic.begin(viewModelScope) { file ->
-            if (file == null) {
-                _voiceCapture.value = VoiceCapturePhase.Failed
-                platformFailure(R.string.mic_failed)
-            } else {
-                saveVoice(file)
-            }
+            _voiceDraft.value = file
+            _voiceCapture.value = if (file == null) VoiceCapturePhase.Failed else VoiceCapturePhase.Review
+            if (file == null) platformFailure(R.string.mic_failed)
         }
     }
 
-    fun saveVoice(file: File) {
-        if (mic.busy || _voiceCapture.value == VoiceCapturePhase.Saving) return
+    fun stopVoiceRecording() = mic.stop()
+
+    fun sendVoiceDraft() {
+        val file = _voiceDraft.value ?: return
+        if (voiceDraftId(file) == null) return
+        if (_voiceCapture.value != VoiceCapturePhase.Review || mic.busy) return
         _voiceCapture.value = VoiceCapturePhase.Saving
-        var saved = false
         action(R.string.saved, onSuccess = {
-            saved = true
+            _voiceDraft.value = null
             _voiceCapture.value = VoiceCapturePhase.Saved
         }, onFinally = {
-            if (!saved) _voiceCapture.value = VoiceCapturePhase.Failed
+            if (_voiceCapture.value == VoiceCapturePhase.Saving) _voiceCapture.value = VoiceCapturePhase.Review
+            if (viewModelScope.coroutineContext[Job]?.isCancelled == true) voiceFiles.release(file)
         }) {
-            require(file.length() > 44)
-            java.io.RandomAccessFile(file, "rw").use {
-                it.write(wavHeader((it.length() - 44).toInt()))
-                it.fd.sync()
-            }
-            store.capture(listOf(CaptureInput("file", "entry", name = file.name, mime = "audio/wav") { file.inputStream() }))
-            file.delete()
+            voiceFiles.finalize(file)
+            voiceConfirmation.send(file)
+            // Once Room commits, recovery will not create a duplicate if cleanup gets interrupted.
+            runCatching { voiceFiles.remove(file) }.onFailure { voiceFiles.release(file) }
         }
+    }
+
+    fun discardVoiceDraft() {
+        val file = _voiceDraft.value ?: return
+        if (_voiceCapture.value != VoiceCapturePhase.Review || mic.busy) return
+        _voiceCapture.value = VoiceCapturePhase.Discarding
+        action(onSuccess = {
+            _voiceDraft.value = null
+            _voiceCapture.value = VoiceCapturePhase.Idle
+        }, onFinally = {
+            if (_voiceCapture.value == VoiceCapturePhase.Discarding) {
+                if (file.exists()) _voiceCapture.value = VoiceCapturePhase.Review
+                else {
+                    _voiceDraft.value = null
+                    _voiceCapture.value = VoiceCapturePhase.Idle
+                    voiceFiles.release(file)
+                }
+            }
+            if (viewModelScope.coroutineContext[Job]?.isCancelled == true) voiceFiles.release(file)
+        }) { voiceFiles.remove(file) }
     }
 
     val voice = VoiceWork(viewModelScope, store, { audio, packageDir ->
@@ -414,6 +470,10 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        mic.stop()
+        if (_voiceCapture.value !in setOf(VoiceCapturePhase.Saving, VoiceCapturePhase.Discarding)) {
+            _voiceDraft.value?.let(voiceFiles::release)
+        }
         exportPassword?.fill('\u0000')
         exportPassword = null
         preparedRestore?.let(::disposePreview)
@@ -479,19 +539,21 @@ internal data class InboxState(
 private object CaptureService {
     data class Services(
         val store: CaptureStore, val memory: OrganizerMemoryStore, val organizer: AutomaticOrganizer,
+        val voiceDrafts: VoiceDraftFiles,
     )
 
     private var instance: Services? = null
     @Synchronized fun get(app: Application): Services {
         instance?.let { return it }
-        val store = CaptureStore(File(app.filesDir, "inbox"), RoomRecords(CaptureDatabase.open(app))) { dir ->
+        fun sync(dir: File) {
             val fd = Os.open(dir.absolutePath, OsConstants.O_RDONLY, 0)
             try { Os.fsync(fd) } finally { Os.close(fd) }
         }
+        val store = CaptureStore(File(app.filesDir, "inbox"), RoomRecords(CaptureDatabase.open(app)), ::sync)
         val memory = OrganizerMemoryStore(app.noBackupFilesDir)
         val organizer = AutomaticOrganizer(app, store, memory)
         store.stageNewOrganization = organizer::stage
-        return Services(store, memory, organizer).also {
+        return Services(store, memory, organizer, VoiceDraftFiles(app.filesDir, ::sync)).also {
             instance = it
             OfflineOcr(store).start()
             organizer.start()

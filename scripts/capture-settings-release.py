@@ -214,16 +214,17 @@ def review(apk, output):
         ui.theme(dark)
         ui.set_font_scale(str(scale))
         ui.start_app()
-        if "略過" in labels(ui.snapshot()):
-            ui.tap_label("略過", seconds=20)
         def home():
             tree = ui.snapshot()
             shown = labels(tree)
             if "略過" in shown:
-                ui.tap_label("略過", seconds=10)
+                for node in ui.matching(tree, ("略過",), ui.PACKAGE):
+                    if ui.click_node(node):
+                        break
                 return None
-            return tree if SETTINGS in shown and "收件匣" in shown else None
-        ui.poll("Enfold navigation", home, seconds=30)
+            ready = ui.has_labels(tree, SETTINGS, "收件匣", "收藏集")
+            return tree if ready and ui.where_is_app() else None
+        ui.poll("Enfold navigation", home, seconds=60)
         ui.tap_label(SETTINGS)
         ui.wait_labels(SETTINGS, ROUTES[0][1])
         shots.append(capture(output, f"{prefix}-index.png", SETTINGS, dark, scale, is_index=True))
@@ -242,10 +243,16 @@ def review(apk, output):
         shots.append(capture(output, f"{prefix}-index-returned.png", SETTINGS, dark, scale, is_index=True))
         ui.tap_label("收件匣")
         ui.tap_label("收進 Enfold")
-        ui.tap_reachable("新增網頁連結", tap=False)
+        ui.tap_reachable("文字、連結與語音", tap=False)
         shots.append(screenshot_overlay(output, f"{prefix}-capture-actions.png",
-                                       ("新增網頁連結", "儲存聯絡電話")))
+                                       ("文字、連結與語音", "儲存聯絡電話")))
+        ui.tap_label("文字、連結與語音")
+        shots.append(screenshot_overlay(output, f"{prefix}-composer.png", ("語音筆記", "取消")))
+        ui.tap_label("語音筆記")
+        shots.append(screenshot_overlay(output, f"{prefix}-recording-ready.png", ("開始錄音", "語音筆記")))
         ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait_labels("語音筆記", "取消")
+        ui.tap_label("取消")
         ui.wait_labels("收件匣", "收藏集")
         if not dark and scale == 1.0:
             evaluate_collections(output, shots)
@@ -267,6 +274,16 @@ def main():
         review(apk, output)
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
+        try:
+            (output / "failure-screen.png").write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
+            tree = ui.raw_snapshot()
+            focused = ui.shell("dumpsys", "window", "windows")
+            focus_lines = [line.strip() for line in focused.splitlines() if "mCurrentFocus=" in line]
+            lines = [*focus_lines, f"App accessibility labels: {sorted(labels(tree))!r}"]
+            (output / "failure-ui.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            print("\n".join(lines), flush=True)
+        except Exception as capture_error:
+            print(f"Could not capture failing emulator state: {capture_error!r}", flush=True)
         raise
 
 

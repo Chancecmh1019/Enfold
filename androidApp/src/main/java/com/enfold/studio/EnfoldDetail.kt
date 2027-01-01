@@ -7,8 +7,6 @@ import com.enfold.studio.design.WallIconAction
 import com.enfold.studio.design.rememberConnectedControls
 import androidx.compose.foundation.interaction.MutableInteractionSource
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
@@ -90,16 +87,7 @@ internal fun Detail(
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
     }
-    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
-    val recognized = row.searchableOcr()?.takeIf { it.isNotBlank() }
-    val copyable = recognized ?: row.text?.takeIf { it.isNotBlank() }
-    val copyLabel = stringResource(if (recognized != null) R.string.ocr_heading else R.string.original)
-    val copy: () -> Unit = {
-        copyable?.let { text ->
-            clipboard?.setPrimaryClip(ClipData.newPlainText(copyLabel, text))
-            copied()
-        }
-    }
+    val textActions = rememberDetailTextActions(row, model, shareOriginal = { share(row) }, copied = copied)
     fun editTitle(newTitle: String) {
         edit = newTitle
         model.edit(row.id, newTitle, row.note)
@@ -194,7 +182,7 @@ internal fun Detail(
                                         }
                                     }
                                 } else DetailActions(
-                                    row, model, state.busy, copyable != null, copy, { share(row) },
+                                    row, model, state.busy || !textActions.ready, textActions.hasCopy, textActions.copy, textActions.share,
                                     addToCollection, imageFirst = photo != null,
                                 )
                                 if (photo != null) DetailMetadata(row, grouped = true)

@@ -159,10 +159,11 @@ internal class OfflineOcr(private val store: CaptureStore) {
                 }
             }
             val text = result.text
-            val layout = if (includeLayout && text.length <= MAX_OCR) {
+            val layout = if (text.length <= MAX_OCR) {
                 imageLayout(result, bitmap.width, bitmap.height)
             } else null
-            RecognizedPage(text, layout)
+            val formatted = OcrReadingText.format(text, layout)
+            RecognizedPage(formatted.text, formatted.layout.takeIf { includeLayout })
         } finally {
             timing.recognizeMs += perfMs(started)
             bitmap.recycle()

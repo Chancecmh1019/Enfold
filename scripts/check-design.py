@@ -74,6 +74,9 @@ for name in ("EditorialHome", "EnfoldDetail", "EnfoldWall", "EnfoldScreen", "Enf
 settings = (SOURCE / "EnfoldScreen.kt").read_text()
 check("aboutOpen" not in settings and "AboutEnfoldSheet(" not in settings,
       "About belongs in the settings directory, not a floating action")
+settings_index = settings.partition("private enum class SettingsCategory")[2].partition("private enum class AboutPage")[0]
+check("R.string.privacy_policy" not in settings_index and "R.string.third_party_licenses" not in settings_index,
+      "Privacy policy and licenses must only be reachable inside About")
 check("LocalInboxHeaderVisible" not in settings and "LocalInboxHeaderVisible" not in (SOURCE / "EditorialHome.kt").read_text(),
       "Opening detail must not hide or resize the underlying inbox header")
 check("bodyAboveDock" in settings and "dockAwareBody(" in settings,

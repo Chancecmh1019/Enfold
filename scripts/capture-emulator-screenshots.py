@@ -605,7 +605,7 @@ def review(apk, output, device):
         save("home", IMAGE_TITLE, "收件匣")
         if os.getenv("ESSENTIAL_REVIEW") == "true":
             tap_label("收進 Enfold")
-            tap_label("文字或連結")
+            tap_label("文字、連結與語音")
             save("direct-note", "新增筆記", "取消")
             tap_label("取消")
             wait_labels("收件匣", IMAGE_TITLE)
@@ -651,7 +651,7 @@ def review(apk, output, device):
         shell("input", "keyevent", "KEYCODE_BACK")
         wait_labels(IMAGE_TITLE, "收進 Enfold")
         tap_label("收進 Enfold")
-        save("capture-bottom-sheet", "文字或連結", "相片")
+        save("capture-bottom-sheet", "文字、連結與語音", "相片")
         if matching(snapshot(), ("匯入備份",), PACKAGE):
             raise RuntimeError("Backup import appeared in the capture sheet")
         shell("input", "keyevent", "KEYCODE_BACK")
@@ -704,7 +704,7 @@ def review(apk, output, device):
         if any(not (0 <= x1 < x2 <= w and 0 <= y1 < y2 <= h) for x1, y1, x2, y2 in large_tabs):
             raise RuntimeError(f"Large navigation labels outside the viewport: {large_tabs}")
         tap_label("收進 Enfold")
-        save("capture", "文字或連結")
+        save("capture", "文字、連結與語音")
         shell("input", "keyevent", "KEYCODE_BACK")
         (output / "interaction-evidence.json").write_text(json.dumps({
             "capture_order": [newest, second], "settings_index_before": index,
@@ -740,7 +740,7 @@ def review(apk, output, device):
         tap_label("收件匣")
         wait_labels("收件匣", IMAGE_TITLE)
         tap_label("收進 Enfold")
-        save("capture-bottom-sheet", "文字或連結", "相片")
+        save("capture-bottom-sheet", "文字、連結與語音", "相片")
         tree = snapshot()
         if has_labels(tree, "匯入備份") and any(
             "匯入備份" == value for n in find_nodes(tree, PACKAGE) for value in labels_of(n)
@@ -804,7 +804,7 @@ def review(apk, output, device):
             tap_label("返回")
             wait_labels(IMAGE_TITLE, "收進 Enfold")
             tap_label("收進 Enfold")
-            save("capture-sheet", "文字或連結", "相片")
+            save("capture-sheet", "文字、連結與語音", "相片")
             if matching(snapshot(), ("匯入備份",), PACKAGE):
                 raise RuntimeError(f"Backup import appeared in the capture sheet in {prefix}")
             shell("input", "keyevent", "KEYCODE_BACK")

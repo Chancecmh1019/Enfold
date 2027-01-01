@@ -97,9 +97,12 @@ private enum class SettingsCategory(val title: Int, val icon: Int, val summary: 
     About(R.string.about_action, R.drawable.ic_enfold_about, R.string.release_about_summary),
     Models(R.string.models, R.drawable.ic_editorial_document, R.string.model_settings_summary),
     Memory(R.string.memory_personalization, R.drawable.ic_nav_inbox, R.string.memory_settings_summary),
-    Policy(R.string.privacy_policy, R.drawable.ic_editorial_link, R.string.privacy_policy_summary),
-    Licenses(R.string.third_party_licenses, R.drawable.ic_copy, R.string.licenses_settings_summary),
     Diagnostics(R.string.perf_diagnostics, R.drawable.ic_wall_search, R.string.perf_explanation),
+}
+
+private enum class AboutPage(val title: Int) {
+    Policy(R.string.privacy_policy),
+    Licenses(R.string.third_party_licenses),
 }
 
 private val PrimaryDestinations = listOf(Destination.Inbox, Destination.Collections, Destination.Settings)
@@ -146,6 +149,7 @@ internal fun EnfoldScreen(
         var collectionDetail by rememberSaveable { mutableStateOf(false) }
         var collectionEditor by rememberSaveable { mutableStateOf<String?>(null) }
         var settingsCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
+        var aboutPage by rememberSaveable { mutableStateOf<AboutPage?>(null) }
         var selectedLicense by rememberSaveable { mutableStateOf<String?>(null) }
         var itemPrivacyLaunchId by rememberSaveable { mutableStateOf<String?>(null) }
         var destinationBackwards by rememberSaveable { mutableStateOf(false) }
@@ -292,11 +296,16 @@ internal fun EnfoldScreen(
         fun navigate(next: Destination) {
             if (next != destination) itemPrivacyLaunchId = null
             if (next == destination) {
-                if (next == Destination.Settings) settingsCategory = null
+                if (next == Destination.Settings) {
+                    settingsCategory = null
+                    aboutPage = null
+                    selectedLicense = null
+                }
                 return
             }
             if (next == Destination.Settings) {
                 settingsCategory = null
+                aboutPage = null
                 selectedLicense = null
                 // Trash belongs to Settings; only re-entry from another primary tab resets the index.
                 if (destination != Destination.Trash) paneState.removeState("settings/index")
@@ -340,9 +349,9 @@ internal fun EnfoldScreen(
         }
         fun backFromSettings() {
             when {
-                settingsCategory == SettingsCategory.Licenses && selectedLicense != null -> selectedLicense = null
-                settingsCategory == SettingsCategory.Licenses || settingsCategory == SettingsCategory.Policy ->
-                    settingsCategory = SettingsCategory.About
+                settingsCategory == SettingsCategory.About && aboutPage == AboutPage.Licenses &&
+                    selectedLicense != null -> selectedLicense = null
+                settingsCategory == SettingsCategory.About && aboutPage != null -> aboutPage = null
                 else -> settingsCategory = null
             }
         }
@@ -648,12 +657,14 @@ internal fun EnfoldScreen(
         }
         val settings: @Composable (Boolean) -> Unit = { _ ->
             val category = settingsCategory
-            val licenseDetail = selectedLicense.takeIf { category == SettingsCategory.Licenses }
-            val route = "settings/" + (category?.name ?: "index") + (licenseDetail?.let { "/$it" } ?: "")
+            val about = aboutPage.takeIf { category == SettingsCategory.About }
+            val licenseDetail = selectedLicense.takeIf { about == AboutPage.Licenses }
+            val route = "settings/" + (category?.name ?: "index") +
+                (about?.let { "/${it.name}" } ?: "") + (licenseDetail?.let { "/$it" } ?: "")
             val depth = when {
                 category == null -> 0
                 licenseDetail != null -> 3
-                category == SettingsCategory.Policy || category == SettingsCategory.Licenses -> 2
+                about != null -> 2
                 else -> 1
             }
             val termsAvailable = capabilities.canTranscribe ||
@@ -681,7 +692,7 @@ internal fun EnfoldScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                                 WallIconAction(R.drawable.ic_wall_back, R.string.back, ::backFromSettings)
-                                Text(stringResource(category.title), Modifier.weight(1f).semantics { heading() },
+                                Text(stringResource(about?.title ?: category.title), Modifier.weight(1f).semantics { heading() },
                                     style = MaterialTheme.typography.titleLarge)
                             }
                         }
@@ -727,19 +738,23 @@ internal fun EnfoldScreen(
                                         select(id)
                                     })
                                 }
-                                SettingsCategory.About -> AboutSettings(
-                                    openPolicy = { settingsCategory = SettingsCategory.Policy },
-                                    openLicenses = { selectedLicense = null; settingsCategory = SettingsCategory.Licenses },
-                                )
+                                SettingsCategory.About -> when (about) {
+                                    null -> AboutSettings(
+                                        openPolicy = { aboutPage = AboutPage.Policy },
+                                        openLicenses = { selectedLicense = null; aboutPage = AboutPage.Licenses },
+                                    )
+                                    AboutPage.Policy -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                        PolicyText()
+                                    }
+                                    AboutPage.Licenses -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                        ThirdPartyLicenses(licenseDetail) { selectedLicense = it }
+                                    }
+                                }
                                 SettingsCategory.Memory -> if (capabilities.canOrganize) {
                                     MemoryPersonalization(model, state.busy) { settingsCategory = SettingsCategory.Privacy }
                                 }
                                 SettingsCategory.Diagnostics -> if (capabilities.showDiagnostics) PerformanceDiagnostics()
                                 SettingsCategory.Models -> if (modelsAvailable) ModelPanel()
-                                SettingsCategory.Policy -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { PolicyText() }
-                                SettingsCategory.Licenses -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                    ThirdPartyLicenses(licenseDetail) { selectedLicense = it }
-                                }
                                 SettingsCategory.Trash -> Unit
                             }
                         }
@@ -853,22 +868,20 @@ internal fun EnfoldScreen(
                                 }
                                 val file: () -> Unit = { adding = false; files.launch(arrayOf("*/*")) }
                                 val camera: () -> Unit = { adding = false; onTakePhoto() }
-                                val record: () -> Unit = { adding = false; openVoice() }
-                                val link: () -> Unit = { adding = false; captureImport = CaptureImport.Link }
                                 val contact: () -> Unit = { adding = false; captureImport = CaptureImport.Contact }
                                 if (single) {
-                                    AddTile(R.string.text_or_link, Modifier.fillMaxWidth(), text)
-                                    AddTile(R.string.voice, Modifier.fillMaxWidth(), record)
+                                    AddTile(R.string.capture_composer_modes, Modifier.fillMaxWidth(), text)
                                     AddTile(R.string.capture_file, Modifier.fillMaxWidth(), file)
                                     AddTile(R.string.take_photo, Modifier.fillMaxWidth(), camera)
                                     AddTile(R.string.capture_photo, Modifier.fillMaxWidth(), photo)
-                                    AddTile(R.string.capture_add_url, Modifier.fillMaxWidth(), link)
                                     AddTile(R.string.capture_add_contact, Modifier.fillMaxWidth(), contact)
                                 } else {
                                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                                         horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                                        AddTile(R.string.text_or_link, Modifier.weight(1f).fillMaxHeight(), text)
-                                        AddTile(R.string.voice, Modifier.weight(1f).fillMaxHeight(), record)
+                                        val gap = EnfoldDesign.medium
+                                        val cell = (maxWidth - gap * 2) / 3
+                                        AddTile(R.string.capture_composer_modes,
+                                            Modifier.width(cell * 2 + gap).fillMaxHeight(), text)
                                         AddTile(R.string.capture_file, Modifier.weight(1f).fillMaxHeight(), file)
                                     }
                                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
@@ -878,7 +891,6 @@ internal fun EnfoldScreen(
                                     }
                                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                                         horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                                        AddTile(R.string.capture_add_url, Modifier.weight(1f).fillMaxHeight(), link)
                                         AddTile(R.string.capture_add_contact, Modifier.weight(1f).fillMaxHeight(), contact)
                                     }
                                 }
@@ -1030,7 +1042,7 @@ internal fun EnfoldScreen(
             }
         }
         ImportBackupDialogs(state, model)
-        if (state.writing) {
+        if (state.writing && !voice) {
             QuickNoteOverlay(
                 value = state.draft,
                 onChange = model::changeDraft,
@@ -1042,10 +1054,7 @@ internal fun EnfoldScreen(
                 },
                 onDismiss = model::closeDraft,
                 onSave = model::saveDraft,
-                onVoice = {
-                    model.closeDraft()
-                    openVoice()
-                },
+                onVoice = ::openVoice,
             )
         }
         pendingDestroyIds?.let { ids ->
@@ -1533,11 +1542,9 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, addLabel: Int
 @Composable
 private fun AddTile(title: Int, modifier: Modifier, onClick: () -> Unit) {
     val icon = when (title) {
-        R.string.voice -> R.drawable.ic_mic
         R.string.capture_photo -> R.drawable.ic_photo
         R.string.take_photo -> R.drawable.ic_take_photo
         R.string.capture_file -> R.drawable.ic_editorial_document
-        R.string.capture_add_url -> R.drawable.ic_editorial_link
         R.string.capture_add_contact -> R.drawable.ic_capture_contact
         else -> R.drawable.ic_widget_text
     }

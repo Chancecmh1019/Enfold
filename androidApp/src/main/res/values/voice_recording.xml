@@ -1,0 +1,13 @@
+<resources>
+    <string name="voice_finish_recording">Stop recording</string>
+    <string name="voice_recording_now">Recording</string>
+    <string name="voice_preview">Review recording</string>
+    <string name="voice_discard">Discard recording</string>
+    <string name="voice_send">Send recording to Inbox</string>
+    <string name="voice_preparing">Preparing recording…</string>
+    <string name="voice_discarding">Discarding recording…</string>
+    <string name="voice_pause_preview">Pause preview</string>
+    <string name="voice_preview_failed">Could not play this recording. The draft is still here.</string>
+    <string name="voice_review_failed">The recording is still here. Try again or discard it.</string>
+    <string name="voice_consent">Only record with consent. Stopping does not send the recording.</string>
+</resources>

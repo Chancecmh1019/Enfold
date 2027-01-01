@@ -25,11 +25,11 @@ internal fun wavHeader(length: Int): ByteArray =
         .putInt(16).putShort(1).putShort(1).putInt(16000).putInt(32000)
         .putShort(2).putShort(16).put("data".toByteArray()).putInt(length).array()
 
-internal enum class VoiceCapturePhase { Idle, Starting, Saving, Saved, Failed }
+internal enum class VoiceCapturePhase { Idle, Preparing, Starting, Review, Saving, Discarding, Saved, Failed }
 
 internal data class MicStatus(val recording: Boolean = false, val ms: Long = 0, val peak: Float = 0f)
 
-internal class Microphone(private val context: Context) {
+internal class Microphone(private val context: Context, private val drafts: VoiceDraftFiles) {
     val state = MutableStateFlow(MicStatus())
     @Volatile private var stopping = false
     @Volatile var busy = false
@@ -39,13 +39,24 @@ internal class Microphone(private val context: Context) {
 
     fun begin(scope: CoroutineScope, finish: (File?) -> Unit) {
         if (busy) return
+        val draft = drafts.start()
+        if (draft == null) {
+            finish(null)
+            return
+        }
         stopping = false
         busy = true
-        scope.launch {
-            val file = try {
-                withContext(Dispatchers.IO) { record() }
-            } catch (_: Exception) { null }
-            finally {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var file: File? = null
+            try {
+                withContext(Dispatchers.IO) { record(draft) }
+                file = draft
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // An interrupted file remains available for explicit review on next open.
+            } finally {
+                if (file == null) drafts.release(draft) else drafts.stopped(draft)
                 busy = false
                 state.value = MicStatus()
             }
@@ -53,13 +64,12 @@ internal class Microphone(private val context: Context) {
         }
     }
 
-    private suspend fun record(): File {
+    private suspend fun record(file: File) {
         check(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
         val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         require(min > 0)
         val mic = AudioRecord(MediaRecorder.AudioSource.MIC, 16000, AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 16384))
-        val file = File(context.filesDir, "voice-${java.util.UUID.randomUUID()}.wav")
         try {
             check(!stopping && mic.state == AudioRecord.STATE_INITIALIZED)
             RandomAccessFile(file, "rw").use { out ->
@@ -75,12 +85,8 @@ internal class Microphone(private val context: Context) {
                     out.write(buffer, 0, count)
                     state.value = MicStatus(true, (out.length() - 44) / 32, pcm16Peak(buffer, count))
                 }
-                check(out.length() > 44)
-                out.seek(0)
-                out.write(wavHeader((out.length()-44).toInt()))
-                out.fd.sync()
             }
-            return file
+            drafts.finalize(file)
         } finally {
             runCatching { mic.stop() }
             mic.release()

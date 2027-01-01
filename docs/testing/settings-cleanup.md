@@ -30,7 +30,8 @@ model archives, or an Enfold/llama/ggml native LLM backend.
   to off. Intro replay does not clear the library, drafts, or history.
 - Backup and export keeps its existing encryption and formats, moves
   encrypted export to the primary action, and separates import from export.
-  Manual URL/contact capture still requires preview and confirmation.
+  Pasted web links use the same draft composer and explicit save action as
+  text. Contact capture still requires preview and confirmation.
 - This branch does not integrate the live roadmap prototype branch, change
   the application identity, introduce permissions or dependencies, change
   database or backup formats, or submit anything to Play.
@@ -50,3 +51,23 @@ The background dispatcher also checks the installed capability. It does not
 stage new model work in the model-less build; stored drafts and queued state
 are not erased. A speech-only configuration can transcribe recordings that
 need a transcript without scheduling text organization for ordinary captures.
+
+
+## Combined capture and detail text actions
+
+The Add sheet keeps the combined text, link and voice composer two grid cells
+wide. The microphone is next to the input field, not a standalone Add tile.
+Stopping a recording creates an app-private draft; it never creates a library
+entry until Send. Playback and Discard are available in review. Returning to
+the composer does not replace the unsent text. A committed recording can be
+retried without duplication if the process stopped before draft cleanup.
+
+Detail Copy and Share offer recognized text and organized text separately
+when available. These choices contain only the selected text, never an
+attachment. Items without either result retain the existing capture action.
+
+New OCR runs format Chinese prose punctuation without rewriting the original
+asset, existing OCR, or a user correction. Machine-readable literals and
+independent non-Chinese sentences are preserved. Same-block soft wrapping
+requires aligned bounds and consistent vertical spacing. Without trustworthy
+layout, punctuation may be formatted but line breaks are preserved.
