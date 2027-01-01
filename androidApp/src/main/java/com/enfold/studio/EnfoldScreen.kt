@@ -93,6 +93,7 @@ private enum class SettingsCategory(val title: Int, val icon: Int, val summary: 
     Trash(R.string.trash, R.drawable.ic_nav_trash, R.string.trash_settings_summary),
     Capture(R.string.release_capture_recognition, R.drawable.ic_take_photo, R.string.release_capture_summary),
     Appearance(R.string.release_appearance, R.drawable.ic_nav_settings, R.string.release_appearance_summary),
+    Desktop(R.string.desktop_access_title, R.drawable.ic_desktop_scope, R.string.desktop_access_summary),
     Privacy(R.string.release_privacy_permissions, R.drawable.ic_settings_privacy, R.string.release_privacy_summary),
     About(R.string.about_action, R.drawable.ic_enfold_about, R.string.release_about_summary),
     Models(R.string.models, R.drawable.ic_editorial_document, R.string.model_settings_summary),
@@ -704,7 +705,7 @@ internal fun EnfoldScreen(
                             when (category) {
                                 null -> {
                                     SettingsCategories(R.string.release_group_data, ::openSettingsCategory,
-                                        SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash)
+                                        SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash, SettingsCategory.Desktop)
                                     SettingsCategories(R.string.release_group_capture, ::openSettingsCategory, SettingsCategory.Capture)
                                     SettingsCategories(R.string.release_group_personal, ::openSettingsCategory,
                                         SettingsCategory.Appearance, SettingsCategory.Privacy)
@@ -722,6 +723,7 @@ internal fun EnfoldScreen(
                                     exportPlain = { exportPlain(BackupScope.All) },
                                     importBackup = { importer.launch(arrayOf("application/zip", "application/octet-stream")) })
                                 SettingsCategory.Storage -> StoragePanel(model, state.rows, state.busy)
+                                SettingsCategory.Desktop -> DesktopAccessSettings(model, state)
                                 SettingsCategory.Capture -> CaptureRecognitionSettings(model, state.busy, termsAvailable)
                                 SettingsCategory.Appearance -> {
                                     AppearancePreferencesControls()

@@ -234,6 +234,36 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    suspend fun inspectDesktopExcerpts(collectionId: String): DesktopExcerptSnapshot = withContext(Dispatchers.IO) {
+        val library = store.library()
+        require(library.collections.any { it.id == collectionId })
+        val members = library.items.filter { it.collectionId == collectionId }.mapTo(linkedSetOf()) { it.captureId }
+        require(members.size <= 10_000)
+        desktopExcerptSnapshot(collectionId, members, members.mapNotNull { store.findCurrentForOrganizer(it) }
+            .sortedWith(compareByDescending<Capture> { it.created }.thenBy { it.id }))
+    }
+
+    private var approvedDesktopExport: DesktopExcerptSnapshot? = null
+
+    fun prepareDesktopExcerptExport(approved: DesktopExcerptSnapshot) {
+        approvedDesktopExport = approved.takeIf { it.items.isNotEmpty() }
+    }
+
+    fun completeDesktopExcerptExport(uri: Uri?) {
+        val approved = approvedDesktopExport
+        approvedDesktopExport = null
+        if (uri == null) return
+        if (approved == null) {
+            platformFailure(R.string.desktop_export_changed)
+            return
+        }
+        action(R.string.saved, failure = R.string.desktop_export_changed) {
+            require(inspectDesktopExcerpts(approved.collectionId) == approved)
+            val bytes = approved.encode().encodeToByteArray()
+            checkNotNull(resolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
+        }
+    }
+
     fun cameraPhoto(file: File) = action(R.string.saved) {
         try {
             require(file.isFile && file.length() in 1..MAX_ASSET)

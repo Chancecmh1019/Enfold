@@ -1,5 +1,20 @@
 # Enfold product roadmap
 
+### Local MCP follow-up (M8)
+
+- **MCP-01, done for local stdio:** the desktop server supports current MCP
+  stdio requests and the previous initialization path without a listening
+  socket. Python subprocess tests exercise the real CLI and pipes.
+- **MCP-02, partial:** Android can project one approved collection into a
+  metadata-only file; the desktop limits operations to explicitly granted
+  list/search/excerpt and tracks provenance offsets. No original attachments,
+  account data, notes, history, or private/expired/excluded/deleted items.
+- **MCP-03, partial:** phone preview precedes saving; the desktop asks for
+  per-operation consent and can revoke a live grant. Android device/client
+  sign-off, authenticated remote pairing, and provider-specific access are
+  separate. No cloud relay, external assistant or account access enabled.
+
+
 ## Offline completion pass
 
 This pass targets items already authorized for offline operation. Full-row status

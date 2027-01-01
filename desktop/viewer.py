@@ -3,10 +3,13 @@ from pathlib import Path
 from zipfile import ZipFile
 import tkinter as tk
 from tkinter import filedialog, ttk, messagebox
-from enfold import lines, snapshot, snapshot_manifest
+from enfold import lines, read_excerpt_export, read_source, snapshot_manifest
 
 
 def collections(path):
+    if isinstance(path, Path) and path.suffix.lower() == ".json":
+        collection, _ = read_excerpt_export(path)
+        return [(collection, collection)]
     with ZipFile(path) as archive:
         snapshot_manifest(archive)
         if archive.getinfo("collections.jsonl").file_size > 1048576:
@@ -36,11 +39,11 @@ def main():
             widget.configure(text=zh if lang.get() else en)
 
     def error():
-        messagebox.showerror("Enfold", "請選擇未加密的 Enfold 收藏集備份（ZIP 第 4 至 6 版）。"
-                             if lang.get() else "Choose a plaintext Enfold collection export (ZIP 4, 5, or 6).")
+        messagebox.showerror("Enfold", "請選擇 Enfold 摘錄 JSON 或未加密的收藏集備份（ZIP 第 4 至 6 版）。"
+                             if lang.get() else "Choose an Enfold excerpt JSON or plaintext collection ZIP (4, 5, or 6).")
 
     def load():
-        picked = filedialog.askopenfilename(filetypes=[("ZIP", "*.zip")])
+        picked = filedialog.askopenfilename(filetypes=[("Enfold excerpt JSON", "*.json"), ("Collection ZIP", "*.zip")])
         if not picked:
             return
         state.update(path=Path(picked), collections=[], items=[])
@@ -64,7 +67,7 @@ def main():
         state["items"] = []
         try:
             cid.set(state["collections"][box.current()][1])
-            state["items"] = snapshot(state["path"], cid.get())
+            _, state["items"] = read_source(state["path"], cid.get())
         except Exception:
             error()
         display()
@@ -81,7 +84,7 @@ def main():
 
     bar = ttk.Frame(content)
     bar.grid(row=0, sticky="ew")
-    label(ttk.Button(bar, command=load), "Open local ZIP", "開啟本機 ZIP").pack(side="left")
+    label(ttk.Button(bar, command=load), "Open local export", "開啟本機匯出檔").pack(side="left")
     ttk.Checkbutton(bar, text="繁體中文", variable=lang, command=update).pack(side="right")
     box = ttk.Combobox(content, state="readonly")
     box.grid(row=1, sticky="ew", pady=8)
