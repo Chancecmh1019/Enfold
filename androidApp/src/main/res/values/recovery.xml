@@ -13,4 +13,4 @@
     <string name="source_table">Source table</string>
     <string name="source_outline">Show source outline</string>
     <string name="hide_source_outline">Hide source outline</string>
-</resources>
+    <string name="draft_category_work">Work</string>\n    <string name="draft_category_study">Study</string>\n    <string name="draft_category_personal">Personal</string>\n    <string name="draft_category_reference">Reference</string>\n    <string name="draft_category_general">General</string>\n</resources>

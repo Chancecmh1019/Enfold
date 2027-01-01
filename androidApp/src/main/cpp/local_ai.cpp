@@ -9,6 +9,14 @@
 namespace {
 constexpr int kContext = 2048;
 constexpr int kOutput = 128;
+// The model can select source indexes but cannot write replacement evidence.
+constexpr const char *kDraftGrammar = R"gbnf(
+root ::= "{" ws "\"title\"" ws ":" ws "\"" title-char{1,64} "\"" ws "," ws "\"category\"" ws ":" ws category ws "," ws "\"highlights\"" ws ":" ws "[" ws index (ws "," ws index){0,3} ws "]" ws "}"
+title-char ::= [^"\\\x00-\x1f]
+category ::= "\"work\"" | "\"study\"" | "\"personal\"" | "\"reference\"" | "\"general\""
+index ::= [1-8]
+ws ::= [ \t\r\n]{0,8}
+)gbnf";
 std::once_flag backend;
 void quiet(ggml_log_level, const char *, void *) {}
 
@@ -76,8 +84,14 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
             offset += chunk;
         }
         std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
-            llama_sampler_init_greedy(), llama_sampler_free);
+            llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
         if (!sampler) return nullptr;
+        auto *grammar = llama_sampler_init_grammar(vocab, kDraftGrammar, "root");
+        if (!grammar) return nullptr;
+        llama_sampler_chain_add(sampler.get(), grammar);
+        auto *greedy = llama_sampler_init_greedy();
+        if (!greedy) return nullptr;
+        llama_sampler_chain_add(sampler.get(), greedy);
         std::string output;
         for (int i = 0; i < kOutput; ++i) {
             if (stop()) return nullptr;

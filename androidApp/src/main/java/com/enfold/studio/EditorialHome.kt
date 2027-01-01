@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.*
@@ -10,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -51,19 +53,54 @@ internal fun EditorialHome(
             maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.6f -> 1
             else -> columns.coerceIn(2, 4)
         }
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(count),
-            state = grid,
-            modifier = Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = Editorial.edge, end = Editorial.edge,
-                top = if (short) EnfoldDesign.tiny else EnfoldDesign.large,
-                bottom = Editorial.section + floatingInset,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-            verticalItemSpacing = EnfoldDesign.medium,
-        ) {
-            item("home-heading", span = StaggeredGridItemSpan.FullLine) {
+        val density = LocalDensity.current
+        var headerPixels by remember { mutableIntStateOf(0) }
+        val headerHeight = with(density) { headerPixels.toDp() }
+        val tier = glassTier(!short)
+        val backdrop: @Composable () -> Unit = {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(count),
+                    state = grid,
+                    modifier = Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = Editorial.edge, end = Editorial.edge,
+                        top = headerHeight + EnfoldDesign.small,
+                        bottom = Editorial.section + floatingInset,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+                    verticalItemSpacing = EnfoldDesign.medium,
+                ) {
+                    if (captures.isEmpty() && !busy) item("empty", span = StaggeredGridItemSpan.FullLine) {
+                        Box(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.section),
+                            contentAlignment = Alignment.TopCenter) {
+                            Text(
+                                text = stringResource(if (rows.isEmpty()) R.string.quick_capture_empty else R.string.wall_no_filter_match),
+                                modifier = Modifier.widthIn(max = 360.dp).padding(horizontal = EnfoldDesign.medium),
+                                textAlign = TextAlign.Center,
+                                color = colors.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
+                    }
+                    items(captures, key = { "capture/" + it.id }, contentType = { it.kind }) { capture ->
+                        CaptureCard(capture, model, active = capture.id == activeId, rich = true,
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = ReferenceMotion.reveal(), placementSpec = null, fadeOutSpec = null,
+                            ),
+                            longPress = { selectForExport(capture.id) }, onClick = { open(capture.id) })
+                    }
+                }
+            }
+        }
+        val header: @Composable () -> Unit = {
+            val frame = Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxWidth()
+                .onSizeChanged { headerPixels = it.height }
+            val layer = if (tier == GlassTier.Flat) frame.background(colors.surfaceContainer)
+                else frame.enfoldGlass(colors.surfaceContainer, colors.outline, { 0f },
+                    shape = androidx.compose.ui.graphics.RectangleShape, tintedControl = true)
+            Column(layer.padding(horizontal = Editorial.edge, vertical = EnfoldDesign.small),
+                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                 Row(
                     Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
@@ -82,27 +119,25 @@ internal fun EditorialHome(
                         }
                     }
                 }
-            }
-            if (!short) item("review-summary", span = StaggeredGridItemSpan.FullLine) {
-                if (hasActions) {
-                    Surface(onClick = review, enabled = !busy, shape = EnfoldDesign.pill,
-                        color = colors.surfaceContainer, contentColor = colors.onSurface) {
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = EnfoldDesign.large),
-                            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(stringResource(R.string.inbox_has_actions), Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyMedium)
-                            Icon(painterResource(R.drawable.ic_editorial_forward), null)
+                if (!short) {
+                    if (hasActions) {
+                        Surface(onClick = review, enabled = !busy, shape = EnfoldDesign.pill,
+                            color = colors.surfaceContainer, contentColor = colors.onSurface) {
+                            Row(
+                                Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = EnfoldDesign.large),
+                                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(stringResource(R.string.inbox_has_actions), Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyMedium)
+                                Icon(painterResource(R.drawable.ic_editorial_forward), null)
+                            }
                         }
+                    } else if (!busy) {
+                        Text(stringResource(R.string.inbox_action_empty), style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant)
                     }
-                } else if (!busy) {
-                    Text(stringResource(R.string.inbox_action_empty), style = MaterialTheme.typography.bodyMedium,
-                        color = colors.onSurfaceVariant)
                 }
-            }
-            item("inbox-filters", span = StaggeredGridItemSpan.FullLine) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                     InboxKind.entries.forEach { type ->
@@ -117,26 +152,15 @@ internal fun EditorialHome(
                         }
                     }
                 }
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            if (busy) item("progress", span = StaggeredGridItemSpan.FullLine) { LinearProgressIndicator(Modifier.fillMaxWidth()) }
-            if (captures.isEmpty() && !busy) item("empty", span = StaggeredGridItemSpan.FullLine) {
-                Box(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.section),
-                    contentAlignment = Alignment.TopCenter) {
-                    Text(
-                        text = stringResource(if (rows.isEmpty()) R.string.quick_capture_empty else R.string.wall_no_filter_match),
-                        modifier = Modifier.widthIn(max = 360.dp).padding(horizontal = EnfoldDesign.medium),
-                        textAlign = TextAlign.Center,
-                        color = colors.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-            }
-            items(captures, key = { "capture/" + it.id }, contentType = { it.kind }) { capture ->
-                CaptureCard(capture, model, active = capture.id == activeId, rich = true,
-                    modifier = Modifier.animateItem(
-                        fadeInSpec = ReferenceMotion.reveal(), placementSpec = null, fadeOutSpec = null,
-                    ),
-                    longPress = { selectForExport(capture.id) }, onClick = { open(capture.id) })
+        }
+        if (tier == GlassTier.Flat) {
+            backdrop()
+            header()
+        } else {
+            GlassScene(tier, backdrop = backdrop) {
+                Box(Modifier.align(Alignment.TopCenter)) { header() }
             }
         }
     }

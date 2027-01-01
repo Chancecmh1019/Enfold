@@ -21,10 +21,13 @@ later ff79b67 APK. The shipped APK is not a substitute for a source backup.
   installed app. Prepare it with `bash scripts/prepare-local-ai.sh --realigned`
   and build with
   `./gradlew -PenfoldReAlignedTest=true :androidApp:assembleDebug`.
-- Not restored as of this checkpoint: the exact ff79b67 build tree, original
-  native grammar-constrained organizer, generated title/category and mind map,
-  fixed floating inbox filters, and distribution-specific speech assets.
-  The debug model profile has not been tested, and this is not a release.
+- Also rebuilt: pinned inbox filters with a scroll-under backdrop, and an opt-in
+  organizer draft with a grammar-constrained title/category and verbatim
+  evidence chosen by index. Source outlines are presented as an indented
+  hierarchy, not the original mind-map graphic.
+- Not restored: the exact ff79b67 build tree and distribution-specific speech
+  assets. Neither the rebuilt model profile nor these visual changes have been
+  tested on a device. This is not a release.
 
 
 Keep signing keys, model weights, user captures, and APKs out of Git. Do not

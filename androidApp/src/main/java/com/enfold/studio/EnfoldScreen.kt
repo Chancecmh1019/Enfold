@@ -1126,14 +1126,16 @@ private fun AdaptivePanes(
                             }
                         }
                     } else {
-                        Column(Modifier.fillMaxSize()) {
-                            Box(Modifier.weight(1f).fillMaxWidth()) {
-                                body()
-                                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(horizontal = EnfoldDesign.large))
-                            }
+                        var barHeight by remember { mutableIntStateOf(0) }
+                        val inset = if (listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
+                        Box(Modifier.fillMaxSize()) {
+                            CompositionLocalProvider(LocalFloatingChromeInset provides inset) { body() }
+                            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
+                                .padding(horizontal = EnfoldDesign.large).padding(bottom = inset))
                             if (!listDetail || !hasSelection || destination == Destination.Settings) {
+                                val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
                                 CompositionLocalProvider(LocalCaptureRoll provides { rotation }) {
-                                    DestinationBar(destination, navigate, add, addEnabled, addLabel)
+                                    DestinationBar(destination, navigate, add, addEnabled, addLabel, modifier = barModifier)
                                 }
                             }
                         }
