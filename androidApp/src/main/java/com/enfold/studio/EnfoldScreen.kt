@@ -106,6 +106,17 @@ private enum class SettingsCategory(val title: Int, val icon: Int, val summary: 
     Diagnostics(R.string.perf_diagnostics, R.drawable.ic_wall_search, R.string.perf_explanation),
 }
 
+private val SettingsCategory.introArt: Int?
+    get() = when (this) {
+        SettingsCategory.Backup, SettingsCategory.RuleReview, SettingsCategory.Storage ->
+            R.drawable.settings_peep_library
+        SettingsCategory.Capture, SettingsCategory.Shortcuts, SettingsCategory.Desktop ->
+            R.drawable.settings_peep_capture
+        SettingsCategory.Appearance, SettingsCategory.Privacy, SettingsCategory.Models, SettingsCategory.Memory ->
+            R.drawable.settings_peep_preferences
+        SettingsCategory.About, SettingsCategory.Diagnostics, SettingsCategory.Trash -> null
+    }
+
 private enum class AboutPage(val title: Int) {
     Policy(R.string.privacy_policy),
     Licenses(R.string.third_party_licenses),
@@ -485,6 +496,10 @@ internal fun EnfoldScreen(
                                     Text(stringResource(if (inTrash) R.string.trash else R.string.editorial_search),
                                         Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                                 } else if (showBrand && !short) PaneTitle(R.string.inbox, short)
+                                if (inTrash) {
+                                    val page = SettingsCategory.Trash
+                                    SettingsIntroStrip(page.icon, page.summary, R.drawable.settings_peep_library, short)
+                                }
                                 if (canSearchTrash || (!inTrash && searching)) {
                                     SearchPill(state.query, model::query, Modifier.focusRequester(requester))
                                     WallFilters(filter, filter == CaptureFilter.File || visibleRows.any(CaptureFilter.File::accepts)) {
@@ -716,6 +731,9 @@ internal fun EnfoldScreen(
                                 else EnfoldDesign.small,
                                 bottom = EnfoldDesign.section + LocalFloatingChromeInset.current),
                             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                            if (category != null) category.introArt?.let { art ->
+                                SettingsIntroStrip(category.icon, category.summary, art, short)
+                            }
                             when (category) {
                                 null -> {
                                     SettingsCategories(R.string.release_group_data, ::openSettingsCategory,
@@ -1322,7 +1340,7 @@ private fun AdaptivePanes(
                         }
                     }
                 }
-                val bodyAboveDock = destination == Destination.Trash
+                val bodyAboveDock = destination == Destination.Trash || destination == Destination.Settings
                 val dockAwareBody: @Composable (Dp, @Composable () -> Unit) -> Unit = { inset, content ->
                     CompositionLocalProvider(LocalFloatingChromeInset provides if (bodyAboveDock) 0.dp else inset) {
                         Box(Modifier.fillMaxSize().padding(bottom = if (bodyAboveDock) inset else 0.dp)) { content() }

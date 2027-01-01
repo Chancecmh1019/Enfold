@@ -3,7 +3,9 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import sys
+import time
 
 spec = importlib.util.spec_from_file_location(
     "release_screens", Path(__file__).with_name("capture-settings-release.py")
@@ -50,6 +52,25 @@ def at_index():
     return tree if "設定" in text and "返回" not in text and ui.where_is_app() else None
 
 
+def open_route(title, height):
+    """Scroll a target clear of pinned chrome before sending the real tap."""
+    for attempt in range(16):
+        tree = ui.snapshot()
+        for node in ui.matching(tree, (title,), ui.PACKAGE):
+            bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+            if not bounds:
+                continue
+            _, top, _, bottom = map(int, bounds.groups())
+            if 0.11 * height <= (top + bottom) / 2 <= 0.81 * height and ui.click_node(node):
+                return
+        if attempt < 8:
+            ui.swipe_fraction(0.52, 0.73, 0.52, 0.32)
+        else:
+            ui.swipe_fraction(0.52, 0.32, 0.52, 0.73)
+        time.sleep(0.35)
+    raise RuntimeError(f"No unobstructed Settings target for {title!r}.")
+
+
 def review(apk, output):
     screens.device_guard()
     ui.adb("install", str(apk), timeout=180)
@@ -58,6 +79,7 @@ def review(apk, output):
     width = ui.width_dp(ui.config())
     if width is None or not 320 <= width < 600:
         raise RuntimeError(f"Expected a compact-width phone emulator, got {width} dp.")
+    _, screen_height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
     report = {"build": "unsigned offline release, signed with a disposable key for the AVD",
               "locale": "zh-TW", "api": 35, "deviceWidthDp": width, "screenshots": []}
     for dark, scale in ((False, 1.0), (True, 1.0), (False, 2.0), (True, 2.0)):
@@ -70,7 +92,7 @@ def review(apk, output):
         ui.wait_labels("設定", "備份與匯出")
         prefix = f"{'dark' if dark else 'light'}-{int(scale * 100)}"
         for index, (key, title, marker) in enumerate(ROUTES):
-            screens.seek(title)
+            open_route(title, screen_height)
             screens.page(title)
             ui.tap_reachable(marker, tap=False)
             report["screenshots"].append(screens.capture(output, f"{prefix}-{key}.png", title, dark, scale))
