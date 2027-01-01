@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="intro_stage_capture_title">수집 및 보관</string>
+    <string name="intro_stage_microphone_note">선택 사항입니다. 접근을 허용하지 않고 계속하려면 상단의 건너뛰기를 선택하십시오.</string>
+    <string name="intro_stage_system_apps">시스템 카메라 및 캘린더</string>
+</resources>

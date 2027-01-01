@@ -1,0 +1,12 @@
+<resources>
+    <string name="intro_stage_welcome_body">중요한 내용을 보관함에 모아 두실 수 있습니다. 직접 공유하거나 내보내지 않으면 자료는 이 기기에 보관됩니다.</string>
+    <string name="intro_stage_capture_body">텍스트, 링크, 사진 및 파일을 저장할 수 있습니다. 자동 인식은 기기에서 처리하며 원본은 변경하지 않습니다.</string>
+    <string name="intro_stage_permissions_body">Enfold의 접근 범위를 확인해 주십시오. 녹음과 알림은 선택 사항입니다.</string>
+    <string name="intro_stage_appearance_body">앱의 모양과 최근 앱 화면에 표시할 내용을 설정하실 수 있습니다.</string>
+    <string name="intro_stage_models_body">스마트 정리는 선택 사항입니다. 선택하신 모델만 다운로드됩니다.</string>
+    <string name="intro_stage_restore_body">복원 전에 백업을 확인하실 수 있습니다. 기존 항목은 덮어쓰지 않습니다. 암호화된 백업에는 기존 비밀번호가 필요합니다.</string>
+    <string name="intro_stage_ready_body">이제 항목을 저장하거나 검색하고 정리하실 수 있습니다. 설정은 나중에 변경할 수 있습니다.</string>
+    <string name="intro_compact_mic">녹음할 때만 사용합니다.</string>
+    <string name="intro_compact_picker">Enfold는 선택하신 사진과 파일에만 접근합니다.</string>
+    <string name="intro_compact_system_apps">촬영과 캘린더 일정 확인은 시스템 앱에서 진행합니다.</string>
+</resources>

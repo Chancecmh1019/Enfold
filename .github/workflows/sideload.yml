@@ -1,7 +1,7 @@
 name: Sideload APK
 on:
   push:
-    branches: [main, feat/sideload-model-downloads]
+    branches: [main, feat/sideload-model-downloads, release/verified-integration]
     paths:
       - 'androidApp/**'
       - 'scripts/**'
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/sideload-model-downloads'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/sideload-model-downloads' || github.ref == 'refs/heads/release/verified-integration'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:

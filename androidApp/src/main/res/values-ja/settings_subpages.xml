@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_plain_note">この ZIP ファイルは暗号化されません。</string>
+    <string name="settings_restore_note">読み込む前にバックアップを確認できます。</string>
+    <string name="settings_storage_note">ライブラリの合計では、共有する元ファイルを一度だけ集計します。</string>
+    <string name="settings_auto_ocr_note">新しい画像の文字を自動で認識します。</string>
+    <string name="settings_mic_note">マイクは、録音を開始したときにのみ使用します。</string>
+    <string name="settings_picker_note">Enfold は選択したファイルにのみアクセスできます。</string>
+    <string name="settings_camera_note">撮影には端末のカメラアプリを使用します。</string>
+    <string name="settings_calendar_note">保存する前に、カレンダーアプリで予定を確認してください。</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_reminders_note">設定したリマインダーを受け取るには、通知を許可してください。</string>
+    <string name="settings_widgets_picker">ホーム画面のウィジェット一覧からも追加できます。</string>
+    <string name="settings_tile_note">クイック設定に追加用のタイルを配置できます。</string>
+    <string name="settings_launcher_note">Enfold のアイコンを長押しすると、追加のショートカットが表示されます。</string>
+    <string name="settings_desktop_note">パソコンに書き出す前に、共有する抜粋を確認してください。</string>
+    <string name="settings_rule_preview">該当する項目のプレビュー</string>
+    <string name="settings_rule_note">プレビューで項目が変更されることはありません。</string>
+    <string name="settings_one_model">一度に使用できる整理モデルは一つです。</string>
+    <string name="settings_capture_entry">起動方法</string>
+</resources>

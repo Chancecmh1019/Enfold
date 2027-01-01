@@ -12,8 +12,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import com.enfold.studio.design.Editorial
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.TrailingFormActions
 import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.SettingsDetailRow
+import com.enfold.studio.design.SettingsToggleRow
 import com.enfold.studio.design.EnfoldOutlinedButton
 import com.enfold.studio.design.EnfoldTextButton
 import com.enfold.studio.design.WallIconAction
@@ -35,44 +39,50 @@ internal fun MemoryPersonalization(model: CaptureModel, busy: Boolean, openItemA
     }
     var editing by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    Text(stringResource(R.string.memory_personalization_intro), style = MaterialTheme.typography.bodyMedium,
-        color = colors.onSurfaceVariant)
-    Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
-        Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-            ToggleLine(R.string.memory_use, settings.enabled, !busy) { enabled ->
-                model.changeOrganizerMemory { it.copy(enabled = enabled) }
-            }
-            HorizontalDivider()
-            ToggleLine(R.string.memory_deadlines_first, settings.deadlinesFirst, settings.enabled && !busy) { enabled ->
-                model.changeOrganizerMemory { it.copy(deadlinesFirst = enabled) }
-            }
-            HorizontalDivider()
-            ToggleLine(R.string.memory_pinned_reference, settings.referencePinned,
-                settings.enabled && !busy) { enabled ->
-                model.changeOrganizerMemory { it.copy(referencePinned = enabled) }
-            }
-            Text(stringResource(R.string.memory_pinned_explainer), style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant)
-            EnfoldTextButton(onClick = openItemAccess, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.memory_item_scope), textAlign = TextAlign.Center)
+    SettingsToggleRow(R.string.memory_use, R.drawable.ic_settings_chip, settings.enabled, enabled = !busy,
+        detail = R.string.memory_personalization_intro) { enabled ->
+        model.changeOrganizerMemory { it.copy(enabled = enabled) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Editorial.join)) {
+        SettingsToggleRow(R.string.memory_deadlines_first, R.drawable.ic_reminder_clock, settings.deadlinesFirst,
+            enabled = settings.enabled && !busy, shape = Editorial.rowShape(0, 1)) { enabled ->
+            model.changeOrganizerMemory { it.copy(deadlinesFirst = enabled) }
+        }
+        SettingsToggleRow(R.string.memory_pinned_reference, R.drawable.ic_settings_layers, settings.referencePinned,
+            enabled = settings.enabled && !busy, detail = R.string.memory_pinned_explainer,
+            shape = Editorial.rowShape(1, 1)) { enabled ->
+            model.changeOrganizerMemory { it.copy(referencePinned = enabled) }
+        }
+    }
+    if (settings.referencePinned) SettingsSection(R.string.memory_source_heading, R.drawable.ic_settings_layers) {
+        val sources = listOf(
+            Triple(MemorySource.Entered, R.string.memory_source_entered, R.drawable.ic_wall_add),
+            Triple(MemorySource.Shared, R.string.memory_source_shared, R.drawable.ic_editorial_link),
+            Triple(MemorySource.Photos, R.string.memory_source_photos, R.drawable.ic_photo),
+            Triple(MemorySource.Files, R.string.memory_source_files, R.drawable.ic_editorial_document),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(Editorial.join)) {
+            sources.forEachIndexed { index, (source, label, icon) ->
+                SettingsToggleRow(label, icon, source in settings.referenceSources,
+                    enabled = settings.enabled && !busy, shape = Editorial.rowShape(index, sources.lastIndex)) { allowed ->
+                    model.changeOrganizerMemory {
+                        it.copy(referenceSources = if (allowed) it.referenceSources + source else it.referenceSources - source)
+                    }
+                }
             }
         }
     }
-    Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
-        Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-            Text(stringResource(R.string.memory_saved_title), Modifier.semantics { heading() },
-                style = MaterialTheme.typography.titleMedium)
-            if (settings.saved.isEmpty()) {
-                Text(stringResource(R.string.memory_saved_empty), style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant)
-            } else {
-                StagedPhraseChips(settings.saved, SavedMemory::id, SavedMemory::text,
-                    R.string.memory_remove_preference, enabled = false, remove = null)
-            }
-            EnfoldOutlinedButton(onClick = { editing = true }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.memory_manage_preferences))
-            }
+    SettingsDetailRow(stringResource(R.string.memory_item_scope), R.drawable.ic_settings_lock, onClick = openItemAccess)
+    SettingsSection(R.string.memory_saved_title, R.drawable.ic_settings_appearance) {
+        if (settings.saved.isEmpty()) {
+            Text(stringResource(R.string.memory_saved_empty), style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
+        } else {
+            StagedPhraseChips(settings.saved, SavedMemory::id, SavedMemory::text,
+                R.string.memory_remove_preference, enabled = false, remove = null)
         }
+        SettingsDetailRow(stringResource(R.string.memory_manage_preferences), R.drawable.ic_settings_appearance,
+            enabled = !busy, onClick = { editing = true })
     }
     if (editing) SavedPreferenceEditor(model, settings.saved, busy) { editing = false }
 }
@@ -136,14 +146,6 @@ private fun SavedPreferenceEditor(model: CaptureModel, current: List<SavedMemory
                 WallIconAction(R.drawable.ic_wall_close, R.string.close, ::requestClose)
                 Text(stringResource(R.string.memory_saved_title), Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge)
-                if (draft != baseline) EnfoldTextButton(enabled = !busy && !conflict, onClick = {
-                    val target = draft
-                    val previous = baseline
-                    model.changeOrganizerMemory(onSaved = { baseline = target; warn = false }) { settings ->
-                        require(settings.saved == previous)
-                        settings.copy(saved = target)
-                    }
-                }) { Text(stringResource(R.string.save)) }
             }
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
@@ -177,6 +179,16 @@ private fun SavedPreferenceEditor(model: CaptureModel, current: List<SavedMemory
                         }
                     }
                 }
+            }
+            if (draft != baseline) TrailingFormActions {
+                EnfoldButton(enabled = !busy && !conflict, onClick = {
+                    val target = draft
+                    val previous = baseline
+                    model.changeOrganizerMemory(onSaved = { baseline = target; warn = false }) { settings ->
+                        require(settings.saved == previous)
+                        settings.copy(saved = target)
+                    }
+                }) { Text(stringResource(R.string.save)) }
             }
         }
     }

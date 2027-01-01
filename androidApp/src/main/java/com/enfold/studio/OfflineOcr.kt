@@ -59,12 +59,14 @@ internal class OfflineOcr(private val store: CaptureStore) {
         try {
             val result = heavyJob.withLock {
                 timing.lockWaitMs = perfMs(started)
-                recognize(capture, timing) { store.stillQueued(capture.id, ticket) }
+                recognize(capture, timing) { store.ownsOcrLease(capture) }
             }
             val dbStart = perfNow()
-            store.completeOcr(capture.id, ticket, result.text, result.partial, result.layout)
+            val published = store.completeOcr(capture.id, ticket, result.text, result.partial, result.layout,
+                expectedAttempt = capture.ocrAttempts)
             timing.databaseMs = perfMs(dbStart)
             timing.result = when {
+                !published -> "cancelled"
                 result.text.isBlank() -> "empty"
                 result.partial -> "partial"
                 else -> "ok"
@@ -78,13 +80,13 @@ internal class OfflineOcr(private val store: CaptureStore) {
             timing.result = "memory"
             Log.w("EnfoldOcr", "Offline recognition exceeded available memory")
             val dbStart = perfNow()
-            store.completeOcr(capture.id, ticket, null)
+            store.completeOcr(capture.id, ticket, null, expectedAttempt = capture.ocrAttempts)
             timing.databaseMs = perfMs(dbStart)
         } catch (error: Exception) {
             timing.result = "failed"
             Log.w("EnfoldOcr", "Offline recognition failed: ${error.javaClass.simpleName}")
             val dbStart = perfNow()
-            store.completeOcr(capture.id, ticket, null)
+            store.completeOcr(capture.id, ticket, null, expectedAttempt = capture.ocrAttempts)
             timing.databaseMs = perfMs(dbStart)
         } finally {
             timing.totalMs = perfMs(started)
@@ -107,9 +109,7 @@ internal class OfflineOcr(private val store: CaptureStore) {
                     throw error
                 }
                 renderer.use { pdf ->
-                    val result = BoundedOcrText()
-                    for (i in 0 until pdf.pageCount) {
-                        if (!stillQueued()) throw JobStopped()
+                    recognizePdfPages(store, row, pdf.pageCount) { i ->
                         val decodeStart = perfNow()
                         val bitmap = pdf.openPage(i).use { page ->
                             timing.sourceSize = "${page.width}x${page.height}"
@@ -126,9 +126,8 @@ internal class OfflineOcr(private val store: CaptureStore) {
                             }
                         }
                         timing.decodeMs += perfMs(decodeStart)
-                        if (!result.appendPage(client.read(bitmap, timing, includeLayout = false).text)) break
-                    }
-                    result.result()
+                        client.read(bitmap, timing, includeLayout = false).text
+                    } ?: throw JobStopped()
                 }
             } else {
                 val decodeStart = perfNow()

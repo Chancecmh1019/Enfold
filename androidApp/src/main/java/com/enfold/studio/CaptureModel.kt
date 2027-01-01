@@ -29,6 +29,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val services = CaptureService.get(app)
     private val store = services.store
     val automaticOrganizer = services.organizer
+    val organizerTextUpdates = store.changes
+    val webReading = services.webReading
     private val mutex = Mutex()
     private val drafts = DraftStore.get(app.filesDir)
     private val organizerMemoryStore = services.memory
@@ -41,6 +43,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val detailEdits = mutableMapOf<EditKey, suspend () -> Unit>()
     private val detailJobs = mutableMapOf<EditKey, Job>()
     private var searchJob: kotlinx.coroutines.Job? = null
+    private var searchRevision = 0L
 
     private companion object {
         val cleanupScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
@@ -49,7 +52,15 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     init {
         action { store.recover() }
         loadOrganizerMemory()
-        viewModelScope.launch { store.changes.collect { refresh() } }
+        viewModelScope.launch {
+            store.changes.collect {
+                searchRevision++
+                if (_state.value.sourcesOnly && _state.value.query.isNotBlank()) {
+                    _state.value = _state.value.copy(rows = emptyList(), evidenceHits = emptyMap())
+                }
+                refresh()
+            }
+        }
         viewModelScope.launch { drafts.snapshot.collect { _state.value = _state.value.copy(draft = it?.text.orEmpty()) } }
         viewModelScope.launch { drafts.writeFailed.collect { _state.value = _state.value.copy(draftWriteFailed = it) } }
     }
@@ -220,17 +231,51 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }) { voiceFiles.remove(file) }
     }
 
-    val voice = VoiceWork(viewModelScope, store, { audio, packageDir ->
-        val recognized = transcribe(audio, packageDir, app.cacheDir)
-        withContext(Dispatchers.Default) { GeneratedChineseText.mandarinTranscript(recognized) }
+    val voice = VoiceWork(viewModelScope, store, { audio, packageDir, onSegment ->
+        transcribe(audio, packageDir, app.cacheDir, onSegment = onSegment)
     }) { issue ->
         platformFailure(if (issue == VoiceIssue.Unavailable) R.string.asr_unavailable else R.string.asr_error)
     }
 
+    fun startTranscript(id: String) = voice.start(id) {
+        withContext(Dispatchers.IO) {
+            ModelFiles(File(getApplication<Application>().filesDir, "models")).packages()
+                .firstOrNull { it.name == BundledVoicePreview.sha }
+                ?: BundledVoicePreview.prepare(getApplication<Application>())
+        }
+    }
+
+    suspend fun transcriptCorrections(id: String, skip: Int = 0) =
+        withContext(Dispatchers.IO) { store.transcriptCorrections(id, skip) }
+
     fun saveTranscript(id: String) {
         val draft = voice.drafts.value[id] ?: return
         action(R.string.saved, failure = R.string.asr_unavailable, onSuccess = { voice.clearSavedDraft(id, draft) }) {
-            check(store.saveTranscript(id, draft.text))
+            check(store.saveTranscript(id, draft.text, draft.expected, System.currentTimeMillis()))
+        }
+    }
+
+    suspend fun inspectDesktopExcerpts(collectionId: String): DesktopExcerptSnapshot =
+        withContext(Dispatchers.IO) { store.previewDesktopExcerpts(collectionId) }
+
+    private var approvedDesktopExport: DesktopExcerptSnapshot? = null
+
+    fun prepareDesktopExcerptExport(approved: DesktopExcerptSnapshot) {
+        approvedDesktopExport = approved.takeIf { it.items.isNotEmpty() }
+    }
+
+    fun completeDesktopExcerptExport(uri: Uri?) {
+        val approved = approvedDesktopExport
+        approvedDesktopExport = null
+        if (uri == null) return
+        if (approved == null) {
+            platformFailure(R.string.desktop_export_changed)
+            return
+        }
+        action(R.string.saved, failure = R.string.desktop_export_changed) {
+            store.writeDesktopExcerpts(approved) {
+                checkNotNull(resolver.openOutputStream(uri, "wt"))
+            }
         }
     }
 
@@ -253,7 +298,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     }
     fun renameCollection(id: String, name: String, onRenamed: () -> Unit) =
         action(onSuccess = onRenamed) { store.renameCollection(id, name) }
-    fun deleteCollection(id: String) = action { store.deleteCollection(id) }
+    fun deleteCollections(ids: Set<String>, onDeleted: () -> Unit) =
+        action(onSuccess = onDeleted) { store.deleteCollections(ids) }
     fun setCollectionItem(collectionId: String, captureId: String, included: Boolean) = action {
         store.setCollectionItem(collectionId, captureId, included)
     }
@@ -262,17 +308,35 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun addCollectionItems(collectionId: String, ids: Set<String>, onAdded: () -> Unit) =
         action(onSuccess = onAdded) { store.addCollectionItems(collectionId, ids) }
 
+    suspend fun previewCollectionRule(id: String, collectionId: String, signal: com.enfold.studio.roadmap.automation.Signal,
+        test: Boolean,
+    ) = withContext(Dispatchers.IO) { store.previewCollectionRule(id, collectionId, signal, test) }
+
+    suspend fun decideCollectionRule(shown: CollectionRulePreview, choice: com.enfold.studio.roadmap.automation.Choice) =
+        withContext(Dispatchers.IO) { store.decideCollectionRule(shown, choice) }
+
     suspend fun activeCaptures(): List<Capture> = withContext(Dispatchers.IO) { store.list(false, "") }
 
     fun refresh() = action(allowBusy = false) {}
 
     fun query(value: String) {
-        _state.value = _state.value.copy(query = value)
+        if (value == _state.value.query) return
+        searchRevision++
+        _state.value = _state.value.copy(query = value, evidenceHits = emptyMap(),
+            rows = if (_state.value.sourcesOnly) emptyList() else _state.value.rows)
+        refresh()
+    }
+
+    fun searchSources(value: Boolean) {
+        if (value == _state.value.sourcesOnly) return
+        searchRevision++
+        _state.value = _state.value.copy(sourcesOnly = value, evidenceHits = emptyMap(), rows = emptyList())
         refresh()
     }
 
     fun showTrash(value: Boolean) {
-        _state.value = _state.value.copy(trash = value)
+        searchRevision++
+        _state.value = _state.value.copy(trash = value, sourcesOnly = false, evidenceHits = emptyMap())
         refresh()
     }
 
@@ -323,16 +387,40 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
             latest.importResult == presented.importResult && latest.ocrQueuedCount == presented.ocrQueuedCount
         ) _state.value = latest.copy(status = null, error = false, importResult = null, ocrQueuedCount = null)
     }
-    fun trash(id: String) = action(R.string.moved_to_trash) { store.trash(id, true) }
+    fun trash(id: String) = action(R.string.moved_to_trash) {
+        store.trash(id, true)
+        LocalReminders.get(getApplication<Application>()).cancel(setOf(id))
+    }
     fun trashSelected(ids: Set<String>, saved: () -> Unit) =
-        action(R.string.moved_to_trash, onSuccess = saved) { store.trashSelected(ids) }
+        action(R.string.moved_to_trash, onSuccess = saved) {
+            store.trashSelected(ids)
+            LocalReminders.get(getApplication<Application>()).cancel(ids)
+        }
     fun restore(id: String, saved: () -> Unit = {}) = restoreSelected(setOf(id), saved)
     fun restoreSelected(ids: Set<String>, saved: () -> Unit = {}) =
         action(R.string.restored, onSuccess = saved) { store.restoreSelected(ids) }
     fun deleteSelected(ids: Set<String>, saved: () -> Unit = {}) =
         action(R.string.deleted, onSuccess = saved) {
-            automaticOrganizer.discard(store.destroySelected(ids))
+            services.organizerHistoryGate.withLock {
+                val deleted = store.destroySelected(ids)
+                LocalReminders.get(getApplication<Application>()).cancel(deleted.toSet())
+                automaticOrganizer.discard(deleted)
+                services.organizerTextHistory.discard(deleted)
+                webReading?.discard(deleted)
+            }
         }
+    fun saveOrganizedText(id: String, expected: Long?, original: String, text: String, saved: () -> Unit) =
+        action(R.string.saved, onSuccess = saved) {
+            services.organizerHistoryGate.withLock {
+                store.saveOrganizedText(id, expected, original, text)
+            }
+        }
+
+    suspend fun organizedTextLatest(id: String) = withContext(Dispatchers.IO) { store.organizedTextLatest(id) }
+
+    suspend fun organizedTextPage(id: String, offset: Int, limit: Int) =
+        withContext(Dispatchers.IO) { store.organizedTextPage(id, offset, limit) }
+
     fun review(row: Capture, data: String, excluded: Boolean, saved: () -> Unit = {}) =
         action(R.string.saved, onSuccess = saved) { store.saveReview(row, data, excluded) }
 
@@ -368,8 +456,35 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val liveTableEditors = linkedMapOf<String, com.enfold.studio.roadmap.tables.LiveTableEditor>()
+
+    fun openLiveTableEditor(id: String) = liveTableEditors.getOrPut(id) {
+        com.enfold.studio.roadmap.tables.LiveTableEditor()
+    }
+
+    fun closeLiveTableEditor(id: String) { liveTableEditors.remove(id) }
+
+    suspend fun loadReviewedTable(key: com.enfold.studio.roadmap.tables.TableKey) =
+        withContext(Dispatchers.IO) { store.loadTable(key) }
+
+    suspend fun saveReviewedTable(session: com.enfold.studio.roadmap.tables.TableSession,
+        row: com.enfold.studio.roadmap.tables.TableRow) =
+        withContext(Dispatchers.IO) { store.saveTable(session, row) }
+
+    suspend fun resolveReviewedTableCitation(citation: com.enfold.studio.roadmap.tables.Citation) =
+        withContext(Dispatchers.IO) { store.resolveTableCitation(citation) }
+
+    suspend fun exportReviewedTable(uri: Uri, session: com.enfold.studio.roadmap.tables.TableSession,
+        format: com.enfold.studio.roadmap.tables.Format) = withContext(Dispatchers.IO) {
+        store.exportTable(session, format) { requireNotNull(resolver.openOutputStream(uri, "wt")) }
+    }
+
     fun readable(uri: Uri, format: Readable) = action(R.string.read_done) {
-        requireNotNull(resolver.openOutputStream(uri, "wt")).use { store.readable(it, format) }
+        requireNotNull(resolver.openOutputStream(uri, "wt")).use { output ->
+            store.readable(output, format) { row, emit ->
+                emit("Organized text", automaticOrganizer.markdownExportText(row.id))
+            }
+        }
     }
 
     private var pendingExport: BackupScope? = null
@@ -489,14 +604,23 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
                 mutex.withLock {
                     withContext(Dispatchers.IO) { work() }
                     onSuccess()
-                    val (snapshot, viewedQuery, viewedTrash) = withContext(Dispatchers.IO) {
-                        val settings = _state.value
-                        Triple(store.list(settings.trash, settings.query) to store.library(), settings.query, settings.trash)
+                    val viewed = _state.value
+                    val revision = searchRevision
+                    val sourceSearch = viewed.sourcesOnly && !viewed.trash
+                    val (rows, matches, library) = withContext(Dispatchers.IO) {
+                        val evidence = if (sourceSearch && viewed.query.isNotBlank()) LexicalEvidence.search(
+                            store.list(false, ""), viewed.query, store::asset,
+                        ) else emptyList()
+                        Triple(if (sourceSearch) evidence.map(EvidenceMatch::capture) else store.list(viewed.trash, viewed.query),
+                            evidence.associate { it.capture.id to it.hits }, store.library())
                     }
                     val latest = _state.value
+                    val sameSearch = revision == searchRevision && latest.query == viewed.query && latest.trash == viewed.trash &&
+                        latest.sourcesOnly == viewed.sourcesOnly
                     _state.value = latest.copy(
-                        rows = if (latest.query == viewedQuery && latest.trash == viewedTrash) snapshot.first else latest.rows,
-                        library = snapshot.second,
+                        rows = if (sameSearch) rows else latest.rows,
+                        evidenceHits = if (sameSearch) matches else latest.evidenceHits,
+                        library = library,
                         status = success ?: latest.status, error = if (success != null) false else latest.error,
                     )
                 }
@@ -530,6 +654,8 @@ internal data class InboxState(
     val ocrQueuedCount: Int? = null, val library: CollectionBackup = CollectionBackup(),
     val encryptedImport: Uri? = null,
     val restorePreview: RestorePreview? = null,
+    val sourcesOnly: Boolean = false,
+    val evidenceHits: Map<String, List<EvidenceHit>> = emptyMap(),
 )
 
 internal fun sharedCaptureStore(app: Application): CaptureStore = CaptureService.get(app).store
@@ -538,7 +664,9 @@ internal fun sharedCaptureStore(app: Application): CaptureStore = CaptureService
 private object CaptureService {
     data class Services(
         val store: CaptureStore, val memory: OrganizerMemoryStore, val organizer: AutomaticOrganizer,
-        val voiceDrafts: VoiceDraftFiles,
+        val voiceDrafts: VoiceDraftFiles, val organizerTextHistory: OrganizerTextHistory,
+        val webReading: WebReadingService?,
+        val organizerHistoryGate: Mutex = Mutex(),
     )
 
     private var instance: Services? = null
@@ -550,12 +678,24 @@ private object CaptureService {
         }
         val store = CaptureStore(File(app.filesDir, "inbox"), RoomRecords(CaptureDatabase.open(app)), ::sync)
         val memory = OrganizerMemoryStore(app.noBackupFilesDir)
-        val organizer = AutomaticOrganizer(app, store, memory)
-        store.stageNewOrganization = organizer::stage
-        return Services(store, memory, organizer, VoiceDraftFiles(app.filesDir, ::sync)).also {
+        lateinit var organizer: AutomaticOrganizer
+        val webReading = if (BuildConfig.SIDELOAD_AI_DELIVERY) {
+            WebReadingService(File(app.noBackupFilesDir, "web-reading"), store, enabled = {
+                com.enfold.studio.design.appearancePreferences(app).getBoolean(EnfoldPreferences.WEB_READING, false)
+            }, ready = { row -> organizer.stage(listOf(row)) })
+        } else null
+        organizer = AutomaticOrganizer(app, store, memory) { row -> webReading?.snapshot(row.id)?.takeUnless { it.partial }?.text.orEmpty() }
+        store.stageNewOrganization = { rows ->
+            webReading?.stage(rows.filter { it.kind == "url" })
+            organizer.stage(rows.filterNot { it.kind == "url" })
+        }
+        val organizerTextHistory = OrganizerTextHistory(File(app.noBackupFilesDir, "organizer-text-history"), ::sync)
+        store.legacyOrganizerHistory = organizerTextHistory
+        return Services(store, memory, organizer, VoiceDraftFiles(app.filesDir, ::sync), organizerTextHistory, webReading).also {
             instance = it
             OfflineOcr(store).start()
             organizer.start()
+            webReading?.start()
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.TrailingFormActions
 import com.enfold.studio.design.EnfoldFilledTonalButton
 
 import com.enfold.studio.design.WallIconAction
@@ -61,6 +63,7 @@ internal fun Detail(
     addToCollection: (() -> Unit)? = null,
     inSheet: Boolean = false,
     initialPrivacy: Boolean = false,
+    sourceHits: List<EvidenceHit> = emptyList(),
 ) {
     var edit by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     val progress = captureTitleProgress(row, model)
@@ -91,6 +94,13 @@ internal fun Detail(
     val context = LocalContext.current
     val browserChooserTitle = stringResource(R.string.detail_web_open)
     val links = remember(row.text) { row.text?.let { sharedWebLinks(it) }.orEmpty() }
+    val webService = model.webReading
+    val web by produceState<WebReading?>(null, row.id, row.kind, webService) {
+        value = null
+        if (row.kind == "url" && webService != null) webService.updates.collect {
+            value = withContext(Dispatchers.IO) { webService.snapshot(row.id) }
+        }
+    }
     val textActions = rememberDetailTextActions(row, model, shareOriginal = { share(row) }, copied = copied)
     fun editTitle(newTitle: String) {
         edit = newTitle
@@ -169,7 +179,15 @@ internal fun Detail(
                                     Text(visibleTitle, Modifier.semantics { heading() },
                                         style = MaterialTheme.typography.headlineSmall)
                                 }
-                                if (row.allowsOrganization()) LocalSummaryPanel(row, model)
+                                if (sourceHits.isNotEmpty()) DetailSearchEvidence(sourceHits)
+                                if (!row.trashed && row.kind == "url" && webService != null) {
+                                    WebReadingPanel(row, web, webService)
+                                }
+                                if (row.allowsOrganization()) {
+                                    LocalSummaryPanel(row, model, allowSource = row.kind != "url" ||
+                                        web?.let { !it.partial && !it.text.isNullOrBlank() } == true)
+                                    com.enfold.studio.roadmap.tables.LiveTableReview(row, model)
+                                }
                                 if (summaryAllowed) RecoveredEvidencePanel(row)
                                 if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
                                     VoicePanel(row, model)
@@ -207,7 +225,7 @@ internal fun Detail(
                                         }
                                     }
                                 }
-                                if (photo != null) DetailMetadata(row, grouped = true)
+                                if (photo != null) DetailMetadata(row)
                                 if (row.kind == "url" || row.isReadableTextDocument()) {
                                     DetailSection {
                                         DetailLabel(stringResource(R.string.original))
@@ -251,7 +269,7 @@ internal fun Detail(
             }
         }
         if (viewingPhoto && photo != null) {
-            FullImagePreview(photo, { viewingPhoto = false }) { DetailMetadata(row, grouped = true) }
+            FullImagePreview(photo, { viewingPhoto = false }) { DetailMetadata(row, showReminder = false) }
         }
         if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {
             OutlinedTextField(title, { if (it.length <= 255) editTitle(it) }, modifier = Modifier.fillMaxWidth(),
@@ -307,8 +325,7 @@ private fun DetailPreview(
 }
 
 @Composable
-private fun DetailMetadata(row: Capture, grouped: Boolean = false) {
-    val kind = stringResource(kindLabel(row))
+private fun DetailMetadata(row: Capture, showReminder: Boolean = true) {
     val source = stringResource(when (row.source) {
         "share" -> R.string.source_share
         "photo" -> R.string.choose_photo
@@ -320,10 +337,12 @@ private fun DetailMetadata(row: Capture, grouped: Boolean = false) {
     val date = remember(row.created, locale) { DateFormat.getDateTimeInstance(
         DateFormat.MEDIUM, DateFormat.SHORT, locale,
     ).format(Date(row.created)) }
-    if (grouped) {
-        val colors = MaterialTheme.colorScheme
-        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
-            Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
+        Box {
+            Column(Modifier.padding(EnfoldDesign.large)
+                .padding(end = if (showReminder && !row.trashed) 40.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                 for ((label, value) in listOf(R.string.capture_origin to source, R.string.capture_time to date)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
@@ -332,11 +351,9 @@ private fun DetailMetadata(row: Capture, grouped: Boolean = false) {
                     }
                 }
             }
+            if (showReminder) ReminderClock(row, Modifier.align(Alignment.TopEnd))
         }
-        return
     }
-    Text(stringResource(R.string.metadata, kind, source, date), style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onBackground)
 }
 
 private data class DetailAction(val label: Int, val dominant: Boolean = false, val click: () -> Unit)
@@ -432,6 +449,7 @@ private fun DetailLabel(label: String) {
 private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     val recognized = row.searchableOcr().orEmpty()
     var draft by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
+    var expanded by rememberSaveable(row.id) { mutableStateOf(false) }
     var historyOpen by rememberSaveable(row.id) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val edited = draft
@@ -441,13 +459,7 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
         Box(Modifier.weight(1f)) { DetailLabel(stringResource(R.string.ocr_heading)) }
-        if (editing && canSave && edited != null) {
-            EnfoldTextButton(enabled = !busy, onClick = {
-                model.saveOcrCorrection(row.id, edited) { draft = null }
-            }) {
-                Text(stringResource(R.string.save))
-            }
-        } else if (!editing && canEdit) {
+        if (!editing && canEdit) {
             EnfoldTextButton(onClick = { draft = recognized }, enabled = !busy) {
                 Text(stringResource(if (recognized.isBlank()) R.string.ocr_add_text else R.string.ocr_edit))
             }
@@ -470,15 +482,26 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
             colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TrailingFormActions {
             EnfoldTextButton(onClick = { draft = null }, enabled = !busy) {
                 Text(stringResource(R.string.cancel))
             }
+            if (canSave && edited != null) {
+                EnfoldButton(enabled = !busy, onClick = {
+                    model.saveOcrCorrection(row.id, edited) { draft = null }
+                }) { Text(stringResource(R.string.save)) }
+            }
         }
     } else if (recognized.isNotBlank()) {
-        Surface(shape = EnfoldDesign.card, color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        val toggleLabel = stringResource(if (expanded) R.string.ocr_preview_collapse else R.string.ocr_preview_expand)
+        Surface(
+            shape = EnfoldDesign.card, color = colors.surfaceContainer,
+            modifier = Modifier.fillMaxWidth().clip(EnfoldDesign.card)
+                .clickable(onClickLabel = toggleLabel, onClick = { expanded = !expanded }),
+        ) {
             SelectionContainer {
-                Text(recognized.take(700), Modifier.padding(EnfoldDesign.large), maxLines = 4,
+                Text(if (expanded) recognized else recognized.take(700), Modifier.padding(EnfoldDesign.large),
+                    maxLines = if (expanded) Int.MAX_VALUE else 4,
                     overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
             }
         }
@@ -490,27 +513,44 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     if (historyOpen) OcrHistory(row, model) { historyOpen = false }
 }
 
+internal data class TextHistoryVersion(val id: String, val text: String, val recordedAt: String)
+
 @Composable
 private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
     var offset by rememberSaveable(row.id) { mutableIntStateOf(0) }
-    var chosen by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
-    var showCurrent by rememberSaveable(row.id) { mutableStateOf(true) }
-    var menu by remember { mutableStateOf(false) }
-    val pageSize = 8
     val page by produceState<List<OcrVersion>?>(null, row.id, offset, row.ocrCorrection, row.ocrText) {
         value = null
-        value = model.ocrVersions(row.id, offset, pageSize + 1)
+        value = model.ocrVersions(row.id, offset, detailHistoryPageSize + 1)
     }
+    DetailTextHistory(
+        key = row.id, first = row.ocrText.orEmpty(), current = row.searchableOcr().orEmpty(),
+        page = page?.map { TextHistoryVersion(it.id, it.text, it.recordedAt) },
+        offset = offset, onPage = { offset = it }, dismiss = dismiss,
+        firstLabel = R.string.ocr_history_original,
+    )
+}
+
+internal const val detailHistoryPageSize = 8
+
+@Composable
+internal fun DetailTextHistory(
+    key: String, first: String, current: String, page: List<TextHistoryVersion>?,
+    offset: Int, onPage: (Int) -> Unit, dismiss: () -> Unit,
+    firstLabel: Int, emptyLabel: Int = R.string.ocr_no_text,
+) {
+    var chosen by rememberSaveable(key) { mutableStateOf<String?>(null) }
+    var showCurrent by rememberSaveable(key) { mutableStateOf(true) }
+    var menu by remember { mutableStateOf(false) }
+    val pageSize = detailHistoryPageSize
     val saved = page?.firstOrNull { it.id == chosen }
-    val before = saved?.text ?: row.ocrText.orEmpty()
-    val current = row.searchableOcr().orEmpty()
+    val before = saved?.text ?: first
     val colors = MaterialTheme.colorScheme
     val locale = LocalConfiguration.current.locales[0]
     val timeFormatter = remember(locale) {
         java.time.format.DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM)
             .withLocale(locale).withZone(java.time.ZoneId.systemDefault())
     }
-    fun timeOf(version: OcrVersion) = runCatching {
+    fun timeOf(version: TextHistoryVersion) = runCatching {
         timeFormatter.format(java.time.Instant.parse(version.recordedAt))
     }.getOrElse { version.recordedAt }
     var highlights by remember(before, current) { mutableStateOf<OcrHighlights?>(null) }
@@ -525,9 +565,9 @@ private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
             Box(Modifier.fillMaxWidth()) {
                 com.enfold.studio.design.EnfoldOutlinedButton(
                     onClick = { menu = true }, modifier = Modifier.fillMaxWidth(),
-                ) { Text(saved?.let(::timeOf) ?: stringResource(R.string.ocr_history_original)) }
+                ) { Text(saved?.let(::timeOf) ?: stringResource(firstLabel)) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.ocr_history_original)) },
+                    DropdownMenuItem(text = { Text(stringResource(firstLabel)) },
                         onClick = { chosen = null; menu = false })
                     matching.forEach { version ->
                         DropdownMenuItem(text = { Text(timeOf(version)) },
@@ -536,15 +576,15 @@ private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
                 }
             }
             if (offset > 0 || page.orEmpty().size > pageSize) FlowRow {
-                if (offset > 0) EnfoldTextButton(onClick = { offset -= pageSize; chosen = null }) {
+                if (offset > 0) EnfoldTextButton(onClick = { onPage(offset - pageSize); chosen = null }) {
                     Text(stringResource(R.string.previous_page))
                 }
-                if (page.orEmpty().size > pageSize) EnfoldTextButton(onClick = { offset += pageSize; chosen = null }) {
+                if (page.orEmpty().size > pageSize) EnfoldTextButton(onClick = { onPage(offset + pageSize); chosen = null }) {
                     Text(stringResource(R.string.next_page))
                 }
             }
         } else {
-            Text(stringResource(R.string.ocr_history_original), style = MaterialTheme.typography.labelLarge,
+            Text(stringResource(firstLabel), style = MaterialTheme.typography.labelLarge,
                 color = colors.onSurfaceVariant)
         }
         val diff = highlights
@@ -571,7 +611,7 @@ private fun OcrHistory(row: Capture, model: CaptureModel, dismiss: () -> Unit) {
         val text = if (showAfter) current else before
         val ranges = if (showAfter) diff?.added.orEmpty() else diff?.removed.orEmpty()
         val (highlight, highlightInk) = historyHighlight(added = showAfter)
-        val emptyText = stringResource(R.string.ocr_no_text)
+        val emptyText = stringResource(emptyLabel)
         val rendered = remember(text, ranges, highlight, highlightInk, emptyText) {
             buildAnnotatedString {
                 append(text.ifEmpty { emptyText })

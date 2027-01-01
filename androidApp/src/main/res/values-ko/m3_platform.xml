@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="take_photo">사진 찍기</string>
+    <string name="share_capture">항목 공유</string>
+    <string name="shortcut_new_text">새 텍스트</string>
+    <string name="shortcut_new_photo">새 사진</string>
+    <string name="camera_unavailable">사용할 수 있는 카메라 앱이 없습니다.</string>
+    <string name="camera_save_error">카메라에서 만든 파일을 저장할 준비를 하지 못했습니다.</string>
+    <string name="share_unavailable">이 항목을 공유하지 못했습니다.</string>
+    <string name="intro_title">Enfold에 오신 것을 환영합니다</string>
+    <string name="intro_body">Enfold로 파일을 공유하거나 받은편지함에서 직접 추가하십시오. 공유하거나 내보내지 않는 한 항목은 이 기기에만 보관됩니다.</string>
+    <string name="intro_continue">시작하기</string>
+    <string name="intro_skip">건너뛰기</string>
+</resources>

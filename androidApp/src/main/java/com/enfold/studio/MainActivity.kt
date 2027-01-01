@@ -1,17 +1,22 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.EnfoldLaunchHandoff
+import com.enfold.studio.design.EnfoldLaunchScene
 import com.enfold.studio.design.EnfoldTheme
+import com.enfold.studio.design.isEnfoldLauncherEntry
+import com.enfold.studio.design.launchMotionEnabled
 import com.enfold.studio.design.appearancePreferences
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.view.WindowManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -49,13 +54,19 @@ class MainActivity : ComponentActivity() {
             persistEnfoldPreferences(introPreferences, current, change(current))
             reloadPreferences()
         },
-        openLanguage = ::openLanguageSettings,
         replayIntro = { introVisible = true },
     )
+    private var launchScene by mutableStateOf<EnfoldLaunchScene?>(null)
     private var introVisible by mutableStateOf(false)
     private var pendingWebLink by mutableStateOf<String?>(null)
     private var captureMenuRequested by mutableStateOf(false)
     private var pendingPhoto: File? = null
+    private val widgetPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) openAttachment { contentResolver.fileInput(uri, "photo") }
+    }
+    private val widgetFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) openAttachment { contentResolver.fileInput(uri, "file") }
+    }
     private val welcomeRestore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) model.inspectBackup(uri)
     }
@@ -63,6 +74,16 @@ class MainActivity : ComponentActivity() {
     private fun finishIntro() {
         introPreferences.edit().putBoolean(INTRO_SEEN, true).apply()
         introVisible = false
+    }
+
+    private fun showFirstLauncherOpening(): Boolean {
+        if (introPreferences.getBoolean(INTRO_SEEN, false) ||
+            introPreferences.getBoolean(FIRST_LAUNCH_PLAYED, false)
+        ) return false
+        introVisible = true
+        launchScene = EnfoldLaunchScene.FirstRun
+        introPreferences.edit().putBoolean(FIRST_LAUNCH_PLAYED, true).apply()
+        return true
     }
 
     private fun reloadPreferences() {
@@ -73,15 +94,8 @@ class MainActivity : ComponentActivity() {
         preferences = loaded
     }
 
-    private fun openLanguageSettings() {
-        if (Build.VERSION.SDK_INT < 33) return
-        try {
-            startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", packageName, null)))
-        } catch (_: ActivityNotFoundException) {
-            model.platformFailure(R.string.settings_app_language_unavailable)
-        } catch (_: SecurityException) {
-            model.platformFailure(R.string.settings_app_language_unavailable)
-        }
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(EnfoldAppLanguages.wrap(newBase))
     }
 
     private val cameraLauncher = registerForActivityResult(EnfoldTakePhoto()) { saved ->
@@ -95,6 +109,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        EnfoldAppLanguages.migrateNativePreference(this)
         reloadPreferences()
         introPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         captureMenuRequested = savedInstanceState?.getBoolean("captureMenuRequested") ?: false
@@ -105,6 +120,16 @@ class MainActivity : ComponentActivity() {
         introVisible = savedInstanceState?.getBoolean(INTRO_VISIBLE)
             ?: (!introPreferences.getBoolean(INTRO_SEEN, false) &&
                 (intent.action == Intent.ACTION_MAIN || intent.action == null))
+        val restoreFirstLaunch = savedInstanceState?.getBoolean(FIRST_LAUNCH_VISIBLE) == true
+        if (restoreFirstLaunch) {
+            launchScene = EnfoldLaunchScene.FirstRun
+        } else if (savedInstanceState == null && isEnfoldLauncherEntry(intent)) {
+            if (!showFirstLauncherOpening() && launchMotionEnabled()) launchScene = EnfoldLaunchScene.Return
+        }
+        if (Build.VERSION.SDK_INT >= 31 && launchScene != null) {
+            // The native window owns cold-start readiness. The first app frame continues its exit.
+            splashScreen.setOnExitAnimationListener { it.remove() }
+        }
         enableEdgeToEdge()
         setContent {
             val lightBars = !preferences.theme.isDark(isSystemInDarkTheme())
@@ -125,19 +150,28 @@ class MainActivity : ComponentActivity() {
                 LocalReleaseCapabilities provides capabilities,
                 LocalEnfoldPreferences provides preferences,
                 LocalEnfoldPreferenceActions provides preferenceActions,
+                LocalAppLanguageControls provides AppLanguageControls(EnfoldAppLanguages.selected(this)) { selected ->
+                    if (EnfoldAppLanguages.change(this, selected)) {
+                        refreshCaptureWidgetLanguage(applicationContext)
+                    } else {
+                        model.platformFailure(R.string.app_language_change_failed)
+                    }
+                },
             ) {
-                if (introVisible) {
-                    EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
-                        finishIntro()
-                        model.openDraft()
-                    }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
-                } else {
-                    EnfoldScreen(
-                        model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
-                        onPickAttachment = { uri, source -> openAttachment { contentResolver.fileInput(uri, source) } },
-                        captureMenuRequested = captureMenuRequested,
-                        consumeCaptureMenu = { captureMenuRequested = false },
-                    )
+                EnfoldLaunchHandoff(launchScene, restoreFirstLaunch, { launchScene = null }) {
+                    if (introVisible) {
+                        EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
+                            finishIntro()
+                            model.openDraft()
+                        }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
+                    } else {
+                        EnfoldScreen(
+                            model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
+                            onPickAttachment = { uri, source -> openAttachment { contentResolver.fileInput(uri, source) } },
+                            captureMenuRequested = captureMenuRequested,
+                            consumeCaptureMenu = { captureMenuRequested = false },
+                        )
+                    }
                 }
                 pendingWebLink?.let { url ->
                     EnfoldTheme(dynamic = true) {
@@ -161,6 +195,7 @@ class MainActivity : ComponentActivity() {
         outState.putString(PENDING_WEB_LINK, pendingWebLink)
         outState.putString(PENDING_PHOTO, pendingPhoto?.name)
         outState.putBoolean(INTRO_VISIBLE, introVisible)
+        outState.putBoolean(FIRST_LAUNCH_VISIBLE, launchScene == EnfoldLaunchScene.FirstRun)
         super.onSaveInstanceState(outState)
     }
 
@@ -223,6 +258,22 @@ class MainActivity : ComponentActivity() {
 
     private fun dispatchCapture(incoming: Intent) {
         if (incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (incoming.action == ACTION_CHOOSE_CAPTURE_PHOTO || incoming.action == ACTION_CHOOSE_CAPTURE_FILE) {
+            introVisible = false
+            try {
+                if (incoming.action == ACTION_CHOOSE_CAPTURE_PHOTO) {
+                    widgetPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                } else {
+                    widgetFile.launch(readableDocumentMimeTypes)
+                }
+            } catch (_: ActivityNotFoundException) {
+                model.platformFailure(R.string.operation_error)
+            } catch (_: SecurityException) {
+                model.platformFailure(R.string.operation_error)
+            }
+            return
+        }
+
         if (incoming.action == ACTION_CAPTURE_MENU) {
             introVisible = false
             captureMenuRequested = true
@@ -263,7 +314,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        lifecycleScope.launch(Dispatchers.IO) {
+            refreshCaptureWidgetsIfNeeded(applicationContext)
+        }
         model.refresh()
+        LocalReminders.get(this).refresh()
     }
 
     override fun onStop() {
@@ -276,6 +331,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        if (isEnfoldLauncherEntry(intent)) {
+            // The launcher can reuse the activity that first received a share.
+            if (showFirstLauncherOpening()) return
+        } else {
+            launchScene = null
+        }
         dispatchCapture(intent)
     }
 
@@ -284,5 +345,7 @@ class MainActivity : ComponentActivity() {
         const val PENDING_PHOTO = "pending_camera_photo"
         const val INTRO_VISIBLE = "intro_visible"
         const val INTRO_SEEN = "intro_seen"
+        const val FIRST_LAUNCH_VISIBLE = "first_launch_visible"
+        const val FIRST_LAUNCH_PLAYED = "first_launch_played"
     }
 }

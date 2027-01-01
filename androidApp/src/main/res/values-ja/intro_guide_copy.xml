@@ -1,0 +1,12 @@
+<resources>
+    <string name="intro_stage_welcome_body">必要な情報を受信トレイにまとめられます。共有または書き出しを行わない限り、情報は端末内に保存されます。</string>
+    <string name="intro_stage_capture_body">テキスト、リンク、写真、ファイルを保存できます。自動認識は端末内で行い、元のファイルは変更しません。</string>
+    <string name="intro_stage_permissions_body">Enfold のアクセス範囲をご確認ください。録音と通知は任意です。</string>
+    <string name="intro_stage_appearance_body">外観と、最近使用したアプリの画面に表示する内容を設定できます。</string>
+    <string name="intro_stage_models_body">スマート整理は任意です。選択したモデルのみがダウンロードされます。</string>
+    <string name="intro_stage_restore_body">復元前にバックアップを確認できます。既存の項目は上書きされません。暗号化されたバックアップには元のパスワードが必要です。</string>
+    <string name="intro_stage_ready_body">項目の保存、検索、整理を始められます。設定は後から変更できます。</string>
+    <string name="intro_compact_mic">録音時のみ使用します。</string>
+    <string name="intro_compact_picker">Enfold は選択された写真とファイルにのみアクセスします。</string>
+    <string name="intro_compact_system_apps">撮影とカレンダーの予定確認は、システムのアプリで行います。</string>
+</resources>

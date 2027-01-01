@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="m4a_detail_share">공유</string>
+    <string name="m4a_detail_copy">텍스트 복사</string>
+    <string name="m4a_detail_collection">컬렉션에 추가</string>
+</resources>

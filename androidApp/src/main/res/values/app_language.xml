@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_language_title">Choose a language</string>
+    <string name="app_language_intro_body">Choose your display language. Saved content stays as it is.</string>
+    <string name="app_language_change_failed">The app language could not be changed. Please try again.</string>
+</resources>

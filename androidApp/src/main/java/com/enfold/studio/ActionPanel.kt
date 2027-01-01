@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.TrailingFormActions
 import com.enfold.studio.design.EnfoldTextButton
 
 import android.content.Intent
@@ -9,13 +10,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.SettingsDetailRow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -136,15 +140,14 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
             if (start == null) Text(stringResource(R.string.fill_ambiguous))
             if (!inline) WallAction(R.string.calendar_review, { confirm = true }, valid && start != null && subject.isNotBlank())
         }
-        if (!excluded) FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
-            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-            EnfoldButton(onClick = { persist("draft") }, enabled = valid) { Text(stringResource(R.string.save)) }
-            EnfoldTextButton(onClick = { persist("rejected") }, enabled = valid) { Text(stringResource(R.string.reject)) }
-            if (!inline) EnfoldTextButton(onClick = { opened = false }) { Text(stringResource(R.string.cancel)) }
-        }
-        audit.forEach { savedAudit ->
+        audit.filter { it.transcriptCorrection() == null }.forEach { savedAudit ->
             val item = JSONObject(savedAudit.payload)
             Text(item.optString("at") + " · " + item.optString("decision"), style = MaterialTheme.typography.bodySmall)
+        }
+        if (!excluded) TrailingFormActions {
+            if (!inline) EnfoldTextButton(onClick = { opened = false }) { Text(stringResource(R.string.cancel)) }
+            EnfoldTextButton(onClick = { persist("rejected") }, enabled = valid) { Text(stringResource(R.string.reject)) }
+            EnfoldButton(onClick = { persist("draft") }, enabled = valid) { Text(stringResource(R.string.save)) }
         }
     }
     if (inline) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { fields() }
@@ -157,23 +160,25 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
             if (weekly) Text(stringResource(R.string.repeat_week))
             Text(stringResource(R.string.external_confirm))
             if (duplicate == true) Text(stringResource(R.string.calendar_duplicate))
-            WallAction(if (duplicate == true) R.string.calendar_open_again else R.string.calendar_open, {
-                val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).apply {
-                    putExtra(CalendarContract.Events.TITLE, subject)
-                    putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, allDay)
-                    putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start.toInstant().toEpochMilli())
-                    putExtra(CalendarContract.Events.EVENT_TIMEZONE, start.zone.id)
-                    if (weekly) putExtra(CalendarContract.Events.RRULE, "FREQ=WEEKLY")
-                }
-                val openedCalendar = launchAndConfirm({ context.startActivity(intent) }) {
-                    confirm = false
-                    persist("confirmed")
-                }
-                if (!openedCalendar) {
-                    model.platformFailure(R.string.operation_error)
-                }
-            }, valid && subject.isNotBlank() && duplicate != null)
-            if (!inline) WallAction(R.string.cancel, { confirm = false })
+            TrailingFormActions {
+                if (!inline) EnfoldTextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) }
+                WallAction(if (duplicate == true) R.string.calendar_open_again else R.string.calendar_open, {
+                    val intent = Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI).apply {
+                        putExtra(CalendarContract.Events.TITLE, subject)
+                        putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, allDay)
+                        putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start.toInstant().toEpochMilli())
+                        putExtra(CalendarContract.Events.EVENT_TIMEZONE, start.zone.id)
+                        if (weekly) putExtra(CalendarContract.Events.RRULE, "FREQ=WEEKLY")
+                    }
+                    val openedCalendar = launchAndConfirm({ context.startActivity(intent) }) {
+                        confirm = false
+                        persist("confirmed")
+                    }
+                    if (!openedCalendar) {
+                        model.platformFailure(R.string.operation_error)
+                    }
+                }, valid && subject.isNotBlank() && duplicate != null)
+            }
         }
         if (inline) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { external() }
         else ScrollDialog(stringResource(R.string.calendar_review), { confirm = false }) { external() }
@@ -216,7 +221,7 @@ internal fun ToggleLine(label: Int, value: Boolean, enabled: Boolean = true, upd
 /** Search always uses the active library, not the inbox's filtered projection. */
 @Composable
 internal fun MemorySettings(
-    rows: List<Capture>, model: CaptureModel, busy: Boolean, openItem: ((String) -> Unit)? = null,
+    rows: List<Capture>, model: CaptureModel, busy: Boolean, showHeading: Boolean = true, openItem: ((String) -> Unit)? = null,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var page by rememberSaveable { mutableIntStateOf(0) }
@@ -241,28 +246,26 @@ internal fun MemorySettings(
         return
     }
     val matches = remember(library, query, today) { library.privacyMatches(query, today) }
-    if (query.isBlank()) Text(stringResource(R.string.privacy_affected_items), style = MaterialTheme.typography.titleMedium)
+    if (showHeading && query.isBlank()) Text(stringResource(R.string.privacy_affected_items), style = MaterialTheme.typography.titleMedium)
     if (matches.isEmpty()) Text(stringResource(if (query.isBlank()) R.string.privacy_affected_empty else R.string.no_matches))
     val lastPage = (matches.size - 1).coerceAtLeast(0) / 12
     val visiblePage = page.coerceIn(0, lastPage)
     matches.drop(visiblePage * 12).take(12).forEach { row ->
         val title = row.title.ifBlank { row.name.orEmpty().ifBlank { stringResource(R.string.untitled) } }
-        Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-            EnfoldTextButton(onClick = {
-                if (openItem == null) localEdit = row.id else openItem(row.id)
-            }) {
-                Text(stringResource(R.string.privacy_open_detail, title), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            val chips = row.privacyReasons(today).map { reason ->
-                stringResource(when (reason) {
-                    PrivacyReason.Private -> R.string.private_zone
-                    PrivacyReason.Excluded -> R.string.privacy_item_excluded
-                    PrivacyReason.SharedExcerpt -> R.string.privacy_excerpt_allowed
-                    PrivacyReason.Expired -> R.string.privacy_item_expired
-                })
-            }
-            if (chips.isNotEmpty()) Text(chips.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+        val statuses = row.privacyReasons(today).map { reason ->
+            stringResource(when (reason) {
+                PrivacyReason.Private -> R.string.private_zone
+                PrivacyReason.Excluded -> R.string.privacy_item_excluded
+                PrivacyReason.SharedExcerpt -> R.string.privacy_excerpt_allowed
+                PrivacyReason.Expired -> R.string.privacy_item_expired
+            })
         }
+        SettingsDetailRow(
+            stringResource(R.string.privacy_open_detail, title), R.drawable.ic_settings_lock,
+            detail = statuses.takeIf { it.isNotEmpty() }?.joinToString(" · "), onClick = {
+                if (openItem == null) localEdit = row.id else openItem(row.id)
+            },
+        )
     }
     if (lastPage > 0) FlowRow {
         if (visiblePage > 0) WallAction(R.string.previous_page, { page = visiblePage - 1 })
@@ -302,7 +305,8 @@ internal fun ItemPrivacyEditor(row: Capture, model: CaptureModel, busy: Boolean,
         listOf("personal" to R.string.personal_zone, "work" to R.string.work_zone, "private" to R.string.private_zone)
             .forEach { (id, label) ->
                 FilterChip(selected = id == zone, onClick = { zone = id }, label = { Text(stringResource(label)) },
-                    enabled = !busy)
+                    enabled = !busy, modifier = Modifier.testTag("privacy-zone-$id")
+                        .semantics { testTagsAsResourceId = true })
             }
     }
     ToggleLine(R.string.privacy_exclude_control, excluded, !busy && zone != "private") { disabled = it }
@@ -319,11 +323,17 @@ internal fun ItemPrivacyEditor(row: Capture, model: CaptureModel, busy: Boolean,
         }
     }
     if (stale) Text(stringResource(R.string.privacy_changed))
-    EnfoldButton(enabled = !busy && dirty && !stale, onClick = {
-        val updated = JSONObject(row.review).put("zone", zone).put("pin", pinned && !excluded)
-            .put("mcp", mcp && !excluded).put("expires", expiry)
-        model.review(row, updated.toString(), excluded, onSaved)
-    }) { Text(stringResource(R.string.save)) }
+    TrailingFormActions {
+        EnfoldButton(
+            enabled = !busy && dirty && !stale,
+            modifier = Modifier.testTag("privacy-save-action").semantics { testTagsAsResourceId = true },
+            onClick = {
+                val updated = JSONObject(row.review).put("zone", zone).put("pin", pinned && !excluded)
+                    .put("mcp", mcp && !excluded).put("expires", expiry)
+                model.review(row, updated.toString(), excluded, onSaved)
+            },
+        ) { Text(stringResource(R.string.save)) }
+    }
     if (picking) {
         val millis = remember(expiry) { expiryPickerMillis(expiry) }
         val year = millis?.let { LocalDate.parse(expiry).year } ?: LocalDate.now().year

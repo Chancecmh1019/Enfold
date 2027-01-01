@@ -1,0 +1,10 @@
+<resources>
+    <string name="widget_small_label">Capture: Compact</string>
+    <string name="widget_medium_label">Capture: Wide</string>
+    <string name="widget_large_label">Capture: Large</string>
+    <string name="widget_four_description">New text, camera, photo picker and file picker. No saved content is shown.</string>
+    <string name="widget_text_short">Text</string>
+    <string name="widget_camera_short">Camera</string>
+    <string name="widget_photos_short">Photos</string>
+    <string name="widget_files_short">Files</string>
+</resources>

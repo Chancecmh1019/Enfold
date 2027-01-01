@@ -4,5 +4,10 @@
     <string name="backup_import_hint">Review the backup before restoring it. Existing items and collections are kept.</string>
     <string name="backup_other_formats">Other formats</string>
     <string name="capture_add_url">Add a web link</string>
-    <string name="capture_add_contact">Save a contact number</string>
+    <string name="backup_settings_library_copy">Library backup</string>
+    <string name="backup_settings_library_help">Keep a restorable copy of your items and collections. Preview imports before adding them to this device.</string>
+    <string name="backup_settings_files">Export files only</string>
+    <string name="backup_settings_files_help">Export unencrypted text or original files. These exports cannot restore your library.</string>
+    <string name="backup_settings_markdown">Export as Markdown</string>
+    <string name="backup_settings_originals">Export originals as ZIP</string>
 </resources>

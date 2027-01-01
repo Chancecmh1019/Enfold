@@ -1,0 +1,52 @@
+<resources>
+    <plurals name="editorial_today">
+        <item quantity="other">%d 件を今日保存</item>
+    </plurals>
+    <plurals name="editorial_today_large">
+        <item quantity="other">今日保存した項目\n%d 件</item>
+    </plurals>
+    <string name="editorial_search">検索</string>
+    <string name="editorial_newest">保存したばかりの項目</string>
+    <string name="editorial_recent">最近の保存項目</string>
+    <string name="editorial_more">その他の保存項目</string>
+    <string name="editorial_latest">最新の保存項目</string>
+    <string name="editorial_earlier">以前の保存項目</string>
+    <string name="adaptive_glass">ガラス効果</string>
+    <string name="adaptive_glass_desc">対応するスマートフォンでは、受信トレイのナビゲーションバーにガラス効果を適用します。</string>
+    <string name="adaptive_glass_unavailable">Android 12 以降が必要です。</string>
+    <string name="intro_headline">メモとファイルをひとまとめに</string>
+    <string name="intro_first_note">最初のメモを書く</string>
+    <string name="intro_begin_setup">Enfold を設定</string>
+    <string name="intro_setup_title">受信トレイの設定</string>
+    <string name="intro_apply_appearance">設定を保存して受信トレイを開く</string>
+    <string name="intro_appearance_body">受信トレイの外観を選択してください。Enfold にアカウントは不要です。設定は後から変更できます。</string>
+    <string name="settings_processing">端末内処理</string>
+    <string name="settings_processing_summary">自動文字認識、処理待ちの項目、ショートカット</string>
+    <string name="settings_library">ライブラリとショートカット</string>
+    <string name="settings_library_summary">閲覧用の書き出し、受信トレイの表示、ストレージ、すばやく保存する方法</string>
+    <string name="settings_privacy_connections">プライバシーと連携</string>
+    <string name="settings_privacy_summary">端末内のデータの扱いと、他のアプリとの連携方法を確認</string>
+    <string name="settings_group_open">展開済み</string>
+    <string name="settings_group_closed">折りたたみ済み</string>
+    <string name="intro_progress">ステップ %1$d / %2$d</string>
+    <string name="intro_permissions">権限とアクセス</string>
+    <string name="intro_permissions_body">マイクの許可は任意です。音声メモを録音する場合にのみ必要です。</string>
+    <string name="intro_access_voice">マイク</string>
+    <string name="intro_access_voice_body">音声メモを録音する場合は許可してください。許可しなくても続行できます。</string>
+    <string name="intro_access_photos">写真ライブラリ</string>
+    <string name="intro_access_photos_body">Enfold は Android の選択画面で選んだ画像のみを読み取れます。ライブラリ全体へのアクセスは要求しません。</string>
+    <string name="intro_access_camera">カメラ</string>
+    <string name="intro_access_camera_body">撮影にはカメラアプリを使用し、撮影結果だけを受け取ります。Enfold はカメラへのアクセスを要求しません。</string>
+    <string name="intro_access_other">ファイルと他のアプリ</string>
+    <string name="intro_access_other_body">選択したファイルだけが共有されます。予定はカレンダーアプリで確認します。</string>
+    <string name="intro_allow_microphone">マイクへのアクセスを許可</string>
+    <string name="intro_microphone_allowed">マイクへのアクセスは許可されています。</string>
+    <string name="intro_restore">バックアップから復元</string>
+    <string name="intro_restore_body">取り込み前に Enfold のバックアップを確認できます。既存の項目はそのまま残ります。</string>
+    <string name="intro_ready">受信トレイを使う準備ができました</string>
+    <string name="intro_ready_body">メモを保存するか、他のアプリから Enfold にリンクや写真を共有してみましょう。</string>
+    <string name="intro_next">次へ</string>
+    <string name="intro_system_access">追加の権限は不要です</string>
+    <string name="intro_system_files">Android の選択画面で選んだ写真とファイルのみが共有されます。</string>
+    <string name="intro_system_camera_calendar">撮影や予定の確定は、それぞれシステムのカメラアプリとカレンダーアプリで行います。</string>
+</resources>

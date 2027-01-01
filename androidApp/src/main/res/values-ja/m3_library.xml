@@ -1,0 +1,28 @@
+<resources>
+    <string name="collections">コレクション</string>
+    <string name="new_collection">新しいコレクション</string>
+    <string name="collection_name">コレクション名</string>
+    <string name="create">作成</string>
+    <string name="rename">名前を変更</string>
+    <string name="no_collections">まだコレクションはありません</string>
+    <string name="empty_collection">このコレクションには項目がありません</string>
+    <string name="add_captures">項目を追加</string>
+    <string name="remove_from_collection">コレクションから外す</string>
+    <string name="delete_collection">コレクションを削除</string>
+    <string name="delete_collection_note">コレクションは削除されますが、保存した項目は受信トレイに残ります。</string>
+    <string name="done">完了</string>
+    <string name="cards">カード</string>
+    <string name="timeline">タイムライン</string>
+    <string name="source_camera">システムのカメラ</string>
+    <string name="take_photo_desc">システムのカメラで撮影する</string>
+    <string name="export_encrypted">暗号化バックアップを書き出す</string>
+    <string name="unlock_backup">バックアップのロックを解除</string>
+    <string name="backup_password">バックアップのパスワード</string>
+    <string name="backup_password_confirm">パスワードを再入力</string>
+    <string name="backup_password_warning">12 文字以上を使用し、パスワードは安全な場所に保管してください。紛失した場合は復元できません。</string>
+    <string name="backup_password_import">このバックアップを暗号化したときのパスワードを入力してください。</string>
+    <string name="backup_unlock_failed">パスワードが正しくないか、バックアップが破損または変更されています。データは取り込まれていません。</string>
+    <string name="backup_enter_again">安全のため、バックアップのパスワードをもう一度入力してください。</string>
+    <string name="collection_name_in_use">この名前のコレクションは既にあります。</string>
+    <string name="select_collections">コレクションを選択</string>
+</resources>

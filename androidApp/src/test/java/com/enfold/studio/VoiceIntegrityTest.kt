@@ -1,6 +1,8 @@
 package com.enfold.studio
 
 import java.io.File
+import java.io.ByteArrayOutputStream
+import com.enfold.studio.roadmap.transcripts.TranscriptReview
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -59,15 +61,19 @@ class VoiceIntegrityTest {
         val (records, store) = fixture()
         val capture = records.rows.values.single()
         assertTrue(store.saveRecognition(capture.id, requireNotNull(capture.asset), "Recognized text", digest))
+        val recognized = records.rows.values.single()
+        store.saveReview(recognized, reviewData(recognized.review).put("zone", "work").toString(), false)
         val atOpen = records.rows.values.single()
-        store.saveReview(atOpen, reviewData(atOpen.review).put("zone", "work").toString(), false)
+        store.saveReview(atOpen, reviewData(atOpen.review).put("state", "draft").toString(), false)
 
-        assertTrue(store.saveTranscript(capture.id, "Hand-edited text"))
+        assertTrue(store.saveTranscript(capture.id, "Hand-edited text",
+            requireNotNull(TranscriptReview.open(atOpen)), 100))
 
         val current = reviewData(records.rows.values.single().review)
         assertEquals("work", current.getString("zone"))
         assertEquals("Recognized text", current.getString("asr"))
         assertEquals(digest, current.getString("asrModel"))
+        assertEquals("draft", current.getString("state"))
         assertEquals("Hand-edited text", current.getString("transcript"))
     }
 
@@ -101,10 +107,15 @@ class VoiceIntegrityTest {
         val owner = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
         val screen = CoroutineScope(coroutineContext + Job(coroutineContext[Job]))
         try {
-            val work = VoiceWork(owner, store, { _, _ -> entered.complete(Unit); raw.await() }, issues::add)
+            val work = VoiceWork(owner, store, { _, _, publish ->
+                publish("[0–40 ms] Early segment")
+                entered.complete(Unit)
+                raw.await()
+            }, issues::add)
             work.start(row.id, File(digest))
             withTimeout(5_000) { entered.await() }
 
+            assertEquals("[0–40 ms] Early segment", work.partial.value[row.id])
             // Leaving the detail frees its own scope, but not the activity owner's job.
             screen.cancel()
             store.saveReview(row, """{"zone":"work"}""", false)
@@ -113,18 +124,60 @@ class VoiceIntegrityTest {
             assertTrue(issues.isEmpty())
             assertEquals("Recognized", reviewData(records.rows.getValue(row.id).review).getString("asr"))
 
-            work.edit(row.id, "Unsaved draft")
+            work.edit(records.rows.getValue(row.id), "Unsaved draft")
             val firstScreenDraft = requireNotNull(work.drafts.value[row.id])
             val reviewed = records.rows.getValue(row.id)
             store.saveReview(reviewed, reviewData(reviewed.review).put("state", "draft").toString(), false)
             assertEquals("Unsaved draft", work.drafts.value[row.id]?.text)
-            assertTrue(store.saveTranscript(row.id, firstScreenDraft.text))
-            work.edit(row.id, "New edits while the save completes")
+            assertTrue(store.saveTranscript(row.id, firstScreenDraft.text, firstScreenDraft.expected, 100))
+            work.edit(records.rows.getValue(row.id), "New edits while the save completes")
             work.clearSavedDraft(row.id, firstScreenDraft)
             assertEquals("New edits while the save completes", work.drafts.value[row.id]?.text)
         } finally {
             screen.cancel()
             owner.cancel()
         }
+    }
+
+    @Test fun rejectsStaleOrRevokedReviewAndRestoresAcceptedVersions() = runBlocking {
+        val (records, store) = fixture()
+        val capture = records.rows.values.single()
+        val original = "[0–40 ms] 原始內容"
+        assertTrue(store.saveRecognition(capture.id, requireNotNull(capture.asset), original, digest))
+        val before = requireNotNull(TranscriptReview.open(records.rows.getValue(capture.id)))
+        val voiceId = capture.id
+        assertTrue(store.saveTranscript(voiceId, "First reviewed text", before, 100))
+        assertFalse(store.saveTranscript(voiceId, "Old screen edit", before, 110))
+        val first = records.rows.getValue(voiceId)
+        val next = requireNotNull(TranscriptReview.open(first))
+        assertTrue(store.saveTranscript(voiceId, "Second reviewed text", next, 120))
+        val latest = records.rows.getValue(voiceId)
+        val reviewed = requireNotNull(TranscriptReview.open(latest))
+        store.saveReview(latest, reviewData(latest.review).put("zone", "private").toString(), true)
+        assertFalse(store.saveTranscript(voiceId, "Late private edit", reviewed, 130))
+        assertTrue(store.transcriptCorrections(voiceId).isEmpty())
+        val inactive = records.rows.getValue(voiceId)
+        store.saveReview(inactive, reviewData(inactive.review).put("zone", "personal").toString(), false)
+        val expected = listOf("Second reviewed text", "First reviewed text")
+        assertEquals(expected, store.transcriptCorrections(voiceId).map { it.text })
+
+        val backup = ByteArrayOutputStream().also { store.export(it) }.toByteArray()
+        val restoredRecords = CaptureStoreTest.MemoryRecords()
+        val restored = CaptureStore(temporary.newFolder(), restoredRecords) {}
+        restored.import(backup.inputStream())
+        assertEquals(expected, restored.transcriptCorrections(voiceId).map { it.text })
+        assertEquals(listOf(120L, 100L), restored.transcriptCorrections(voiceId).map { it.recordedAt })
+        val data = reviewData(restoredRecords.rows.getValue(voiceId).review)
+        assertEquals(original, data.getString("asr"))
+        assertEquals(expected.first(), data.getString("transcript"))
+        assertEquals(capture.asset, restoredRecords.rows.getValue(voiceId).asset)
+    }
+
+    @Test fun trustedPcmDurationRejectsTrailingBytes() {
+        val wave = temporary.newFile()
+        wave.writeBytes(wavHeader(1600) + ByteArray(1600))
+        assertEquals(50L, voiceDurationMs(wave))
+        wave.appendBytes(byteArrayOf(0))
+        assertNull(voiceDurationMs(wave))
     }
 }

@@ -1,0 +1,30 @@
+<resources>
+    <string name="memory_source_heading">允許整理時參考的已釘選來源</string>
+    <string name="memory_source_entered">手動輸入的筆記與錄音</string>
+    <string name="memory_source_shared">分享到 Enfold 的內容</string>
+    <string name="memory_source_photos">相機與相片選擇器</string>
+    <string name="memory_source_files">在 Enfold 選取的檔案</string>
+    <string name="local_rules_title">審閱收藏集規則</string>
+    <string name="local_rules_summary">預覽並確認是否將已儲存或已到期的項目加入收藏集</string>
+    <string name="local_rules_help">選擇一個項目和收藏集。確認之前不會變更任何內容。私人及已排除的項目不會顯示。</string>
+    <string name="local_rules_loading">正在載入可用的項目…</string>
+    <string name="local_rules_create_collection">請先建立收藏集，再回來審閱規則。</string>
+    <string name="local_rules_saved_items">已儲存項目</string>
+    <string name="local_rules_expired_items">已到期項目</string>
+    <string name="local_rules_find_item">依標題尋找項目</string>
+    <string name="local_rules_no_matches">沒有符合條件的項目。可換個標題搜尋，或選擇其他項目類型。</string>
+    <string name="local_rules_narrow">可依標題搜尋其他項目。</string>
+    <string name="local_rules_pick_collection">選擇收藏集</string>
+    <string name="local_rules_preview">查看建議</string>
+    <string name="local_rules_test">僅預覽，不套用</string>
+    <string name="local_rules_proposal">將「%1$s」加入「%2$s」。</string>
+    <string name="local_rules_test_explainer">這是預覽，不會套用變更。</string>
+    <string name="local_rules_confirm">確認並加入</string>
+    <string name="local_rules_decline_action">不採用此建議</string>
+    <string name="local_rules_applied">已加入收藏集。</string>
+    <string name="local_rules_declined">已略過建議，未變更項目。</string>
+    <string name="local_rules_duplicate">這項建議已經審閱過。</string>
+    <string name="local_rules_changed">項目或收藏集已變更，請重新檢視建議。</string>
+    <string name="local_rules_unavailable">目前無法處理這項建議。請確認項目後再試。</string>
+    <string name="local_rules_back_to_selection">返回選擇項目</string>
+</resources>

@@ -27,9 +27,11 @@ internal fun AboutEnfoldSheet(
 ) {
     val context = LocalContext.current
     val version = remember(context) {
-        context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        info.versionName.orEmpty() + " (" + androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(info) + ")"
     }
-    ScrollDialog(stringResource(R.string.about_enfold), dismiss, centerTitle = true) {
+    val replayIntro = LocalEnfoldPreferenceActions.current?.replayIntro
+    ScrollDialog(stringResource(R.string.about_action), dismiss, centerTitle = true) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
             // The launcher foreground is dark artwork designed to sit on a light tile.
@@ -49,6 +51,10 @@ internal fun AboutEnfoldSheet(
                 }
                 EnfoldOutlinedButton(onClick = openLicenses, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(stringResource(R.string.third_party_licenses), textAlign = TextAlign.Center)
+                }
+                if (replayIntro != null) EnfoldOutlinedButton(onClick = { dismiss(); replayIntro() },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.settings_replay_intro), textAlign = TextAlign.Center)
                 }
             }
         }

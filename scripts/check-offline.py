@@ -16,9 +16,30 @@ for permission in manifest.findall("uses-permission"):
     if permission.get(android + "name") not in {
         "android.permission.RECORD_AUDIO", "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MICROPHONE", "android.permission.POST_NOTIFICATIONS",
+        "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
     }:
         assert permission.get("{http://schemas.android.com/tools}node") == "remove", permission.attrib
+
+# Receipt and OCR paths never treat user data or generated text as a reminder command.
+kotlin = src / "java/com/enfold/studio"
+assert {path.name for path in kotlin.rglob("*.kt")
+        if "ReminderRequest.parse(" in path.read_text(encoding="utf-8")} == {"ReminderUi.kt"}
+assert {path.name for path in kotlin.rglob("*.kt")
+        if "service.schedule(row.id, time)" in path.read_text(encoding="utf-8")} == {"ReminderUi.kt"}
+assert "OrganizerReminderAction(row)" in (kotlin / "LocalSummary.kt").read_text(encoding="utf-8")
+assert not any(re.search(r"ContactsContract|ContactCaptureDialog|R\.string\.capture_add_contact",
+                         path.read_text(encoding="utf-8")) for path in kotlin.rglob("*.kt"))
+assert not (src / "res/drawable/ic_capture_contact.xml").exists()
+requested_permissions = {node.attrib[android + "name"] for node in manifest.findall("uses-permission")
+                         if node.get("{http://schemas.android.com/tools}node") != "remove"}
+assert {"android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"} <= requested_permissions
+assert not {"android.permission.SCHEDULE_EXACT_ALARM", "android.permission.USE_EXACT_ALARM"} & requested_permissions
+receivers = {receiver.attrib[android + "name"]: receiver
+             for receiver in manifest.getroot().find("application").findall("receiver")}
+assert receivers[".ReminderAlarmReceiver"].get(android + "exported") == "false"
+assert receivers[".ReminderAlarmReceiver"].find("intent-filter") is None
+assert receivers[".ReminderRecoveryReceiver"].get(android + "exported") == "false"
 
 
 def strings(directory):

@@ -1,0 +1,13 @@
+<resources>
+    <string name="desktop_access_title">Desktop MCP</string>
+    <string name="desktop_access_summary">Preview and export only opted-in excerpts for a local desktop client.</string>
+    <string name="desktop_access_how">Allow desktop reading in the privacy settings for each item, then place the items in a collection and select it below.</string>
+    <string name="desktop_access_boundary">The app does not open a network connection. Only text excerpts are exported: no attachments, notes, recordings, or private, excluded, expired, or trashed items.</string>
+    <string name="desktop_access_no_collections">Create a collection and add items before exporting.</string>
+    <string name="desktop_access_preview">Review desktop excerpts</string>
+    <string name="desktop_access_empty">No items in this collection are eligible for desktop reading.</string>
+    <string name="desktop_access_preview_count">%1$d approved excerpts in this collection</string>
+    <string name="desktop_access_plain_warning">This unencrypted copy cannot be recalled. Save it in a private local folder and use it only with a trusted offline client.</string>
+    <string name="desktop_access_export">Save desktop excerpts</string>
+    <string name="desktop_export_changed">The reviewed excerpts could not be saved. Please reopen the preview and try again.</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="terms_editor_help">語句は省略せず、1 件ずつ追加してください。「保存」を選択するまで、変更はこの編集画面に保持されます。</string>
+    <string name="terms_editor_empty">まだ語句はありません。</string>
+    <string name="terms_discard_warning">個人辞書に未保存の変更があります。</string>
+    <string name="terms_keep_editing">編集を続ける</string>
+    <string name="terms_discard_changes">変更を破棄</string>
+    <string name="terms_save_conflict">別の画面で個人辞書が更新されました。編集画面を開き直すと、最新の一覧を表示できます。</string>
+    <string name="terms_invalid">コンマや改行を含まない新しい語句を入力してください。登録できる件数には上限があります。</string>
+    <string name="terms_organizer_help">端末内 AI で整理する場合は、原文に含まれる登録語句をタイトルの表記に使用します。録音や音声認識には影響しません。</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_shortcuts_title">ウィジェットとショートカット</string>
+    <string name="capture_shortcuts_summary">ホーム画面のウィジェットとクイック設定を管理します。</string>
+    <string name="capture_shortcuts_widgets">ホーム画面のウィジェット</string>
+    <string name="capture_shortcuts_widgets_privacy">ウィジェットは取り込み用のショートカットです。保存済みの項目は表示されません。</string>
+    <string name="capture_shortcuts_small">コンパクトなウィジェットを追加</string>
+    <string name="capture_shortcuts_medium">横長のウィジェットを追加</string>
+    <string name="capture_shortcuts_large">大きなウィジェットを追加</string>
+    <string name="capture_shortcuts_widget_picker">ホーム画面の空白を長押しし、「ウィジェット」から Enfold を選択することもできます。</string>
+    <string name="capture_shortcuts_tile">クイック設定</string>
+    <string name="capture_shortcuts_add_tile">テキストの取り込みタイルを追加</string>
+    <string name="capture_shortcuts_tile_added">テキストの取り込みタイルを追加しました。</string>
+    <string name="capture_shortcuts_tile_existing">テキストの取り込みタイルはすでにクイック設定にあります。</string>
+    <string name="capture_shortcuts_tile_not_added">タイルは追加されませんでした。</string>
+    <string name="capture_shortcuts_tile_unavailable">タイルを追加できませんでした。クイック設定を直接編集してください。</string>
+    <string name="capture_shortcuts_launcher">アプリアイコンのショートカット</string>
+    <string name="capture_shortcuts_launcher_help">対応するホーム画面では、Enfold のアイコンを長押ししてメモを作成したり写真を撮影したりできます。</string>
+    <string name="recognition_queue_counts">認識に失敗：%1$d 件、未認識：%2$d 件</string>
+    <string name="storage_local_library">ライブラリの使用容量</string>
+    <string name="storage_other_space">端末のその他のストレージ</string>
+</resources>

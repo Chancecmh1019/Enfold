@@ -9,6 +9,7 @@ import re
 import sys
 import tempfile
 import time
+from xml.etree import ElementTree as ET
 
 spec = importlib.util.spec_from_file_location("emulator_review", Path(__file__).with_name("capture-emulator-screenshots.py"))
 ui = importlib.util.module_from_spec(spec)
@@ -20,10 +21,11 @@ ROUTES = (
     ("backup", "備份與匯出"),
     ("storage", "儲存空間"),
     ("trash", "垃圾桶"),
+    ("desktop-excerpts", "桌面 MCP"),
     ("capture-ocr", "擷取與辨識"),
+    ("shortcuts", "小工具與捷徑"),
     ("appearance", "外觀"),
     ("privacy-permissions", "隱私與權限"),
-    ("about", "關於"),
 )
 ABOUT_CHILDREN = (("privacy-policy", "隱私政策"), ("licenses", "第三方授權"))
 PREVIEW_ONLY = ("離線模型", "診斷", "個人詞庫", "測試模型", "匯入語音模型", "下載模型",
@@ -66,20 +68,77 @@ def page(title):
     return tree
 
 
+def find_about_dock_action(tree):
+    # The compact design has no About row. Android may expose the dock action
+    # as a caption, description, or a non-clickable child of a tappable surface.
+    # Require one visible hit region and verify that tapping it opens the sheet.
+    regions = {}
+    for node in ui.matching(tree, ("關於",), ui.PACKAGE):
+        bounds = node.get("bounds", "")
+        if node.get("enabled") == "false":
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+        if not match:
+            continue
+        left, top, right, bottom = map(int, match.groups())
+        if right > left and bottom > top:
+            regions[bounds] = node
+    return next(iter(regions.values())) if len(regions) == 1 else None
+
+
+def open_about_from_dock():
+    def ready():
+        action = find_about_dock_action(ui.snapshot())
+        # An Element without children is falsey even if it is a valid action.
+        return (action,) if action is not None else None
+
+    (action,) = ui.poll("Settings dock About action", ready, seconds=20)
+    if not ui.click_node(action):
+        raise RuntimeError("Could not open About through the compact floating dock.")
+    ui.wait_labels("關於", "隱私政策", "第三方授權")
+
+
+def settings_row_is_exposed(tree, node, height):
+    def vertical_bounds(element):
+        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", element.get("bounds", ""))
+        if bounds:
+            left, top, right, bottom = map(int, bounds.groups())
+            if right > left and bottom > top:
+                return top, bottom
+        return None
+
+    candidate = vertical_bounds(node)
+    if not candidate:
+        return False
+    anchors = [
+        bounds[0] for control in ui.find_nodes(tree, ui.PACKAGE)
+        if "enfold-chrome-" in control.get("resource-id", "")
+        and (bounds := vertical_bounds(control)) and bounds[0] >= 0.75 * height
+    ]
+    dock_top = min(anchors, default=0.84 * height)
+    center_y = sum(candidate) / 2
+    return 0.11 * height <= center_y < min(0.81 * height, dock_top)
+
+
 def seek(label):
-    for attempt in range(13):
+    _, height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
+    for attempt in range(16):
         tree = ui.snapshot()
         reject_preview(tree)
-        candidates = sorted(ui.matching(tree, (label,), ui.PACKAGE),
-                            key=lambda node: node.get("clickable") != "true")
+        candidates = sorted(
+            (node for node in ui.matching(tree, (label,), ui.PACKAGE)
+             if not node.get("resource-id", "").endswith("enfold-dock-action")
+             and settings_row_is_exposed(tree, node, height)),
+            key=lambda node: node.get("clickable") != "true",
+        )
         if any(ui.click_node(node) for node in candidates):
             return
-        if attempt < 6:
-            ui.swipe_fraction(0.52, 0.78, 0.52, 0.40)
+        if attempt < 8:
+            ui.swipe_fraction(0.52, 0.73, 0.52, 0.32)
         else:
-            ui.swipe_fraction(0.52, 0.37, 0.52, 0.82)
+            ui.swipe_fraction(0.52, 0.32, 0.52, 0.73)
         time.sleep(0.4)
-    raise RuntimeError(f"No reachable Settings row for {label!r}.")
+    raise RuntimeError(f"No Settings row for {label!r} was reachable above the dock.")
 
 
 def rewind():
@@ -87,11 +146,27 @@ def rewind():
         ui.swipe_fraction(0.52, 0.28, 0.52, 0.85, duration=190)
 
 
+def settings_heading_precedes_content(tree, title, height):
+    def text_bounds(label):
+        for node in ui.find_nodes(tree, ui.PACKAGE):
+            if node.get("text") != label:
+                continue
+            bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+            if bounds:
+                left, top, right, bottom = map(int, bounds.groups())
+                if right > left and 0 <= top < bottom <= height:
+                    yield top, bottom
+
+    first_sections = [top for top, _ in text_bounds("資料")]
+    return bool(first_sections and any(
+        bottom <= min(first_sections) and top <= 0.33 * height
+        for top, bottom in text_bounds(title)
+    ))
+
+
 def capture(output, file, title, dark, scale, is_index=False):
     tree = ui.wait_labels(SETTINGS, ROUTES[0][1]) if is_index else page(title)
     reject_preview(tree)
-    if is_index and any(node.get("content-desc") == "關於" for node in ui.find_nodes(tree, ui.PACKAGE)):
-        raise RuntimeError("The Settings dock exposes the retired About action.")
     if is_index and BACK in labels(tree):
         raise RuntimeError("The Settings index still exposes a nested back control.")
     # Accessibility can be published just before the transition settles.
@@ -101,10 +176,14 @@ def capture(output, file, title, dark, scale, is_index=False):
     if width >= height:
         raise RuntimeError("Expected a portrait phone screenshot.")
     if is_index:
-        bounds = [node.get("bounds", "") for node in ui.matching(tree, (title,), ui.PACKAGE)]
-        if not any((m := re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bound))
-                   and int(m[4]) <= 0.22 * height for bound in bounds):
-            raise RuntimeError("Settings title is not visible in the compact top area.")
+        dock = find_about_dock_action(tree)
+        if dock is None:
+            raise RuntimeError("Settings must expose one About action, in the dock only.")
+        dock_bounds = list(map(int, re.findall(r"\d+", dock.get("bounds", ""))))
+        if dock_bounds[1] < 0.70 * height:
+            raise RuntimeError("The About action is not in the bottom dock.")
+    if is_index and not settings_heading_precedes_content(tree, title, height):
+        raise RuntimeError("The Settings heading must be visible above the first category, not only in the dock.")
     qualifiers = ui.config()
     if ("-night-" in qualifiers) != dark:
         raise RuntimeError("Requested night configuration was not active.")
@@ -152,27 +231,123 @@ def hold_label(label):
     raise RuntimeError(f"No visible item could be held: {label!r}.")
 
 
+def find_collection_delete_confirmation(tree):
+    candidates = {}
+    for node in ui.find_nodes(tree, ui.PACKAGE):
+        tag = node.get("resource-id", "")
+        if tag.rsplit("/", 1)[-1] != "collection-delete-confirm":
+            continue
+        bounds = node.get("bounds", "")
+        if node.get("enabled") != "true" or node.get("clickable") != "true":
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+        if not match:
+            continue
+        left, top, right, bottom = map(int, match.groups())
+        if right > left and bottom > top:
+            candidates[bounds] = node
+    return next(iter(candidates.values())) if len(candidates) == 1 else None
+
+
 def evaluate_collections(output, shots):
-    name = "CollectionFlowFixture"
+    first, second = "CollectionFlowFixture", "CollectionSecondFixture"
+
+    def create(name):
+        ui.tap_label("新增收藏集")
+        ui.wait_labels("收藏集名稱")
+        ui.shell("input", "text", name)
+        ui.tap_label("建立")
+        ui.wait_labels(name, BACK, "加入收藏集")
+        ui.tap_label(BACK)
+        ui.wait_labels("收藏集", name, "選取收藏集")
+
+    def bounds(tree, label):
+        return {
+            node.get("bounds") for node in ui.matching(tree, (label,), ui.PACKAGE)
+            if node.get("bounds")
+        }
+
     ui.tap_label("收藏集")
-    ui.tap_label("新增收藏集")
-    ui.wait_labels("收藏集名稱")
-    ui.shell("input", "text", name)
-    ui.tap_label("建立")
-    ui.wait_labels(name, BACK, "加入收藏集")
-    shots.append(screenshot_overlay(output, "collections-create-opened.png", (name, BACK)))
-    ui.tap_label(BACK)
-    ui.wait_labels("收藏集", name)
-    hold_label(name)
-    shots.append(screenshot_overlay(output, "collections-long-press-menu.png", ("重新命名", "刪除收藏集")))
+    create(first)
+    create(second)
+    names = ("收藏集", first, second)
+    before = ui.wait_labels(*names)
+    original_cards = [bounds(before, name) for name in (first, second)]
+    if any(not position for position in original_cards):
+        raise RuntimeError("The synthetic collections have no visible bounds.")
+    def coordinates(region):
+        return tuple(int(part) for part in re.findall(r"\d+", region))
+
+    cards_top = min(coordinates(region)[1] for regions in original_cards for region in regions)
+    def title_bounds(tree):
+        return {region for region in bounds(tree, "收藏集") if coordinates(region)[3] <= cards_top}
+
+    original_title = title_bounds(before)
+    if not original_title:
+        raise RuntimeError("No Collections title is visible above the cards.")
+    hold_label(first)
+    selected = ui.wait_labels(*names, "已選取 1 筆", "全選", "重新命名", "刪除收藏集")
+    if [bounds(selected, name) for name in (first, second)] != original_cards:
+        raise RuntimeError("Collection cards moved when the selection bar appeared.")
+    if title_bounds(selected) != original_title:
+        raise RuntimeError("The Collections title moved or disappeared in selection mode.")
+    menu_nodes = ui.matching(selected, ("重新命名", "刪除收藏集"), ui.PACKAGE)
+    action_bounds = [node.get("bounds", "") for node in menu_nodes]
+    if not action_bounds or any(len(coordinates(b)) != 4 or coordinates(b)[3] > cards_top for b in action_bounds):
+        raise RuntimeError("Selection actions appeared beneath or over the collection cards.")
+    shots.append(screenshot_overlay(output, "collections-selected-one.png", names + ("已選取 1 筆",)))
+
     ui.tap_label("重新命名")
     ui.wait_labels("收藏集名稱", "重新命名")
-    ui.tap_label("取消")
-    hold_label(name)
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait_labels(*names, "已選取 1 筆")
+    ui.tap_label(second)
+    ui.wait_labels(*names, "已選取 2 筆", "取消全選")
+    shots.append(screenshot_overlay(output, "collections-selected-two.png", names + ("已選取 2 筆",)))
+    ui.tap_label("取消全選")
+    ui.wait_labels(*names, "已選取 0 筆", "全選")
+    ui.tap_label("全選")
+    ui.wait_labels(*names, "已選取 2 筆")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait_labels(*names, "選取收藏集")
+    ui.tap_label(second)
+    ui.wait_labels(second, BACK, "加入收藏集")
+    ui.tap_label(BACK)
+    ui.wait_labels(*names)
+
+    hold_label(first)
+    ui.tap_label(second)
     ui.tap_label("刪除收藏集")
-    shots.append(screenshot_overlay(output, "collections-delete-confirmation.png", ("刪除收藏集", "取消")))
+    shots.append(screenshot_overlay(output, "collections-delete-confirmation.png",
+                                    ("刪除收藏集", "只會刪除收藏集", "已選取 2 筆", "取消")))
     ui.tap_label("取消")
-    ui.wait_labels("收藏集", name)
+    ui.wait_labels(*names, "已選取 2 筆")
+    ui.tap_label("刪除收藏集")
+    previous = None
+
+    def settled_confirmation_button():
+        nonlocal previous
+        tree = ui.snapshot()
+        candidate = find_collection_delete_confirmation(tree)
+        if candidate is None:
+            previous = None
+            return None
+        region = candidate.get("bounds")
+        settled = region == previous
+        previous = region
+        if settled:
+            # Keep the actual synthetic emulator accessibility tree for audit.
+            (output / "collections-confirmation-ui.xml").write_text(
+                ET.tostring(tree, encoding="unicode"), encoding="utf-8")
+            return candidate
+        return None
+
+    confirmation = ui.poll("settled collection deletion confirmation button", settled_confirmation_button, seconds=30)
+    if not ui.click_node(confirmation):
+        raise RuntimeError("The visible collection deletion confirmation was not tappable.")
+    ui.wait_labels("尚未建立收藏集")
+    if labels(ui.snapshot()).intersection((first, second)):
+        raise RuntimeError("A confirmed collection is still present.")
 
 
 def exercise_detail_layers(output, shots):
@@ -213,11 +388,34 @@ def exercise_detail_layers(output, shots):
         raise RuntimeError(f"Inbox bounds changed on leaving selection: {before} -> {after_selection}")
     shots.append(screenshot_overlay(output, "inbox-after-selection.png", ("收件匣", text)))
 
+LANGUAGE_LABELS = ("系統預設", "繁體中文", "English", "日本語", "한국어")
+
+
+def exercise_language_picker(output, shots, prefix):
+    for option, title in (("English", "Choose a language"), ("日本語", "言語を選択"),
+                          ("한국어", "언어 선택"), ("系統預設", "Choose a language"), ("繁體中文", "選擇語言")):
+        ui.tap_label(option)
+        # Label values must not change even as the surrounding interface restarts in another locale.
+        ui.wait_labels(title, *LANGUAGE_LABELS)
+        if option == "系統預設":
+            selected = ui.shell("cmd", "locale", "get-app-locales", ui.PACKAGE, "--user", "0").strip()
+            if not re.search(r"\[\s*\]\s*$", selected):
+                raise RuntimeError(f"System default retained an explicit locale: {selected!r}")
+        shots.append(screenshot_overlay(output, f"{prefix}-language-{LANGUAGE_LABELS.index(option)}.png",
+                                        (title, *LANGUAGE_LABELS)))
+
+
 def exercise_first_run(output, shots, *, approve=False):
     prefix = "intro-granted" if approve else "intro"
     def stage(key, title, *required):
         shots.append(screenshot_overlay(output, f"{prefix}-{key}.png", (title, *required)))
 
+    initial = ui.snapshot()
+    if ui.has_labels(initial, "選擇語言"):
+        if not approve:
+            exercise_language_picker(output, shots, prefix)
+        stage("language", "選擇語言", "下一步")
+        ui.tap_label("下一步")
     stage("welcome", "收好筆記與檔案", "下一步")
     ui.tap_label("下一步")
     stage("capture", "擷取與收納", "下一步")
@@ -344,7 +542,186 @@ def check_screen_shortcut(output):
         ui.shell("cmd", "statusbar", "remove-tile", tile)
 
 
-def review(apk, output):
+def exercise_reminder(output, shots):
+    fixture = "Header stability fixture"
+    ui.tap_label(fixture)
+    ui.tap_reachable("新增提醒")
+    ui.tap_reachable("30 分鐘後提醒我")
+    ui.wait_labels("提醒已儲存在此裝置。", "此提醒已儲存，但尚未啟用通知。請開啟提醒後接收。")
+    shots.append(screenshot_overlay(output, "reminder-queued-disabled.png", ("提醒已儲存在此裝置。",)))
+    ui.tap_reachable("取消提醒", direction="up")
+    ui.wait_labels("已取消提醒。")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait_labels("關閉", "新增提醒")
+    ui.tap_label("關閉")
+    ui.wait_labels("收件匣", fixture)
+    (output / "reminder-review.txt").write_text(
+        "A reminder was queued while notifications were off, then canceled through the item UI. Software delivery timing was not asserted.\n",
+        encoding="utf-8",
+    )
+
+def exercise_live_offline_workflows(output, shots):
+    """Drive real restore, rule, reviewed CSV and exact-source controls."""
+    ui.shell("am", "force-stop", ui.PACKAGE)
+    ui.theme(False)
+    ui.set_font_scale("1.0")
+    ui.start_app()
+    ui.wait_labels("收件匣", "收藏集", SETTINGS)
+    ui.prepare_review_fixture(include_live_workflows=True)
+    ui.tap_label(SETTINGS)
+    wait_title = "審閱收藏集規則"
+    seek("備份與匯出")
+    ui.select_review_archive(in_backup=True, wait_all_labels=False)
+    ui.tap_reachable("還原")
+    ui.wait_labels("備份與匯出", "匯入備份")
+    ui.select_review_archive(in_backup=True, wait_all_labels=False)
+    ui.tap_reachable("擷取紀錄相符", tap=False)
+    shots.append(screenshot_overlay(output, "restore-collision-preview.png", ("擷取紀錄相符",)))
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    page("備份與匯出")
+    back_to_index(on_screen=True)
+    seek(wait_title)
+    page(wait_title)
+    ui.tap_reachable("週六的行李")
+    ui.tap_reachable("選擇收藏集")
+    ui.tap_label(ui.COLLECTION_TITLE)
+    ui.tap_reachable("僅預覽，不套用")
+    ui.tap_reachable("這是預覽，不會套用變更。", tap=False)
+    if ui.matching(ui.snapshot(), ("確認並加入",), ui.PACKAGE):
+        raise RuntimeError("The dry-run proposal exposed an apply control.")
+    shots.append(screenshot_overlay(output, "rule-preview-only.png", ("這是預覽，不會套用變更。",)))
+    ui.tap_reachable("返回選擇項目")
+    ui.tap_reachable("查看建議")
+    ui.tap_reachable("確認並加入")
+    ui.tap_reachable("已加入收藏集。", tap=False)
+    shots.append(screenshot_overlay(output, "rule-confirmed.png", ("已加入收藏集。",)))
+    ui.tap_label("收藏集")
+    ui.tap_reachable(ui.COLLECTION_TITLE)
+    ui.tap_reachable("週六的行李", tap=False)
+    ui.tap_label("收件匣")
+    ui.tap_reachable("器材採購測試", direction="up")
+    ui.tap_reachable("審閱表格")
+    ui.tap_reachable("開啟審閱")
+    ui.tap_reachable("查看來源")
+    ui.tap_reachable("原文引句，UTF-16 範圍 [", exact=False, tap=False)
+    for _ in range(3):
+        ui.tap_reachable("確認原文")
+    ui.tap_reachable("儲存")
+    ui.tap_reachable("表格已儲存在這部裝置。", tap=False)
+    shots.append(screenshot_overlay(output, "reviewed-table-saved.png", ("表格已儲存在這部裝置。",)))
+    ui.tap_reachable("確認匯出 CSV")
+
+    def save_control():
+        return [node for node in ui.snapshot().iter("node")
+                if node.get("package", "").endswith("documentsui")
+                and node.get("enabled") != "false"
+                and any(value.casefold() in {"save", "儲存"} for value in ui.labels_of(node))]
+
+    ui.poll("reviewed CSV destination", lambda: ui.matching(ui.snapshot(), ("Enfold-reviewed-table",), exact=False))
+    if not any(ui.click_node(node) for node in ui.poll("DocumentsUI Save control", save_control)):
+        raise RuntimeError("The DocumentsUI Save control is not actionable.")
+    ui.tap_reachable("已匯出審閱表格。", tap=False)
+    path = "/sdcard/Download/Enfold-reviewed-table.csv"
+    contents = ui.shell("cat", path)
+    if not all(text in contents for text in ("山線文具", "NT$ 850", "2 件", "Accepted")):
+        raise RuntimeError("The reviewed CSV did not contain all confirmed columns.")
+    (output / "reviewed-table-fixture.csv").write_text(contents, encoding="utf-8")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.tap_reachable("關閉", direction="up")
+    ui.tap_label("搜尋")
+    ui.wait_labels("搜尋標題、內文、圖片裡的字", "只搜尋來源文字")
+    ui.shell("input", "text", "02.06")
+    ui.tap_label("只搜尋來源文字")
+    ui.tap_reachable("河岸放映")
+    ui.tap_reachable("符合的來源文字", tap=False)
+    ui.tap_reachable("UTF-16 範圍：6 到 11（不含終點）", tap=False)
+    shots.append(screenshot_overlay(output, "source-search-detail.png", ("符合的來源文字", "UTF-16 範圍：6 到 11（不含終點）")))
+
+
+def find_privacy_control(tree, tag):
+    matching = {}
+    for node in ui.find_nodes(tree, ui.PACKAGE):
+        if node.get("resource-id", "").rsplit("/", 1)[-1] != tag:
+            continue
+        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if bounds:
+            left, top, right, bottom = map(int, bounds.groups())
+            if right > left and bottom > top:
+                matching[(left, top, right, bottom)] = node
+    if len(matching) == 1:
+        coordinates, control = next(iter(matching.items()))
+        return control, coordinates
+    return None
+
+
+def assert_trailing_privacy_save(bounds, width, height):
+    left, top, right, bottom = bounds
+    if not (0.50 * width < left < right <= width and right > 0.80 * width
+            and 0.50 * height < top < bottom <= height):
+        raise RuntimeError(f"Save is not in the trailing lower action area: {bounds!r}.")
+
+
+def exercise_privacy_save(output, shots, scale, fixture, zone):
+    def open_editor():
+        ui.tap_label(fixture)
+        ui.wait_labels("關閉", "更多", fixture)
+        ui.tap_label("更多")
+        ui.tap_label("項目隱私")
+        ui.wait_labels("項目隱私", fixture, "個人", "工作")
+
+    def seek_control(tag):
+        for turn in range(8):
+            tree = ui.snapshot()
+            matched = find_privacy_control(tree, tag)
+            if matched:
+                return matched
+            if turn < 7:
+                ui.swipe_fraction(0.54, 0.86, 0.54, 0.52, duration=260)
+        raise RuntimeError(f"Item privacy control is unreachable: {tag!r}.")
+
+    ui.shell("am", "start", "-W", "-n", ui.ACTIVITY, "-a", "android.intent.action.SEND",
+             "-t", "text/plain", "--es", "android.intent.extra.TEXT", fixture)
+    ui.wait_labels("收件匣", fixture)
+    open_editor()
+    action, _ = seek_control("privacy-zone-" + zone)
+    if not ui.click_node(action):
+        raise RuntimeError("Could not select a different privacy zone.")
+    time.sleep(0.45)
+    save, bounds = seek_control("privacy-save-action")
+    if save.get("enabled") != "true" or save.get("clickable") != "true":
+        raise RuntimeError("A changed Item privacy form did not offer an enabled Save.")
+    image = ui.adb("exec-out", "screencap", "-p", binary=True)
+    width, height = ui.png_dimensions(image)
+    assert_trailing_privacy_save(bounds, width, height)
+    name = f"item-privacy-trailing-save-{int(scale * 100)}.png"
+    (output / name).write_bytes(image)
+    shots.append(dict(file=name, pixels=[width, height], bounds=list(bounds), fontScale=scale,
+                      sha256=hashlib.sha256(image).hexdigest()))
+    if not ui.click_node(save):
+        raise RuntimeError("The trailing Item privacy Save could not be tapped.")
+
+    def closed_after_save():
+        tree = ui.snapshot()
+        return tree if "項目隱私" not in labels(tree) and "關閉" in labels(tree) else None
+
+    ui.poll("Item privacy editor closed after the Save action", closed_after_save, seconds=35)
+    ui.tap_label("更多")
+    ui.tap_label("項目隱私")
+    ui.wait_labels("項目隱私", fixture)
+    saved_zone, _ = seek_control("privacy-zone-" + zone)
+    if saved_zone.get("selected") != "true" and saved_zone.get("checked") != "true":
+        raise RuntimeError(f"Saved privacy zone did not survive reopening the editor: {saved_zone.attrib!r}.")
+    unchanged_save, _ = seek_control("privacy-save-action")
+    if unchanged_save.get("enabled") != "false":
+        raise RuntimeError("A reopened, unchanged Item privacy form must not be savable.")
+    (output / f"item-privacy-persisted-{int(scale * 100)}.xml").write_text(
+        ET.tostring(ui.snapshot(), encoding="unicode"), encoding="utf-8")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.tap_reachable("關閉", direction="up")
+    ui.wait_labels("收件匣", fixture)
+
+
+def review(apk, output, collections_only=False, trailing_actions_only=False):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
     ui.zh_tw()
@@ -353,7 +730,42 @@ def review(apk, output):
     if root is None or not 320 <= root < 600:
         raise RuntimeError(f"Expected a compact AVD, got {root}dp.")
     shots = []
+    if collections_only or trailing_actions_only:
+        ui.theme(False)
+        ui.set_font_scale("1.0")
+        ui.start_app()
+
+        def inbox_ready():
+            tree = ui.snapshot()
+            # Onboarding prose mentions all three tabs, but does not expose them as actions.
+            for node in ui.matching(tree, ("略過",), ui.PACKAGE):
+                if ui.click_node(node):
+                    return None
+            if {"收件匣", "收藏集", SETTINGS}.issubset(labels(tree)) and ui.where_is_app():
+                return tree
+            return None
+
+        ui.poll("first-run skip or Inbox navigation", inbox_ready, seconds=80)
+        if trailing_actions_only:
+            exercise_privacy_save(output, shots, 1.0, "PrivacyFormFixture", "work")
+            ui.shell("am", "force-stop", ui.PACKAGE)
+            ui.set_font_scale("2.0")
+            ui.start_app()
+            ui.poll("Inbox at 200 percent font", inbox_ready, seconds=60)
+            exercise_privacy_save(output, shots, 2.0, "LargePrivacyFormFixture", "private")
+            (output / "trailing-save-verification.json").write_text(
+                json.dumps(dict(api=35, displayWidthDp=root, locale="zh-TW", screenshots=shots,
+                                scope="Item privacy Save hit bounds and persisted zone"), indent=2) + "\n",
+                encoding="utf-8")
+            return
+        evaluate_collections(output, shots)
+        proof = dict(api=35, displayWidthDp=root, locale="zh-TW", screenshots=shots,
+                     scope="Collections multi-selection on a disposable portrait phone")
+        (output / "collections-verification.json").write_text(
+            json.dumps(proof, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return
     completed = []
+    language_enabled = False
     for dark, scale in ((False, 1.0), (True, 1.0), (False, 2.0), (True, 2.0)):
         prefix = f"{'dark' if dark else 'light'}-font{int(scale * 100)}"
         ui.shell("am", "force-stop", ui.PACKAGE)
@@ -363,12 +775,13 @@ def review(apk, output):
         if not dark and scale == 1.0:
             def started():
                 tree = ui.snapshot()
-                return tree if ui.has_labels(tree, "收好筆記與檔案") or ui.has_labels(tree, SETTINGS, "收件匣") else None
+                return tree if ui.has_labels(tree, "收好筆記與檔案") or ui.has_labels(tree, "選擇語言") or ui.has_labels(tree, SETTINGS, "收件匣") else None
             initial = ui.poll("initial setup or the Inbox", started, seconds=60)
-            if ui.has_labels(initial, "收好筆記與檔案"):
+            language_enabled = ui.has_labels(initial, "選擇語言")
+            if ui.has_labels(initial, "收好筆記與檔案") or language_enabled:
                 exercise_first_run(output, shots)
                 ui.tap_label(SETTINGS)
-                seek("關於")
+                open_about_from_dock()
                 ui.tap_reachable("重新觀看使用介紹")
                 exercise_first_run(output, shots, approve=True)
                 ui.tap_label("搜尋")
@@ -392,15 +805,34 @@ def review(apk, output):
         ui.tap_label(SETTINGS)
         ui.wait_labels(SETTINGS, ROUTES[0][1])
         shots.append(capture(output, f"{prefix}-index.png", SETTINGS, dark, scale, is_index=True))
+        open_about_from_dock()
+        shots.append(screenshot_overlay(output, f"{prefix}-about-dock.png", ("隱私政策", "第三方授權")))
+        for nested_key, nested_title in ABOUT_CHILDREN:
+            ui.tap_reachable(nested_title)
+            shots.append(capture(output, f"{prefix}-{nested_key}.png", nested_title, dark, scale))
+            ui.tap_label(BACK, seconds=20)
+            ui.wait_labels("關於", "隱私政策", "第三方授權")
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait_labels(SETTINGS, "備份與匯出")
         for index, (key, title) in enumerate(ROUTES):
             seek(title)
             shots.append(capture(output, f"{prefix}-{key}.png", title, dark, scale))
-            if key == "about":
-                for nested_key, nested_title in ABOUT_CHILDREN:
-                    seek(nested_title)
-                    shots.append(capture(output, f"{prefix}-{nested_key}.png", nested_title, dark, scale))
-                    ui.tap_label(BACK, seconds=20)
-                    page(title)
+            if language_enabled and key == "appearance" and not dark and scale == 1.0:
+                ui.tap_reachable("應用程式語言")
+                ui.tap_reachable("日本語")
+                ui.wait_labels("外観")
+                ui.tap_reachable("アプリの言語")
+                ui.tap_reachable("繁體中文")
+                page("外觀")
+                ui.tap_reachable("應用程式語言")
+                shots.append(screenshot_overlay(output, "settings-language.png",
+                                                ("繁體中文", "日本語", "한국어")))
+                ui.shell("input", "keyevent", "KEYCODE_BACK")
+                page("外觀")
+            if key == "shortcuts" and not dark and scale == 1.0:
+                ui.tap_reachable("只提供擷取捷徑，不會顯示收藏庫內容。", tap=False)
+                shots.append(screenshot_overlay(output, "widget-shortcuts.png",
+                                                ("只提供擷取捷徑，不會顯示收藏庫內容。",)))
             back_to_index(on_screen=index % 2 == 0)
             completed.append(f"{prefix}-{key}")
         rewind()
@@ -409,8 +841,9 @@ def review(apk, output):
         ui.tap_label("收錄")
         ui.tap_reachable("文字、連結與語音", tap=False)
         shots.append(screenshot_overlay(output, f"{prefix}-capture-actions.png", ("文字、連結與語音",)))
-        ui.tap_reachable("儲存聯絡電話", tap=False)
-        shots.append(screenshot_overlay(output, f"{prefix}-capture-contact.png", ("儲存聯絡電話",)))
+        shown = labels(ui.snapshot())
+        if shown.intersection(("儲存聯絡電話", "儲存聯絡資訊")):
+            raise RuntimeError("The removed contact capture action is still visible.")
         ui.shell("input", "keyevent", "KEYCODE_BACK")
         ui.wait_labels("收件匣", "收藏集")
         ui.tap_label("收錄")
@@ -425,8 +858,10 @@ def review(apk, output):
         if not dark and scale == 1.0:
             evaluate_collections(output, shots)
             exercise_detail_layers(output, shots)
+            exercise_reminder(output, shots)
             exercise_attachment_review(output)
             check_screen_shortcut(output)
+    exercise_live_offline_workflows(output, shots)
     proof = dict(api=35, displayWidthDp=root, locale="zh-TW", completedRoutes=completed, screenshots=shots,
                  build="unsigned release configuration with disposable emulator signature",
                  scope="Synthetic empty phone; navigation only, not device or store approval")
@@ -435,21 +870,29 @@ def review(apk, output):
 
 
 def main():
-    if len(sys.argv) != 3:
-        raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY")
+    flags = sys.argv[3:]
+    if len(sys.argv) < 3 or flags not in ([], ["--collections-only"], ["--trailing-actions-only"]):
+        raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY "
+                         "[--collections-only|--trailing-actions-only]")
     apk = Path(sys.argv[1]).resolve(strict=True)
     output = Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
     try:
-        review(apk, output)
+        review(apk, output, collections_only="--collections-only" in flags,
+               trailing_actions_only="--trailing-actions-only" in flags)
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         try:
             (output / "failure-screen.png").write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
             tree = ui.raw_snapshot()
+            (output / "failure-ui.xml").write_text(ET.tostring(tree, encoding="unicode"), encoding="utf-8")
             focused = ui.shell("dumpsys", "window", "windows")
             focus_lines = [line.strip() for line in focused.splitlines() if "mCurrentFocus=" in line]
             lines = [*focus_lines, f"App accessibility labels: {sorted(labels(tree))!r}"]
+            lines.append("About accessibility nodes: " + repr([
+                {key: node.get(key) for key in ("text", "content-desc", "resource-id", "enabled", "clickable", "bounds")}
+                for node in ui.matching(tree, ("關於",), ui.PACKAGE)
+            ]))
             (output / "failure-ui.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
             print("\n".join(lines), flush=True)
         except Exception as capture_error:

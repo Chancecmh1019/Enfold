@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.media.projection.MediaProjectionConfig
@@ -66,6 +67,10 @@ class ScreenCaptureActivity : ComponentActivity() {
     }
     private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         if (allowed) model.record() else model.error = R.string.no_mic
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(EnfoldAppLanguages.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -231,7 +236,10 @@ private fun ScreenReview(frame: ScreenFrame, model: ScreenReviewModel, microphon
             exit()
         }
     }
-    BackHandler(enabled = model.saving || model.sent) {}
+    // Explicitly finish the review even when it is the root of a launcher shortcut task.
+    BackHandler {
+        if (!model.saving && !model.sent) exit()
+    }
     Surface(color = backdrop, contentColor = ink, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {

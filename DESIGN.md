@@ -56,7 +56,9 @@ scrolls on Inbox and Collections. Settings uses a compact heading from the
 start; its subpages share one pinned title and Back row above the scrolling
 content. Use a borderless, rounded lower edge with a frosted backdrop on
 supported devices, or an opaque tonal surface otherwise. The Inbox utility
-row stays reachable under the title; selection takes its place.
+row stays reachable under the title; selection takes its place. Collections
+uses the same fixed selection row and card indicators. Long press selects the
+card instead of opening an anchored menu; system Back or Cancel clears selection.
 
 On phones use one adaptive pane; on wider devices keep the rail and do not
 reserve detail space before a selection. Bound wide reading surfaces, avoid
@@ -88,11 +90,22 @@ under the compact navigation controls, not through the foreground icons, the lis
 or the detail surface. Real device optical and performance checks remain required. Do not label a tint or a
 generic blur as Liquid Glass.
 
+## Form actions
+
+Place explicit Save or apply actions at the trailing edge at the end of a form.
+Put Cancel or another secondary choice before the primary action. Stacked lines
+at large font scales still align to the trailing edge. Keep existing autosave
+flows, native pickers, capture send buttons, and distinct full-width
+confirmation or export actions in their established positions.
+
 ## Lifecycle and motion
 
 Use the OS-owned Android splash and a startup surface that matches the brand
-canvas. Do not insert a second splash route; existing onboarding remains
-separate. Dynamic wallpaper color may differ from the native startup surface.
+canvas. Do not insert a second splash activity. The in-place launcher handoff
+uses the Enfold mark and a short green arc; first launch adds a one-time original
+illustration before the existing language-first onboarding. Direct capture skips
+the handoff. See `@docs/design/LAUNCH-MOTION.md`. Dynamic wallpaper color may
+differ from the native startup surface.
 Read `@docs/design/MORNYE-PARITY.md` before changing reference-derived
 controls and motion. Open the selected capture without a zoom or page slide. Keep navigation
 selection stationary and tap-driven. Inside Collections, slide content left to

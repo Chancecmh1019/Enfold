@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.enfold.studio.design.EnfoldOutlinedButton
 import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.design.SettingsChoice
+import com.enfold.studio.design.SettingsChoiceRow
 
 class ScreenCaptureTile : TileService() {
     @SuppressLint("StartActivityAndCollapseDeprecated")
@@ -81,7 +83,7 @@ private fun setScreenEntry(context: Context, shortcut: Boolean) {
 
 /** Do not interpret a device brand as proof that a hardware key is already configured. */
 @Composable
-internal fun ScreenLaunchControls() {
+internal fun ScreenLaunchControls(showTitle: Boolean = true, compactChoices: Boolean = false) {
     val context = LocalContext.current
     val maker = Build.MANUFACTURER.lowercase()
     val instructions = when {
@@ -109,10 +111,17 @@ internal fun ScreenLaunchControls() {
         }
     }
     val label = stringResource(R.string.screen_capture_label)
-    Text(label, style = MaterialTheme.typography.titleMedium)
+    if (showTitle) Text(label, style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.screen_capture_setup), style = MaterialTheme.typography.bodySmall)
     if (instructions != null || useHardware) {
-        Column(Modifier.fillMaxWidth().selectableGroup()) {
+        if (compactChoices) {
+            val tile = SettingsChoice(false, stringResource(R.string.screen_capture_tile_choice))
+            val hardware = SettingsChoice(true, stringResource(R.string.screen_capture_shortcut_setting))
+            SettingsChoiceRow(R.string.settings_capture_entry, R.drawable.ic_capture_tile,
+                if (useHardware) hardware else tile, if (instructions != null) listOf(tile, hardware) else listOf(tile)) {
+                if (it) needsCheck = true else choose(false)
+            }
+        } else Column(Modifier.fillMaxWidth().selectableGroup()) {
             ScreenEntryOption(R.string.screen_capture_tile_choice, !useHardware) { choose(false) }
             if (instructions != null) {
                 ScreenEntryOption(R.string.screen_capture_shortcut_setting, useHardware) { if (!useHardware) needsCheck = true }

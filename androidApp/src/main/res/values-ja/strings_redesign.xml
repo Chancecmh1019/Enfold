@@ -1,0 +1,22 @@
+<resources>
+    <string name="detail_tools">その他のツール</string>
+    <string name="detail_tools_summary">内容の確認、リマインダー、抽出した情報</string>
+    <string name="voice_desc">音声を録音して保存</string>
+    <string name="inbox_add_short">追加</string>
+    <string name="appearance_reset">既定の外観に戻す</string>
+    <string name="intro_enter_inbox">受信トレイを開く</string>
+    <string name="intro_custom_appearance">外観をカスタマイズ</string>
+    <string name="appearance_summary">端末の配色とナビゲーションバーの質感</string>
+    <string name="backup_short_summary">バックアップの取り込みと書き出し</string>
+    <string name="quick_capture_heading">クイック保存</string>
+    <string name="quick_capture_note">メモを書く</string>
+    <string name="quick_capture_empty">受信トレイにはまだ項目がありません。追加した項目や Enfold に共有した項目はここに表示されます。</string>
+    <string name="inbox_no_actions">確認が必要な項目はありません</string>
+    <string name="inbox_has_actions">確認できます</string>
+    <string name="inbox_action_empty">確認待ちのアクションはありません。</string>
+    <string name="inbox_action_ready">保存した項目から提案されたアクションを確認します。</string>
+    <string name="inbox_filter_notes">メモ</string>
+    <string name="inbox_review_heading">アクション</string>
+    <string name="search_empty_library">まだ検索できる項目はありません</string>
+    <string name="search_empty_library_hint">受信トレイにはまだ項目がありません。\n追加または共有すると、ここで検索できます。</string>
+</resources>

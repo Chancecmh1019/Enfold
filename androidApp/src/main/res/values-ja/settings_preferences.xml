@@ -1,0 +1,15 @@
+<resources>
+    <string name="settings_theme">テーマ</string>
+    <string name="settings_theme_system">システム設定に従う</string>
+    <string name="settings_theme_light">ライト</string>
+    <string name="settings_theme_dark">ダーク</string>
+    <string name="settings_glass">ガラス効果</string>
+    <string name="settings_glass_auto">自動</string>
+    <string name="settings_glass_off">オフ</string>
+    <string name="settings_glass_help">「自動」を選択すると、端末やシステムの設定がガラス効果に対応していない場合に、不透明な背景を表示します。</string>
+    <string name="settings_protect_screen">画面の内容を保護</string>
+    <string name="settings_protect_screen_help">最近使ったアプリでのプレビューを非表示にし、Enfold の画面を撮影したり共有したりできないようにします。</string>
+    <string name="settings_app_language">アプリの言語</string>
+    <string name="settings_app_language_unavailable">この端末では Android のアプリ言語設定を開けませんでした。</string>
+    <string name="settings_replay_intro">初期設定ガイドをもう一度表示</string>
+</resources>

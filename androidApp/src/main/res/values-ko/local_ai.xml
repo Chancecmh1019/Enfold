@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="local_ai_title">기기 내 요약</string>
+    <string name="local_ai_summarize">기기에서 요약</string>
+    <string name="local_ai_checking">모델 사용 가능 여부를 확인하는 중…</string>
+    <string name="local_ai_ready">내장 모델을 사용할 수 있습니다. 텍스트는 이 기기 밖으로 전송되지 않습니다.</string>
+    <string name="local_ai_not_packaged">이 버전에는 이 기기에서 사용할 로컬 AI가 포함되어 있지 않습니다.</string>
+    <string name="local_ai_cpu_unsupported">이 휴대전화에서는 로컬 AI를 지원하지 않습니다.</string>
+    <string name="local_ai_device">로컬 AI를 사용하려면 지원되는 64비트 기기와 더 많은 메모리가 필요합니다.</string>
+    <string name="local_ai_delivery">Google Play가 Enfold와 함께 모델을 설치합니다. 계정, 모델 파일 또는 체크섬을 직접 입력할 필요가 없습니다.</string>
+    <string name="local_ai_excerpt">처음 %1$d자만 사용합니다.</string>
+    <string name="local_ai_error">요약하지 못했습니다. 메모리나 저장공간을 확보한 후 다시 시도하십시오.</string>
+    <string name="local_ai_review">AI가 만든 초안입니다. 원본과 비교해 확인하십시오.</string>
+    <string name="storage_models">로컬 AI 캐시</string>
+    <string name="local_ai_pack_size">설치된 모델: %1$s</string>
+    <string name="local_ai_cache_size">준비된 모델 사본: %1$s</string>
+    <string name="local_ai_cache_clear">준비된 모델 사본 지우기</string>
+    <string name="local_ai_cache_warning">추론에 사용한 사본을 지웁니다. Google Play에서 설치한 모델은 그대로 유지되며, 요약을 요청하면 Enfold가 사본을 다시 준비합니다. 저장한 항목, 백업 및 녹음은 삭제되지 않습니다.</string>
+</resources>

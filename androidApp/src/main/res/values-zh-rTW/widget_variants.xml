@@ -1,0 +1,10 @@
+<resources>
+    <string name="widget_small_label">快速擷取：小型</string>
+    <string name="widget_medium_label">快速擷取：寬型</string>
+    <string name="widget_large_label">快速擷取：大型</string>
+    <string name="widget_four_description">新增文字、拍照、選取照片與選取檔案。不顯示已儲存的內容。</string>
+    <string name="widget_text_short">文字</string>
+    <string name="widget_camera_short">拍照</string>
+    <string name="widget_photos_short">照片</string>
+    <string name="widget_files_short">檔案</string>
+</resources>

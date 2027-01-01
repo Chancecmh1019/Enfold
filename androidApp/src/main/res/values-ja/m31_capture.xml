@@ -1,0 +1,7 @@
+<resources>
+    <string name="capture_widget_label">Enfold クイック保存</string>
+    <string name="capture_widget_description">保存済みの内容を表示せずに、テキストの追加や写真の撮影ができます。</string>
+    <string name="link_capture_title">このリンクを保存しますか？</string>
+    <string name="link_capture_body">Enfold に保存されるのはアドレスだけです。ページを開いたり取得したりすることはありません。</string>
+    <string name="link_capture_invalid">このリンクは保存できません。有効な HTTP または HTTPS アドレスを使用してください。</string>
+</resources>

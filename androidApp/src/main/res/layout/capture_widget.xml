@@ -3,37 +3,27 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_surface"
-    android:gravity="center"
-    android:padding="8dp"
+    android:padding="4dp"
     android:orientation="vertical">
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:fontFamily="@font/enfold_serif_regular"
-        android:text="@string/app_name"
-        android:textColor="@color/widget_ink"
-        android:textSize="15sp" />
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="6dp"
         android:layout_weight="1"
         android:orientation="horizontal">
-
         <TextView
             android:id="@+id/widget_new_text"
             style="@style/CaptureWidgetAction"
-            android:layout_marginEnd="3dp"
+            android:background="@drawable/widget_action_accent"
             android:drawableTop="@drawable/ic_widget_text"
-            android:text="@string/shortcut_new_text" />
-
+            android:text="@string/widget_text_short"
+            android:contentDescription="@string/shortcut_new_text" />
         <TextView
             android:id="@+id/widget_new_photo"
             style="@style/CaptureWidgetAction"
-            android:layout_marginStart="3dp"
+            android:background="@drawable/widget_action_compact_camera"
             android:drawableTop="@drawable/ic_take_photo"
-            android:text="@string/take_photo" />
+            android:text="@string/widget_camera_short"
+            android:contentDescription="@string/take_photo"
+            android:layout_marginStart="4dp" />
     </LinearLayout>
 </LinearLayout>

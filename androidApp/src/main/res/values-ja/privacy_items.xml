@@ -1,0 +1,25 @@
+<resources>
+    <string name="privacy_item_title">項目のプライバシー</string>
+    <string name="privacy_item_help">項目を開くとプライバシーを設定できます。ゴミ箱にない項目を、タイトルやファイル名で検索できます。</string>
+    <string name="privacy_affected_items">設定の対象項目</string>
+    <string name="privacy_affected_empty">非公開、処理対象外、期限切れ、またはデスクトップでの抜粋表示を許可した項目はありません。</string>
+    <string name="privacy_item_excluded">処理対象外</string>
+    <string name="privacy_excerpt_allowed">デスクトップでの抜粋表示を許可済み</string>
+    <string name="privacy_item_expired">期限切れ</string>
+    <string name="privacy_reload">項目を再読み込み</string>
+    <string name="privacy_expiry_help">有効期限を過ぎた項目には目印が付きます。元の項目は削除も非表示にもなりません。</string>
+    <string name="privacy_choose_expiry">有効期限を選択</string>
+    <string name="privacy_expiry_value">有効期限：%1$s</string>
+    <string name="privacy_clear_expiry">日付を消去</string>
+    <string name="privacy_apply_date">この日付を使用</string>
+    <string name="privacy_terms_help">語句を 1 件ずつ追加してください。編集中は語句をタップすると削除できます。変更後は保存してください。保存した語句は文字起こしの編集時にすばやく入力できますが、自動認識には影響しません。</string>
+    <string name="privacy_terms_empty">まだ語句が保存されていません。</string>
+    <string name="privacy_remove_term">%1$s を削除</string>
+    <string name="privacy_new_term">新しい語句</string>
+    <string name="privacy_add_term">語句を追加</string>
+    <string name="privacy_changed">別の画面でプライバシー設定が変更されました。この編集画面を開き直してから保存してください。</string>
+    <string name="privacy_open_detail">項目を開く：%1$s</string>
+    <string name="privacy_exclude_control">文字認識と候補の生成の対象外にします。バックアップには含まれます。</string>
+    <string name="privacy_excerpt_control">デスクトップ向けの書き出しにタイトルと先頭 240 文字までを含める</string>
+    <string name="privacy_pin_control">整理時にこの項目の参照を許可する</string>
+</resources>

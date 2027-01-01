@@ -31,7 +31,7 @@ model archives, or an Enfold/llama/ggml native LLM backend.
 - Backup and export keeps its existing encryption and formats, moves
   encrypted export to the primary action, and separates import from export.
   Pasted web links use the same draft composer and explicit save action as
-  text. Contact capture still requires preview and confirmation.
+  text. The dedicated contact picker has been removed; previously stored text remains unchanged.
 - This branch does not integrate the live roadmap prototype branch, change
   the application identity, introduce permissions or dependencies, change
   database or backup formats, or submit anything to Play.
@@ -77,7 +77,7 @@ layout, punctuation may be formatted but line breaks are preserved.
 
 First-run setup lists microphone, photo library, camera and other system
 access separately. The microphone is the only Enfold runtime permission
-prompt; it is optional. Photos, files and contacts use Android pickers,
+prompt; it is optional. Photos and files use Android pickers,
 and an external camera can return a photo without app camera permission.
 No permission was added to the manifest.
 

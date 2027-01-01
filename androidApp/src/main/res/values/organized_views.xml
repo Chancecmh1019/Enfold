@@ -7,7 +7,7 @@
     <string name="organized_view_map">Mind map</string>
     <string name="organized_view_outline">Outline</string>
     <string name="organized_view_export">Export Markdown</string>
-    <string name="organized_view_edit">Edit organization</string>
+    <string name="organized_view_edit">Edit structure</string>
     <string name="organized_view_source_line">Source lines: %1$s</string>
     <string name="organized_view_empty">There are no important lines to show.</string>
     <string name="organized_view_item">Source item</string>

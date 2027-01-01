@@ -19,4 +19,25 @@
     <string name="roadmap_tables_stale">來源已變更或無法使用，請重新建立表格。</string>
     <string name="roadmap_tables_csv">確認匯出 CSV</string>
     <string name="roadmap_tables_markdown">確認匯出 Markdown</string>
+    <string name="table_create">審閱表格</string>
+    <string name="table_lane_original">原始文字</string>
+    <string name="table_lane_ocr">辨識原文</string>
+    <string name="table_lane_ocr_correction">修正後的辨識文字</string>
+    <string name="table_lane_asr">原始逐字稿</string>
+    <string name="table_lane_transcript_correction">修正後的逐字稿</string>
+    <string name="table_template_expense">支出</string>
+    <string name="table_template_appointment">行程</string>
+    <string name="table_template_notice">通知</string>
+    <string name="table_select_source">選擇一份來源。原始內容不會變更。</string>
+    <string name="table_select_template">選擇表格格式。不明確的欄位會留白。</string>
+    <string name="table_review">開啟審閱</string>
+    <string name="table_previous_stale">已儲存的表格使用舊版來源。確認新版後，可儲存並取代舊表格。</string>
+    <string name="table_quote_range">原文引句，UTF-16 範圍 [%1$d, %2$d)</string>
+    <string name="table_replace">取代已儲存的表格</string>
+    <string name="table_plaintext">匯出的檔案未加密，請選擇可信任的儲存位置。</string>
+    <string name="table_exported">已匯出審閱表格。</string>
+    <string name="table_saved">表格已儲存在這部裝置。</string>
+    <string name="table_failed">無法完成表格操作，原始內容未變更。</string>
+    <string name="table_reset">更換來源或表格格式</string>
+    <string name="table_discard_close">捨棄變更並關閉</string>
 </resources>

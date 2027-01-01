@@ -1,6 +1,11 @@
 package com.enfold.studio.design
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.FlowRowScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.shape.CircleShape
@@ -18,6 +23,7 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -60,4 +66,16 @@ internal fun InboxUtilityAction(icon: Int, label: Int, action: () -> Unit, enabl
             Icon(painterResource(icon), contentDescription = description)
         }
     }
+}
+
+/** Keep explicit form commits at the trailing edge, including after a wrap at large font sizes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TrailingFormActions(content: @Composable FlowRowScope.() -> Unit) {
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small, Alignment.End),
+        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny),
+        content = content,
+    )
 }

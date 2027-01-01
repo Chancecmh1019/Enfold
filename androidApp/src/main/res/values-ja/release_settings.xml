@@ -1,0 +1,27 @@
+<resources>
+    <string name="release_backup_and_export">バックアップと書き出し</string>
+    <string name="release_backup_summary">バックアップの復元や、ライブラリのコピーの保存</string>
+    <string name="release_storage_summary">ライブラリとファイルの使用容量を確認</string>
+    <string name="release_capture_recognition">取り込みと文字認識</string>
+    <string name="release_capture_summary">自動文字認識、処理待ちの項目、ショートカット</string>
+    <string name="release_appearance">外観</string>
+    <string name="release_appearance_summary">テーマ、端末の配色、ガラス効果、言語</string>
+    <string name="release_privacy_permissions">プライバシーと権限</string>
+    <string name="release_privacy_summary">マイクへのアクセス、保護した項目、最近使ったアプリでの表示</string>
+    <string name="release_about_summary">バージョン、プライバシーポリシー、ライセンス、初期設定ガイド</string>
+    <string name="release_group_data">データ</string>
+    <string name="release_group_capture">取り込み</string>
+    <string name="release_group_personal">アプリの設定</string>
+    <string name="release_group_information">アプリ情報</string>
+    <string name="release_group_ai">AI 機能</string>
+    <string name="release_group_debug">開発者向けツール</string>
+    <string name="release_ocr_section">文字認識</string>
+    <string name="release_auto_ocr">新しい画像の文字を自動で認識する</string>
+    <string name="release_auto_ocr_description">新しく保存した画像にのみ適用します。既存の処理や PDF には影響しません。文字認識を手動で開始することもできます。</string>
+    <string name="release_queue_unprocessed">未処理</string>
+    <string name="release_queue_recognize">文字を認識</string>
+    <string name="release_capture_shortcuts">クイック保存</string>
+    <string name="release_widget_help">Enfold ウィジェットをホーム画面に追加すると、テキストや写真をすばやく保存できます。保存済みの内容は表示されません。</string>
+    <string name="release_tile_help">画面の上から下に 2 回スワイプして、「編集」から Enfold のタイルをクイック設定の有効な領域に移動してください。</string>
+    <string name="release_microphone">マイク</string>
+</resources>

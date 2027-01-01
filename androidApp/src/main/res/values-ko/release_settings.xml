@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="release_backup_and_export">백업 및 내보내기</string>
+    <string name="release_backup_summary">백업을 복원하거나 라이브러리 사본을 저장합니다.</string>
+    <string name="release_storage_summary">라이브러리와 파일이 사용하는 공간을 확인합니다.</string>
+    <string name="release_capture_recognition">수집 및 인식</string>
+    <string name="release_capture_summary">자동 텍스트 인식, 인식 대기열 및 바로가기</string>
+    <string name="release_appearance">모양</string>
+    <string name="release_appearance_summary">테마, 기기 색상, 글래스 효과 및 언어</string>
+    <string name="release_privacy_permissions">개인정보 보호 및 권한</string>
+    <string name="release_privacy_summary">마이크 접근, 보호된 항목 및 최근 앱</string>
+    <string name="release_about_summary">버전, 개인정보 처리방침, 라이선스 및 앱 소개</string>
+    <string name="release_group_data">데이터</string>
+    <string name="release_group_capture">수집</string>
+    <string name="release_group_personal">앱 환경설정</string>
+    <string name="release_group_information">앱 정보</string>
+    <string name="release_group_ai">스마트 기능</string>
+    <string name="release_group_debug">개발자 도구</string>
+    <string name="release_ocr_section">텍스트 인식</string>
+    <string name="release_auto_ocr">새 이미지의 텍스트 자동 인식</string>
+    <string name="release_auto_ocr_description">새 이미지에만 적용합니다. 기존 작업과 PDF는 그대로 유지됩니다. 텍스트 인식을 직접 시작할 수도 있습니다.</string>
+    <string name="release_queue_unprocessed">시작 전</string>
+    <string name="release_queue_recognize">텍스트 인식</string>
+    <string name="release_capture_shortcuts">빠른 저장</string>
+    <string name="release_widget_help">홈 화면에 Enfold 위젯을 추가하면 텍스트나 사진을 빠르게 저장할 수 있습니다. 저장된 콘텐츠는 표시되지 않습니다.</string>
+    <string name="release_tile_help">빠른 설정 버튼을 추가하려면 화면 상단에서 아래로 두 번 밀고 편집을 선택한 다음, Enfold 버튼을 활성 영역으로 옮기십시오.</string>
+    <string name="release_microphone">마이크</string>
+</resources>

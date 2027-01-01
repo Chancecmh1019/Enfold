@@ -45,3 +45,18 @@ Synthesis is disabled. The regular output file is 10,215,904 bytes and has
 SHA-256
 `6fe6deefbf547e0a500486d9cc44cc1cc8fe4fccd3efb289a453023ddd01271d`.
 APK and AAB packaging sizes should be measured on the built artifacts.
+
+## Japanese and Korean interface families
+
+These four offline OTF files are unmodified region-specific Noto Serif faces
+from [Noto CJK Serif 2.003](https://github.com/notofonts/noto-cjk/releases/tag/Serif2.003)
+at commit `9b0f1436e455d902de067a2501422e5dc71ad16b`. The upstream OFL notice
+is packaged as `assets/font-licenses/NotoSerifJP-KR-OFL.txt`. The existing
+Enfold Serif remains the default, including for Taiwan Traditional Chinese.
+
+| Upstream face under `Serif/SubsetOTF/` | SHA-256 |
+| --- | --- |
+| `JP/NotoSerifJP-Regular.otf` | `2c9a12dbd4f2408c4610c7ee84a108b62d7236c3775baed618c64d9cb44b2f04` |
+| `JP/NotoSerifJP-Bold.otf` | `1e03488a0d5e819f07fcd74f54703a7961ba466d3ae900f8a2a730541e6d4543` |
+| `KR/NotoSerifKR-Regular.otf` | `5ea012e15cb7eacc1f680aee1703f3b164791b1443ea3e52b65080cca5d179cf` |
+| `KR/NotoSerifKR-Bold.otf` | `263408609ef416d597718ea91055379867d3e7086fa32f049996995d4e715e55` |

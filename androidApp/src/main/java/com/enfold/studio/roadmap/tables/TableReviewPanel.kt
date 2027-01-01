@@ -1,8 +1,8 @@
 package com.enfold.studio.roadmap.tables
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,7 +11,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.Capture
 import com.enfold.studio.R
-import com.enfold.studio.design.EnfoldButton
 import com.enfold.studio.design.EnfoldTextButton
 
 private fun Field.label() = when (this) {
@@ -35,48 +34,50 @@ private fun Review.label() = when (this) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun TableReviewPanel(
     rows: List<TableRow>,
     latest: (String) -> Capture?,
     replace: (Int, TableRow) -> Unit,
     jump: (Citation) -> Unit,
-    requestExport: (Format, List<TableRow>) -> Unit,
+    quote: Pair<Citation, String>? = null,
+    enabled: Boolean = true,
 ) {
     if (rows.isEmpty() || rows.any { !it.current(latest(it.source.id)) }) {
         Text(stringResource(R.string.roadmap_tables_stale))
         return
     }
-    Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+    Column(Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         rows.forEachIndexed { index, row ->
-            Text(row.source.id)
             for (cell in row.cells) {
                 OutlinedTextField(cell.value, { replace(index, row.edit(cell.field, it)) },
-                    Modifier.fillMaxWidth(), label = { Text(stringResource(cell.field.label())) },
+                    Modifier.fillMaxWidth(), enabled = enabled, label = { Text(stringResource(cell.field.label())) },
                     supportingText = { Text(stringResource(cell.state.label())) })
                 FlowRow {
                     if (cell.state == Review.Suggested) {
-                        EnfoldTextButton({ replace(index, row.accept(cell.field)) }) {
+                        EnfoldTextButton({ replace(index, row.accept(cell.field)) }, enabled = enabled) {
                             Text(stringResource(R.string.roadmap_tables_accept))
                         }
                     }
                     if (cell.value.isNotEmpty()) {
-                        EnfoldTextButton({ replace(index, row.reject(cell.field)) }) {
+                        EnfoldTextButton({ replace(index, row.reject(cell.field)) }, enabled = enabled) {
                             Text(stringResource(R.string.roadmap_tables_reject))
                         }
                     }
                     cell.citation?.let { ref ->
-                        EnfoldTextButton({ if (ref.resolve(latest(ref.source.id)) != null) jump(ref) }) {
+                        EnfoldTextButton({ if (ref.resolve(latest(ref.source.id)) != null) jump(ref) }, enabled = enabled) {
                             Text(stringResource(R.string.roadmap_tables_source))
                         }
                     }
                 }
-            }
-        }
-        for (format in Format.entries) {
-            EnfoldButton({ requestExport(format, rows.toList()) }, enabled = rows.all { it.ready() }) {
-                Text(stringResource(if (format == Format.Csv) R.string.roadmap_tables_csv
-                    else R.string.roadmap_tables_markdown))
+                quote?.takeIf { (ref, value) ->
+                    ref == cell.citation && ref.resolve(latest(row.source.id)) == value
+                }?.let { (ref, value) ->
+                    Text(stringResource(R.string.table_quote_range, ref.start, ref.end),
+                        style = MaterialTheme.typography.labelMedium)
+                    SelectionContainer { Text(value) }
+                }
             }
         }
     }

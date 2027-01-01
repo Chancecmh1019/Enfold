@@ -236,7 +236,7 @@ BT /F 14 Tf 45 422 Td 25 TL (Leave only footprints.) Tj T*
     return bytes(pdf)
 
 
-def write_review_backup(path):
+def write_review_backup(path, *, include_live_workflows=False):
     """Use the public backup fixture format; never seed private app storage."""
     now = time.time_ns() // 1_000_000
     assets = {}
@@ -255,6 +255,8 @@ def write_review_backup(path):
     def synthetic(file, title, ocr):
         add("image", title, payload=(Path(__file__).parent / "fixtures" / (file + ".png")).read_bytes(),
             name=file+".png", mime="image/png", ocr=ocr)
+    if include_live_workflows:
+        add("text", "器材採購測試", value="商家：山線文具\n總計：NT$ 850\n數量：2 件")
     synthetic("ticket", IMAGE_TITLE, "台北到花蓮 2027/02/06 08:35 第 3 車 18 A")
     synthetic("poster", "河岸放映", "週末短片節 02.06 17:30 自由入場")
     add("text", "週六的行李", value="相機、充電線、兩卷底片。出門前先去市場買早餐。")
@@ -290,10 +292,10 @@ def write_review_backup(path):
             backup.writestr(f"assets/{name}", payload)
 
 
-def prepare_review_fixture():
+def prepare_review_fixture(*, include_live_workflows=False):
     with tempfile.TemporaryDirectory(prefix="enfold-review-") as directory:
         archive = Path(directory) / ARCHIVE_NAME
-        write_review_backup(archive)
+        write_review_backup(archive, include_live_workflows=include_live_workflows)
         shell("mkdir", "-p", "/sdcard/Download")
         adb("push", str(archive), REMOTE_ARCHIVE)
     # Give DocumentsUI a consistent origin and let the owner's provider discover the file.
@@ -307,8 +309,9 @@ RESTORE_LABELS = (
 )
 
 
-def select_review_archive():
-    tap_reachable("備份與匯出", direction="up")
+def select_review_archive(*, in_backup=False, wait_all_labels=True):
+    if not in_backup:
+        tap_reachable("備份與匯出", direction="up")
     tap_reachable("匯入備份", direction="up")
 
     def choose_archive():
@@ -327,7 +330,7 @@ def select_review_archive():
 
     poll("Android document picker and fixture", choose_archive, seconds=50)
     poll("Enfold foreground after choosing fixture", where_is_app)
-    if any(os.getenv(mode) == "true" for mode in ("FINAL_ZIP_REVIEW", "INTERACTION_REVIEW", "PRIMARY_HEADER_REVIEW")):
+    if not wait_all_labels or any(os.getenv(mode) == "true" for mode in ("FINAL_ZIP_REVIEW", "INTERACTION_REVIEW", "PRIMARY_HEADER_REVIEW")):
         wait_labels("還原預覽")
     else:
         wait_labels(*RESTORE_LABELS)
@@ -389,7 +392,7 @@ def capture(output, name, width_band, orientation, *labels):
     }
 
 
-def ensure_boot_ready():
+def ensure_boot_ready(*, require_home=True):
     global LAUNCHER
     poll("Android boot completion", lambda: shell("getprop", "sys.boot_completed") == "1", seconds=200)
     poll("boot animation stopped", lambda: shell("getprop", "init.svc.bootanim") in {"", "stopped"}, seconds=70)
@@ -397,6 +400,11 @@ def ensure_boot_ready():
         "found" in shell("service", "check", name) for name in ("activity", "package", "appwidget")
     ), seconds=75)
     poll("system user unlocked", lambda: "RUNNING_UNLOCKED" in shell("am", "get-started-user-state", "0"), seconds=90)
+    shell("input", "keyevent", "KEYCODE_WAKEUP")
+    shell("wm", "dismiss-keyguard")
+    if not require_home:
+        print(f"AOSP emulator ready; API {shell('getprop', 'ro.build.version.sdk')}; direct activity launch", flush=True)
+        return
     launcher = shell("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
                      "-c", "android.intent.category.HOME").splitlines()[-1]
     if "/" not in launcher:
@@ -404,8 +412,6 @@ def ensure_boot_ready():
     LAUNCHER = launcher.split("/", 1)[0]
     if LAUNCHER in {"android", "com.android.intentresolver"}:
         raise RuntimeError(f"HOME requires a launcher choice: {launcher}")
-    shell("input", "keyevent", "KEYCODE_WAKEUP")
-    shell("wm", "dismiss-keyguard")
     go_home()
     print(f"AOSP emulator ready; API {shell('getprop', 'ro.build.version.sdk')}; HOME {LAUNCHER}", flush=True)
 
@@ -579,6 +585,20 @@ def review(apk, output, device):
                         save(f"{key}-after-scroll", title)
         return
     initialize_library()
+    if os.getenv("SOURCE_SEARCH_REVIEW") == "true":
+        tap_label("搜尋")
+        wait_labels("搜尋標題、內文、圖片裡的字", "只搜尋來源文字")
+        shell("input", "text", "02.06")
+        tap_label("只搜尋來源文字")
+        wait_labels("河岸放映")
+        tap_label("河岸放映")
+        tap_reachable("符合的來源文字", tap=False)
+        tap_reachable("原始文字辨識結果", tap=False)
+        tap_reachable("UTF-16 範圍：6 到 11（不含終點）", tap=False)
+        digest = hashlib.sha256("週末短片節 02.06 17:30 自由入場".encode()).hexdigest()
+        tap_reachable(f"來源版本：{digest}", tap=False)
+        save("source-search-detail", "符合的來源文字")
+        return
     if interaction_review:
         def bounds(node):
             values = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))

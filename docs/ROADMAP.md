@@ -1,5 +1,26 @@
 # Enfold product roadmap
 
+### Local MCP follow-up (M8)
+
+- **MCP-01, done for local stdio:** the desktop server supports current MCP
+  stdio requests and the previous initialization path without a listening
+  socket. Python subprocess tests exercise the real CLI and pipes.
+- **MCP-02, partial:** Android can project one approved collection into a
+  metadata-only file; the desktop limits operations to explicitly granted
+  list/search/excerpt and tracks provenance offsets. No original attachments,
+  account data, notes, history, or private/expired/excluded/deleted items.
+- **MCP-03, partial:** phone preview precedes saving; the desktop asks for
+  per-operation consent and can revoke a live grant. Android device/client
+  sign-off, authenticated remote pairing, and provider-specific access are
+  separate. No cloud relay, external assistant or account access enabled.
+
+
+## Integrated release candidate
+
+The branch combines supported single-attachment capture, downloaded organizers on the sideload profile, multilingual first run and settings, optional notifications, source-grounded organizing with edit history, public webpage reading in the network-enabled sideload profile, local desktop MCP excerpts, action-only widgets, and selected live offline roadmap workflows. This is source integration, not Play, OEM, ASR, or model quality acceptance.
+
+Markdown can include organized text and every saved edit for eligible captures. Plain and encrypted ZIP backups preserve organizer edit history and its original machine snapshot without changing the archive or database schema. See [live workflow verification](testing/live-release-workflows.md), [widget verification](testing/widget-settings.md), [on-device reminders](REMINDERS.md), and [language setup](app-language.md).
+
 ## Offline completion pass
 
 This pass targets items already authorized for offline operation. Full-row status
@@ -275,7 +296,7 @@ disconnect. Provider status, official policies and approval are not interchangea
 | I06 / 10.6 | SMS/RCS/Google Messages: user share where available; no SMS/call-log permissions or workarounds. A default-handler product is separate and has no current milestone. | **Partial** for generic sharing only | M3/M8 policy verification if considered; **Decision required** before any scope expansion. |
 | I07 / 10.7 | Drive, OneDrive, Dropbox, Box, WebDAV/Nextcloud: user-picked SAF ZIP path when provider offers it. Optional provider APIs (such as narrow Drive file scope/Graph/Dropbox or WebDAV) only after individual review; encrypt before remote transfer, separate keys from ciphertext; no arbitrary overwrite. | **Partial** for SAF; provider-specific access **not started** | M3/M8/M9; **Decision required:** providers, Internet and sync security. |
 | I08 / 10.8 | Google Tasks, Microsoft To Do, Notion, Obsidian, Todoist: user-chosen handoff/standard export before service APIs. Scope workspace/database or Markdown directory, do not inspect private app DBs; prioritize creation drafts over destructive commands. | **Not started** | M5/M8; **Decision required:** which providers and scopes. |
-| I09 / 10.9 | User-directed maps/address intent, photos and documents, contacts picker, explicitly triggered browser capture, selected RSS feeds. No location tracking, full gallery scan, browser history collection or indiscriminate crawling. | **Partial**: Photo Picker/SAF, one-number contact preview and local save, validated manual URL preview and save, and user-initiated map intent. RSS and account connectors remain unavailable. External-device behavior still needs verification. | M3/M8; companion/web Later. |
+| I09 / 10.9 | User-directed maps/address intent, photos and documents, explicitly triggered browser capture, selected RSS feeds. No location tracking, full gallery scan, browser history collection or indiscriminate crawling. | **Partial**: Photo Picker/SAF and validated manual URL preview and save, and user-initiated map intent. RSS and account connectors remain unavailable. External-device behavior still needs verification. | M3/M8; companion/web Later. |
 | I10 / 10.10 | GitHub, Slack, Teams and Discord server/team access: manual URLs/text initially; approved workspace OAuth, admin controls and member data boundaries before account integration. | **Partial** for generic URL/text intake; team integration **not started** | M8 research / Later for team mode; **Decision required**. |
 | I11 / 10.11 | Per-provider retention matrix: scopes, data types, local copies/derivatives, duration, sync, revocation, removal, audit and policy/version. Separate disconnect, provider revoke, remove local copy and explicitly authorized delete-at-source. | **Not started** | M8; **Decision required** per service. |
 | I12 / 10.12 | Official system browser / Custom Tabs or supported credential path; OAuth Authorization Code + PKCE, state/nonce/redirect validation, scoped tokens in protected storage, per-connector errors and revocation. No password capture or embedded secrets. | **Not started** | M8; **Decision required:** provider registration/verification. |
@@ -319,7 +340,7 @@ no-model baseline regardless of experimental engine outcomes.
 | REL-04 / 18, 23 | Record source versions, implementation/test/permission/license/rollback evidence for each ticket; milestone end updates with known failures and decisions; no claimed support for untested apps/OEMs/AI outcomes. | **Partial**: version catalog, SPEC and this roadmap exist; expand other evidence records only as required. | Every milestone |
 | REL-05 / 17 | Core capture, records, recording/OCR, retrieval, action review, delete, export/restore and security fixes remain accessible; investigate advanced Pro separately, subscriptions only for justified recurring service costs. Record licensing/model terms and legal/privacy/children implications per market. | **Not started** as billing or market rollout. No monetization promised. | Later; **Decision required:** payment model, price, taxes, support and launch territories. |
 | PLATFORM-01 / 5, 15.4 | Shared data/domain contracts with platform ports; Android now, desktop local companion then pairing/sync, iOS share extension with platform-specific constraints, Web only authorized viewer/explicit remote service. | **Partial**: Android/`:shared` only; desktop/iOS/Web not started. | M9 desktop; Later iOS/Web, subject to retention/security/resourcing. |
-| LOCALE-01 / 16 | Separately preserve UI locale, input script/source, output locale, calendar/timezone/numbers; system/script font fallback, Taiwan Traditional Chinese date/address/speech support; manual translations and separate keyword and semantic cross-language ranking. Additional languages after representative benchmarks and policy review. | **Partial**: English/Taiwan Traditional Chinese strings and literal CJK search. No broad locale parser, Taiwan Minguo/Gregorian date handling, locale-prompts or speech coverage claims. | M3–M7; more languages Later. |
+| LOCALE-01 / 16 | Separately preserve UI locale, input script/source, output locale, calendar/timezone/numbers; system/script font fallback, Taiwan Traditional Chinese date/address/speech support; manual translations and separate keyword and semantic cross-language ranking. Additional languages after representative benchmarks and policy review. | **Partial**: system default and explicit Taiwan Traditional Chinese, English, Japanese and Korean interface choices, shared by first-run and Settings. Resource parity is checked; standalone privacy copy and device validation are tracked separately in [the language guide](app-language.md). Interface selection does not change captured content or establish multilingual speech quality. | M3–M7; more languages Later. |
 
 ### Explicit owner decisions
 

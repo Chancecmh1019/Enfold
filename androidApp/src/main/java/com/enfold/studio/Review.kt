@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import com.enfold.studio.roadmap.transcripts.timedQuotes
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.Instant
@@ -14,8 +15,13 @@ internal fun reviewData(raw: String): JSONObject {
     return obj
 }
 
-internal fun Capture.transcript(): String? = if (voiceSource() != null) reviewData(review).let {
-    it.optString("transcript", it.optString("asr")).takeIf(String::isNotBlank)
+internal fun Capture.transcript(): String? = if (voiceSource() != null) reviewData(review).let { data ->
+    val reviewed = data.opt("transcript") as? String
+    if (reviewed != null) reviewed.takeIf(String::isNotBlank)
+    else data.optString("asr").takeIf(String::isNotBlank)?.let { raw ->
+        // Playback coordinates are evidence metadata, not words to search or turn into events.
+        timedQuotes(raw, Long.MAX_VALUE)?.joinToString("\n") { raw.substring(it.start, it.end) } ?: raw
+    }
 } else null
 internal fun Capture.evidence() = text ?: searchableOcr() ?: transcript().orEmpty()
 internal fun Capture.proposal(zone: ZoneId = ZoneId.systemDefault()) =

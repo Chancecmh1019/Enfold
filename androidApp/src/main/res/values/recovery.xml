@@ -8,8 +8,6 @@
     <string name="no_items_to_add">All available items are already in this collection.</string>
     <string name="hold_to_record">Hold to record. Release to save.</string>
     <string name="recovery_organize">Organize</string>
-    <string name="source_dates">Dates in source</string>
-    <string name="source_date_review">Check the date or time against the source.</string>
     <string name="source_actions">Actions in source</string>
     <string name="source_table">Source table</string>
     <string name="source_outline">Show source outline</string>
@@ -82,7 +80,7 @@
     <string name="connection_offline_scope">No external accounts are connected. Your library stays on this device unless you choose to share or export it.</string>
     <string name="connection_mic_granted">Microphone: allowed</string>
     <string name="connection_mic_not_granted">Microphone: not allowed</string>
-    <string name="connection_temporary_access">File, photo and contact pickers give Enfold access only to the items you select.</string>
+    <string name="connection_temporary_access">File and photo pickers give Enfold access only to the items you select.</string>
     <string name="connection_android_settings">Manage permissions in Android</string>
     <string name="connection_capture_heading">Bring in content</string>
     <string name="connection_share_instructions">From a browser, mail app or chat, tap Share and choose Enfold. Enfold receives only the item the other app shares.</string>
@@ -90,9 +88,6 @@
     <string name="connection_url_label">Paste a web address</string>
     <string name="connection_preview_url">Preview web address</string>
     <string name="connection_url_no_fetch">Only the address is saved. No web page is opened or downloaded.</string>
-    <string name="connection_contacts_heading">Contacts</string>
-    <string name="connection_contact_scope">Choose one phone number in the system picker. Enfold does not read your full address book.</string>
-    <string name="connection_contact_confirm">The name and number will be saved locally only after you confirm.</string>
     <string name="memory_deadlines_first">Show deadline highlights first</string>
     <string name="organizer_queued">Waiting to organize on this device</string>
     <string name="organizer_waiting_ocr">Waiting for text recognition</string>
@@ -121,4 +116,11 @@
     <string name="settings_group_device">On this device</string>
     <string name="settings_group_controls">Access and diagnostics</string>
     <string name="capture_title_generating">Generating title</string>
+    <string name="ocr_preview_expand">Show all recognized text</string>
+    <string name="ocr_preview_collapse">Show less recognized text</string>
+    <string name="organized_text_heading">Organized text</string>
+    <string name="organized_text_edit">Edit text</string>
+    <string name="organized_text_original">Before the first text edit</string>
+    <string name="organized_text_empty">No organized text in this version.</string>
+    <string name="organized_text_history_error">Could not read the saved organized text. The original capture is unchanged.</string>
 </resources>

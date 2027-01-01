@@ -1,6 +1,7 @@
 package com.enfold.studio.roadmap.transcripts
 
 import com.enfold.studio.Capture
+import com.enfold.studio.transcript
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -17,6 +18,14 @@ class TranscriptTest {
         assertNull(timedQuotes(raw.replace("90–123", "89–123"), 200))
         assertNull(timedQuotes("unrecognized\n$raw", 200))
         assertNull(timedQuotes("[10–10 ms] x", 200))
+    }
+
+    @Test fun timingMetadataDoesNotEnterTheTextReadBySearchOrActionExtraction() {
+        val raw = row.copy(review = """{"asr":"[0–90 ms] 不轉寄\n[90–123 ms] 請保留 7 月 15 日"}""")
+        assertEquals("不轉寄\n請保留 7 月 15 日", raw.transcript())
+        assertEquals("edited", row.transcript())
+        assertEquals("[0–90 ms] raw", TranscriptReview.open(raw.copy(review = """{"asr":"[0–90 ms] raw"}"""))
+            ?.history(raw.copy(review = """{"asr":"[0–90 ms] raw"}"""))?.single()?.text)
     }
 
     @Test fun immutableCorrections() {

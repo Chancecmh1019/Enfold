@@ -1,0 +1,18 @@
+<resources>
+    <string name="local_ai_title">端末内での要約</string>
+    <string name="local_ai_summarize">端末内で要約</string>
+    <string name="local_ai_checking">モデルの利用可否を確認中…</string>
+    <string name="local_ai_ready">同梱モデルを使用できます。テキストは端末の外に送信されません。</string>
+    <string name="local_ai_not_packaged">このバージョンでは、この端末で利用できるローカル AI が同梱されていません。</string>
+    <string name="local_ai_cpu_unsupported">この端末はローカル AI に対応していません。</string>
+    <string name="local_ai_device">ローカル AI を利用するには、対応する 64 ビット端末と、より多くのメモリが必要です。</string>
+    <string name="local_ai_delivery">モデルは Enfold と一緒に Google Play からインストールされます。アカウント、モデルファイル、チェックサムの入力は不要です。</string>
+    <string name="local_ai_excerpt">先頭の %1$d 文字のみを使用します。</string>
+    <string name="local_ai_error">要約できませんでした。メモリまたはストレージの空きを増やしてから、もう一度お試しください。</string>
+    <string name="local_ai_review">AI の下書きです。元の内容と照合してください。</string>
+    <string name="storage_models">ローカル AI のキャッシュ</string>
+    <string name="local_ai_pack_size">インストール済みモデル：%1$s</string>
+    <string name="local_ai_cache_size">処理用のモデルコピー：%1$s</string>
+    <string name="local_ai_cache_clear">処理用のモデルコピーを削除</string>
+    <string name="local_ai_cache_warning">推論に使用するコピーだけを削除します。Google Play からインストールしたモデルは残り、次回の要約時に処理用のコピーが作成されます。保存項目、バックアップ、録音は削除されません。</string>
+</resources>

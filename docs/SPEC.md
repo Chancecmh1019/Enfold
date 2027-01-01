@@ -297,6 +297,21 @@ cap omits unique source content. The model may still select only some
 highlights from its input, and the result is not proof of a missing deadline.
 
 
+Tap the recognized-text preview to expand or collapse it without changing
+the independent OCR editor. Generated organization uses a static, decorative
+skeleton and a spoken stage label rather than an indeterminate progress bar.
+A standalone inferred source-date label is not shown; structured timelines
+and verified calendar actions use their existing rules.
+
+An explicit Save creates one device-local text revision without rewriting OCR,
+the original capture, the evidence, or model output. The history view compares
+saved revisions and the text before the first edit. Regeneration leaves saved
+text intact. Copy, share, and the organization Markdown action use the saved
+text when available. The original content and structured evidence remain
+separate. These edits and their history are not included in the existing ZIP
+backup; permanent capture deletion removes the corresponding local history.
+
+
 ## Offline queue, source export, and calendar handoff
 
 - Settings > Text recognition can pause future OCR starts. An already-claimed
@@ -314,3 +329,16 @@ highlights from its input, and the result is not proof of a missing deadline.
   dates in the device's display zone; weekly checks have an eight-week bound
   from the later first date. Duration and the external calendar are not read.
   A handoff to the external editor is not proof of a saved calendar event.
+
+### Local reminders
+
+Capture reminders are opt-in and use the same permission control in first-run
+setup and Settings. Explicit requests in the capture's reminder editor are the
+only text input that can schedule a reminder. Capture content and local model
+outputs cannot schedule anything. See [local reminders](REMINDERS.md) for
+persistence, Android permission behavior and verification limits.
+
+
+### Settings chrome
+
+The Settings index shares the primary collapsing header with Inbox and Collections. On compact screens the list scrolls behind the floating three-tab dock, with enough end padding to leave the last row unobstructed. The adjacent rotating action is About on Settings; it opens the existing About sheet with Privacy and Licenses. The Settings directory does not repeat the About entry, and the sheet also offers first-run replay. Trash does not gain an About action.

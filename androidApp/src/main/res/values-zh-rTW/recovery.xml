@@ -8,8 +8,6 @@
     <string name="no_items_to_add">目前沒有可加入的項目。</string>
     <string name="hold_to_record">按住錄音，放開即可儲存。</string>
     <string name="recovery_organize">開始整理</string>
-    <string name="source_dates">原文日期</string>
-    <string name="source_date_review">請依原文確認日期或時間。</string>
     <string name="source_actions">原文提到的待辦</string>
     <string name="source_table">原文表格</string>
     <string name="source_outline">顯示原文架構</string>
@@ -82,7 +80,7 @@
     <string name="connection_offline_scope">目前未連結外部帳號。除非您主動分享或匯出，收藏內容只留在這部裝置。</string>
     <string name="connection_mic_granted">麥克風：已允許</string>
     <string name="connection_mic_not_granted">麥克風：尚未允許</string>
-    <string name="connection_temporary_access">系統檔案、照片和聯絡人選擇器只將您選取的項目交給 Enfold。</string>
+    <string name="connection_temporary_access">系統的檔案和照片選擇器只將您選取的項目交給 Enfold。</string>
     <string name="connection_android_settings">到 Android 管理權限</string>
     <string name="connection_capture_heading">匯入外部內容</string>
     <string name="connection_share_instructions">在瀏覽器、郵件或通訊軟體按「分享」，再選 Enfold。Enfold 只接收對方實際分享的那筆內容。</string>
@@ -90,9 +88,6 @@
     <string name="connection_url_label">貼上網址</string>
     <string name="connection_preview_url">預覽網址</string>
     <string name="connection_url_no_fetch">只儲存網址，不會開啟或下載網頁。</string>
-    <string name="connection_contacts_heading">聯絡人</string>
-    <string name="connection_contact_scope">用系統選擇器選一支電話。Enfold 不會讀取整本通訊錄。</string>
-    <string name="connection_contact_confirm">確認後才會將這筆姓名與電話儲存在本機。</string>
     <string name="memory_deadlines_first">截止提醒優先顯示</string>
     <string name="organizer_queued">等待在這部裝置上整理</string>
     <string name="organizer_waiting_ocr">等待辨識文字</string>
@@ -109,7 +104,7 @@
     <string name="manage_trash_items">選取項目</string>
     <string name="confirm_delete_selected">要從 Enfold 永久刪除這 %1$d 筆嗎？仍供其他項目使用的原檔會保留。此操作無法復原。</string>
     <string name="perf_diagnostics">診斷</string>
-    <string name="perf_explanation">使用內建範例測量耗時，不會讀取你儲存的內容。</string>
+    <string name="perf_explanation">使用內建範例測量耗時，不會讀取您儲存的內容。</string>
     <string name="perf_test_model">測試模型</string>
     <string name="perf_test_ocr">測試文字辨識</string>
     <string name="perf_testing">正在執行測試…</string>
@@ -121,4 +116,11 @@
     <string name="settings_group_device">裝置端功能</string>
     <string name="settings_group_controls">權限與診斷</string>
     <string name="capture_title_generating">標題生成中</string>
+    <string name="ocr_preview_expand">展開辨識文字</string>
+    <string name="ocr_preview_collapse">收合辨識文字</string>
+    <string name="organized_text_heading">整理內容</string>
+    <string name="organized_text_edit">編輯文字</string>
+    <string name="organized_text_original">首次編輯前的整理內容</string>
+    <string name="organized_text_empty">這個版本沒有整理內容。</string>
+    <string name="organized_text_history_error">無法讀取已儲存的整理內容。原始資料未受影響。</string>
 </resources>

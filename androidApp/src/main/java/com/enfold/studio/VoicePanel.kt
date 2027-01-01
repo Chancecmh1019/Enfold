@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.TrailingFormActions
 import com.enfold.studio.design.EnfoldTextButton
 import com.enfold.studio.design.EnfoldFilledTonalIconButton
 
@@ -25,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
+import com.enfold.studio.roadmap.transcripts.Revision
+import com.enfold.studio.roadmap.transcripts.timedQuotes
 
 @Composable
 internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
@@ -339,6 +342,7 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
         onDispose { player?.release(); player = null }
     }
     val playbackLabel = stringResource(if (player == null) R.string.play_audio else R.string.stop_audio)
+    var startPosition by remember(row.id, audio) { mutableIntStateOf(0) }
     val togglePlayback: () -> Unit = {
         val current = player
         if (current != null) {
@@ -350,7 +354,14 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
                 prepared = false
                 player = next
                 next.setDataSource(audio.absolutePath)
-                next.setOnPreparedListener { if (player === it) { it.start(); prepared = true } }
+                next.setOnPreparedListener {
+                    if (player === it) {
+                        if (startPosition > 0) it.seekTo(startPosition.toLong(), MediaPlayer.SEEK_CLOSEST)
+                        startPosition = 0
+                        it.start()
+                        prepared = true
+                    }
+                }
                 next.setOnCompletionListener { it.release(); player = null }
                 next.setOnErrorListener { p, _, _ ->
                     p.release()
@@ -384,22 +395,73 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
     if (prepared && player != null) {
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
     }
-    if (!row.hasEditableTranscript()) return
+    if (!row.allowsTranscription()) {
+        LaunchedEffect(row.id, row.review, row.excluded, row.trashed) {
+            model.voice.cancel(row.id)
+            model.voice.discardDraft(row.id)
+        }
+        return
+    }
+    val working by model.voice.active.collectAsState()
+    val partial by model.voice.partial.collectAsState()
+    val capability = LocalReleaseCapabilities.current
+    val editable = row.hasEditableTranscript()
+    if (!editable && !capability.canTranscribe && row.id !in working) return
     val data = remember(row.review) { reviewData(row.review) }
     val preferences = remember { context.getSharedPreferences("voice", 0) }
     val terms = remember(preferences) { preferences.getString("terms", "").orEmpty() }
     val drafts by model.voice.drafts.collectAsState()
-    val original = data.opt("asr") as? String
-    val corrected = drafts[row.id]?.text ?: (data.opt("transcript") as? String) ?: original.orEmpty()
+    val raw = data.optString("asr")
+    val duration by produceState<Long?>(null, audio) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { voiceDurationMs(audio) }
+    }
+    val quotes = remember(raw, duration) { duration?.let { timedQuotes(raw, it) } }
+    val corrected = drafts[row.id]?.text ?: if (data.has("transcript")) data.optString("transcript")
+        else remember(raw, quotes) {
+            GeneratedChineseText.mandarinTranscript(
+                quotes?.joinToString("\n") { raw.substring(it.start, it.end) } ?: raw)
+        }
     val status by model.state.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-        if (!original.isNullOrBlank()) Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth().enfoldReveal(row.id)) {
-            Text(original, modifier = Modifier.padding(EnfoldDesign.large),
-                style = MaterialTheme.typography.bodyLarge)
+        if (row.id in working) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            partial[row.id]?.let { Text(GeneratedChineseText.mandarinTranscript(it), style = MaterialTheme.typography.bodyMedium) }
+            WallAction(R.string.cancel, { model.voice.cancel(row.id) })
+        } else if (raw.isBlank() && capability.canTranscribe) {
+            WallAction(R.string.voice_transcribe, { model.startTranscript(row.id) }, !status.busy)
         }
-        TextField(corrected, { model.voice.edit(row.id, it) },
-            label = { Text(stringResource(R.string.transcript)) },
+        if (raw.isNotBlank()) {
+            var page by rememberSaveable(row.id) { mutableIntStateOf(0) }
+            Text(stringResource(R.string.voice_original_asr), style = MaterialTheme.typography.titleMedium)
+            Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier.fillMaxWidth().enfoldReveal(row.id)) {
+                Column(Modifier.padding(EnfoldDesign.large)) {
+                    val timed = quotes
+                    if (timed == null) Text(GeneratedChineseText.mandarinTranscript(raw), style = MaterialTheme.typography.bodyLarge)
+                    else {
+                        val start = (page * 8).coerceIn(0, timed.lastIndex)
+                        timed.drop(start).take(8).forEach { quote ->
+                            EnfoldTextButton(onClick = {
+                                val existing = player
+                                when {
+                                    existing == null -> { startPosition = quote.fromMs.toInt(); togglePlayback() }
+                                    prepared -> existing.seekTo(quote.fromMs, MediaPlayer.SEEK_CLOSEST)
+                                    else -> startPosition = quote.fromMs.toInt()
+                                }
+                            }) {
+                                Text(stringResource(R.string.voice_timed_quote, quote.fromMs,
+                                    quote.untilMs, GeneratedChineseText.mandarinTranscript(raw.substring(quote.start, quote.end))))
+                            }
+                        }
+                        if (page > 0) WallAction(R.string.voice_previous_quotes, { page-- })
+                        if (start + 8 < timed.size) WallAction(R.string.voice_next_quotes, { page++ })
+                    }
+                }
+            }
+        }
+        if (!editable) return@Column
+        TextField(corrected, { model.voice.edit(row, it) },
+            label = { Text(stringResource(R.string.voice_corrected)) },
             shape = EnfoldDesign.input, modifier = Modifier.fillMaxWidth(),
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -407,9 +469,36 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
             ))
         if (terms.isNotBlank()) FlowRow {
             terms.split(',', '，').filter { it.isNotBlank() }.forEach { word ->
-                EnfoldTextButton(onClick = { model.voice.edit(row.id, (corrected + word.trim()).take(MAX_TEXT)) }) { Text(word) }
+                EnfoldTextButton(onClick = { model.voice.edit(row, (corrected + word.trim()).take(MAX_TEXT)) }) { Text(word) }
             }
         }
-        WallAction(R.string.save, { model.saveTranscript(row.id) }, !status.busy && row.id in drafts)
+        if (row.id in drafts) {
+            TrailingFormActions {
+                EnfoldTextButton(onClick = { model.voice.discardDraft(row.id) }, enabled = !status.busy) {
+                    Text(stringResource(R.string.voice_discard_draft))
+                }
+                EnfoldButton(onClick = { model.saveTranscript(row.id) },
+                    enabled = !status.busy && corrected.isNotBlank()) {
+                    Text(stringResource(R.string.save))
+                }
+            }
+        }
+        var history by rememberSaveable(row.id) { mutableStateOf(false) }
+        var offset by rememberSaveable(row.id) { mutableIntStateOf(0) }
+        if (data.has("transcript")) WallAction(R.string.voice_correction_history, { history = !history })
+        if (history) {
+            val revisions by produceState(emptyList<Revision>(), row.review, offset) {
+                value = model.transcriptCorrections(row.id, offset)
+            }
+            revisions.forEach { revision ->
+                revision.recordedAt?.let {
+                    Text(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
+                        .toLocalDateTime().toString(), style = MaterialTheme.typography.labelMedium)
+                }
+                Text(revision.text)
+            }
+            if (offset > 0) WallAction(R.string.voice_previous_quotes, { offset = (offset - 32).coerceAtLeast(0) })
+            if (revisions.size == 32) WallAction(R.string.voice_next_quotes, { offset += 32 })
+        }
     }
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_widget_label">Enfold 빠른 저장</string>
+    <string name="capture_widget_description">저장한 항목을 표시하지 않고 텍스트를 추가하거나 사진을 찍을 수 있습니다.</string>
+    <string name="link_capture_title">이 링크를 저장하시겠습니까?</string>
+    <string name="link_capture_body">Enfold는 주소만 저장합니다. 페이지를 열거나 가져오지 않습니다.</string>
+    <string name="link_capture_invalid">이 링크는 저장할 수 없습니다. 유효한 HTTP 또는 HTTPS 주소를 사용하십시오.</string>
+</resources>

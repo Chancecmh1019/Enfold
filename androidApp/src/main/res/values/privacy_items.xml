@@ -20,6 +20,6 @@
     <string name="privacy_changed">Privacy settings changed in another view. Close and reopen this editor before saving.</string>
     <string name="privacy_open_detail">Open item: %1$s</string>
     <string name="privacy_exclude_control">Exclude from text recognition and suggestions. Backups still include this capture.</string>
-    <string name="privacy_excerpt_control">Allow desktop tools to preview the title and up to 240 characters from a selected backup</string>
+    <string name="privacy_excerpt_control">Allow the title and up to 240 characters in desktop excerpt exports</string>
     <string name="privacy_pin_control">Allow this item to be referenced during organization</string>
 </resources>

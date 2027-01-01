@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Verify capture widget providers, picker parity, offline previews, and safe action routing."""
+from pathlib import Path
+import struct
+import xml.etree.ElementTree as ET
+
+ROOT = Path(__file__).resolve().parents[1] / "androidApp/src/main"
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+WIDGET_PARTS = (
+    ("", "CaptureWidget", (2, 1), (118, 60)),
+    ("_medium", "CaptureWidgetMedium", (4, 1), (236, 60)),
+    ("_large", "CaptureWidgetLarge", (4, 2), (236, 120)),
+)
+QUALIFIERS = ("", "-zh-rTW", "-ja", "-ko")
+ACTIONS = (
+    ("widget_new_text", "widget_text_short", "shortcut_new_text", "ACTION_TEXT_CAPTURE"),
+    ("widget_new_photo", "widget_camera_short", "take_photo", "ACTION_PHOTO_CAPTURE"),
+    ("widget_choose_photos", "widget_photos_short", "capture_photo", "ACTION_CHOOSE_CAPTURE_PHOTO"),
+    ("widget_choose_files", "widget_files_short", "capture_file", "ACTION_CHOOSE_CAPTURE_FILE"),
+)
+
+
+def parse(file):
+    return ET.parse(ROOT / file).getroot()
+
+
+def field(element, name):
+    return element.attrib[ANDROID + name]
+
+
+manifest = parse("AndroidManifest.xml")
+receivers = {field(e, "name"): e for e in manifest.findall("./application/receiver")}
+for suffix, provider, cells, dimensions in WIDGET_PARTS:
+    base = f"capture_widget{suffix}"
+    receiver = receivers[f".{provider}"]
+    assert field(receiver, "exported") == "false", provider
+    metadata = receiver.find("./meta-data")
+    assert field(metadata, "name") == "android.appwidget.provider"
+    assert field(metadata, "resource") == f"@xml/{base}"
+    callbacks = {field(a, "name") for a in receiver.findall("./intent-filter/action")}
+    assert callbacks == {"android.appwidget.action.APPWIDGET_UPDATE", "android.intent.action.LOCALE_CHANGED"}
+
+    spec = parse(f"res/xml/{base}.xml")
+    assert field(spec, "previewLayout") == field(spec, "initialLayout") == f"@layout/{base}"
+    assert field(spec, "previewImage") == f"@drawable/{base}_preview"
+    assert (int(field(spec, "targetCellWidth")), int(field(spec, "targetCellHeight"))) == cells
+    assert (field(spec, "minResizeWidth"), field(spec, "minResizeHeight")) == tuple(f"{x}dp" for x in dimensions)
+    assert field(spec, "widgetCategory") == "home_screen"
+    assert field(spec, "updatePeriodMillis") == "0"
+
+    layout = parse(f"res/layout/{base}.xml")
+    labels = {field(e, "id"): (field(e, "text"), field(e, "contentDescription")) for e in layout.iter("TextView")}
+    expected = {f"@+id/{view}": (f"@string/{label}", f"@string/{description}")
+                for view, label, description, _ in ACTIONS[:4 if suffix else 2]}
+    assert labels == expected, (base, labels)
+    assert {e.tag for e in layout.iter()} == {"LinearLayout", "TextView"}, (base, "unexpected content view")
+    for qualifier in QUALIFIERS:
+        for theme in ("", "-night"):
+            png = ROOT / f"res/drawable{qualifier}{theme}-nodpi/{base}_preview.png"
+            with png.open("rb") as f:
+                head = f.read(24)
+            assert head[:8] == b"\x89PNG\r\n\x1a\n", png
+            assert struct.unpack(">II", head[16:24]) == tuple(3 * x for x in dimensions), png
+
+widget = (ROOT / "java/com/enfold/studio/CaptureWidget.kt").read_text()
+main = (ROOT / "java/com/enfold/studio/MainActivity.kt").read_text()
+for view, label, description, action in ACTIONS:
+    call = f"action(R.id.{view}, R.string.{label}, R.string.{description}, {action}, "
+    assert call in widget, action
+assert "interactive = false" in widget and "if (interactive) setOnClickPendingIntent" in widget
+assert "EnfoldAppLanguages.wrap(context)" in widget
+assert "ActivityResultContracts.PickVisualMedia()" in main
+assert "widgetFile.launch(readableDocumentMimeTypes)" in main
+assert 'if (uri != null) openAttachment { contentResolver.fileInput(uri, "photo") }' in main
+assert 'if (uri != null) openAttachment { contentResolver.fileInput(uri, "file") }' in main
+print("Verified 3 private widget providers, 10 labeled controls, 24 localized previews, and single-attachment review routing.")

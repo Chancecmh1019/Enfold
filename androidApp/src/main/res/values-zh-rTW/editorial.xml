@@ -38,7 +38,7 @@
     <string name="intro_access_camera">相機</string>
     <string name="intro_access_camera_body">由系統相機拍照，Enfold 只接收拍好的照片，不會要求相機權限。</string>
     <string name="intro_access_other">檔案與其他應用程式</string>
-    <string name="intro_access_other_body">只會收到您選取的檔案或聯絡人。新增行程時，由行事曆應用程式請您確認。</string>
+    <string name="intro_access_other_body">只會收到您選取的檔案。新增行程時，由行事曆應用程式請您確認。</string>
     <string name="intro_allow_microphone">允許使用麥克風</string>
     <string name="intro_microphone_allowed">已允許使用麥克風。</string>
     <string name="intro_restore">從備份還原</string>
@@ -47,6 +47,6 @@
     <string name="intro_ready_body">可以先寫一則筆記，也可以從其他應用程式分享連結或照片到 Enfold。</string>
     <string name="intro_next">下一步</string>
     <string name="intro_system_access">不需額外授權</string>
-    <string name="intro_system_files">照片、檔案和聯絡人只會讀取您在系統選取器選取的內容。</string>
+    <string name="intro_system_files">Android 只會交付您在系統選取器中選取的照片或檔案。</string>
     <string name="intro_system_camera_calendar">拍照與新增行程交由系統相機、行事曆處理。</string>
 </resources>

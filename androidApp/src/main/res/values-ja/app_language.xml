@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_language_title">言語を選択</string>
+    <string name="app_language_intro_body">表示言語をお選びください。保存済みの内容は変更されません。</string>
+    <string name="app_language_change_failed">アプリの言語を変更できませんでした。もう一度お試しください。</string>
+</resources>

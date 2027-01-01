@@ -1,0 +1,21 @@
+<resources>
+    <string name="capture_shortcuts_title">Widgets and shortcuts</string>
+    <string name="capture_shortcuts_summary">Set up Home screen capture and Quick Settings.</string>
+    <string name="capture_shortcuts_widgets">Home screen widgets</string>
+    <string name="capture_shortcuts_widgets_privacy">Shortcuts only. Widgets never show your library.</string>
+    <string name="capture_shortcuts_small">Add compact widget</string>
+    <string name="capture_shortcuts_medium">Add medium widget</string>
+    <string name="capture_shortcuts_large">Add large widget</string>
+    <string name="capture_shortcuts_widget_picker">You can also press and hold an empty area on the Home screen, then choose Widgets and Enfold.</string>
+    <string name="capture_shortcuts_tile">Quick Settings</string>
+    <string name="capture_shortcuts_add_tile">Add text capture tile</string>
+    <string name="capture_shortcuts_tile_added">Text capture tile added.</string>
+    <string name="capture_shortcuts_tile_existing">Text capture is already in Quick Settings.</string>
+    <string name="capture_shortcuts_tile_not_added">The tile was not added.</string>
+    <string name="capture_shortcuts_tile_unavailable">Cannot add the tile here. Try editing Quick Settings directly.</string>
+    <string name="capture_shortcuts_launcher">App icon shortcuts</string>
+    <string name="capture_shortcuts_launcher_help">On supported launchers, long-press the Enfold icon to write a note or take a photo.</string>
+    <string name="recognition_queue_counts">%1$d failed · %2$d not yet recognized</string>
+    <string name="storage_local_library">Library storage</string>
+    <string name="storage_other_space">Other on-device storage</string>
+</resources>

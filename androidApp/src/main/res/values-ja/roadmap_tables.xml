@@ -1,0 +1,22 @@
+<resources>
+    <string name="roadmap_tables_vendor">販売元</string>
+    <string name="roadmap_tables_total">合計</string>
+    <string name="roadmap_tables_quantity">数量</string>
+    <string name="roadmap_tables_event">予定</string>
+    <string name="roadmap_tables_date">日付</string>
+    <string name="roadmap_tables_place">場所</string>
+    <string name="roadmap_tables_task">タスク</string>
+    <string name="roadmap_tables_deadline">期限</string>
+    <string name="roadmap_tables_status">状態</string>
+    <string name="roadmap_tables_unknown">不明</string>
+    <string name="roadmap_tables_suggested">候補</string>
+    <string name="roadmap_tables_accepted">確認済みの引用</string>
+    <string name="roadmap_tables_corrected">手動で修正済み</string>
+    <string name="roadmap_tables_rejected">却下済み</string>
+    <string name="roadmap_tables_accept">採用</string>
+    <string name="roadmap_tables_reject">却下</string>
+    <string name="roadmap_tables_source">原文を確認</string>
+    <string name="roadmap_tables_stale">原文が変わったか、利用できなくなりました。表を作り直してください。</string>
+    <string name="roadmap_tables_csv">CSV の書き出しを確認</string>
+    <string name="roadmap_tables_markdown">Markdown の書き出しを確認</string>
+</resources>

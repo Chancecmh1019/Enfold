@@ -40,10 +40,7 @@ class ScopeLifecycle(unittest.TestCase):
             env.pop("ENFOLD_TOKEN", None)
 
             def call(command, *args, data=""):
-                entry = [CLI, command]
-                if command == "grant" and "--stock" not in sys.argv:
-                    entry = [Path(__file__).with_name("grant_scope.py")]
-                return subprocess.run([sys.executable, "-B", *entry, path, *args], env=env,
+                return subprocess.run([sys.executable, "-B", CLI, command, path, *args], env=env,
                                       input=data, capture_output=True, encoding="utf-8", timeout=15)
 
             self.assertEqual(0, call("grant", archive, collection, data="DECLINE\n").returncode)
@@ -81,4 +78,4 @@ class ScopeLifecycle(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main(argv=[sys.argv[0]])
+    unittest.main()

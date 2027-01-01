@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.SettingsDetailRow
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -55,15 +56,13 @@ internal fun ModelPanel() {
         consentFailed = it.resultCode != android.app.Activity.RESULT_OK
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
-        SettingsSection(R.string.smart_model_defaults) {
-            Text(stringResource(R.string.smart_model_defaults_note), style = MaterialTheme.typography.bodyMedium)
-            SmartModelLine(R.string.smart_model_ocr_name, R.string.smart_model_ocr_status)
-            SmartModelLine(R.string.smart_model_speech_name, if (capabilities.canTranscribe)
+        SettingsSection(R.string.smart_model_defaults, R.drawable.ic_settings_chip) {
+            SmartModelLine(R.string.smart_model_ocr_name, R.drawable.ic_settings_scan, R.string.smart_model_ocr_status)
+            SmartModelLine(R.string.smart_model_speech_name, R.drawable.ic_mic, if (capabilities.canTranscribe)
                 R.string.smart_model_speech_ready else R.string.smart_model_speech_unavailable)
         }
-        HorizontalDivider()
-        SettingsSection(R.string.smart_model_downloads) {
-            Text(stringResource(R.string.smart_model_one), style = MaterialTheme.typography.bodyMedium)
+        SettingsSection(R.string.smart_model_downloads, R.drawable.ic_settings_download) {
+            Text(stringResource(R.string.settings_one_model), style = MaterialTheme.typography.bodySmall)
             if (sideload) Text(stringResource(R.string.smart_model_sideload_note), style = MaterialTheme.typography.bodySmall)
             if (!runtime.play.available) Text(stringResource(R.string.smart_model_nonplay), style = MaterialTheme.typography.bodySmall)
             else if (filteredLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -80,11 +79,11 @@ internal fun ModelPanel() {
                     color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.padding(EnfoldDesign.medium),
                         verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                        Text(model.label, style = MaterialTheme.typography.titleMedium)
-                        Text(stringResource(R.string.smart_model_size_format, Formatter.formatFileSize(context, model.bytes)),
-                            style = MaterialTheme.typography.labelLarge)
-                        Text(stringResource(model.detail), style = MaterialTheme.typography.bodyMedium)
-                        Text(model.license, style = MaterialTheme.typography.bodySmall)
+                        SettingsDetailRow(model.label, R.drawable.ic_settings_chip,
+                            detail = Formatter.formatFileSize(context, model.bytes) + " · " + model.license)
+                        Text(stringResource(model.detail), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = EnfoldDesign.medium))
                         if (active) Text(stringResource(R.string.smart_model_active), style = MaterialTheme.typography.labelLarge)
                         if (installing) {
                             val progress = pack?.takeIf { it.totalBytes > 0 && it.phase == PlayPackPhase.Downloading }
@@ -175,12 +174,8 @@ internal fun ModelPanel() {
 }
 
 @Composable
-private fun SmartModelLine(title: Int, detail: Int) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-        Text(stringResource(detail), style = MaterialTheme.typography.bodySmall)
-    }
-}
+private fun SmartModelLine(title: Int, icon: Int, detail: Int) =
+    SettingsDetailRow(stringResource(title), icon, detail = stringResource(detail))
 
 private val runningSmartDownload = setOf(PlayPackPhase.Pending, PlayPackPhase.Downloading, PlayPackPhase.Transferring,
     PlayPackPhase.WaitingForWifi, PlayPackPhase.RequiresConfirmation)

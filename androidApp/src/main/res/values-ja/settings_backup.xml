@@ -1,0 +1,13 @@
+<resources>
+    <string name="backup_plain_zip">暗号化しない ZIP を書き出す</string>
+    <string name="backup_plain_warning">暗号化されていないバックアップは、ファイルにアクセスできる人なら誰でも読み取れます。</string>
+    <string name="backup_import_hint">復元する前に、バックアップの内容を確認できます。既存の項目とコレクションは残ります。</string>
+    <string name="backup_other_formats">その他の形式</string>
+    <string name="capture_add_url">ウェブリンクを追加</string>
+    <string name="backup_settings_library_copy">ライブラリのバックアップ</string>
+    <string name="backup_settings_library_help">項目とコレクションを復元できるようにバックアップします。取り込む前に内容を確認できます。</string>
+    <string name="backup_settings_files">ファイルのみ書き出す</string>
+    <string name="backup_settings_files_help">暗号化しないテキストや元のファイルを書き出します。ライブラリの復元には使用できません。</string>
+    <string name="backup_settings_markdown">Markdown で書き出す</string>
+    <string name="backup_settings_originals">元のファイルを ZIP で書き出す</string>
+</resources>

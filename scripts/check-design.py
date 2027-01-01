@@ -72,15 +72,22 @@ for name in ("EditorialHome", "EnfoldDetail", "EnfoldWall", "EnfoldScreen", "Enf
         line = src.count("\n", 0, found.start()) + 1
         ERRORS.append(f"{name}.kt:{line}: use a shared design primitive: {found[0]}")
 settings = (SOURCE / "EnfoldScreen.kt").read_text()
-check("aboutOpen" not in settings and "AboutEnfoldSheet(" not in settings,
-      "About belongs in the settings directory, not a floating action")
+check("PrimaryHeaderLayout(R.string.settings" in settings and "AboutEnfoldSheet(" in settings
+      and 'destination == Destination.Settings -> R.string.about_action' in settings
+      and 'release_group_information, ::openSettingsCategory' not in settings,
+      "Settings shares the primary collapsing header and the dock About action")
 settings_index = settings.partition("private enum class SettingsCategory")[2].partition("private enum class AboutPage")[0]
 check("R.string.privacy_policy" not in settings_index and "R.string.third_party_licenses" not in settings_index,
       "Privacy policy and licenses must only be reachable inside About")
 check("LocalInboxHeaderVisible" not in settings and "LocalInboxHeaderVisible" not in (SOURCE / "EditorialHome.kt").read_text(),
       "Opening detail must not hide or resize the underlying inbox header")
-check("bodyAboveDock" in settings and "dockAwareBody(" in settings,
-      "Settings and Trash must reserve the dock's space")
+check(re.search(r"val bodyAboveDock = destination == Destination.Trash\s*\n", settings)
+      and "dockAwareBody(" in settings and "then(tapShield).selectableGroup()" in settings
+      and "bottom = EnfoldDesign.section + LocalFloatingChromeInset.current" in settings,
+      "Settings must flow under the shared dock, block ghost taps, and reserve scroll-end space")
+check("PrimaryHeaderLayout(title, PrimaryTitleMetrics(titleMetrics.compact, titleMetrics.compact)" in settings
+      and "scroll.value, showTitle = false, body = settingsBody" in settings,
+      "Settings subpages must render pinned Back/title inside the shared frosted header")
 check("capabilities.showDiagnostics" in settings and "capabilities.canOrganize" in settings,
       "Model and developer destinations need real capability gates")
 check("CaptureRecognitionSettings(model, state.busy, termsAvailable)" in settings,
