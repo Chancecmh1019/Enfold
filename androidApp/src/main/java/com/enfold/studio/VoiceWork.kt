@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import java.io.File
+import com.enfold.studio.roadmap.transcripts.TranscriptReview
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -9,12 +10,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal enum class VoiceIssue { Unavailable, Failed }
 
-internal class TranscriptDraft(val text: String)
+internal class TranscriptDraft(val text: String, val expected: TranscriptReview)
 
 internal fun Capture.allowsTranscription(): Boolean =
     voiceSource() != null && !trashed && !excluded &&
@@ -24,7 +26,7 @@ internal fun Capture.allowsTranscription(): Boolean =
 internal class VoiceWork(
     private val scope: CoroutineScope,
     private val store: CaptureStore,
-    private val recognize: suspend (File, File) -> String,
+    private val recognize: suspend (File, File, suspend (String) -> Unit) -> String,
     private val report: (VoiceIssue) -> Unit,
 ) {
     private val jobs = mutableMapOf<String, Job>()
@@ -34,8 +36,16 @@ internal class VoiceWork(
     private val edits = MutableStateFlow(emptyMap<String, TranscriptDraft>())
     val drafts = edits.asStateFlow()
 
-    fun edit(id: String, text: String) {
-        if (text.length <= MAX_TEXT) edits.value = edits.value + (id to TranscriptDraft(text))
+    private val updates = MutableStateFlow(emptyMap<String, String>())
+    val partial = updates.asStateFlow()
+
+    fun edit(row: Capture, text: String) {
+        val expected = edits.value[row.id]?.expected ?: TranscriptReview.open(row) ?: return
+        if (text.length <= MAX_TEXT) edits.value = edits.value + (row.id to TranscriptDraft(text, expected))
+    }
+
+    fun discardDraft(id: String) {
+        edits.value = edits.value - id
     }
 
     fun clearSavedDraft(id: String, saved: TranscriptDraft) {
@@ -55,17 +65,24 @@ internal class VoiceWork(
                 }
                 val model = prepareModel()
                 ensureActive()
-                val raw = recognize(store.asset(hash), model)
+                val raw = recognize(store.asset(hash), model) { partial ->
+                    if (store.transcriptionSource(id) != hash) throw SourceRevoked()
+                    updates.update { it + (id to partial) }
+                }
                 ensureActive()
                 if (!withContext(Dispatchers.IO) { store.saveRecognition(id, hash, raw, model.name) }) {
                     report(VoiceIssue.Unavailable)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
+            } catch (_: SourceRevoked) {
+                report(VoiceIssue.Unavailable)
             } catch (_: Exception) {
                 report(VoiceIssue.Failed)
             } catch (_: OutOfMemoryError) {
                 report(VoiceIssue.Failed)
+            } finally {
+                updates.update { it - id }
             }
         }
         jobs[id] = job
@@ -85,3 +102,5 @@ internal class VoiceWork(
         jobs[id]?.cancel()
     }
 }
+
+private class SourceRevoked : Exception()

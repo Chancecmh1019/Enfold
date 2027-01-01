@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.enfold.studio.design.EnfoldFilledTonalButton
 import com.enfold.studio.design.EnfoldOutlinedButton
+import com.enfold.studio.design.EnfoldTextButton
 import java.text.DateFormat
 import java.time.Clock
 import java.time.Instant
@@ -83,9 +84,17 @@ internal fun ReminderPreferences() {
     }
 }
 
+@Composable
+internal fun ReminderClock(row: Capture, modifier: Modifier = Modifier) =
+    ReminderEntry(row, modifier, organizer = false)
+
+@Composable
+internal fun OrganizerReminderAction(row: Capture) =
+    ReminderEntry(row, Modifier, organizer = true)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun ReminderClock(row: Capture, modifier: Modifier = Modifier) {
+private fun ReminderEntry(row: Capture, modifier: Modifier, organizer: Boolean) {
     if (row.trashed) return
     val context = LocalContext.current
     val service = remember(context) { LocalReminders.get(context) }
@@ -93,11 +102,17 @@ internal fun ReminderClock(row: Capture, modifier: Modifier = Modifier) {
     var status by remember(row.id) { mutableStateOf<LocalReminders.Status?>(null) }
     var expanded by rememberSaveable(row.id) { mutableStateOf(false) }
     LaunchedEffect(row.id, change) { status = withContext(Dispatchers.IO) { service.status(row.id) } }
-    IconButton(onClick = { expanded = true }, modifier = modifier) {
-        Icon(painterResource(R.drawable.ic_reminder_clock), stringResource(
-            if (status?.reminder == null) R.string.reminder_add else R.string.reminder_edit),
-            tint = if (status?.reminder == null) MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.primary)
+    if (organizer) {
+        EnfoldTextButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.reminder_organizer_action))
+        }
+    } else {
+        IconButton(onClick = { expanded = true }, modifier = modifier) {
+            Icon(painterResource(R.drawable.ic_reminder_clock), stringResource(
+                if (status?.reminder == null) R.string.reminder_add else R.string.reminder_edit),
+                tint = if (status?.reminder == null) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.primary)
+        }
     }
     if (expanded) {
         var command by rememberSaveable(row.id) { mutableStateOf("") }
@@ -125,10 +140,18 @@ internal fun ReminderClock(row: Capture, modifier: Modifier = Modifier) {
                 busy = false
             }
         }
+        val requestField: @Composable () -> Unit = {
+            OutlinedTextField(value = command, onValueChange = { command = it.take(ReminderRequest.MAX_COMMAND_LENGTH + 1); feedback = null },
+                singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.reminder_request)) },
+                supportingText = { Text(stringResource(R.string.reminder_example)) })
+            EnfoldFilledTonalButton(modifier = Modifier.fillMaxWidth(), enabled = !busy && command.isNotBlank(),
+                onClick = { submit(command) }) { Text(stringResource(R.string.reminder_schedule)) }
+        }
         val heading = when (pickerPage) {
             1 -> R.string.reminder_choose_date
             2 -> R.string.reminder_choose_time
-            else -> R.string.reminder_setup_title
+            else -> if (organizer) R.string.reminder_organizer_action else R.string.reminder_setup_title
         }
         ScrollDialog(stringResource(heading), { expanded = false }, allowDismiss = { !busy }) {
             when (pickerPage) {
@@ -178,6 +201,11 @@ internal fun ReminderClock(row: Capture, modifier: Modifier = Modifier) {
                             }
                         }) { Text(stringResource(R.string.reminder_remove)) }
                     }
+                    if (organizer) {
+                        Text(stringResource(R.string.reminder_organizer_direct),
+                            style = MaterialTheme.typography.bodyMedium)
+                        requestField()
+                    }
                     Text(stringResource(R.string.reminder_approximate), style = MaterialTheme.typography.bodySmall)
                     EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
                         submit("remind me in 30 minutes")
@@ -185,12 +213,7 @@ internal fun ReminderClock(row: Capture, modifier: Modifier = Modifier) {
                     EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { pickerPage = 1 }) {
                         Text(stringResource(R.string.reminder_choose_date))
                     }
-                    OutlinedTextField(value = command, onValueChange = { command = it.take(150); feedback = null },
-                        singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.reminder_request)) },
-                        supportingText = { Text(stringResource(R.string.reminder_example)) })
-                    EnfoldFilledTonalButton(modifier = Modifier.fillMaxWidth(), enabled = !busy && command.isNotBlank(),
-                        onClick = { submit(command) }) { Text(stringResource(R.string.reminder_schedule)) }
+                    if (!organizer) requestField()
                     feedback?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
                     if (status?.reminder != null && status?.enabled != true) {
                         Text(stringResource(R.string.reminder_pending_off), style = MaterialTheme.typography.bodyMedium)

@@ -4,9 +4,9 @@ internal data class OcrResult(
     val text: String, val partial: Boolean, val layout: List<OrganizerOcrLine>? = null,
 )
 
-internal class BoundedOcrText(private val limit: Int = MAX_OCR) {
-    private val text = StringBuilder()
-    private var partial = false
+internal class BoundedOcrText(private val limit: Int = MAX_OCR, prefix: OcrResult? = null) {
+    private val text = StringBuilder(prefix?.text.orEmpty().also { require(it.length <= limit) })
+    private var partial = prefix?.partial ?: false
 
     /** Returns false when the prefix is full and no more pages should be recognized. */
     fun appendPage(page: String): Boolean {

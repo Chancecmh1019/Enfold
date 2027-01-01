@@ -74,10 +74,13 @@ internal object ReminderRequest {
     private val dateTime = Regex("([0-9]{4}-[0-9]{2}-[0-9]{2})[ T]([0-9]{2}:[0-9]{2})")
     private val relativeEn = Regex("remind me in ([0-9]{1,5})\\s*(minute|hour|day)s?", RegexOption.IGNORE_CASE)
     private val relativeZh = Regex("(?:提醒我\\s*)?([0-9]{1,5})\\s*(分鐘|小時|天)\\s*後(?:\\s*提醒我)?")
+    private val relativeJa = Regex("([0-9]{1,5})\\s*(分|時間|日)\\s*後に\\s*(?:リマインド|通知)してください")
+    private val relativeKo = Regex("([0-9]{1,5})\\s*(분|시간|일)\\s*후에\\s*알려\\s*주세요")
     private val tomorrow = Regex("明天\\s*(早上|上午|下午|晚上)\\s*([0-9]{1,2})\\s*點(?:(半)|\\s*([0-9]{1,2})\\s*分)?")
 
     fun parse(command: String, clock: Clock): Long? {
-        val text = command.trim().replace('：', ':').removeSuffix("。")
+        if (command.length > MAX_COMMAND_LENGTH || command.any { it.isISOControl() }) return null
+        val text = command.trim().replace('：', ':').removeSuffix("。").removeSuffix(".")
         val absolute = text.replaceFirst(Regex("^remind me at\\s+", RegexOption.IGNORE_CASE), "")
             .removePrefix("提醒我").removeSuffix("提醒我").trim()
         val local = dateTime.matchEntire(absolute)?.let {
@@ -98,15 +101,17 @@ internal object ReminderRequest {
             val date = local.toInstant(offset).toEpochMilli()
             return date.takeIf { it > now && it <= end }
         }
-        val relative = relativeEn.matchEntire(text) ?: relativeZh.matchEntire(text) ?: return null
+        val relative = relativeEn.matchEntire(text) ?: relativeZh.matchEntire(text) ?:
+            relativeJa.matchEntire(text) ?: relativeKo.matchEntire(text) ?: return null
         val duration = when (relative.groupValues[2].lowercase(java.util.Locale.ROOT)) {
-            "minute", "分鐘" -> 60_000L
-            "hour", "小時" -> 3_600_000L
+            "minute", "分鐘", "分", "분" -> 60_000L
+            "hour", "小時", "時間", "시간" -> 3_600_000L
             else -> 86_400_000L
         }
         val delay = relative.groupValues[1].toLong() * duration
         return (now + delay).takeIf { delay in 1..MAX_DELAY_MS }
     }
 
+    const val MAX_COMMAND_LENGTH = 150
     const val MAX_DELAY_MS = 366L * 86_400_000L
 }

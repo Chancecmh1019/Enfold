@@ -1,0 +1,21 @@
+<resources>
+    <string name="capture_shortcuts_title">小工具與捷徑</string>
+    <string name="capture_shortcuts_summary">設定主畫面的小工具與快速設定捷徑。</string>
+    <string name="capture_shortcuts_widgets">主畫面小工具</string>
+    <string name="capture_shortcuts_widgets_privacy">只提供擷取捷徑，不會顯示收藏庫內容。</string>
+    <string name="capture_shortcuts_small">加入小型小工具</string>
+    <string name="capture_shortcuts_medium">加入中型小工具</string>
+    <string name="capture_shortcuts_large">加入大型小工具</string>
+    <string name="capture_shortcuts_widget_picker">也可以長按主畫面空白處，開啟「小工具」並選擇 Enfold。</string>
+    <string name="capture_shortcuts_tile">快速設定</string>
+    <string name="capture_shortcuts_add_tile">加入「新增文字」磁磚</string>
+    <string name="capture_shortcuts_tile_added">已加入「新增文字」磁磚。</string>
+    <string name="capture_shortcuts_tile_existing">「新增文字」已在快速設定中。</string>
+    <string name="capture_shortcuts_tile_not_added">這次未加入磁磚。</string>
+    <string name="capture_shortcuts_tile_unavailable">無法在這裡加入磁磚，可嘗試直接編輯快速設定。</string>
+    <string name="capture_shortcuts_launcher">應用程式圖示捷徑</string>
+    <string name="capture_shortcuts_launcher_help">在支援的主畫面長按 Enfold 圖示，可直接新增文字或拍照。</string>
+    <string name="recognition_queue_counts">%1$d 筆辨識失敗、%2$d 筆尚未辨識</string>
+    <string name="storage_local_library">收藏庫用量</string>
+    <string name="storage_other_space">其他裝置空間</string>
+</resources>

@@ -20,7 +20,9 @@ ROUTES = (
     ("backup", "備份與匯出"),
     ("storage", "儲存空間"),
     ("trash", "垃圾桶"),
+    ("desktop-excerpts", "桌面 MCP"),
     ("capture-ocr", "擷取與辨識"),
+    ("shortcuts", "小工具與捷徑"),
     ("appearance", "外觀"),
     ("privacy-permissions", "隱私與權限"),
     ("about", "關於"),
@@ -218,10 +220,14 @@ LANGUAGE_LABELS = ("系統預設", "繁體中文", "English", "日本語", "한�
 
 def exercise_language_picker(output, shots, prefix):
     for option, title in (("English", "Choose a language"), ("日本語", "言語を選択"),
-                          ("한국어", "언어 선택"), ("系統預設", "選擇語言"), ("繁體中文", "選擇語言")):
+                          ("한국어", "언어 선택"), ("系統預設", "Choose a language"), ("繁體中文", "選擇語言")):
         ui.tap_label(option)
         # Label values must not change even as the surrounding interface restarts in another locale.
         ui.wait_labels(title, *LANGUAGE_LABELS)
+        if option == "系統預設":
+            selected = ui.shell("cmd", "locale", "get-app-locales", ui.PACKAGE, "--user", "0").strip()
+            if not re.search(r"\[\s*\]\s*$", selected):
+                raise RuntimeError(f"System default retained an explicit locale: {selected!r}")
         shots.append(screenshot_overlay(output, f"{prefix}-language-{LANGUAGE_LABELS.index(option)}.png",
                                         (title, *LANGUAGE_LABELS)))
 
@@ -381,6 +387,83 @@ def exercise_reminder(output, shots):
         encoding="utf-8",
     )
 
+def exercise_live_offline_workflows(output, shots):
+    """Drive real restore, rule, reviewed CSV and exact-source controls."""
+    ui.shell("am", "force-stop", ui.PACKAGE)
+    ui.theme(False)
+    ui.set_font_scale("1.0")
+    ui.start_app()
+    ui.wait_labels("收件匣", "收藏集", SETTINGS)
+    ui.prepare_review_fixture(include_live_workflows=True)
+    ui.tap_label(SETTINGS)
+    wait_title = "審閱收藏集規則"
+    seek("備份與匯出")
+    ui.select_review_archive(in_backup=True, wait_all_labels=False)
+    ui.tap_reachable("還原")
+    ui.wait_labels("備份與匯出", "匯入備份")
+    ui.select_review_archive(in_backup=True, wait_all_labels=False)
+    ui.tap_reachable("擷取紀錄相符", tap=False)
+    shots.append(screenshot_overlay(output, "restore-collision-preview.png", ("擷取紀錄相符",)))
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    page("備份與匯出")
+    back_to_index(on_screen=True)
+    seek(wait_title)
+    page(wait_title)
+    ui.tap_reachable("週六的行李")
+    ui.tap_reachable("選擇收藏集")
+    ui.tap_label(ui.COLLECTION_TITLE)
+    ui.tap_reachable("僅預覽，不套用")
+    ui.tap_reachable("這是預覽，不會套用變更。", tap=False)
+    if ui.matching(ui.snapshot(), ("確認並加入",), ui.PACKAGE):
+        raise RuntimeError("The dry-run proposal exposed an apply control.")
+    shots.append(screenshot_overlay(output, "rule-preview-only.png", ("這是預覽，不會套用變更。",)))
+    ui.tap_reachable("返回選擇項目")
+    ui.tap_reachable("查看建議")
+    ui.tap_reachable("確認並加入")
+    ui.tap_reachable("已加入收藏集。", tap=False)
+    shots.append(screenshot_overlay(output, "rule-confirmed.png", ("已加入收藏集。",)))
+    ui.tap_label("收藏集")
+    ui.tap_reachable(ui.COLLECTION_TITLE)
+    ui.tap_reachable("週六的行李", tap=False)
+    ui.tap_label("收件匣")
+    ui.tap_reachable("器材採購測試", direction="up")
+    ui.tap_reachable("審閱表格")
+    ui.tap_reachable("開啟審閱")
+    ui.tap_reachable("查看來源")
+    ui.tap_reachable("原文引句，UTF-16 範圍 [", exact=False, tap=False)
+    for _ in range(3):
+        ui.tap_reachable("確認原文")
+    ui.tap_reachable("儲存")
+    ui.tap_reachable("表格已儲存在這部裝置。", tap=False)
+    shots.append(screenshot_overlay(output, "reviewed-table-saved.png", ("表格已儲存在這部裝置。",)))
+    ui.tap_reachable("確認匯出 CSV")
+
+    def save_control():
+        return [node for node in ui.snapshot().iter("node")
+                if node.get("package", "").endswith("documentsui")
+                and node.get("enabled") != "false"
+                and any(value.casefold() in {"save", "儲存"} for value in ui.labels_of(node))]
+
+    ui.poll("reviewed CSV destination", lambda: ui.matching(ui.snapshot(), ("Enfold-reviewed-table",), exact=False))
+    if not any(ui.click_node(node) for node in ui.poll("DocumentsUI Save control", save_control)):
+        raise RuntimeError("The DocumentsUI Save control is not actionable.")
+    ui.tap_reachable("已匯出審閱表格。", tap=False)
+    path = "/sdcard/Download/Enfold-reviewed-table.csv"
+    contents = ui.shell("cat", path)
+    if not all(text in contents for text in ("山線文具", "NT$ 850", "2 件", "Accepted")):
+        raise RuntimeError("The reviewed CSV did not contain all confirmed columns.")
+    (output / "reviewed-table-fixture.csv").write_text(contents, encoding="utf-8")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.tap_reachable("關閉", direction="up")
+    ui.tap_label("搜尋")
+    ui.wait_labels("搜尋標題、內文、圖片裡的字", "只搜尋來源文字")
+    ui.shell("input", "text", "02.06")
+    ui.tap_label("只搜尋來源文字")
+    ui.tap_reachable("河岸放映")
+    ui.tap_reachable("符合的來源文字", tap=False)
+    ui.tap_reachable("UTF-16 範圍：6 到 11（不含終點）", tap=False)
+    shots.append(screenshot_overlay(output, "source-search-detail.png", ("符合的來源文字", "UTF-16 範圍：6 到 11（不含終點）")))
+
 
 def review(apk, output):
     device_guard()
@@ -444,6 +527,10 @@ def review(apk, output):
                 ui.tap_reachable("한국어", tap=False)
                 shots.append(screenshot_overlay(output, "settings-language.png",
                                                 ("繁體中文", "日本語", "한국어")))
+            if key == "shortcuts" and not dark and scale == 1.0:
+                ui.tap_reachable("只提供擷取捷徑，不會顯示收藏庫內容。", tap=False)
+                shots.append(screenshot_overlay(output, "widget-shortcuts.png",
+                                                ("只提供擷取捷徑，不會顯示收藏庫內容。",)))
             if key == "about":
                 for nested_key, nested_title in ABOUT_CHILDREN:
                     seek(nested_title)
@@ -477,6 +564,7 @@ def review(apk, output):
             exercise_reminder(output, shots)
             exercise_attachment_review(output)
             check_screen_shortcut(output)
+    exercise_live_offline_workflows(output, shots)
     proof = dict(api=35, displayWidthDp=root, locale="zh-TW", completedRoutes=completed, screenshots=shots,
                  build="unsigned release configuration with disposable emulator signature",
                  scope="Synthetic empty phone; navigation only, not device or store approval")

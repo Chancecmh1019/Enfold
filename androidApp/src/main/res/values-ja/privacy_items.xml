@@ -20,6 +20,6 @@
     <string name="privacy_changed">別の画面でプライバシー設定が変更されました。この編集画面を開き直してから保存してください。</string>
     <string name="privacy_open_detail">項目を開く：%1$s</string>
     <string name="privacy_exclude_control">文字認識と候補の生成の対象外にします。バックアップには含まれます。</string>
-    <string name="privacy_excerpt_control">デスクトップツールが、選択したバックアップ内のタイトルと先頭 240 文字までをプレビューできるようにする</string>
+    <string name="privacy_excerpt_control">デスクトップ向けの書き出しにタイトルと先頭 240 文字までを含める</string>
     <string name="privacy_pin_control">整理時にこの項目の参照を許可する</string>
 </resources>

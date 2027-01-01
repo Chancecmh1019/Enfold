@@ -14,7 +14,7 @@ Enfold uses the system camera app and does not request camera permission.
 Text recognition uses
 a model included with the app and processes images and PDF pages on the device.
 The app has no account, developer-operated server, ads, or app-operated
-analytics, and does not request Internet access.
+analytics, and the standard Play edition does not request Internet access.
 
 ## Text recognition and Google
 
@@ -73,3 +73,7 @@ until recovered. Audio, manual terms, reviews, model files and transcripts
 stay on this device unless you export or share their contents. Imported
 model files and the personal word list are separate from capture backups.
 A confirmed calendar handoff opens another app with the displayed fields.
+
+## Optional network use in the sideload edition
+
+The separately distributed sideload edition uses network access for optional model downloads and, if you turn it on, webpage text retrieval. Saving a standalone public link then sends its URL (including query parameters) and ordinary connection data such as your IP address to the target website and permitted HTTPS redirects. Enfold does not send other captures or use website credentials, cookies, or scripts. Copies remain on your device and are not included in capture backups. Do not enable retrieval for sensitive links.

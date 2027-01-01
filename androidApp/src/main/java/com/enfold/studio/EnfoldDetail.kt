@@ -61,6 +61,7 @@ internal fun Detail(
     addToCollection: (() -> Unit)? = null,
     inSheet: Boolean = false,
     initialPrivacy: Boolean = false,
+    sourceHits: List<EvidenceHit> = emptyList(),
 ) {
     var edit by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     val progress = captureTitleProgress(row, model)
@@ -91,6 +92,13 @@ internal fun Detail(
     val context = LocalContext.current
     val browserChooserTitle = stringResource(R.string.detail_web_open)
     val links = remember(row.text) { row.text?.let { sharedWebLinks(it) }.orEmpty() }
+    val webService = model.webReading
+    val web by produceState<WebReading?>(null, row.id, row.kind, webService) {
+        value = null
+        if (row.kind == "url" && webService != null) webService.updates.collect {
+            value = withContext(Dispatchers.IO) { webService.snapshot(row.id) }
+        }
+    }
     val textActions = rememberDetailTextActions(row, model, shareOriginal = { share(row) }, copied = copied)
     fun editTitle(newTitle: String) {
         edit = newTitle
@@ -169,7 +177,15 @@ internal fun Detail(
                                     Text(visibleTitle, Modifier.semantics { heading() },
                                         style = MaterialTheme.typography.headlineSmall)
                                 }
-                                if (row.allowsOrganization()) LocalSummaryPanel(row, model)
+                                if (sourceHits.isNotEmpty()) DetailSearchEvidence(sourceHits)
+                                if (!row.trashed && row.kind == "url" && webService != null) {
+                                    WebReadingPanel(row, web, webService)
+                                }
+                                if (row.allowsOrganization()) {
+                                    LocalSummaryPanel(row, model, allowSource = row.kind != "url" ||
+                                        web?.let { !it.partial && !it.text.isNullOrBlank() } == true)
+                                    com.enfold.studio.roadmap.tables.LiveTableReview(row, model)
+                                }
                                 if (summaryAllowed) RecoveredEvidencePanel(row)
                                 if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
                                     VoicePanel(row, model)

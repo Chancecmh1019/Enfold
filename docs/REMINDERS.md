@@ -5,8 +5,12 @@ Privacy and permissions use the same setting and Android permission. The small
 clock on a capture's source and time card opens a sheet for a one-time reminder.
 Choose a date and time, use the 30-minute shortcut, or submit a direct request
 such as `remind me in 2 hours` or `2 小時後提醒我`. A recognized request is
-persisted on submission without a second confirmation. No general chat or
-model-driven automation is involved. Neither capture text nor OCR, transcripts,
+persisted on submission without a second confirmation. The on-device organizer
+has a Request a reminder action that opens the same editor; typed instructions
+go to a deliberately restricted parser, not to the model. For Japanese, use
+`2時間後に通知してください`; for Korean, use `2시간 후에 알려 주세요`.
+The date/time picker is available in every supported language. No general chat
+or model-driven automation is involved. Neither capture text nor OCR, transcripts,
 model output, imports, or shared intents can submit commands. Ambiguous,
 nonexistent and repeated local clock times are rejected instead of guessed.
 Absolute times are stored as instants at scheduling time; changing time zones
@@ -37,7 +41,7 @@ open the inbox. Recurrence and calendar writes are not implemented.
 The host JVM tests cover 800 unique requests submitted by eight concurrent
 writers (each submitted twice), restoration from the persisted snapshot, the
 2,048-job limit, editing/canceling at capacity, paused-queue recovery, storage
-write failure, bilingual command parsing and daylight-saving ambiguities.
+write failure, four-language command parsing and daylight-saving ambiguities.
 The offline check verifies the permission scope, receiver visibility and that
 the only direct command-parser call is the reminder editor. These tests are
 not evidence of Android notification delivery, exact timing or OEM behavior.

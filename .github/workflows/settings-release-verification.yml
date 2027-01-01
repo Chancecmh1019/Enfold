@@ -117,5 +117,6 @@ jobs:
             build/settings-release-review/*.json
             build/settings-release-review/*.png
             build/settings-release-review/*.txt
+            build/settings-release-review/*.csv
           if-no-files-found: warn
           retention-days: 7

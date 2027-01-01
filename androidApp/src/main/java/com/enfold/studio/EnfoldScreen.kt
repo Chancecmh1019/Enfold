@@ -92,10 +92,13 @@ private enum class Destination(val label: Int, val icon: Int) {
 
 private enum class SettingsCategory(val title: Int, val icon: Int, val summary: Int) {
     Backup(R.string.release_backup_and_export, R.drawable.ic_restore, R.string.release_backup_summary),
+    RuleReview(R.string.local_rules_title, R.drawable.ic_nav_collections, R.string.local_rules_summary),
     Storage(R.string.storage_heading, R.drawable.ic_export_items, R.string.release_storage_summary),
     Trash(R.string.trash, R.drawable.ic_nav_trash, R.string.trash_settings_summary),
     Capture(R.string.release_capture_recognition, R.drawable.ic_take_photo, R.string.release_capture_summary),
+    Shortcuts(R.string.capture_shortcuts_title, R.drawable.ic_capture_tile, R.string.capture_shortcuts_summary),
     Appearance(R.string.release_appearance, R.drawable.ic_nav_settings, R.string.release_appearance_summary),
+    Desktop(R.string.desktop_access_title, R.drawable.ic_desktop_scope, R.string.desktop_access_summary),
     Privacy(R.string.release_privacy_permissions, R.drawable.ic_settings_privacy, R.string.release_privacy_summary),
     About(R.string.about_action, R.drawable.ic_enfold_about, R.string.release_about_summary),
     Models(R.string.models, R.drawable.ic_editorial_document, R.string.model_settings_summary),
@@ -239,7 +242,8 @@ internal fun EnfoldScreen(
         var lastSelectedRow by remember(selected, destination) { mutableStateOf<Capture?>(null) }
         val currentRow = visibleRows.firstOrNull { it.id == selected }
         SideEffect { if (currentRow != null) lastSelectedRow = currentRow }
-        val detailRow = currentRow ?: lastSelectedRow
+        // Source search cannot fall back to a row that is no longer eligible.
+        val detailRow = currentRow ?: lastSelectedRow.takeUnless { searching && state.sourcesOnly && !inTrash }
         val selectedRow = if (detailOpen) detailRow else null
 
         fun closeDetail() {
@@ -290,6 +294,7 @@ internal fun EnfoldScreen(
             searchFocus = false
             timeline = false
             inboxFilter = CaptureFilter.All
+            model.searchSources(false)
             model.query("")
         }
         fun startSelection(id: String?) {
@@ -493,6 +498,12 @@ internal fun EnfoldScreen(
                                     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilterChip(selected = !timeline, onClick = { timeline = false }, label = { Text(stringResource(R.string.cards)) })
                                         FilterChip(selected = timeline, onClick = { timeline = true }, label = { Text(stringResource(R.string.timeline)) })
+                                        if (searching && !inCollections) FilterChip(
+                                            selected = state.sourcesOnly,
+                                            onClick = { closeDetail(); model.searchSources(!state.sourcesOnly) },
+                                            label = { Text(stringResource(R.string.evidence_sources_only)) },
+                                            modifier = Modifier.testTag("source-search-filter"),
+                                        )
                                         Box {
                                             var searchMenu by remember { mutableStateOf(false) }
                                             WallIconAction(R.drawable.ic_wall_more, R.string.more, { searchMenu = true })
@@ -554,12 +565,13 @@ internal fun EnfoldScreen(
                                     title = when {
                                         inCollections -> R.string.empty_collection
                                         filter != CaptureFilter.All && visibleRows.isNotEmpty() -> R.string.wall_no_filter_match
+                                        state.sourcesOnly && state.query.isBlank() -> R.string.evidence_enter_query
                                         state.query.isNotBlank() -> R.string.no_matches
                                         inTrash -> R.string.empty_trash
                                         else -> R.string.search_empty_library
                                     },
                                     supporting = R.string.search_empty_library_hint.takeIf {
-                                        !inTrash && !inCollections && visibleRows.isEmpty() && state.query.isBlank()
+                                        !inTrash && !inCollections && !state.sourcesOnly && visibleRows.isEmpty() && state.query.isBlank()
                                     },
                                 )
                             }
@@ -640,6 +652,8 @@ internal fun EnfoldScreen(
                         }
                     }, onShare,
                         inSheet = inSheet,
+                        sourceHits = if (searching && !inTrash && state.sourcesOnly && currentRow?.id == detailRow.id)
+                            state.evidenceHits[detailRow.id].orEmpty() else emptyList(),
                         export = { exportChoice = BackupScope.Items(setOf(detailRow.id)) },
                         removeFromCollection = collection?.takeIf { inCollections }?.let { current ->
                             {
@@ -713,8 +727,9 @@ internal fun EnfoldScreen(
                             when (category) {
                                 null -> {
                                     SettingsCategories(R.string.release_group_data, ::openSettingsCategory,
-                                        SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash)
-                                    SettingsCategories(R.string.release_group_capture, ::openSettingsCategory, SettingsCategory.Capture)
+                                        SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash, SettingsCategory.RuleReview, SettingsCategory.Desktop)
+                                    SettingsCategories(R.string.release_group_capture, ::openSettingsCategory,
+                                        SettingsCategory.Capture, SettingsCategory.Shortcuts)
                                     SettingsCategories(R.string.release_group_personal, ::openSettingsCategory,
                                         SettingsCategory.Appearance, SettingsCategory.Privacy)
                                     SettingsCategories(R.string.release_group_information, ::openSettingsCategory, SettingsCategory.About)
@@ -731,7 +746,10 @@ internal fun EnfoldScreen(
                                     exportPlain = { exportPlain(BackupScope.All) },
                                     importBackup = { importer.launch(arrayOf("application/zip", "application/octet-stream")) })
                                 SettingsCategory.Storage -> StoragePanel(model, state.rows, state.busy)
+                                SettingsCategory.RuleReview -> LocalRuleReviewPanel(model, state.library, state.busy)
+                                SettingsCategory.Desktop -> DesktopAccessSettings(model, state)
                                 SettingsCategory.Capture -> CaptureRecognitionSettings(model, state.busy, termsAvailable)
+                                SettingsCategory.Shortcuts -> CaptureShortcutsSettings(model)
                                 SettingsCategory.Appearance -> {
                                     AppearancePreferencesControls()
                                     AppLanguagePreference()

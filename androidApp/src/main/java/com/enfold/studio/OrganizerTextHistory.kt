@@ -43,6 +43,24 @@ internal class OrganizerTextHistory(
         )
     }
 
+    /** Stream all committed revisions, newest first, without retaining their text in memory. */
+    @Synchronized
+    fun exportSections(id: String, emit: (String, String) -> Unit): Boolean {
+        val folder = itemDirectory(id)
+        val files = entries(folder)
+        if (files.isEmpty()) return false
+        files.forEachIndexed { index, file ->
+            val revision = read(file)
+            val heading = if (index == 0) "Organized text (current)" else
+                "Organized text revision ${revision.number} (${revision.recordedAt})"
+            emit(heading, revision.text)
+        }
+        File(folder, "original.txt").takeIf(File::isFile)?.let {
+            emit("Organized text before editing", it.readText())
+        }
+        return true
+    }
+
     /** Commit exactly one revision on explicit Save; regeneration does not write here. */
     @Synchronized
     fun save(id: String, expected: Long?, original: String, text: String): OrganizerTextRevision? {

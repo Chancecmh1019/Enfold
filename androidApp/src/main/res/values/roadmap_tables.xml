@@ -19,4 +19,25 @@
     <string name="roadmap_tables_stale">Source changed or unavailable. Rebuild the table.</string>
     <string name="roadmap_tables_csv">Confirm CSV export</string>
     <string name="roadmap_tables_markdown">Confirm Markdown export</string>
+    <string name="table_create">Reviewed table</string>
+    <string name="table_lane_original">Original text</string>
+    <string name="table_lane_ocr">Recognized text</string>
+    <string name="table_lane_ocr_correction">Corrected recognition</string>
+    <string name="table_lane_asr">Transcription</string>
+    <string name="table_lane_transcript_correction">Corrected transcription</string>
+    <string name="table_template_expense">Expense</string>
+    <string name="table_template_appointment">Appointment</string>
+    <string name="table_template_notice">Notice</string>
+    <string name="table_select_source">Choose one source. The original is not changed.</string>
+    <string name="table_select_template">Choose a template. Unclear fields are left blank.</string>
+    <string name="table_review">Open review</string>
+    <string name="table_previous_stale">The saved review uses older source text. Replacing it requires saving this review.</string>
+    <string name="table_quote_range">Verbatim source, UTF-16 range [%1$d, %2$d)</string>
+    <string name="table_replace">Replace saved review</string>
+    <string name="table_plaintext">Exports are not encrypted. Choose a location you trust.</string>
+    <string name="table_exported">Reviewed table exported.</string>
+    <string name="table_saved">Review saved on this device.</string>
+    <string name="table_failed">Could not complete the table operation. No source text was changed.</string>
+    <string name="table_reset">Change source or template</string>
+    <string name="table_discard_close">Discard changes and close</string>
 </resources>

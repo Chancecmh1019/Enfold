@@ -1,5 +1,26 @@
 # Enfold product roadmap
 
+### Local MCP follow-up (M8)
+
+- **MCP-01, done for local stdio:** the desktop server supports current MCP
+  stdio requests and the previous initialization path without a listening
+  socket. Python subprocess tests exercise the real CLI and pipes.
+- **MCP-02, partial:** Android can project one approved collection into a
+  metadata-only file; the desktop limits operations to explicitly granted
+  list/search/excerpt and tracks provenance offsets. No original attachments,
+  account data, notes, history, or private/expired/excluded/deleted items.
+- **MCP-03, partial:** phone preview precedes saving; the desktop asks for
+  per-operation consent and can revoke a live grant. Android device/client
+  sign-off, authenticated remote pairing, and provider-specific access are
+  separate. No cloud relay, external assistant or account access enabled.
+
+
+## Integrated release candidate
+
+The branch combines supported single-attachment capture, downloaded organizers on the sideload profile, multilingual first run and settings, optional notifications, source-grounded organizing with edit history, public webpage reading in the network-enabled sideload profile, local desktop MCP excerpts, action-only widgets, and selected live offline roadmap workflows. This is source integration, not Play, OEM, ASR, or model quality acceptance.
+
+Markdown can include organized text and every saved edit for eligible captures. ZIP backup format remains unchanged; human organizer edit history is not restored through ZIP. See [live workflow verification](testing/live-release-workflows.md), [widget verification](testing/widget-settings.md), [on-device reminders](REMINDERS.md), and [language setup](app-language.md).
+
 ## Offline completion pass
 
 This pass targets items already authorized for offline operation. Full-row status

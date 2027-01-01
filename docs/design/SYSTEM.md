@@ -29,7 +29,7 @@ contrast for every pair, platform motion settings, or whether a screen feels
 coherent. Screenshot inspection and device checks remain separate.
 
 Settings is one directory of full-width destinations grouped by purpose.
-Data contains Backup and export, Storage, and Trash. Capture and recognition
+Data contains Backup and export, Storage, Trash, and Desktop MCP. Capture and recognition
 contains automatic OCR, the queue, widget and Quick Settings help. Appearance,
 Privacy and permissions, and About group related controls. Optional model
 routes appear only when the capability can run; developer diagnostics require

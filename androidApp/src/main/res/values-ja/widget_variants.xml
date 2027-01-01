@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_small_label">取り込み：コンパクト</string>
+    <string name="widget_medium_label">取り込み：横長</string>
+    <string name="widget_large_label">取り込み：大型</string>
+    <string name="widget_four_description">テキストの追加、撮影、写真とファイルの選択ができます。保存済みの内容は表示されません。</string>
+    <string name="widget_text_short">テキスト</string>
+    <string name="widget_camera_short">撮影</string>
+    <string name="widget_photos_short">写真</string>
+    <string name="widget_files_short">ファイル</string>
+</resources>

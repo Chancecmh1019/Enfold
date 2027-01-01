@@ -56,3 +56,9 @@ The unit suite uses fabricated byte sequences to cover redirect trust,
 incorrect length, digest mismatch and cancellation. Verify actual downloads,
 free space, offline inference, repeated switches, and cancel/retry on a
 physical device before considering device behavior confirmed.
+
+## Optional webpage text
+
+Only the sideload profile can download reading copies; it reuses the network permission already declared by that profile. Standard and Play configurations neither expose the control nor initialize the service. The first-run Capture page and Settings share a default-off control. With consent, a newly saved standalone public link is queued; an existing link can be fetched explicitly from its detail. HTTP addresses are attempted over HTTPS only when the address uses the standard port, without modifying the saved URL. Redirects must also be HTTPS.
+
+Only the requested URL and ordinary connection data go to the requested website and allowed redirect destinations. No capture text, note, account credential, cookie, audio or image is sent. Pages are not executed and embedded resources are not retrieved. The downloaded text stays on-device and is not a substitute for the original item. Reading copies are excluded from capture backups. Turning off the feature prevents new downloads and suppresses in-flight results. Deleting the item removes its copy. The reader bounds each request's time, redirects, body size and stored text; truncated copies are labeled. Captive portals, sign-in requirements, JavaScript-only pages, HTTP errors and unsupported responses may prevent retrieval. A failed, empty or URL-only response does not start local organization.

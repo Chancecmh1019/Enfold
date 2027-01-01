@@ -5,4 +5,5 @@
     <color name="widget_ink">#ECEFEA</color>
     <color name="widget_action_ink">#D2F0E2</color>
     <color name="widget_ripple">#299FD8C2</color>
+    <color name="widget_accent_surface">#396352</color>
 </resources>

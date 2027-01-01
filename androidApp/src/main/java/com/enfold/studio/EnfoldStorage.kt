@@ -10,6 +10,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -28,22 +31,41 @@ internal fun StoragePanel(model: CaptureModel, rows: List<Capture>, busy: Boolea
             }
         }
     }
-    Surface(shape = EnfoldDesign.card, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val stats = result?.getOrNull()
-            when {
-                stats != null -> {
-                    StorageLine(R.string.storage_originals, Formatter.formatFileSize(context, stats.originals))
-                    StorageLine(R.string.storage_database, Formatter.formatFileSize(context, stats.database))
-                    StorageLine(R.string.storage_temporary, Formatter.formatFileSize(context, stats.temporary))
-                    if (stats.modelCache > 0) StorageLine(R.string.storage_models, Formatter.formatFileSize(context, stats.modelCache))
-                    StorageLine(R.string.storage_free, Formatter.formatFileSize(context, stats.available))
-                    Text(stringResource(R.string.storage_note), style = MaterialTheme.typography.bodySmall)
-                }
-                result == null -> Text(stringResource(R.string.storage_calculating))
-                else -> Text(stringResource(R.string.storage_unavailable))
+    val stats = result?.getOrNull()
+    when {
+        stats != null -> {
+            SettingsSection(R.string.storage_local_library) {
+                Text(Formatter.formatFileSize(context, stats.originals + stats.database),
+                    style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+                StorageUsageRow(R.string.storage_originals, Formatter.formatFileSize(context, stats.originals))
+                StorageUsageRow(R.string.storage_database, Formatter.formatFileSize(context, stats.database))
+                Text(stringResource(R.string.storage_note), style = MaterialTheme.typography.bodySmall)
+            }
+            HorizontalDivider()
+            SettingsSection(R.string.storage_other_space) {
+                StorageUsageRow(R.string.storage_temporary, Formatter.formatFileSize(context, stats.temporary))
+                if (stats.modelCache > 0) StorageUsageRow(R.string.storage_models, Formatter.formatFileSize(context, stats.modelCache))
+                StorageUsageRow(R.string.storage_free, Formatter.formatFileSize(context, stats.available))
             }
         }
+        result == null -> Text(stringResource(R.string.storage_calculating))
+        else -> Text(stringResource(R.string.storage_unavailable))
+    }
+}
+
+@Composable
+private fun StorageUsageRow(label: Int, value: String) {
+    val title = stringResource(label)
+    val valueStyle = MaterialTheme.typography.labelLarge
+    if (LocalDensity.current.fontScale >= 1.6f) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(value, style = valueStyle, color = MaterialTheme.colorScheme.primary)
+        }
+    } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = valueStyle, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End)
     }
 }
 
@@ -55,6 +77,13 @@ internal fun RestorePreviewDialog(preview: RestorePreview, busy: Boolean, dismis
         StorageLine(R.string.restore_items, stringResource(R.string.restore_count, preview.itemCount))
         StorageLine(R.string.restore_collections, stringResource(R.string.restore_count, preview.collectionCount))
         StorageLine(R.string.restore_duplicate_items, stringResource(R.string.restore_count, preview.duplicateItemCount))
+        if (preview.duplicateItemCount > 0) {
+            StorageLine(R.string.restore_items_identical, stringResource(R.string.restore_count, preview.itemCollisions.identical))
+            StorageLine(R.string.restore_original_conflicts, stringResource(R.string.restore_count, preview.itemCollisions.originalChanged))
+            StorageLine(R.string.restore_metadata_conflicts, stringResource(R.string.restore_count, preview.itemCollisions.metadataChanged))
+            StorageLine(R.string.restore_items_restricted, stringResource(R.string.restore_count, preview.itemCollisions.restricted))
+            Text(stringResource(R.string.restore_collision_note), style = MaterialTheme.typography.bodySmall)
+        }
         StorageLine(R.string.restore_duplicate_collections, stringResource(R.string.restore_count, preview.duplicateCollectionCount))
         StorageLine(R.string.restore_content_size, Formatter.formatFileSize(context, preview.contentBytes))
         StorageLine(R.string.storage_originals, Formatter.formatFileSize(context, preview.assetBytes))

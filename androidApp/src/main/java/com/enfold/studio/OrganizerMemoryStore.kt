@@ -41,6 +41,7 @@ internal class OrganizerMemoryStore(directory: File) {
             val json = JSONObject().put("version", 1).put("enabled", next.enabled)
                 .put("referencePinned", next.referencePinned)
                 .put("deadlinesFirst", next.deadlinesFirst)
+                .put("referenceSources", JSONArray(next.referenceSources.map { it.name }.sorted()))
                 .put("saved", JSONArray().apply {
                     next.saved.forEach { put(JSONObject().put("id", it.id).put("text", it.text)) }
                 })
@@ -83,5 +84,10 @@ internal fun decodeOrganizerMemory(json: JSONObject): OrganizerMemory {
                 }
             }
         }.also { require(it.map(SavedMemory::id).distinct().size == it.size) },
-        json.optBoolean("deadlinesFirst", defaults.deadlinesFirst))
+        json.optBoolean("deadlinesFirst", defaults.deadlinesFirst),
+        json.optJSONArray("referenceSources")?.let { list ->
+            (0 until list.length().coerceAtMost(MemorySource.entries.size)).mapNotNull { index ->
+                MemorySource.entries.find { source -> source.name == list.optString(index) }
+            }.toSet()
+        }.orEmpty())
 }

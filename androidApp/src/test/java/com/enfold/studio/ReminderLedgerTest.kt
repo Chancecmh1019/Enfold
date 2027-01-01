@@ -104,6 +104,27 @@ class ReminderLedgerTest {
         }
     }
 
+    @Test fun validatesFormalJapaneseAndKoreanRequestsWithoutUsingCapturedText() {
+        val clock = Clock.fixed(Instant.parse("2027-01-01T03:00:00Z"), ZoneId.of("Asia/Taipei"))
+        val valid = mapOf(
+            "2時間後に通知してください。" to 120,
+            "5分後にリマインドしてください" to 5,
+            "1日後に通知してください" to 1440,
+            "2시간 후에 알려 주세요." to 120,
+            "5분 후에 알려주세요" to 5,
+            "1일 후에 알려 주세요" to 1440,
+        )
+        valid.forEach { (input, minutes) ->
+            assertEquals(input, clock.millis() + minutes * 60_000L, ReminderRequest.parse(input, clock))
+        }
+        listOf(
+            "明日通知してください", "2時間か3時間後に通知してください", "0分後に通知してください",
+            "내일 알려 주세요", "2시간 후에 알려 주세요 또는 3시간", "0분 후에 알려 주세요",
+            "메모: 2시간 후에 알려 주세요", "2시간 후에 알려 주세요\n또는 3시간",
+            "2시간 후에 알려 주세요" + " ".repeat(150),
+        ).forEach { assertNull(it, ReminderRequest.parse(it, clock)) }
+    }
+
     @Test fun rejectsNonexistentAndRepeatedWallTimes() {
         val clock = Clock.fixed(Instant.parse("2027-01-01T03:00:00Z"), ZoneId.of("America/New_York"))
         assertNull(ReminderRequest.parse("2027-03-14 02:30", clock))

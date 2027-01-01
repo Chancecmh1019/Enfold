@@ -101,6 +101,10 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                                             autoOcr != null && !state.busy, model::setAutoImageOcr)
                                         Text(stringResource(R.string.release_auto_ocr_description),
                                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                                        if (BuildConfig.SIDELOAD_AI_DELIVERY) {
+                                            HorizontalDivider(color = colors.outlineVariant)
+                                            WebReadingPreference()
+                                        }
                                     }
                                     IntroStage.Permissions -> {
                                         IntroAccessRow(R.drawable.ic_mic, R.string.intro_access_voice,

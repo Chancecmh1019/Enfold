@@ -24,7 +24,7 @@
     <string name="reminder_approximate">절전 모드 등에서는 Android에서 알림을 지연할 수 있습니다.</string>
     <string name="reminder_in_thirty">30분 후 알림</string>
     <string name="reminder_request">알림 시각 입력</string>
-    <string name="reminder_example">입력 예: 2027-01-05 09:30</string>
+    <string name="reminder_example">입력 예: 2시간 후에 알려 주세요 또는 2027-01-05 09:30</string>
     <string name="reminder_schedule">알림 일정 저장</string>
     <string name="reminder_invalid">향후 1년 이내의 명확한 시각을 하나 입력하십시오. 시각은 임의로 추정하지 않습니다.</string>
     <string name="reminder_queued">이 기기에 알림 일정을 저장했습니다.</string>
@@ -33,4 +33,6 @@
     <string name="reminder_pending_off">알림 일정을 저장했으나 일시 정지 상태입니다. 알림을 받으려면 설정을 켜십시오.</string>
     <string name="reminder_choose_date">날짜 선택</string>
     <string name="reminder_choose_time">시각 선택</string>
+    <string name="reminder_organizer_action">알림 요청</string>
+    <string name="reminder_organizer_direct">이곳에 직접 입력하고 전송한 요청으로만 알림 일정을 등록합니다. 정리 결과나 인식한 텍스트는 요청으로 처리하지 않습니다.</string>
 </resources>

@@ -142,7 +142,7 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
             EnfoldTextButton(onClick = { persist("rejected") }, enabled = valid) { Text(stringResource(R.string.reject)) }
             if (!inline) EnfoldTextButton(onClick = { opened = false }) { Text(stringResource(R.string.cancel)) }
         }
-        audit.forEach { savedAudit ->
+        audit.filter { it.transcriptCorrection() == null }.forEach { savedAudit ->
             val item = JSONObject(savedAudit.payload)
             Text(item.optString("at") + " · " + item.optString("decision"), style = MaterialTheme.typography.bodySmall)
         }

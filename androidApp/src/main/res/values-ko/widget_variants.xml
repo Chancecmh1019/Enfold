@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_small_label">수집: 소형</string>
+    <string name="widget_medium_label">수집: 가로형</string>
+    <string name="widget_large_label">수집: 대형</string>
+    <string name="widget_four_description">텍스트 추가, 촬영, 사진 및 파일 선택을 지원합니다. 저장된 내용은 표시하지 않습니다.</string>
+    <string name="widget_text_short">텍스트</string>
+    <string name="widget_camera_short">촬영</string>
+    <string name="widget_photos_short">사진</string>
+    <string name="widget_files_short">파일</string>
+</resources>

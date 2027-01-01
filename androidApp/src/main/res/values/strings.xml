@@ -124,6 +124,11 @@
     <string name="restore_items">Items in backup</string>
     <string name="restore_collections">Collections in backup</string>
     <string name="restore_duplicate_items">Existing items to skip</string>
+    <string name="restore_items_identical">Matching capture records</string>
+    <string name="restore_original_conflicts">Different original content</string>
+    <string name="restore_metadata_conflicts">Different capture details</string>
+    <string name="restore_items_restricted">Not compared</string>
+    <string name="restore_collision_note">Matching records are compared without history or collection membership. Private, excluded, trashed or unavailable records are not compared. Every matching ID is still skipped.</string>
     <string name="restore_duplicate_collections">Existing collections to skip</string>
     <string name="restore_content_size">Uncompressed data size</string>
     <string name="restore_count">%1$,d</string>
@@ -290,4 +295,26 @@
     <string name="reminder_pending_off">This reminder is saved but paused. Turn on reminders to receive it.</string>
     <string name="reminder_choose_date">Choose a date</string>
     <string name="reminder_choose_time">Choose a time</string>
+    <string name="reminder_organizer_action">Request a reminder</string>
+    <string name="reminder_organizer_direct">Only the instruction you type here can create a reminder. Organized or recognized text is never used as an instruction.</string>
+
+    <string name="evidence_sources_only">Source text only</string>
+    <string name="evidence_matches">Matching source text</string>
+    <string name="evidence_original">Original text</string>
+    <string name="evidence_attachment">Original text file</string>
+    <string name="evidence_ocr">Original recognition</string>
+    <string name="evidence_ocr_correction">Corrected recognition</string>
+    <string name="evidence_speech">Original transcription</string>
+    <string name="evidence_speech_correction">Corrected transcript</string>
+    <string name="evidence_offsets">UTF-16 range: %1$d to %2$d (end excluded)</string>
+    <string name="evidence_revision">Source revision: %1$s</string>
+    <string name="evidence_enter_query">Enter text to search your sources.</string>
+    <string name="voice_transcribe">Transcribe offline</string>
+    <string name="voice_original_asr">Original speech recognition</string>
+    <string name="voice_corrected">Corrected transcript</string>
+    <string name="voice_timed_quote">%1$d–%2$d ms: %3$s</string>
+    <string name="voice_previous_quotes">Previous</string>
+    <string name="voice_next_quotes">Next</string>
+    <string name="voice_discard_draft">Discard unsaved edits</string>
+    <string name="voice_correction_history">Saved corrections</string>
 </resources>

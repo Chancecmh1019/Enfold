@@ -34,3 +34,23 @@ internal fun sharedWebLinks(text: String, limit: Int = 5): List<OfflineLink> {
         offlineLink(balanced)
     }.distinctBy { it.value }.take(limit).toList()
 }
+
+
+/** A returned link, or a page with no prose, is not evidence for the local model. */
+internal fun downloadedWebContent(text: String?, requestedUrl: String): String? {
+    val readable = text?.trim()?.takeIf(String::isNotBlank) ?: return null
+    if (readable == requestedUrl || offlineLink(readable) != null) return null
+    val withoutUrls = sharedAddresses.replace(readable, "")
+    return readable.takeIf { withoutUrls.any(Char::isLetterOrDigit) }
+}
+
+/** Keep the original address unchanged; fetch only a public HTTPS version of it. */
+internal fun secureReadingAddress(address: String): String? {
+    val link = offlineLink(address) ?: return null
+    val uri = URI(link.value)
+    if (uri.scheme.equals("https", ignoreCase = true)) return link.value
+    if (uri.port != -1 && uri.port != 80) return null
+    val path = uri.rawPath.orEmpty()
+    val query = uri.rawQuery?.let { "?$it" }.orEmpty()
+    return "https://${uri.host}$path$query"
+}

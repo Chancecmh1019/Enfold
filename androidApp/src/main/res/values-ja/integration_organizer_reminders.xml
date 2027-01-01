@@ -24,7 +24,7 @@
     <string name="reminder_approximate">省電力モードなどでは、Android により通知が遅れることがあります。</string>
     <string name="reminder_in_thirty">30 分後に通知</string>
     <string name="reminder_request">リマインダーの時刻を入力</string>
-    <string name="reminder_example">入力例：2027-01-05 09:30</string>
+    <string name="reminder_example">入力例：2時間後に通知してください、または 2027-01-05 09:30</string>
     <string name="reminder_schedule">リマインダーを設定</string>
     <string name="reminder_invalid">今後 1 年以内の日時を 1 件入力してください。時刻の推定は行いません。</string>
     <string name="reminder_queued">この端末にリマインダーを保存しました。</string>
@@ -33,4 +33,6 @@
     <string name="reminder_pending_off">リマインダーは保存済みですが停止中です。通知を受け取るには有効にしてください。</string>
     <string name="reminder_choose_date">日付を選択</string>
     <string name="reminder_choose_time">時刻を選択</string>
+    <string name="reminder_organizer_action">リマインダーを依頼</string>
+    <string name="reminder_organizer_direct">ここで入力して送信した指示だけでリマインダーを設定します。整理結果や認識したテキストは指示として扱いません。</string>
 </resources>

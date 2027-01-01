@@ -2,6 +2,7 @@ package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldTheme
 import com.enfold.studio.design.appearancePreferences
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.Context
 import android.content.SharedPreferences
@@ -11,6 +12,7 @@ import android.view.WindowManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -54,6 +56,12 @@ class MainActivity : ComponentActivity() {
     private var pendingWebLink by mutableStateOf<String?>(null)
     private var captureMenuRequested by mutableStateOf(false)
     private var pendingPhoto: File? = null
+    private val widgetPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) openAttachment { contentResolver.fileInput(uri, "photo") }
+    }
+    private val widgetFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) openAttachment { contentResolver.fileInput(uri, "file") }
+    }
     private val welcomeRestore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) model.inspectBackup(uri)
     }
@@ -222,6 +230,22 @@ class MainActivity : ComponentActivity() {
 
     private fun dispatchCapture(incoming: Intent) {
         if (incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (incoming.action == ACTION_CHOOSE_CAPTURE_PHOTO || incoming.action == ACTION_CHOOSE_CAPTURE_FILE) {
+            introVisible = false
+            try {
+                if (incoming.action == ACTION_CHOOSE_CAPTURE_PHOTO) {
+                    widgetPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                } else {
+                    widgetFile.launch(readableDocumentMimeTypes)
+                }
+            } catch (_: ActivityNotFoundException) {
+                model.platformFailure(R.string.operation_error)
+            } catch (_: SecurityException) {
+                model.platformFailure(R.string.operation_error)
+            }
+            return
+        }
+
         if (incoming.action == ACTION_CAPTURE_MENU) {
             introVisible = false
             captureMenuRequested = true
@@ -262,6 +286,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        lifecycleScope.launch(Dispatchers.IO) {
+            refreshCaptureWidgetsIfNeeded(applicationContext)
+        }
         model.refresh()
         LocalReminders.get(this).refresh()
     }

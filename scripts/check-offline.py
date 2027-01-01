@@ -23,8 +23,11 @@ for permission in manifest.findall("uses-permission"):
 
 # Receipt and OCR paths never treat user data or generated text as a reminder command.
 kotlin = src / "java/com/enfold/studio"
-assert {path.name for path in kotlin.glob("*.kt")
+assert {path.name for path in kotlin.rglob("*.kt")
         if "ReminderRequest.parse(" in path.read_text(encoding="utf-8")} == {"ReminderUi.kt"}
+assert {path.name for path in kotlin.rglob("*.kt")
+        if "service.schedule(row.id, time)" in path.read_text(encoding="utf-8")} == {"ReminderUi.kt"}
+assert "OrganizerReminderAction(row)" in (kotlin / "LocalSummary.kt").read_text(encoding="utf-8")
 requested_permissions = {node.attrib[android + "name"] for node in manifest.findall("uses-permission")
                          if node.get("{http://schemas.android.com/tools}node") != "remove"}
 assert {"android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"} <= requested_permissions

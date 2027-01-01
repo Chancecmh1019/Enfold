@@ -1,0 +1,20 @@
+<resources>
+    <string name="web_reading_enabled">새 웹 링크의 본문 다운로드</string>
+    <string name="web_reading_explained">기본값은 꺼짐입니다. 켜면 새 공개 링크를 저장할 때 HTTPS로 사이트에 접속하여 읽기용 본문을 기기에 저장합니다. 다른 저장 항목, 메모 및 오디오는 전송하지 않습니다. 기존에 저장한 링크는 자동으로 가져오지 않습니다.</string>
+    <string name="web_reading_copy">저장된 웹 본문</string>
+    <string name="web_reading_partial">페이지가 읽기 한도를 초과했습니다. 본문의 일부가 누락될 수 있습니다.</string>
+    <string name="web_reading_open_copy">저장된 본문 전체 읽기</string>
+    <string name="web_reading_pending">웹페이지 본문을 다운로드하는 중입니다…</string>
+    <string name="web_reading_https_required">공개 HTTPS 페이지만 다운로드할 수 있습니다. 원본 링크는 저장되어 있습니다.</string>
+    <string name="web_reading_unsafe">이 주소에서 안전하게 다운로드할 수 없습니다. 원본 링크는 저장되어 있습니다.</string>
+    <string name="web_reading_timeout">웹사이트가 제한 시간 내에 응답하지 않았습니다. 원본 링크는 저장되어 있습니다.</string>
+    <string name="web_reading_denied">웹사이트가 요청을 거부했거나 로그인해야 하거나 현재 사용할 수 없습니다. 원본 링크는 저장되어 있습니다.</string>
+    <string name="web_reading_unsupported">이 페이지에서 읽을 수 있는 웹 본문을 받지 못했습니다. 원본 링크는 저장되어 있습니다.</string>
+    <string name="web_reading_empty">읽을 수 있는 본문을 받지 못했습니다. 페이지에서 JavaScript 또는 로그인이 필요할 수 있습니다.</string>
+    <string name="web_reading_failed">페이지를 다운로드하지 못했습니다. 원본 링크는 저장되어 있습니다.</string>
+    <string name="web_reading_not_saved">이 링크의 읽기용 본문이 아직 저장되지 않았습니다.</string>
+    <string name="web_reading_turned_off">웹페이지 자동 다운로드가 꺼져 있습니다.</string>
+    <string name="web_reading_retry">다운로드 재시도</string>
+    <string name="web_reading_fetch">웹페이지 본문 다운로드</string>
+    <string name="web_reading_http_error">사이트가 HTTP %1$d를 반환했습니다. 원본 링크는 저장되어 있습니다.</string>
+</resources>

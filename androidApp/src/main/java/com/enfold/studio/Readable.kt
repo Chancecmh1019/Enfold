@@ -32,7 +32,11 @@ internal class ReadableWriter(private val output: OutputStream, private val form
             "Start UTF16", "End UTF16 Exclusive", "Text").csv().toByteArray())
     }
 
-    fun append(row: Capture, asset: (String) -> java.io.File) {
+    fun append(
+        row: Capture,
+        asset: (String) -> java.io.File,
+        organizerMarkdown: ((Capture, (String, String) -> Unit) -> Unit)? = null,
+    ) {
         val date = java.time.Instant.ofEpochMilli(row.created).toString()
         if (format == Readable.Evidence) {
             row.forEachEvidenceLine(date) { fields -> output.write(fields.csv().toByteArray()) }
@@ -61,6 +65,15 @@ internal class ReadableWriter(private val output: OutputStream, private val form
             }
         }
         output.write(content.toByteArray())
+        if (format == Readable.Markdown && !row.trashed && !row.excluded &&
+            runCatching { reviewData(row.review).optString("zone") != "private" }.getOrDefault(false)
+        ) organizerMarkdown?.invoke(row) { heading, value ->
+            if (value.isNotEmpty()) {
+                output.write("### $heading\n\n".toByteArray())
+                value.lineSequence().forEach { output.write("    $it\n".toByteArray()) }
+                output.write('\n'.code)
+            }
+        }
     }
     override fun close() { zip?.close() ?: output.flush() }
 }

@@ -33,6 +33,7 @@ internal data class EnfoldPreferences(
     val dynamic: Boolean = true,
     val glass: Boolean = true,
     val secure: Boolean = false,
+    val webReading: Boolean = false,
 ) {
     fun deviceColorsEnabled(sdk: Int): Boolean = dynamic && sdk >= 31
     fun glassAllowed(sdk: Int): Boolean = glass && sdk >= 31
@@ -42,12 +43,14 @@ internal data class EnfoldPreferences(
         const val DYNAMIC = "dynamic_color"
         const val GLASS = "adaptive_glass"
         const val SECURE = "secure_screen"
+        const val WEB_READING = "web_reading"
 
         fun decode(values: Map<String, *>): EnfoldPreferences = EnfoldPreferences(
             theme = EnfoldThemeMode.entries.firstOrNull { it.value == values[THEME] } ?: EnfoldThemeMode.System,
             dynamic = values[DYNAMIC] as? Boolean ?: true,
             glass = values[GLASS] as? Boolean ?: true,
             secure = values[SECURE] as? Boolean ?: false,
+            webReading = values[WEB_READING] as? Boolean ?: false,
         )
     }
 }
@@ -59,6 +62,7 @@ internal fun persistEnfoldPreferences(prefs: SharedPreferences, current: EnfoldP
         if (current.dynamic != updated.dynamic) putBoolean(EnfoldPreferences.DYNAMIC, updated.dynamic)
         if (current.glass != updated.glass) putBoolean(EnfoldPreferences.GLASS, updated.glass)
         if (current.secure != updated.secure) putBoolean(EnfoldPreferences.SECURE, updated.secure)
+        if (current.webReading != updated.webReading) putBoolean(EnfoldPreferences.WEB_READING, updated.webReading)
     }.apply()
 }
 
@@ -111,4 +115,14 @@ internal fun ReplayIntroPreference() {
     EnfoldTextButton(onClick = actions.replayIntro, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.settings_replay_intro))
     }
+}
+
+@Composable
+internal fun WebReadingPreference() {
+    val actions = LocalEnfoldPreferenceActions.current ?: return
+    val preferences = LocalEnfoldPreferences.current
+    ToggleLine(R.string.web_reading_enabled, preferences.webReading) { enabled ->
+        actions.update { it.copy(webReading = enabled) }
+    }
+    Text(stringResource(R.string.web_reading_explained), style = MaterialTheme.typography.bodySmall)
 }

@@ -1,0 +1,20 @@
+<resources>
+    <string name="web_reading_enabled">新しいウェブリンクの本文をダウンロード</string>
+    <string name="web_reading_explained">既定ではオフです。有効にすると、新しい公開リンクを保存した際に HTTPS でサイトに接続し、閲覧用の本文をこの端末に保存します。ほかの保存項目、メモ、音声は送信しません。以前に保存したリンクは自動では取得しません。</string>
+    <string name="web_reading_copy">保存したウェブ本文</string>
+    <string name="web_reading_partial">ページが読み取り上限を超えたため、本文の一部が含まれていない可能性があります。</string>
+    <string name="web_reading_open_copy">保存した本文をすべて読む</string>
+    <string name="web_reading_pending">ウェブページの本文をダウンロードしています…</string>
+    <string name="web_reading_https_required">取得できるのは公開 HTTPS ページのみです。元のリンクは保存されています。</string>
+    <string name="web_reading_unsafe">このアドレスからは安全にダウンロードできません。元のリンクは保存されています。</string>
+    <string name="web_reading_timeout">ウェブサイトからの応答が時間内にありませんでした。元のリンクは保存されています。</string>
+    <string name="web_reading_denied">ウェブサイトが要求を拒否したか、ログインが必要か、利用できない状態です。元のリンクは保存されています。</string>
+    <string name="web_reading_unsupported">このページからは読み取れる本文が返されませんでした。元のリンクは保存されています。</string>
+    <string name="web_reading_empty">読み取れる本文がありませんでした。このページでは JavaScript またはログインが必要な場合があります。</string>
+    <string name="web_reading_failed">ページをダウンロードできませんでした。元のリンクは保存されています。</string>
+    <string name="web_reading_not_saved">このリンクの閲覧用本文はまだ保存されていません。</string>
+    <string name="web_reading_turned_off">ウェブページの自動ダウンロードはオフです。</string>
+    <string name="web_reading_retry">ダウンロードを再試行</string>
+    <string name="web_reading_fetch">ウェブページの本文をダウンロード</string>
+    <string name="web_reading_http_error">ウェブサイトが HTTP %1$d を返しました。元のリンクは保存されています。</string>
+</resources>

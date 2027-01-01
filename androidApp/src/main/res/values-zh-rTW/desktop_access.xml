@@ -1,0 +1,13 @@
+<resources>
+    <string name="desktop_access_title">桌面 MCP</string>
+    <string name="desktop_access_summary">預覽並匯出已允許的文字片段，供本機桌面工具讀取。</string>
+    <string name="desktop_access_how">先在各項目的隱私設定允許桌面讀取，再把項目加入收藏集，並從下方選擇。</string>
+    <string name="desktop_access_boundary">應用程式不會連上網路。只匯出文字片段，不含附件、筆記、錄音，也不含私人、排除、到期或已移至垃圾桶的項目。</string>
+    <string name="desktop_access_no_collections">請先建立收藏集並加入項目。</string>
+    <string name="desktop_access_preview">確認桌面讀取片段</string>
+    <string name="desktop_access_empty">這個收藏集沒有可供桌面讀取的項目。</string>
+    <string name="desktop_access_preview_count">此收藏集有 %1$d 則可讀取片段</string>
+    <string name="desktop_access_plain_warning">這份未加密副本無法收回。請儲存在您裝置上的私人資料夾，僅使用您信任的離線工具。</string>
+    <string name="desktop_access_export">儲存桌面讀取片段</string>
+    <string name="desktop_export_changed">無法儲存已確認的片段。請重新預覽後再試一次。</string>
+</resources>

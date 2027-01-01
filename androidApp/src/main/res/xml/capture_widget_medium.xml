@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_four_description"
+    android:initialLayout="@layout/capture_widget_medium"
+    android:previewLayout="@layout/capture_widget_medium"
+    android:previewImage="@drawable/capture_widget_medium_preview"
+    android:minWidth="236dp"
+    android:minHeight="60dp"
+    android:minResizeWidth="236dp"
+    android:minResizeHeight="60dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />
