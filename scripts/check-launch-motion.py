@@ -49,31 +49,36 @@ def finished_frame(output, name):
     (output / f"{name}.png").write_bytes(image)
 
 
-def record_from_host(output, name, trigger, visible):
-    # Use the emulator host display recorder. The Android guest's MediaCodec
-    # screenrecord killed the entire emulator on multiple review runs.
-    target = (output / f"{name}.webm").resolve()
-    target.unlink(missing_ok=True)
-    args = ("emu", "screenrecord")
-    reply = ui.adb(*args, "start", "--size", "360x800", "--bit-rate", "1000000",
-                   "--time-limit", "27", str(target), timeout=10)
-    if "KO" in reply or "OK" not in reply:
-        raise RuntimeError(f"Host recorder did not start: {reply!r}")
-    try:
-        time.sleep(0.65)
-        trigger()
-        visible()
-        time.sleep(1.4)
-    finally:
-        stop = ui.adb(*args, "stop", timeout=12)
-        if "OK" not in stop and not target.is_file():
-            print(f"Host recorder stop: {stop}", flush=True)
-    def video_ready():
-        if not target.is_file() or target.stat().st_size < 10_000:
-            return False
-        with target.open("rb") as payload:
-            return payload.read(4) == b"\x1a\x45\xdf\xa3"
-    ui.poll(f"real WebM capture: {name}", video_ready, seconds=12)
+def record_observed_motion(output, name, trigger, visible):
+    # This is the same guest recording configuration used by the successful
+    # integrated AOSP proof. Start recording only after all functional checks.
+    remote = f"/sdcard/Enfold-{name}.mp4"
+    ui.shell("rm", "-f", remote)
+    with subprocess.Popen(
+        ["adb", "shell", "screenrecord", "--size", "540x1200", "--bit-rate", "3000000",
+         "--time-limit", "16", remote],
+        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+    ) as proc:
+        try:
+            time.sleep(0.65)
+            trigger()
+            visible()
+        finally:
+            try:
+                _, error = proc.communicate(timeout=26)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate(timeout=5)
+                raise
+        if proc.returncode:
+            raise RuntimeError(f"screenrecord {name}: {error.decode(errors='replace')}")
+    target = output / f"{name}.mp4"
+    ui.adb("pull", remote, str(target))
+    ui.shell("rm", "-f", remote)
+    with target.open("rb") as video:
+        header = video.read(12)
+    if target.stat().st_size < 10_000 or header[4:8] != b"ftyp":
+        raise RuntimeError(f"Missing valid AOSP MP4 launch recording: {name}")
 
 
 def horizon_sample(raw):
@@ -131,7 +136,6 @@ def main():
     # Wait only in the harness, not the app. UI Automator requires an idle
     # accessibility snapshot and must not compete with active first-run drawing.
     time.sleep(4.2)
-    finished_frame(output, "first-launch-checkpoint")
     wait_exact("留存重要資訊", "繼續設定")
     wallpaper_palette = capture_palette(output, "first-run-system-colors")
     ui.tap_label("繼續設定")
@@ -230,7 +234,7 @@ def main():
     ui.shell("pm", "clear", ui.PACKAGE)
     ui.zh_tw()
     cold()
-    record_from_host(output, "first-run", launcher,
+    record_observed_motion(output, "first-run", launcher,
                      lambda: wait_exact("留存重要資訊", "繼續設定"))
     ui.tap_label("繼續設定")
     wait_exact("選擇語言")
@@ -239,7 +243,7 @@ def main():
     ui.tap_label("略過")
     wait_exact("收件匣", "收藏集", "設定")
     cold()
-    record_from_host(output, "return-launch", launcher,
+    record_observed_motion(output, "return-launch", launcher,
                      lambda: wait_exact("收件匣", "收藏集", "設定"))
 
 
