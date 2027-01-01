@@ -26,10 +26,9 @@ internal fun rememberReleaseCapabilities(): ReleaseCapabilities {
 
 internal suspend fun probeReleaseCapabilities(context: Context): ReleaseCapabilities = withContext(Dispatchers.IO) {
     val organizer = LocalSummary.unavailable(context) == null
-    // Only the existing preview variant may provide a packaged speech asset.
-    // Release checks only for a compatible model already prepared on this device.
+    // Optional profiles may provide a packaged speech asset.
     val preparedSpeech = ModelFiles(File(context.filesDir, "models")).packages()
         .any { it.name == BundledVoicePreview.sha && File(it, "package").length() == 43_898_754L }
-    val speech = preparedSpeech || ((BuildConfig.BUILD_TYPE == "preview" || BuildConfig.PLAY_AI_DELIVERY) && BundledVoicePreview.available(context))
+    val speech = preparedSpeech || ((BuildConfig.BUILD_TYPE == "preview" || BuildConfig.PLAY_AI_DELIVERY || BuildConfig.SIDELOAD_AI_DELIVERY) && BundledVoicePreview.available(context))
     ReleaseCapabilities.from(BuildConfig.BUILD_TYPE, organizer, speech)
 }

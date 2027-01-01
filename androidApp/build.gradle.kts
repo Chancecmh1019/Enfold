@@ -10,6 +10,7 @@ plugins {
 }
 val includeLocalAi = providers.gradleProperty("enfoldLocalAi").orNull == "true"
 val reAlignedPreview = providers.gradleProperty("enfoldReAlignedTest").orNull == "true"
+val includeSideloadAi = providers.gradleProperty("enfoldSideloadAi").orNull == "true"
 val includePlayAi = providers.gradleProperty("enfoldPlayAi").orNull == "true"
 val speechPreview = providers.gradleProperty("enfoldSpeechTest").orNull == "true"
 val perfRevision = providers.gradleProperty("enfoldPerfRevision").orElse("local").get()
@@ -19,6 +20,9 @@ require(perfRevision == "local" || perfRevision.matches(Regex("[a-f0-9]{7,40}"))
 require(!(includeLocalAi && reAlignedPreview)) { "Use one optional AI profile at a time." }
 require(!includePlayAi || (!includeLocalAi && !reAlignedPreview && !speechPreview)) {
     "Use the Play delivery profile separately from existing local and test profiles."
+}
+require(!includeSideloadAi || !(includePlayAi || includeLocalAi || reAlignedPreview || speechPreview)) {
+    "Use the sideload model download profile on its own."
 }
 if (includePlayAi) {
     require(providers.gradleProperty("enfoldPlayDataSyncReviewed").orNull == "true") {
@@ -74,6 +78,7 @@ android {
         versionCode = 1
         buildConfigField("String", "PERF_REVISION", "\"$perfRevision\"")
         buildConfigField("boolean", "PLAY_AI_DELIVERY", includePlayAi.toString())
+        buildConfigField("boolean", "SIDELOAD_AI_DELIVERY", includeSideloadAi.toString())
     }
     val releaseStore = providers.environmentVariable("ENFOLD_RELEASE_STORE_FILE")
     val releasePassword = providers.environmentVariable("ENFOLD_KEYSTORE_PASSWORD")
@@ -103,11 +108,46 @@ android {
             "Run scripts/prepare-test-speech.sh first."
         }
     }
+    if (includeSideloadAi) {
+        val speech = file("src/speechPreview/assets/vosk-model-small-cn-0.22.zip")
+        if (speech.exists()) {
+            require(speech.isFile && !Files.isSymbolicLink(speech.toPath()) && speech.length() == 43_898_754L) {
+                "Run scripts/prepare-test-speech.sh for the pinned Vosk archive."
+            }
+            val staged = speech.parentFile.walkTopDown().filter { it.isFile }
+                .map { it.relativeTo(speech.parentFile).invariantSeparatorsPath }.toSet()
+            require(staged == setOf(speech.name, "licenses/Vosk-model-Apache-2.0.txt")) {
+                "The sideload speech assets must contain only the archive and its license."
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            speech.inputStream().use { input ->
+                val bytes = ByteArray(128 * 1024)
+                while (true) {
+                    val count = input.read(bytes)
+                    if (count < 0) break
+                    digest.update(bytes, 0, count)
+                }
+            }
+            require(digest.digest().joinToString("") { "%02x".format(it) } ==
+                "3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba") {
+                "The staged sideload speech archive does not match its pinned SHA-256."
+            }
+        }
+        sourceSets.named("test") { kotlin.directories += "src/sideloadAiTest/java" }
+        sourceSets.named("release") {
+            manifest.srcFile("src/sideloadAi/AndroidManifest.xml")
+            if (speech.isFile) assets.srcDir(speech.parentFile)
+        }
+    }
     sourceSets.named("main") {
-        kotlin.directories += if (includePlayAi) "src/playAi/java" else "src/offlineAi/java"
+        kotlin.directories += when {
+            includePlayAi -> "src/playAi/java"
+            includeSideloadAi -> "src/sideloadAi/java"
+            else -> "src/offlineAi/java"
+        }
     }
     if (includePlayAi) assetPacks += setOf(":play_lfm", ":play_granite", ":play_realigned", ":play_speech")
-    if (includeLocalAi || reAlignedPreview || includePlayAi) {
+    if (includeLocalAi || reAlignedPreview || includePlayAi || includeSideloadAi) {
         if (includeLocalAi) assetPacks += setOf(":local_ai")
         if (reAlignedPreview) {
             sourceSets.getByName("preview").assets.srcDir("src/reAlignedPreview/assets")
