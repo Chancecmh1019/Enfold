@@ -72,13 +72,17 @@ internal fun ModelPanel() {
     val modelInfo by produceState(LocalSummary.modelName to LocalSummary.bytes, context) {
         value = withContext(Dispatchers.IO) { LocalSummary.modelInfo(context) }
     }
+    val speechPresent by produceState(false, context) {
+        value = BundledVoicePreview.available(context.applicationContext)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(modelInfo.first, style = MaterialTheme.typography.titleMedium)
         Text(stringResource(status ?: R.string.local_ai_ready))
         if (status == null) {
-            Text(stringResource(R.string.local_ai_delivery))
+            Text(stringResource(if (modelInfo.first.startsWith("ReAligned")) R.string.model_preview_delivery else R.string.local_ai_delivery))
             Text(stringResource(R.string.local_ai_pack_size, Formatter.formatFileSize(context, modelInfo.second)))
         }
+        Text(stringResource(if (speechPresent) R.string.model_speech_installed else R.string.model_speech_unbundled))
         Text(stringResource(R.string.local_ai_cache_size, Formatter.formatFileSize(context, cacheSize)))
         if (cacheSize > 0) WallAction(R.string.local_ai_cache_clear, { confirm = true }, !clearing)
         if (clearing) LinearProgressIndicator(Modifier.fillMaxWidth())

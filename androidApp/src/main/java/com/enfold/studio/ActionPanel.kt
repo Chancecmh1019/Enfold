@@ -219,13 +219,14 @@ internal fun MemorySettings(rows: List<Capture>, model: CaptureModel, busy: Bool
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     val active = remember(rows) { rows.filterNot(Capture::trashed) }
     val selected = active.firstOrNull { it.id == selectedId }
-    Text(stringResource(R.string.memory_settings_help), style = MaterialTheme.typography.bodyMedium)
+    Text(stringResource(R.string.memory_item_scope_help), style = MaterialTheme.typography.bodyMedium)
     EditLine(query, R.string.editorial_search) { query = it; selectedId = null }
     if (active.isEmpty()) {
         Text(stringResource(R.string.wall_empty_title), style = MaterialTheme.typography.bodySmall)
         return
     }
     if (selected == null) {
+        if (query.isBlank()) return
         val matches = remember(active, query) {
             active.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
         }

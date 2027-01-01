@@ -24,6 +24,9 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val store = CaptureService.get(app)
     private val mutex = Mutex()
     private val drafts = DraftStore.get(app.filesDir)
+    private val organizerMemoryStore = OrganizerMemoryStore(app.noBackupFilesDir)
+    val organizerMemory = organizerMemoryStore.state
+    val organizerMemoryReadFailed = organizerMemoryStore.readFailed
     private val _state = MutableStateFlow(InboxState(draft = drafts.snapshot.value?.text.orEmpty()))
     val state = _state.asStateFlow()
     private var pending = 0
@@ -38,10 +41,43 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
 
     init {
         action { store.recover() }
+        loadOrganizerMemory()
         viewModelScope.launch { store.changes.collect { refresh() } }
         viewModelScope.launch { drafts.snapshot.collect { _state.value = _state.value.copy(draft = it?.text.orEmpty()) } }
         viewModelScope.launch { drafts.writeFailed.collect { _state.value = _state.value.copy(draftWriteFailed = it) } }
     }
+
+    fun loadOrganizerMemory() = viewModelScope.launch {
+        try { organizerMemoryStore.load() }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { platformFailure(R.string.memory_read_failed) }
+    }
+
+    fun changeOrganizerMemory(onSaved: () -> Unit = {}, transform: (OrganizerMemory) -> OrganizerMemory) =
+        action(failure = R.string.memory_write_failed, onSuccess = onSaved) {
+            organizerMemoryStore.change(transform)
+        }
+
+    suspend fun organizationContext(row: Capture, source: String, sessionOptOut: Boolean): OrganizerContext =
+        withContext(Dispatchers.IO) {
+            val memory = organizerMemory.value ?: return@withContext OrganizerContext()
+            if (!memory.enabled || sessionOptOut) return@withContext OrganizerContext()
+            fun reference(capture: Capture): OrganizerReference {
+                val review = reviewData(capture.review)
+                val expires = review.optString("expires")
+                val expired = expires.isNotBlank() && runCatching {
+                    java.time.LocalDate.parse(expires).isBefore(java.time.LocalDate.now())
+                }.getOrDefault(true)
+                return OrganizerReference(capture.id, capture.title, review.optString("zone", "personal"),
+                    review.optBoolean("pin"), capture.excluded, capture.trashed, expired, capture.created)
+            }
+            val live = store.findCurrentForOrganizer(row.id) ?: return@withContext OrganizerContext()
+            val subject = reference(live)
+            if (subject.excluded || subject.trashed || subject.zone == "private") return@withContext OrganizerContext()
+            val related = if (memory.referencePinned) store.list(false, "").asSequence()
+                .filterNot { it.trashed || it.excluded }.map(::reference).toList() else emptyList()
+            selectOrganizerContext(memory, sessionOptOut, subject, source, related)
+        }
 
     fun capture(intent: Intent) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return

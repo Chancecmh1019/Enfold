@@ -86,8 +86,9 @@ private enum class Destination(val label: Int, val icon: Int) {
 private enum class SettingsCategory(val title: Int, val icon: Int, val summary: Int) {
     Backup(R.string.backups, R.drawable.ic_restore, R.string.backup_short_summary),
     Library(R.string.settings_library, R.drawable.ic_nav_collections, R.string.settings_library_summary),
-    Processing(R.string.settings_processing, R.drawable.ic_editorial_document, R.string.settings_processing_summary),
-    Memory(R.string.memory_settings, R.drawable.ic_nav_inbox, R.string.memory_settings_summary),
+    Processing(R.string.background_tasks, R.drawable.ic_editorial_document, R.string.settings_processing_summary),
+    Memory(R.string.memory_personalization, R.drawable.ic_nav_inbox, R.string.memory_settings_summary),
+    Scope(R.string.memory_item_scope, R.drawable.ic_editorial_document, R.string.memory_item_scope_summary),
     Models(R.string.models, R.drawable.ic_editorial_document, R.string.model_settings_summary),
     Privacy(R.string.settings_privacy_connections, R.drawable.ic_nav_settings, R.string.settings_privacy_summary),
     Policy(R.string.privacy_policy, R.drawable.ic_editorial_document, R.string.privacy_policy_summary),
@@ -140,6 +141,7 @@ internal fun EnfoldScreen(
         var collectionEditor by rememberSaveable { mutableStateOf<String?>(null) }
         var settingsCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
         var selectedLicense by rememberSaveable { mutableStateOf<String?>(null) }
+        var scopeReturn by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
         var destinationBackwards by rememberSaveable { mutableStateOf(false) }
         var deletingCollection by rememberSaveable { mutableStateOf(false) }
         var aboutOpen by rememberSaveable { mutableStateOf(false) }
@@ -313,6 +315,7 @@ internal fun EnfoldScreen(
         BackHandler(selectingExport || destination != Destination.Inbox || detailOpen || searching) {
             when {
                 destination == Destination.Settings && settingsCategory == SettingsCategory.Licenses && selectedLicense != null -> selectedLicense = null
+                destination == Destination.Settings && settingsCategory == SettingsCategory.Scope -> settingsCategory = scopeReturn
                 destination == Destination.Settings && settingsCategory != null -> settingsCategory = null
                 selectingExport -> endSelection()
                 detailOpen -> closeDetail()
@@ -551,16 +554,17 @@ internal fun EnfoldScreen(
                     val left: @Composable () -> Unit = {
                         if (category == SettingsCategory.Backup) SettingsContentCard(R.string.backups, R.drawable.ic_restore, featured = true, showHeading = false) {
                             Text(stringResource(R.string.backup_summary), style = MaterialTheme.typography.bodyMedium)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                                EnfoldButton(enabled = !state.busy, onClick = {
-                                    importer.launch(arrayOf("application/zip", "application/octet-stream"))
-                                }) { Text(stringResource(R.string.import_zip)) }
-                                EnfoldFilledTonalButton(enabled = !state.busy, onClick = { exportPlain(BackupScope.All) }) {
-                                    Text(stringResource(R.string.export_zip))
-                                }
-                                EnfoldOutlinedButton(enabled = !state.busy, onClick = { encryptedScope = BackupScope.All }) {
-                                    Text(stringResource(R.string.export_encrypted))
-                                }
+                            Text(stringResource(R.string.backup_restore_group), style = MaterialTheme.typography.titleSmall)
+                            EnfoldButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                                importer.launch(arrayOf("application/zip", "application/octet-stream"))
+                            }) { Text(stringResource(R.string.import_zip)) }
+                            HorizontalDivider()
+                            Text(stringResource(R.string.backup_export_group), style = MaterialTheme.typography.titleSmall)
+                            EnfoldFilledTonalButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
+                                onClick = { exportPlain(BackupScope.All) }) { Text(stringResource(R.string.export_zip)) }
+                            EnfoldOutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
+                                onClick = { encryptedScope = BackupScope.All }) {
+                                Text(stringResource(R.string.export_encrypted))
                             }
                         }
                         if (category == SettingsCategory.Library) SettingsContentCard(R.string.settings_library, R.drawable.ic_nav_collections, showHeading = false) {
@@ -571,18 +575,34 @@ internal fun EnfoldScreen(
                             }) { Text(stringResource(R.string.add_capture_widget)) }
                         }
                         if (category == SettingsCategory.Processing) SettingsContentCard(R.string.settings_processing, R.drawable.ic_editorial_document, showHeading = false) {
-                            WallAction(R.string.ocr_all, enabled = !state.busy, onClick = model::recognizeAll)
-                            val tasks = state.rows.filter { !it.trashed && !it.excluded && it.canRecognize() && it.ocrState != "done" }
+                            EnfoldButton(enabled = !state.busy, onClick = model::recognizeAll,
+                                modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ocr_all)) }
+                            val eligible = state.rows.filterNot { it.trashed || it.excluded }
+                                .filter(Capture::canRecognize)
                             Text(stringResource(R.string.queue), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.queue_hint, tasks.count { it.ocrState == "queued" }))
+                            Text(stringResource(R.string.queue_hint, eligible.count { it.ocrState == "queued" }))
+                            var failedOnly by rememberSaveable { mutableStateOf(false) }
                             var taskPage by rememberSaveable { mutableIntStateOf(0) }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                                FilterChip(selected = !failedOnly, onClick = { failedOnly = false; taskPage = 0 },
+                                    label = { Text(stringResource(R.string.background_filter_pending)) })
+                                FilterChip(selected = failedOnly, onClick = { failedOnly = true; taskPage = 0 },
+                                    label = { Text(stringResource(R.string.background_filter_failed)) })
+                            }
+                            val tasks = eligible.filter {
+                                if (failedOnly) it.ocrState == "failed" || it.ocrState == "cancelled"
+                                else it.ocrState == "queued" || it.ocrState == "idle"
+                            }
+                            if (tasks.isEmpty()) Text(stringResource(R.string.background_task_empty),
+                                style = MaterialTheme.typography.bodySmall)
                             val lastTaskPage = (tasks.size - 1).coerceAtLeast(0) / 12
                             val visibleTaskPage = taskPage.coerceIn(0, lastTaskPage)
                             tasks.drop(visibleTaskPage * 12).take(12).forEach { task ->
-                                Text(task.title.ifBlank { stringResource(R.string.untitled) }, style = MaterialTheme.typography.labelLarge)
-                                WallAction(if (task.ocrState == "queued") R.string.ocr_cancel else R.string.ocr_retry, {
-                                    if (task.ocrState == "queued") model.cancelOcr(task.id) else model.queueOcr(task.id)
-                                }, !state.busy)
+                                Text(task.title.ifBlank { stringResource(R.string.untitled) },
+                                    style = MaterialTheme.typography.labelLarge)
+                                WallAction(if (task.ocrState == "queued") R.string.ocr_cancel else R.string.ocr_retry,
+                                    { if (task.ocrState == "queued") model.cancelOcr(task.id) else model.queueOcr(task.id) },
+                                    !state.busy)
                             }
                             if (lastTaskPage > 0) FlowRow {
                                 if (visibleTaskPage > 0) EnfoldTextButton(onClick = { taskPage = visibleTaskPage - 1 }) {
@@ -604,12 +624,22 @@ internal fun EnfoldScreen(
                         }
                     }
                     val right: @Composable () -> Unit = {
-                        if (category == SettingsCategory.Memory) SettingsContentCard(R.string.memory_settings, R.drawable.ic_nav_inbox, showHeading = false) {
+                        if (category == SettingsCategory.Memory) MemoryPersonalization(model, state.busy) {
+                            scopeReturn = SettingsCategory.Memory
+                            settingsCategory = SettingsCategory.Scope
+                        }
+                        if (category == SettingsCategory.Scope) SettingsContentCard(R.string.memory_item_scope, R.drawable.ic_nav_inbox, showHeading = false) {
                             MemorySettings(state.rows, model, state.busy)
                         }
                         if (category == SettingsCategory.Models) SettingsContentCard(R.string.models, R.drawable.ic_editorial_document, showHeading = false) { ModelPanel() }
                         if (category == SettingsCategory.Privacy) SettingsContentCard(R.string.settings_privacy_connections, R.drawable.ic_nav_settings, showHeading = false) {
                             Connections(model)
+                            EnfoldOutlinedButton(onClick = {
+                                scopeReturn = SettingsCategory.Privacy
+                                settingsCategory = SettingsCategory.Scope
+                            }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.memory_item_scope))
+                            }
                         }
                         if (category == SettingsCategory.Policy) {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { PolicyText() }
@@ -628,7 +658,7 @@ internal fun EnfoldScreen(
                         verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
                         if (category == null) {
                             PaneTitle(R.string.settings, short)
-                            val cards = SettingsCategory.entries
+                            val cards = SettingsCategory.entries.filterNot { it == SettingsCategory.Scope }
                             if (wideCards) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                                     val first = cards.first()
@@ -657,7 +687,11 @@ internal fun EnfoldScreen(
                             Row(verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                                 WallIconAction(R.drawable.ic_wall_back, R.string.back) {
-                                    if (licenseDetail != null) selectedLicense = null else settingsCategory = null
+                                    when {
+                                        licenseDetail != null -> selectedLicense = null
+                                        category == SettingsCategory.Scope -> settingsCategory = scopeReturn
+                                        else -> settingsCategory = null
+                                    }
                                 }
                                 PaneTitle(category.title, short)
                             }

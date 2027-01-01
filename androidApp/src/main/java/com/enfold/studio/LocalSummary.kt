@@ -130,6 +130,7 @@ internal object LocalSummary {
 
     suspend fun summarize(
         context: Context, source: String, traditionalChinese: Boolean,
+        organizerContext: OrganizerContext = OrganizerContext(),
         phase: (OrganizerPhase) -> Unit,
     ): OrganizerDraft = withContext(Dispatchers.IO) {
         phase(OrganizerPhase.Preparing)
@@ -156,12 +157,12 @@ internal object LocalSummary {
                 result.invokeOnCancellation { cancelled.set(true) }
                 result.resumeWith(runCatching {
                     val bytes = nativeSummarize(
-                        file.path, RecoveredOrganizer.prompt(excerpts, traditionalChinese), cancelled, excerpts.size,
+                        file.path, RecoveredOrganizer.prompt(excerpts, traditionalChinese, organizerContext), cancelled, excerpts.size,
                         Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) },
                     ) ?: throw OrganizerFailure(R.string.organizer_engine_failed)
                     runCatching {
                         RecoveredOrganizer.read(bytes.decodeToString(throwOnInvalidSequence = true).trim(),
-                            excerpts, traditionalChinese)
+                            excerpts, traditionalChinese, organizerContext)
                     }
                         .getOrElse { throw OrganizerFailure(R.string.organizer_output_failed) }
                 })
@@ -175,11 +176,16 @@ internal object LocalSummary {
 }
 
 @Composable
-internal fun LocalSummaryPanel(row: Capture) {
+internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
     val source = row.evidence()
     if (source.isBlank()) return
     val context = LocalContext.current
     val chinese = LocalConfiguration.current.locales[0].language == "zh"
+    val memory by model.organizerMemory.collectAsState()
+    var sessionOptOut by remember(row.id) { mutableStateOf(false) }
+    var runOptOut by remember(row.id, source) { mutableStateOf(false) }
+    var memoryAtStart by remember(row.id, source) { mutableStateOf<OrganizerMemory?>(null) }
+    var usedContext by remember(row.id, source, chinese) { mutableStateOf(OrganizerContext()) }
     var generation by remember(row.id, source, chinese) { mutableIntStateOf(0) }
     var requested by remember(row.id, source, chinese) { mutableStateOf(false) }
     var draft by remember(row.id, source, chinese) { mutableStateOf<OrganizerDraft?>(null) }
@@ -188,6 +194,13 @@ internal fun LocalSummaryPanel(row: Capture) {
     }
     val phase by phases.collectAsState()
     var failure by remember(row.id, source, chinese) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(memory) {
+        if (requested && memoryAtStart != memory) {
+            requested = false
+            draft = null
+            failure = null
+        }
+    }
     LaunchedEffect(row.id, source, chinese, requested, generation) {
         if (requested) {
             phases.value = OrganizerPhase.Preparing
@@ -195,7 +208,9 @@ internal fun LocalSummaryPanel(row: Capture) {
             failure = null
             try {
                 draft = withTimeout(150_000) {
-                    LocalSummary.summarize(context.applicationContext, source, chinese) { step ->
+                    val selected = model.organizationContext(row, source, runOptOut)
+                    usedContext = selected
+                    LocalSummary.summarize(context.applicationContext, source, chinese, selected) { step ->
                         phases.value = step
                     }
                 }
@@ -213,12 +228,17 @@ internal fun LocalSummaryPanel(row: Capture) {
         }
     }
     fun organize() {
+        runOptOut = sessionOptOut
+        memoryAtStart = memory
         generation++
         requested = true
     }
     val result = draft
     val isWorking = requested && result == null && failure == null
     val colors = MaterialTheme.colorScheme
+    if (!isWorking && memory?.enabled == true) {
+        ToggleLine(R.string.memory_skip_once, sessionOptOut) { sessionOptOut = it }
+    }
     when {
         isWorking -> Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
             color = colors.surfaceContainer) {
@@ -246,6 +266,10 @@ internal fun LocalSummaryPanel(row: Capture) {
                     }
                     Text(stringResource(R.string.organizer_draft), style = MaterialTheme.typography.labelLarge,
                         color = colors.primary)
+                    if (!usedContext.isEmpty) Text(
+                        stringResource(R.string.memory_used_summary, usedContext.preferences.size, usedContext.relatedTitles.size),
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    )
                     SelectionContainer {
                         Text(result.title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
                     }

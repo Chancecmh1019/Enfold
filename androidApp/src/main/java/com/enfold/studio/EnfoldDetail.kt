@@ -165,7 +165,7 @@ internal fun Detail(
                         val material: @Composable (Modifier) -> Unit = { modifier ->
                             Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                                 DetailMetadata(row)
-                                if (summaryAllowed && hasSummaryEngine) LocalSummaryPanel(row)
+                                if (summaryAllowed && hasSummaryEngine) LocalSummaryPanel(row, model)
                                 if (summaryAllowed) RecoveredEvidencePanel(row)
                                 if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
                                     VoicePanel(row, model)

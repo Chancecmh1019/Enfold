@@ -224,7 +224,7 @@
     <string name="memory_settings">Memory and background processing</string>
     <string name="memory_settings_help">Choose a capture to set its visibility, memory and device processing rules.</string>
     <string name="capture_action_heading">Suggested action</string>
-    <string name="memory_settings_summary">Visibility and local memory</string>
+    <string name="memory_settings_summary">Manage preferences and optional references used during organization</string>
     <string name="model_settings_summary">Manage installed offline models</string>
     <string name="trash_settings_summary">Restore or permanently remove captures</string>
     <string name="ocr_history_hint">Browse saved versions and compare changes</string>

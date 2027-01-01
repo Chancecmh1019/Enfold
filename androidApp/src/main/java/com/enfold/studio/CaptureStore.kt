@@ -490,6 +490,8 @@ internal class CaptureStore(
         changed()
     }
 
+    suspend fun findCurrentForOrganizer(id: String): Capture? = records.find(id)
+
     suspend fun addCollectionItems(collectionId: String, ids: Set<String>) = lock.withLock {
         records.atomically {
             require(records.collections().any { it.id == collectionId })
