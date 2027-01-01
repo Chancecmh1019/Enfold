@@ -561,7 +561,7 @@ internal fun EnfoldScreen(
                                 shape = EnfoldDesign.card, color = colors.surface,
                                 border = if (selectingCollections && active) BorderStroke(1.dp, colors.primary) else null,
                                 modifier = Modifier.fillMaxWidth()
-                                    .then(if (selectingCollections) Modifier.semantics { selected = active } else Modifier)
+                                    .then(if (selectingCollections) Modifier.semantics { this.selected = active } else Modifier)
                                     .clip(EnfoldDesign.card).combinedClickable(
                                         enabled = isActiveRoute, role = Role.Button,
                                         onLongClickLabel = stringResource(R.string.select_collections),
