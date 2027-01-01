@@ -3,11 +3,12 @@ from pathlib import Path
 from zipfile import ZipFile
 import tkinter as tk
 from tkinter import filedialog, ttk, messagebox
-from enfold import lines, snapshot
+from enfold import lines, snapshot, snapshot_manifest
 
 
 def collections(path):
     with ZipFile(path) as archive:
+        snapshot_manifest(archive)
         if archive.getinfo("collections.jsonl").file_size > 1048576:
             raise ValueError("Choose a smaller export")
         return [(r["name"], r["id"]) for r in lines(archive, "collections.jsonl")]
@@ -35,7 +36,8 @@ def main():
             widget.configure(text=zh if lang.get() else en)
 
     def error():
-        messagebox.showerror("Enfold", "請選擇有效的 ZIP 4 收藏集備份。" if lang.get() else "Choose a valid ZIP 4 collection export.")
+        messagebox.showerror("Enfold", "請選擇未加密的 Enfold 收藏集備份（ZIP 第 4 至 6 版）。"
+                             if lang.get() else "Choose a plaintext Enfold collection export (ZIP 4, 5, or 6).")
 
     def load():
         picked = filedialog.askopenfilename(filetypes=[("ZIP", "*.zip")])
