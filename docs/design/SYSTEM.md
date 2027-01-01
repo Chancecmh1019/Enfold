@@ -66,8 +66,9 @@ Short windows start compact. On scroll, a clipped, borderless frost lets the
 body pass visually below the title and protects it from accidental taps;
 low-power, high-contrast and unsupported devices get an opaque tonal surface.
 Foreground text and controls are not blurred. The Inbox keeps horizontally
-scrollable neutral type pills, fixed search and overflow, and replaces the
-title with the action row in selection mode. Nested pages keep their own
+scrollable neutral type pills, fixed search and overflow. In selection mode,
+batch actions replace only the filter/action slot; the title, card positions,
+and scroll padding stay unchanged. Nested pages keep their own
 back and title controls.
 
 Order is newest first with a stable

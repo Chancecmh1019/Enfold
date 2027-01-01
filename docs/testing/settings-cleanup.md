@@ -45,7 +45,10 @@ requires confirmation and does not delete its captures.
 
 The Inbox stays mounted at its original position while the separate detail
 sheet opens or dismisses. The sheet's own scrim and header do not change the
-Inbox title, toolbar, scroll position, or content inset.
+Inbox title, toolbar, scroll position, or content inset. Entering long-press
+selection also preserves that title and card geometry. Collections, Search,
+and Trash keep the same list viewport when their action dock replaces the
+navigation controls.
 
 The background dispatcher also checks the installed capability. It does not
 stage new model work in the model-less build; stored drafts and queued state
