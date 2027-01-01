@@ -57,7 +57,8 @@ android {
         require(!includeLocalAi || model.length() == 563036064L) { "The pinned model pack is missing. Run scripts/prepare-local-ai.sh." }
         defaultConfig.externalNativeBuild.cmake {
             abiFilters += if (reAlignedPreview) setOf("arm64-v8a") else setOf("arm64-v8a", "x86_64")
-            arguments += listOf("-DENFOLD_LLAMA_SOURCE=${llamaSource.absolutePath}", "-DANDROID_STL=c++_static")
+            arguments += listOf("-DENFOLD_LLAMA_SOURCE=${llamaSource.absolutePath}", "-DANDROID_STL=c++_static",
+                "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
         }
         externalNativeBuild.cmake {
             path = file("src/main/cpp/CMakeLists.txt")

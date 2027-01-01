@@ -93,7 +93,7 @@ internal object LocalSummary {
         inferenceLane.withLock { listOf(earlier, preview).map { cache(context, it).clear() }.all { it } }
     }
 
-    private suspend fun modelPath(context: Context, model: Checkpoint): File {
+    private suspend fun modelPath(context: Context, model: Checkpoint, timing: InferenceTiming): File {
         val directory = cacheDirectory(context, model)
         check(directory.isDirectory || directory.mkdirs())
         check(!Files.isSymbolicLink(directory.toPath()))
@@ -103,6 +103,8 @@ internal object LocalSummary {
         check(directory.usableSpace > model.bytes + (128L shl 20))
         val temporary = modelCache.staged
         Files.deleteIfExists(temporary.toPath())
+        val copyStart = perfNow()
+        timing.copied = true
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L
@@ -125,6 +127,7 @@ internal object LocalSummary {
             Files.move(temporary.toPath(), target.toPath(), ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             return target
         } finally {
+            timing.copyMs = perfMs(copyStart)
             temporary.delete()
         }
     }
@@ -132,18 +135,48 @@ internal object LocalSummary {
     suspend fun summarize(
         context: Context, excerpts: List<String>, locale: Locale,
         organizerContext: OrganizerContext = OrganizerContext(),
+        timing: InferenceTiming = InferenceTiming(),
         phase: (OrganizerPhase) -> Unit,
     ): OrganizerDraft = withContext(Dispatchers.IO) {
-        phase(OrganizerPhase.Preparing)
-        inferenceLane.withLock {
-            if (organizerPipelineWidth(context) > 1) runInference(context, excerpts, locale, organizerContext, phase)
-            else heavyJob.withLock { runInference(context, excerpts, locale, organizerContext, phase) }
+        val start = perfNow()
+        suspend fun run(): OrganizerDraft {
+            timing.queueMs = perfMs(start)
+            return runInference(context, excerpts, locale, organizerContext, phase, timing)
+        }
+        try {
+            phase(OrganizerPhase.Preparing)
+            val result = inferenceLane.withLock {
+                if (organizerPipelineWidth(context) > 1) run() else heavyJob.withLock { run() }
+            }
+            timing.result = "ok"
+            result
+        } catch (failure: Throwable) {
+            timing.result = when (failure) {
+                is TimeoutCancellationException -> "timeout"
+                is CancellationException -> "cancelled"
+                is OutOfMemoryError -> "memory"
+                is OrganizerFailure -> when (failure.label) {
+                    R.string.organizer_memory -> "memory"
+                    R.string.organizer_timeout -> "timeout"
+                    R.string.organizer_model_read_failed -> "model_copy"
+                    R.string.organizer_engine_failed -> "native"
+                    R.string.organizer_output_failed -> "output"
+                    R.string.local_ai_device -> "unsupported_device"
+                    R.string.local_ai_not_packaged -> "model_unavailable"
+                    else -> "failed"
+                }
+                else -> "failed"
+            }
+            throw failure
+        } finally {
+            timing.totalMs = perfMs(start)
+            android.util.Log.i(ENFOLD_PERF_TAG, timing.report())
         }
     }
 
     private suspend fun runInference(
         context: Context, excerpts: List<String>, locale: Locale,
-        organizerContext: OrganizerContext, phase: (OrganizerPhase) -> Unit,
+        organizerContext: OrganizerContext, phase: (OrganizerPhase) -> Unit, timing: InferenceTiming,
     ): OrganizerDraft = withTimeout(150_000L) {
         unavailable(context)?.let { throw OrganizerFailure(it) }
         val memory = ActivityManager.MemoryInfo().also {
@@ -154,7 +187,7 @@ internal object LocalSummary {
         }
         phase(OrganizerPhase.Reading)
         val file = try {
-            modelPath(context, checkpoint(context) ?: earlier)
+            modelPath(context, checkpoint(context) ?: earlier, timing)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -166,9 +199,11 @@ internal object LocalSummary {
             result.invokeOnCancellation { cancelled.set(true) }
             result.resumeWith(runCatching {
                 val started = android.os.SystemClock.elapsedRealtime()
+                val prompt = RecoveredOrganizer.prompt(excerpts, locale, organizerContext)
+                timing.invoked = true
                 val bytes = nativeSummarize(
-                    file.path, RecoveredOrganizer.prompt(excerpts, locale, organizerContext), cancelled, excerpts.size,
-                    Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) }, nativeBudgetMs,
+                    file.path, prompt, cancelled, excerpts.size,
+                    Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) }, nativeBudgetMs, timing.native,
                 ) ?: throw OrganizerFailure(
                     if (android.os.SystemClock.elapsedRealtime() - started >= nativeBudgetMs)
                         R.string.organizer_timeout else R.string.organizer_engine_failed,
@@ -183,7 +218,7 @@ internal object LocalSummary {
     }
 
     private external fun nativeSummarize(
-        path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int, modelReady: Runnable, budgetMs: Long,
+        path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int, modelReady: Runnable, budgetMs: Long, telemetry: LongArray,
     ): ByteArray?
 }
 

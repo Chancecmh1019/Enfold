@@ -95,6 +95,7 @@ private enum class SettingsCategory(val title: Int, val icon: Int, val summary: 
     Policy(R.string.privacy_policy, R.drawable.ic_editorial_document, R.string.privacy_policy_summary),
     Licenses(R.string.third_party_licenses, R.drawable.ic_editorial_document, R.string.licenses_settings_summary),
     Trash(R.string.trash, R.drawable.ic_nav_trash, R.string.trash_settings_summary),
+    Diagnostics(R.string.perf_diagnostics, R.drawable.ic_editorial_document, R.string.perf_explanation),
 }
 
 private val PrimaryDestinations = listOf(Destination.Inbox, Destination.Collections, Destination.Settings)
@@ -639,6 +640,9 @@ internal fun EnfoldScreen(
                         if (category == SettingsCategory.Scope) SettingsContentCard(R.string.memory_item_scope, R.drawable.ic_nav_inbox, showHeading = false) {
                             MemorySettings(state.rows, model, state.busy)
                         }
+                        if (category == SettingsCategory.Diagnostics)
+                            SettingsContentCard(R.string.perf_diagnostics, R.drawable.ic_editorial_document,
+                                showHeading = false) { PerformanceDiagnostics() }
                         if (category == SettingsCategory.Models) SettingsContentCard(R.string.models, R.drawable.ic_editorial_document, showHeading = false) { ModelPanel() }
                         if (category == SettingsCategory.Privacy) {
                             Connections(model, state.busy, openItems = {

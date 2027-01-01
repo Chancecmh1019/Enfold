@@ -48,28 +48,52 @@ internal class OfflineOcr(private val store: CaptureStore) {
     private suspend fun drain() {
         while (true) {
             val capture = store.beginNextOcr() ?: return
-            val ticket = checkNotNull(capture.ocrTicket)
-            try {
-                val result = heavyJob.withLock {
-                    recognize(capture) { store.stillQueued(capture.id, ticket) }
-                }
-                store.completeOcr(capture.id, ticket, result.text, result.partial)
-            } catch (_: JobStopped) {
-                continue
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: OutOfMemoryError) {
-                Log.w("EnfoldOcr", "Offline recognition exceeded available memory")
-                store.completeOcr(capture.id, ticket, null)
-            } catch (error: Exception) {
-                Log.w("EnfoldOcr", "Offline recognition failed: ${error.javaClass.simpleName}")
-                store.completeOcr(capture.id, ticket, null)
-            }
+            processOne(capture)
         }
     }
 
-    private suspend fun recognize(row: Capture, stillQueued: suspend () -> Boolean): OcrResult {
+    internal suspend fun processOne(capture: Capture, timing: OcrTiming = OcrTiming()) {
+        val ticket = checkNotNull(capture.ocrTicket)
+        val started = perfNow()
+        try {
+            val result = heavyJob.withLock {
+                timing.lockWaitMs = perfMs(started)
+                recognize(capture, timing) { store.stillQueued(capture.id, ticket) }
+            }
+            val dbStart = perfNow()
+            store.completeOcr(capture.id, ticket, result.text, result.partial)
+            timing.databaseMs = perfMs(dbStart)
+            timing.result = when {
+                result.text.isBlank() -> "empty"
+                result.partial -> "partial"
+                else -> "ok"
+            }
+        } catch (_: JobStopped) {
+            timing.result = "cancelled"
+        } catch (cancelled: CancellationException) {
+            timing.result = "cancelled"
+            throw cancelled
+        } catch (_: OutOfMemoryError) {
+            timing.result = "memory"
+            Log.w("EnfoldOcr", "Offline recognition exceeded available memory")
+            val dbStart = perfNow()
+            store.completeOcr(capture.id, ticket, null)
+            timing.databaseMs = perfMs(dbStart)
+        } catch (error: Exception) {
+            timing.result = "failed"
+            Log.w("EnfoldOcr", "Offline recognition failed: ${error.javaClass.simpleName}")
+            val dbStart = perfNow()
+            store.completeOcr(capture.id, ticket, null)
+            timing.databaseMs = perfMs(dbStart)
+        } finally {
+            timing.totalMs = perfMs(started)
+            Log.i(ENFOLD_PERF_TAG, timing.report())
+        }
+    }
+
+    private suspend fun recognize(row: Capture, timing: OcrTiming, stillQueued: suspend () -> Boolean): OcrResult {
         val file = store.asset(checkNotNull(row.asset))
+        timing.sourceBytes = file.length()
         val client = TextRecognition.getClient(ChineseTextRecognizerOptions.Builder().build())
         return try {
             if (!stillQueued()) throw JobStopped()
@@ -85,7 +109,9 @@ internal class OfflineOcr(private val store: CaptureStore) {
                     val result = BoundedOcrText()
                     for (i in 0 until pdf.pageCount) {
                         if (!stillQueued()) throw JobStopped()
+                        val decodeStart = perfNow()
                         val bitmap = pdf.openPage(i).use { page ->
+                            timing.sourceSize = "${page.width}x${page.height}"
                             val scale = minOf(3.0, MAX_EDGE.toDouble() / maxOf(page.width, page.height))
                             Bitmap.createBitmap((page.width * scale).toInt().coerceAtLeast(1),
                                 (page.height * scale).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888).also {
@@ -98,33 +124,43 @@ internal class OfflineOcr(private val store: CaptureStore) {
                                 }
                             }
                         }
-                        if (!result.appendPage(client.read(bitmap))) break
+                        timing.decodeMs += perfMs(decodeStart)
+                        if (!result.appendPage(client.read(bitmap, timing))) break
                     }
                     result.result()
                 }
             } else {
-                BoundedOcrText().apply { appendPage(client.read(decodeImage(file))) }.result()
+                val decodeStart = perfNow()
+                val bitmap = try { decodeImage(file, timing) } finally { timing.decodeMs += perfMs(decodeStart) }
+                BoundedOcrText().apply { appendPage(client.read(bitmap, timing)) }.result()
             }
         } finally {
             client.close()
         }
     }
 
-    private suspend fun TextRecognizer.read(bitmap: Bitmap): String = try {
-        // Keep the bitmap alive until the native task completes, including after a UI cancel.
-        suspendCoroutine { continuation ->
-            process(InputImage.fromBitmap(bitmap, 0)).addOnCompleteListener { task ->
-                if (task.isSuccessful) continuation.resume(task.result.text)
-                else continuation.resumeWithException(task.exception ?: IllegalStateException("Recognition stopped"))
+    private suspend fun TextRecognizer.read(bitmap: Bitmap, timing: OcrTiming): String {
+        val started = perfNow()
+        timing.tileCount++
+        timing.decodedSize = "${bitmap.width}x${bitmap.height}"
+        return try {
+            // Keep the bitmap alive until the native task completes, including after a UI cancel.
+            suspendCoroutine { continuation ->
+                process(InputImage.fromBitmap(bitmap, 0)).addOnCompleteListener { task ->
+                    if (task.isSuccessful) continuation.resume(task.result.text)
+                    else continuation.resumeWithException(task.exception ?: IllegalStateException("Recognition stopped"))
+                }
             }
+        } finally {
+            timing.recognizeMs += perfMs(started)
+            bitmap.recycle()
         }
-    } finally {
-        bitmap.recycle()
     }
 
-    private fun decodeImage(file: File): Bitmap {
+    private fun decodeImage(file: File, timing: OcrTiming): Bitmap {
         if (Build.VERSION.SDK_INT >= 28) {
             return ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+                timing.sourceSize = "${info.size.width}x${info.size.height}"
                 val edge = maxOf(info.size.width, info.size.height)
                 decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 if (edge > MAX_EDGE) {
@@ -136,6 +172,7 @@ internal class OfflineOcr(private val store: CaptureStore) {
         }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
+        timing.sourceSize = "${bounds.outWidth}x${bounds.outHeight}"
         var sample = 1
         while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_EDGE) sample *= 2
         val bitmap = requireNotNull(BitmapFactory.decodeFile(file.path,

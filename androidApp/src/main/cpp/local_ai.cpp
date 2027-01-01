@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <llama.h>
+#include <ggml-backend.h>
 #include <algorithm>
 #include <chrono>
 #include <memory>
@@ -11,6 +12,28 @@ namespace {
 constexpr int kContext = 2048;
 constexpr int kOutput = 128;
 using Clock = std::chrono::steady_clock;
+// Numeric telemetry only. Keep the layout in sync with InferenceTiming.
+struct NativeTiming {
+    JNIEnv *env;
+    jlongArray output;
+    Clock::time_point start = Clock::now();
+    jlong value[12] = {};
+    NativeTiming(JNIEnv *env, jlongArray output) : env(env), output(output) {
+#if defined(__OPTIMIZE__)
+        value[0] = 1;
+#endif
+        value[2] = 3; // Decode threads; unchanged in the baseline.
+        value[10] = 1; // Invalid input unless a later stage is reached.
+    }
+    ~NativeTiming() {
+        value[9] = us(start);
+        if (output && !env->ExceptionCheck() && env->GetArrayLength(output) == 12)
+            env->SetLongArrayRegion(output, 0, 12, value);
+    }
+    static jlong us(Clock::time_point started) {
+        return std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - started).count();
+    }
+};
 bool deadline_reached(void *data) {
     return Clock::now() >= *static_cast<const Clock::time_point *>(data);
 }
@@ -46,8 +69,9 @@ struct Decode {
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_enfold_studio_LocalSummary_nativeSummarize(
     JNIEnv *env, jobject, jstring path, jbyteArray prompt, jobject cancelled,
-    jint line_count, jobject model_ready, jlong budget_ms
+    jint line_count, jobject model_ready, jlong budget_ms, jlongArray timing_out
 ) {
+    NativeTiming timing(env, timing_out);
     try {
         const jsize size = env->GetArrayLength(prompt);
         if (size == 0 || size > 8000 || line_count < 1 || line_count > 8 || !model_ready) return nullptr;
@@ -58,27 +82,39 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         if (budget_ms <= 0) return nullptr;
         auto deadline = Clock::now() + std::chrono::milliseconds(budget_ms);
         auto stop = [&]() {
-            return deadline_reached(&deadline) || env->CallBooleanMethod(cancelled, check) || env->ExceptionCheck();
+            if (deadline_reached(&deadline)) { timing.value[10] = 8; return true; }
+            if (env->CallBooleanMethod(cancelled, check) || env->ExceptionCheck()) {
+                timing.value[10] = 9;
+                return true;
+            }
+            return false;
         };
         if (stop()) return nullptr;
         std::string input(size, '\0');
         env->GetByteArrayRegion(prompt, 0, size, reinterpret_cast<jbyte *>(input.data()));
         if (env->ExceptionCheck()) return nullptr;
         std::call_once(backend, [] { llama_log_set(quiet, nullptr); llama_backend_init(); });
+        timing.value[1] = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU) != nullptr ? 1 : 0;
+        timing.value[10] = 2;
         const char *location = env->GetStringUTFChars(path, nullptr);
         if (location == nullptr) return nullptr;
         auto params = llama_model_default_params();
         params.n_gpu_layers = 0;
         params.progress_callback = [](float, void *data) { return !deadline_reached(data); };
         params.progress_callback_user_data = &deadline;
+        const auto loadStart = Clock::now();
         auto *raw = llama_model_load_from_file(location, params);
+        timing.value[3] = NativeTiming::us(loadStart);
         env->ReleaseStringUTFChars(path, location);
         std::unique_ptr<llama_model, decltype(&llama_model_free)> model(raw, llama_model_free);
-        if (!model || stop()) return nullptr;
+        if (stop() || !model) return nullptr;
         const auto *vocab = llama_model_get_vocab(model.get());
         std::vector<llama_token> tokens(kContext - kOutput);
+        timing.value[10] = 3;
         int count = llama_tokenize(vocab, input.data(), size, tokens.data(), tokens.size(), false, true);
         if (count <= 0) return nullptr;
+        timing.value[4] = count;
+        timing.value[10] = 4;
         auto config = llama_context_default_params();
         config.n_ctx = kContext;
         config.n_batch = 128;
@@ -87,9 +123,11 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         config.n_threads_batch = 3;
         config.abort_callback = deadline_reached;
         config.abort_callback_data = &deadline;
+        const auto contextStart = Clock::now();
         std::unique_ptr<llama_context, decltype(&llama_free)> context(
             llama_init_from_model(model.get(), config), llama_free);
-        if (!context || stop()) return nullptr;
+        timing.value[11] = NativeTiming::us(contextStart);
+        if (stop() || !context) return nullptr;
         const jclass ready_cls = env->GetObjectClass(model_ready);
         if (!ready_cls) return nullptr;
         const jmethodID run = env->GetMethodID(ready_cls, "run", "()V");
@@ -97,11 +135,16 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         env->CallVoidMethod(model_ready, run);
         if (stop()) return nullptr;
         Decode batch;
+        timing.value[10] = 5;
+        const auto prefillStart = Clock::now();
         for (int offset = 0; offset < count;) {
             const int chunk = std::min(count - offset, 128);
-            if (stop() || batch.run(context.get(), tokens.data() + offset, chunk, offset) != 0) return nullptr;
+            const bool failed = stop() || batch.run(context.get(), tokens.data() + offset, chunk, offset) != 0;
+            timing.value[5] = NativeTiming::us(prefillStart);
+            if (failed) { stop(); return nullptr; }
             offset += chunk;
         }
+        timing.value[10] = 6;
         std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
             llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
         if (!sampler) return nullptr;
@@ -117,10 +160,17 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         llama_sampler_chain_add(sampler.get(), greedy);
         std::string output;
         bool inside_string = false;
+        timing.value[10] = 7;
+        auto firstToken = Clock::now();
         for (int i = 0; i < kOutput; ++i) {
             if (stop()) return nullptr;
             const auto token = llama_sampler_sample(sampler.get(), context.get(), -1);
             if (llama_vocab_is_eog(vocab, token)) break;
+            if (timing.value[7]++ == 0) {
+                firstToken = Clock::now();
+                timing.value[6] = NativeTiming::us(timing.start);
+            }
+            timing.value[8] = NativeTiming::us(firstToken);
             char piece[512];
             const int length = llama_token_to_piece(vocab, token, piece, sizeof(piece), 0, false);
             if (length < 0) return nullptr;
@@ -132,13 +182,18 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
                 if (!inside_string && next == '}') break;
             }
             if (!inside_string && !output.empty() && output.back() == '}') break;
-            if (i + 1 < kOutput && batch.run(context.get(), &token, 1, count + i) != 0) return nullptr;
+            if (i + 1 < kOutput && batch.run(context.get(), &token, 1, count + i) != 0) {
+                stop();
+                return nullptr;
+            }
         }
         auto *result = env->NewByteArray(output.size());
         if (result != nullptr) env->SetByteArrayRegion(result, 0, output.size(),
             reinterpret_cast<const jbyte *>(output.data()));
+        if (result && !env->ExceptionCheck()) timing.value[10] = 0;
         return result;
     } catch (...) {
+        timing.value[10] = 7;
         return nullptr;
     }
 }

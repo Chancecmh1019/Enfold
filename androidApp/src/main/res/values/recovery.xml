@@ -107,4 +107,10 @@
     <string name="reset_image_zoom">Reset zoom</string>
     <string name="manage_trash_items">Select items</string>
     <string name="confirm_delete_selected">Permanently delete %1$d item(s) from Enfold? Copies shared by another capture stay. This cannot be undone.</string>
+    <string name="perf_diagnostics">Diagnostics</string>
+    <string name="perf_explanation">Run a built-in sample and copy timing results. No saved content is used.</string>
+    <string name="perf_test_model">Test model</string>
+    <string name="perf_test_ocr">Test text recognition</string>
+    <string name="perf_testing">Running the test…</string>
+    <string name="perf_copy">Copy timing results</string>
 </resources>

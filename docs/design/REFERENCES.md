@@ -59,3 +59,27 @@ Material sheet behavior. M10 has focus handling without a dedicated morph.
 M12 displays live amplitude. M17 drag grouping and Glass are absent.
 Test clipping at 200 percent, directional focus, TalkBack and frame pacing on
 target devices before release.
+
+### Settings hierarchy for the performance redesign
+
+The owner's two current screenshots confirm that the repeated full-width
+tiles give memory, models, privacy text, licenses and Trash the same visual
+weight. About already opens privacy and third-party notices; keep that route
+and remove both duplicate entries from Settings (including the policy shortcut
+inside Privacy and connections). Do not remove actionable per-item privacy.
+
+At M's pinned revision, `settings_tab.dart:915–985` gives search and the profile
+row distinct roles, then spaces groups rather than making every destination
+a full-size tile. `settings_tab.dart:1378–1406` gives individual categories
+small icon backgrounds, 24 px on phone and 20 px on desktop. The row
+implementation in `lib/widgets/settings_category_row.dart` separates a
+title-only row from the subtitle case. Use the hierarchy, not its assets.
+
+Enfold wireframe: one larger status surface for on-device AI, showing
+availability and the most useful next action; compact linked rows beneath
+Library, Capture, On-device AI and About/Diagnostics; allow an explanatory
+row to grow only when needed, with reading-width bounds on tablet. The existing
+About sheet is the single entry point for policy and notices. At 200% font size
+all rows may wrap, without a fixed-height text box or duplicate destinations.
+Implement and compare screenshots after the measurement and performance steps;
+this entry is planning, not visual validation.

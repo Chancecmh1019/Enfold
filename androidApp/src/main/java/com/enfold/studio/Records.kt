@@ -342,8 +342,8 @@ abstract class CaptureDatabase : RoomDatabase() {
     abstract fun records(): CaptureDao
 
     companion object {
-        fun open(context: Context): CaptureDatabase =
-            Room.databaseBuilder<CaptureDatabase>(context, context.getDatabasePath("enfold.db").absolutePath)
+        fun open(context: Context, path: String = context.getDatabasePath("enfold.db").absolutePath): CaptureDatabase =
+            Room.databaseBuilder<CaptureDatabase>(context, path)
                 .setDriver(BundledSQLiteDriver())
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .setQueryCoroutineContext(Dispatchers.IO)
