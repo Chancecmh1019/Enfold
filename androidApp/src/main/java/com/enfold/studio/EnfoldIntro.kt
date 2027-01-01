@@ -18,20 +18,23 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import com.enfold.studio.design.*
 
-internal enum class IntroStage(val title: Int, val body: Int) {
-    Language(R.string.app_language_title, R.string.app_language_intro_body),
-    Welcome(R.string.intro_headline, R.string.intro_stage_welcome_body),
-    Capture(R.string.intro_stage_capture_title, R.string.intro_stage_capture_body),
-    Permissions(R.string.intro_permissions, R.string.intro_stage_permissions_body),
-    Appearance(R.string.appearance, R.string.intro_stage_appearance_body),
-    Models(R.string.models, R.string.intro_stage_models_body),
-    Restore(R.string.intro_restore, R.string.intro_stage_restore_body),
-    Ready(R.string.intro_ready, R.string.intro_stage_ready_body),
+internal enum class IntroStage(val title: Int, val body: Int, val icon: Int) {
+    Language(R.string.app_language_title, R.string.app_language_intro_body, R.drawable.ic_intro_language),
+    Welcome(R.string.intro_headline, R.string.intro_stage_welcome_body, R.drawable.ic_nav_inbox),
+    Capture(R.string.intro_stage_capture_title, R.string.intro_stage_capture_body, R.drawable.ic_capture_tile),
+    Permissions(R.string.intro_permissions, R.string.intro_stage_permissions_body, R.drawable.ic_settings_privacy),
+    Appearance(R.string.appearance, R.string.intro_stage_appearance_body, R.drawable.ic_nav_settings),
+    Models(R.string.models, R.string.intro_stage_models_body, R.drawable.ic_intro_chip),
+    Restore(R.string.intro_restore, R.string.intro_stage_restore_body, R.drawable.ic_restore),
+    Ready(R.string.intro_ready, R.string.intro_stage_ready_body, R.drawable.ic_ocr_confirm),
 }
 
 @Composable
@@ -64,116 +67,166 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().imePadding(),
                 contentAlignment = Alignment.TopCenter) {
-                val wide = maxWidth >= 760.dp && LocalDensity.current.fontScale < 1.6f
+                val largeType = LocalDensity.current.fontScale >= 1.5f
+                val stackedFooter = largeType || maxWidth < 350.dp || ready
                 val short = maxHeight < 530.dp
-                val narrowHero = (maxHeight * 0.37f).coerceIn(if (short) 102.dp else 192.dp, 322.dp)
-                Column(Modifier.widthIn(max = if (wide) 956.dp else 560.dp).fillMaxSize()
-                    .padding(horizontal = if (short) EnfoldDesign.medium else Editorial.edge)) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = ReferenceChrome.target), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                val sideInset = if (maxWidth >= 360.dp) 28.dp else EnfoldDesign.large
+                Column(Modifier.widthIn(max = 516.dp).fillMaxSize()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.medium)
+                        .heightIn(min = ReferenceChrome.target), verticalAlignment = Alignment.CenterVertically) {
                         if (page > 0) WallIconAction(R.drawable.ic_wall_back, R.string.back) {
                             if (!restoreActive) turn(-1)
-                        } else Spacer(Modifier.width(ReferenceChrome.target))
-                        Text(stringResource(R.string.intro_progress, page + 1, IntroStage.entries.size),
-                            modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = colors.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.weight(1f))
                         if (skipVisible) EnfoldTextButton(enabled = !restoreActive, onClick = {
                             if (permissionStage || stage == IntroStage.Models || stage == IntroStage.Language) turn(1) else onDismiss()
                         }) { Text(stringResource(R.string.intro_skip)) }
-                        else Spacer(Modifier.width(ReferenceChrome.target))
                     }
-                    LinearProgressIndicator(progress = { (page + 1f) / IntroStage.entries.size },
-                        modifier = Modifier.fillMaxWidth().padding(bottom = EnfoldDesign.small))
                     key(stage) {
-                        val copy: @Composable () -> Unit = {
-                            Column(Modifier.fillMaxWidth().enfoldPageEnter(stage, reverse = backwards),
-                                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                                Text(stringResource(stage.title), Modifier.semantics { heading() },
-                                    style = if (short) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineLarge)
-                                Text(stringResource(stage.body), color = colors.onSurfaceVariant,
-                                    style = MaterialTheme.typography.bodyLarge)
-                                when (stage) {
-                                    IntroStage.Language -> AppLanguagePreference(showTitle = false)
-                                    IntroStage.Welcome, IntroStage.Ready -> Unit
-                                    IntroStage.Capture -> {
-                                        HorizontalDivider(color = colors.outlineVariant)
-                                        ToggleLine(R.string.release_auto_ocr, autoOcr == true,
-                                            autoOcr != null && !state.busy, model::setAutoImageOcr)
-                                        Text(stringResource(R.string.release_auto_ocr_description),
-                                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                                        if (BuildConfig.SIDELOAD_AI_DELIVERY) {
-                                            HorizontalDivider(color = colors.outlineVariant)
-                                            WebReadingPreference()
-                                        }
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                                .padding(horizontal = sideInset)
+                                .padding(top = if (short) EnfoldDesign.small else EnfoldDesign.section,
+                                    bottom = EnfoldDesign.large)
+                                .enfoldPageEnter(stage, reverse = backwards),
+                            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large),
+                        ) {
+                            IntroHeading(stage, short || largeType)
+                            when (stage) {
+                                IntroStage.Language -> AppLanguagePreference(showTitle = false)
+                                IntroStage.Welcome, IntroStage.Ready -> Unit
+                                IntroStage.Capture -> {
+                                    ToggleLine(R.string.release_auto_ocr, autoOcr == true,
+                                        autoOcr != null && !state.busy, model::setAutoImageOcr)
+                                    if (BuildConfig.SIDELOAD_AI_DELIVERY) {
+                                        IntroSectionDivider()
+                                        WebReadingPreference()
                                     }
-                                    IntroStage.Permissions -> {
-                                        IntroAccessRow(R.drawable.ic_mic, R.string.intro_access_voice,
-                                            if (microphone) R.string.intro_microphone_allowed else R.string.intro_stage_microphone_note)
-                                        if (!microphone) {
-                                            EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
-                                                permission.launch(Manifest.permission.RECORD_AUDIO)
-                                            }) { Text(stringResource(R.string.intro_allow_microphone)) }
-                                        }
-                                        HorizontalDivider(color = colors.outlineVariant)
-                                        IntroAccessRow(R.drawable.ic_photo, R.string.intro_system_access, R.string.intro_system_files)
-                                        IntroAccessRow(R.drawable.ic_take_photo, R.string.intro_stage_system_apps,
-                                            R.string.intro_system_camera_calendar)
-                                        HorizontalDivider(color = colors.outlineVariant)
-                                        ScreenLaunchControls()
-                                        HorizontalDivider(color = colors.outlineVariant)
-                                        ReminderPreferences()
+                                }
+                                IntroStage.Permissions -> {
+                                    IntroAccessRow(R.drawable.ic_mic, R.string.intro_access_voice,
+                                        if (microphone) R.string.intro_microphone_allowed else R.string.intro_compact_mic)
+                                    if (!microphone) {
+                                        EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                                            permission.launch(Manifest.permission.RECORD_AUDIO)
+                                        }) { Text(stringResource(R.string.intro_allow_microphone)) }
                                     }
-                                    IntroStage.Appearance -> {
-                                        AppearancePreferencesControls()
-                                        HorizontalDivider(color = colors.outlineVariant)
-                                        PrivacyWindowPreferencesControls()
+                                    IntroSectionDivider()
+                                    IntroAccessRow(R.drawable.ic_photo, R.string.intro_system_access, R.string.intro_compact_picker)
+                                    IntroAccessRow(R.drawable.ic_take_photo, R.string.intro_stage_system_apps,
+                                        R.string.intro_compact_system_apps)
+                                    IntroSectionDivider()
+                                    ScreenLaunchControls()
+                                    IntroSectionDivider()
+                                    ReminderPreferences()
+                                }
+                                IntroStage.Appearance -> {
+                                    AppearancePreferencesControls()
+                                    IntroSectionDivider()
+                                    PrivacyWindowPreferencesControls()
+                                }
+                                IntroStage.Models -> ModelPanel()
+                                IntroStage.Restore -> {
+                                    state.importResult?.let {
+                                        Text(stringResource(R.string.imported_counts, it.imported, it.skipped))
                                     }
-                                    IntroStage.Models -> ModelPanel()
-                                    IntroStage.Restore -> {
-                                        state.importResult?.let {
-                                            Text(stringResource(R.string.imported_counts, it.imported, it.skipped))
-                                        }
-                                        if (state.error && state.status == R.string.import_error) {
-                                            Text(stringResource(R.string.import_error), color = colors.error)
-                                        }
-                                        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                                        EnfoldOutlinedButton(enabled = !restoreActive, onClick = onRestore,
-                                            modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_zip)) }
+                                    if (state.error && state.status == R.string.import_error) {
+                                        Text(stringResource(R.string.import_error), color = colors.error)
                                     }
+                                    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                    EnfoldOutlinedButton(enabled = !restoreActive, onClick = onRestore,
+                                        modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.import_zip)) }
                                 }
                             }
                         }
-                        val scroll = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-                            .padding(vertical = EnfoldDesign.medium)
-                        if (wide) {
-                            Row(scroll, horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.section),
-                                verticalAlignment = Alignment.Top) {
-                                IntroHero(stage, Modifier.weight(1.05f).heightIn(min = 224.dp, max = 350.dp).aspectRatio(1.22f))
-                                Box(Modifier.weight(1f)) { copy() }
-                            }
-                        } else {
-                            Column(scroll, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
-                                if (stage != IntroStage.Language) IntroHero(stage, Modifier.fillMaxWidth().height(narrowHero))
-                                copy()
-                            }
-                        }
                     }
-                    if (footerVisible) {
-                        Column(Modifier.fillMaxWidth().padding(top = EnfoldDesign.small, bottom = EnfoldDesign.medium),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            EnfoldButton(enabled = !restoreActive, onClick = { if (ready) onDismiss() else turn(1) },
-                                modifier = Modifier.widthIn(max = 388.dp).fillMaxWidth().heightIn(min = 52.dp)) {
-                                Text(stringResource(if (ready) R.string.intro_enter_inbox else R.string.intro_next))
-                            }
-                            if (ready) EnfoldTextButton(onClick = onFirstNote) {
-                                Text(stringResource(R.string.intro_first_note))
-                            }
-                        }
-                    }
+                    IntroFooter(
+                        page = page,
+                        stacked = stackedFooter,
+                        ready = ready,
+                        showNext = footerVisible,
+                        enabled = !restoreActive,
+                        sideInset = sideInset,
+                        onNext = { if (ready) onDismiss() else turn(1) },
+                        onFirstNote = onFirstNote,
+                    )
                 }
             }
         }
         ImportBackupDialogs(state, model)
+    }
+}
+
+@Composable
+private fun IntroHeading(stage: IntroStage, compact: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(13.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(stage.icon), contentDescription = null, modifier = Modifier.size(24.dp),
+                tint = colors.primary)
+            Text(stringResource(stage.title), Modifier.weight(1f).semantics { heading() },
+                style = if (compact) MaterialTheme.typography.headlineSmall
+                else MaterialTheme.typography.headlineLarge.copy(fontSize = 38.sp, lineHeight = 46.sp))
+        }
+        Text(stringResource(stage.body), color = colors.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun IntroSectionDivider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
+private fun IntroFooter(
+    page: Int,
+    stacked: Boolean,
+    ready: Boolean,
+    showNext: Boolean,
+    enabled: Boolean,
+    sideInset: androidx.compose.ui.unit.Dp,
+    onNext: () -> Unit,
+    onFirstNote: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val progress: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+            Text(stringResource(R.string.intro_progress, page + 1, IntroStage.entries.size),
+                style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+            LinearProgressIndicator(progress = { (page + 1f) / IntroStage.entries.size },
+                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                color = colors.primary, trackColor = colors.surfaceContainerHighest)
+        }
+    }
+    val next: @Composable (Modifier) -> Unit = { modifier ->
+        EnfoldButton(
+            onClick = onNext, enabled = enabled, modifier = modifier.heightIn(min = 64.dp),
+            shape = EnfoldDesign.pill, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        ) {
+            Text(stringResource(if (ready) R.string.intro_enter_inbox else R.string.intro_next),
+                style = MaterialTheme.typography.labelLarge.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold))
+            if (!stacked) {
+                Spacer(Modifier.width(EnfoldDesign.small))
+                Icon(painterResource(R.drawable.ic_editorial_forward), contentDescription = null,
+                    modifier = Modifier.size(21.dp))
+            }
+        }
+    }
+    val insets = Modifier.fillMaxWidth().padding(horizontal = sideInset)
+        .padding(top = EnfoldDesign.medium, bottom = EnfoldDesign.section)
+    if (stacked || !showNext) {
+        Column(insets, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            progress(Modifier.fillMaxWidth())
+            if (showNext) next(Modifier.fillMaxWidth())
+            if (ready) EnfoldTextButton(onClick = onFirstNote) { Text(stringResource(R.string.intro_first_note)) }
+        }
+    } else {
+        Row(insets, horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.large),
+            verticalAlignment = Alignment.CenterVertically) {
+            progress(Modifier.weight(1f))
+            next(Modifier.widthIn(min = 128.dp))
+        }
     }
 }
 
