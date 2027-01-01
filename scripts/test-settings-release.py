@@ -4,6 +4,7 @@ import importlib.util
 from io import BytesIO
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
@@ -96,6 +97,13 @@ class DockAccessibilityTest(unittest.TestCase):
         action = screens.find_about_dock_action(tree)
         self.assertIsNotNone(action)
         self.assertEqual(action.get("bounds"), "[776,2076][928,2241]")
+        with (patch.object(screens.ui, "snapshot", return_value=tree),
+              patch.object(screens.ui, "click_node", return_value=True) as click,
+              patch.object(screens.ui, "wait_labels") as wait_labels,
+              patch.object(screens.ui.time, "sleep", side_effect=AssertionError("Leaf action was not ready"))):
+            screens.open_about_from_dock()
+        click.assert_called_once_with(action)
+        wait_labels.assert_called_once_with("關於", "隱私政策", "第三方授權")
         tree[1].set("text", "關於")
         tree[1].attrib.pop("content-desc")
         self.assertIsNotNone(screens.find_about_dock_action(tree))

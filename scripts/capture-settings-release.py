@@ -86,8 +86,12 @@ def find_about_dock_action(tree):
 
 
 def open_about_from_dock():
-    action = ui.poll("Settings dock About action",
-                     lambda: find_about_dock_action(ui.snapshot()), seconds=20)
+    def ready():
+        action = find_about_dock_action(ui.snapshot())
+        # An Element without children is falsey even if it is a valid action.
+        return (action,) if action is not None else None
+
+    (action,) = ui.poll("Settings dock About action", ready, seconds=20)
     if not ui.click_node(action):
         raise RuntimeError("Could not open About through the compact floating dock.")
     ui.wait_labels("關於", "隱私政策", "第三方授權")
