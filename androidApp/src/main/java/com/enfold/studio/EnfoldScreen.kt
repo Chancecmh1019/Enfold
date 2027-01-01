@@ -92,6 +92,7 @@ private enum class SettingsCategory(val title: Int, val icon: Int, val summary: 
     Memory(R.string.memory_personalization, R.drawable.ic_nav_inbox, R.string.memory_settings_summary),
     Scope(R.string.memory_item_scope, R.drawable.ic_editorial_document, R.string.memory_item_scope_summary),
     Models(R.string.models, R.drawable.ic_editorial_document, R.string.model_settings_summary),
+    PersonalTerms(R.string.personal_terms_title, R.drawable.ic_mic, R.string.personal_terms_summary),
     Privacy(R.string.settings_privacy_connections, R.drawable.ic_nav_settings, R.string.settings_privacy_summary),
     Policy(R.string.privacy_policy, R.drawable.ic_editorial_document, R.string.privacy_policy_summary),
     Licenses(R.string.third_party_licenses, R.drawable.ic_editorial_document, R.string.licenses_settings_summary),
@@ -594,7 +595,6 @@ internal fun EnfoldScreen(
             }
         }
         fun openSettingsCategory(category: SettingsCategory) {
-            if (category == SettingsCategory.Licenses) selectedLicense = null
             if (category == SettingsCategory.Trash) navigate(Destination.Trash)
             else settingsCategory = category
         }
@@ -602,7 +602,7 @@ internal fun EnfoldScreen(
             val category = settingsCategory
             val licenseDetail = selectedLicense.takeIf { category == SettingsCategory.Licenses }
             paneState.SaveableStateProvider("settings/" + (category?.name ?: "index") + (licenseDetail?.let { "/$it" } ?: "")) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
+                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                     val wideCards = maxWidth >= 840.dp && LocalDensity.current.fontScale < 1.6f
                     val left: @Composable () -> Unit = {
                         if (category == SettingsCategory.Backup) SettingsContentCard(R.string.backups, R.drawable.ic_restore, featured = true, showHeading = false) {
@@ -687,13 +687,15 @@ internal fun EnfoldScreen(
                         if (category == SettingsCategory.Diagnostics)
                             SettingsContentCard(R.string.perf_diagnostics, R.drawable.ic_editorial_document,
                                 showHeading = false) { PerformanceDiagnostics() }
+                        if (category == SettingsCategory.PersonalTerms)
+                            SettingsContentCard(R.string.personal_terms_title, R.drawable.ic_mic,
+                                showHeading = false) { VoiceTermsSettings() }
                         if (category == SettingsCategory.Models) SettingsContentCard(R.string.models, R.drawable.ic_editorial_document, showHeading = false) { ModelPanel() }
                         if (category == SettingsCategory.Privacy) {
                             Connections(model, state.busy, openItems = {
                                 scopeReturn = SettingsCategory.Privacy
                                 settingsCategory = SettingsCategory.Scope
-                            }, openFiles = { files.launch(arrayOf("*/*")) },
-                                openPolicy = { settingsCategory = SettingsCategory.Policy })
+                            }, openFiles = { files.launch(arrayOf("*/*")) })
                         }
                         if (category == SettingsCategory.Policy) {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { PolicyText() }
@@ -704,7 +706,7 @@ internal fun EnfoldScreen(
                             }
                         }
                     }
-                    Column(Modifier.fillMaxSize().enfoldPageEnter(licenseDetail ?: category ?: "overview",
+                    Column(Modifier.widthIn(max = 900.dp).fillMaxSize().enfoldPageEnter(licenseDetail ?: category ?: "overview",
                         reverse = category == null, animateInitial = false)
                         .verticalScroll(rememberScrollState())
                         .padding(horizontal = EnfoldDesign.large, vertical = if (short) EnfoldDesign.small else EnfoldDesign.large)
@@ -712,30 +714,36 @@ internal fun EnfoldScreen(
                         verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
                         if (category == null) {
                             PaneTitle(R.string.settings, short)
-                            val cards = SettingsCategory.entries.filterNot { it == SettingsCategory.Scope }
+                            SettingsCategoryRow(
+                                SettingsCategory.Models.title,
+                                SettingsCategory.Models.summary,
+                                SettingsCategory.Models.icon,
+                                featured = true,
+                            ) { openSettingsCategory(SettingsCategory.Models) }
+                            val library: @Composable () -> Unit = {
+                                SettingsCategories(R.string.settings_group_library, ::openSettingsCategory,
+                                    SettingsCategory.Library, SettingsCategory.Backup, SettingsCategory.Trash)
+                            }
+                            val device: @Composable () -> Unit = {
+                                SettingsCategories(R.string.settings_group_device, ::openSettingsCategory,
+                                    SettingsCategory.Processing, SettingsCategory.PersonalTerms, SettingsCategory.Memory)
+                            }
+                            val controls: @Composable () -> Unit = {
+                                SettingsCategories(R.string.settings_group_controls, ::openSettingsCategory,
+                                    SettingsCategory.Privacy, SettingsCategory.Diagnostics)
+                            }
                             if (wideCards) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                                    val first = cards.first()
-                                    SettingsCategoryTile(first.title, first.summary, first.icon,
-                                        Modifier.weight(1.55f), featured = true) { openSettingsCategory(first) }
-                                    cards.drop(1).take(2).forEach { entry ->
-                                        SettingsCategoryTile(entry.title, entry.summary, entry.icon,
-                                            Modifier.weight(1f)) { openSettingsCategory(entry) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                                        library()
+                                        controls()
                                     }
-                                }
-                                cards.drop(3).chunked(2).forEach { pair ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                                        pair.forEach { entry ->
-                                            SettingsCategoryTile(entry.title, entry.summary, entry.icon,
-                                                Modifier.weight(1f)) { openSettingsCategory(entry) }
-                                        }
-                                    }
+                                    Column(Modifier.weight(1f)) { device() }
                                 }
                             } else {
-                                cards.forEachIndexed { index, entry ->
-                                    SettingsCategoryTile(entry.title, entry.summary, entry.icon,
-                                        Modifier.fillMaxWidth(), featured = index == 0) { openSettingsCategory(entry) }
-                                }
+                                library()
+                                device()
+                                controls()
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically,
@@ -1315,6 +1323,24 @@ private fun AdaptivePanes(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCategories(
+    title: Int, openSettings: (SettingsCategory) -> Unit, vararg categories: SettingsCategory,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        Text(
+            stringResource(title), Modifier.padding(start = EnfoldDesign.medium).semantics { heading() },
+            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(Editorial.join)) {
+            categories.forEachIndexed { index, category ->
+                SettingsCategoryRow(category.title, category.summary, category.icon,
+                    shape = Editorial.rowShape(index, categories.lastIndex)) { openSettings(category) }
             }
         }
     }

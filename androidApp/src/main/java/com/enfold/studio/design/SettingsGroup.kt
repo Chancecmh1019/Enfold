@@ -5,6 +5,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -62,28 +63,42 @@ internal fun SettingsContentCard(
     }
 }
 
-/** A category opens an independent settings destination without exposing its controls on the index. */
+/** Compact destinations share an inset badge; only the primary tile gets a larger scale. */
 @Composable
-internal fun SettingsCategoryTile(
-    title: Int, summary: Int, icon: Int, modifier: Modifier = Modifier, featured: Boolean = false, open: () -> Unit,
+internal fun SettingsCategoryRow(
+    title: Int, summary: Int, icon: Int, featured: Boolean = false,
+    shape: Shape = EnfoldDesign.card, open: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
-        onClick = open,
-        modifier = modifier,
-        shape = EnfoldDesign.card,
+        onClick = open, modifier = Modifier.fillMaxWidth(), shape = shape,
         color = if (featured) colors.primaryContainer else colors.surfaceContainer,
         contentColor = if (featured) colors.onPrimaryContainer else colors.onSurface,
     ) {
-        Column(
-            Modifier.heightIn(min = if (featured) 145.dp else 112.dp).padding(EnfoldDesign.large),
-            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small, Alignment.Bottom),
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = if (featured) 88.dp else ReferenceChrome.target)
+                .padding(horizontal = EnfoldDesign.large,
+                    vertical = if (featured) EnfoldDesign.large else EnfoldDesign.medium),
+            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painterResource(icon), null, Modifier.size(if (featured) 36.dp else 27.dp))
-            Text(stringResource(title), style = if (featured) MaterialTheme.typography.headlineSmall
-                else MaterialTheme.typography.titleMedium)
-            Text(stringResource(summary), style = MaterialTheme.typography.bodySmall,
-                color = if (featured) colors.onPrimaryContainer else colors.onSurfaceVariant)
+            Surface(
+                color = if (featured) colors.primary else colors.secondaryContainer,
+                contentColor = if (featured) colors.onPrimary else colors.onSecondaryContainer,
+                shape = ReferenceChrome.control,
+            ) {
+                Box(Modifier.size(if (featured) 46.dp else 30.dp), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(icon), contentDescription = null,
+                        modifier = Modifier.size(if (featured) 24.dp else 18.dp))
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+                Text(stringResource(title), style = if (featured) MaterialTheme.typography.headlineSmall
+                    else MaterialTheme.typography.titleSmall)
+                Text(stringResource(summary), style = MaterialTheme.typography.bodySmall,
+                    color = if (featured) colors.onPrimaryContainer else colors.onSurfaceVariant)
+            }
+            Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(ReferenceChrome.chevron))
         }
     }
 }

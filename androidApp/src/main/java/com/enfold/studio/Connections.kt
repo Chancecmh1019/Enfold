@@ -41,7 +41,7 @@ internal data class RemoteRequest(val excerpt: String, val destination: String, 
 @Composable
 internal fun Connections(
     model: CaptureModel, busy: Boolean, openItems: () -> Unit,
-    openFiles: () -> Unit, openPolicy: () -> Unit,
+    openFiles: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -107,9 +107,6 @@ internal fun Connections(
             }
             EnfoldTextButton(onClick = openItems, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.memory_item_scope))
-            }
-            EnfoldTextButton(onClick = openPolicy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.privacy_policy))
             }
         }
         ConnectionSection(R.string.connection_capture_heading) {

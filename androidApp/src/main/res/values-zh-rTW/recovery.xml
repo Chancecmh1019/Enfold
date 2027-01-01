@@ -114,4 +114,10 @@
     <string name="perf_test_ocr">測試文字辨識</string>
     <string name="perf_testing">正在執行測試…</string>
     <string name="perf_copy">複製耗時結果</string>
+    <string name="personal_terms_title">個人詞庫</string>
+    <string name="personal_terms_summary">管理校訂逐字稿時常用的詞語。</string>
+    <string name="personal_terms_help">請用逗號分隔。校訂逐字稿時，點一下已儲存的詞語即可插入；詞庫不會改變自動辨識結果。</string>
+    <string name="settings_group_library">資料庫</string>
+    <string name="settings_group_device">裝置端功能</string>
+    <string name="settings_group_controls">權限與診斷</string>
 </resources>

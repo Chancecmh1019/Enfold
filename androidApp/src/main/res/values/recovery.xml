@@ -114,4 +114,10 @@
     <string name="perf_test_ocr">Test text recognition</string>
     <string name="perf_testing">Running the test…</string>
     <string name="perf_copy">Copy timing results</string>
+    <string name="personal_terms_title">Personal terms</string>
+    <string name="personal_terms_summary">Manage shortcuts for editing transcripts.</string>
+    <string name="personal_terms_help">Separate terms with commas. Tap a saved term while editing a transcript to insert it. This does not change automatic recognition.</string>
+    <string name="settings_group_library">Library</string>
+    <string name="settings_group_device">On this device</string>
+    <string name="settings_group_controls">Access and diagnostics</string>
 </resources>

@@ -83,3 +83,18 @@ About sheet is the single entry point for policy and notices. At 200% font size
 all rows may wrap, without a fixed-height text box or duplicate destinations.
 Implement and compare screenshots after the measurement and performance steps;
 this entry is planning, not visual validation.
+
+## Settings overview
+
+Mornye `settings_tab.dart` 915–982 gives a distinct, taller profile entry
+room above compact category groups; 1378–1406 gives categories their own
+small icon tile. Its `settings_category_row.dart` keeps the icon and chevron
+beside the text, rather than making each category a promotional tile.
+Enfold uses one taller on-device model entry and smaller connected rows in
+three named groups. The overview stays one column on phones and switches
+to two bounded columns only with enough space and normal text size.
+Enfold does not copy Mornye's profile, icon artwork, layout code or colors.
+Privacy policy and licenses are reachable from About only. Personal terms
+are edited in Settings using the existing on-device preference; a voice
+item keeps the saved terms as transcript insertion shortcuts, not an
+editor for global settings and not an automatic recognition dictionary.

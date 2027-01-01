@@ -196,7 +196,7 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
     if (!row.allowsTranscription()) return
     val data = remember(row.review) { reviewData(row.review) }
     val preferences = remember { context.getSharedPreferences("voice", 0) }
-    var terms by remember { mutableStateOf(preferences.getString("terms", "").orEmpty()) }
+    val terms = remember(preferences) { preferences.getString("terms", "").orEmpty() }
     val drafts by model.voice.drafts.collectAsState()
     val corrected = drafts[row.id]?.text ?: data.optString("transcript", data.optString("asr"))
     val status by model.state.collectAsState()
@@ -213,15 +213,32 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
                 focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
             ))
-        EditLine(terms, R.string.dictionary) { terms = it }
-        FlowRow {
-            EnfoldTextButton(onClick = { preferences.edit().putString("terms", terms).apply() }) {
-                Text(stringResource(R.string.save_terms))
-            }
+        if (terms.isNotBlank()) FlowRow {
             terms.split(',', '，').filter { it.isNotBlank() }.forEach { word ->
                 EnfoldTextButton(onClick = { model.voice.edit(row.id, (corrected + word.trim()).take(MAX_TEXT)) }) { Text(word) }
             }
         }
         WallAction(R.string.save, { model.saveTranscript(row.id) }, !status.busy && row.id in drafts)
+    }
+}
+
+
+@Composable
+internal fun VoiceTermsSettings() {
+    val context = LocalContext.current
+    val preferences = remember(context) { context.getSharedPreferences("voice", 0) }
+    var saved by remember(preferences) { mutableStateOf(preferences.getString("terms", "").orEmpty()) }
+    var draft by rememberSaveable { mutableStateOf(saved) }
+    Text(stringResource(R.string.personal_terms_help), style = MaterialTheme.typography.bodyMedium)
+    EditLine(draft, R.string.dictionary) { draft = it }
+    if (draft != saved) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            EnfoldButton(onClick = {
+                preferences.edit().putString("terms", draft).apply()
+                saved = draft
+            }) {
+                Text(stringResource(R.string.save_terms))
+            }
+        }
     }
 }
