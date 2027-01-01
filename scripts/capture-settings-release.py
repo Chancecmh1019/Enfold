@@ -321,12 +321,20 @@ def check_screen_shortcut(output):
 
         def consent_window():
             tree = ui.snapshot()
-            return any(n.get("package") in {"android", "com.android.systemui"} and
-                       (str(n.get("resource-id")).endswith((":id/button_start", ":id/start_button")) or
-                        n.get("text") in {"Start now", "Start screen sharing", "立即開始", "開始分享", "開始錄製"})
-                       for n in tree.iter("node"))
-        ui.poll("Android MediaProjection consent UI", consent_window, seconds=45)
-        ui.shell("input", "keyevent", "KEYCODE_BACK")
+            nodes = [n for n in tree.iter("node") if n.get("package") in {"android", "com.android.systemui"}]
+            texts = [" ".join(n.get("text", "").casefold().split()) for n in nodes]
+            prompt = any("enfold" in label and ("recording or casting" in label or "擷取" in label or
+                         "分享" in label or "投放" in label or "錄製" in label) for label in texts)
+            if not prompt:
+                return None
+            return [n for n in nodes if (str(n.get("resource-id")).endswith(
+                (":id/button_cancel", ":id/cancel_button", ":id/button2"))
+                or n.get("text", "").strip().casefold() in {"cancel", "取消"})]
+
+        cancel = ui.poll("Android MediaProjection consent UI for Enfold", consent_window, seconds=45)
+        (output / "screen-shortcut-platform-consent.png").write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
+        if not any(ui.click_node(node) for node in cancel):
+            raise RuntimeError("The system consent dialog could not be canceled.")
         ui.wait_labels("收件匣")
         (output / "screen-shortcut-consent.txt").write_text(
             "The Quick Settings tile reached Android consent. The test declined it.\n",
