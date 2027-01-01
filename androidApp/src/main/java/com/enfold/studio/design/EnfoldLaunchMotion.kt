@@ -51,8 +51,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -165,8 +166,11 @@ private fun DrawScope.drawLaunchFold(highlight: Color, unfold: Float, opacity: F
 
 @Composable
 private fun rememberCurrentEnfoldIcon(): Drawable? {
-    val context = LocalContext.current
-    return remember(context) { context.getDrawable(R.mipmap.ic_launcher)?.mutate() }
+    val resources = LocalResources.current
+    val configuration = LocalConfiguration.current
+    return remember(resources, configuration) {
+        resources.getDrawable(R.mipmap.ic_launcher, null)?.mutate()
+    }
 }
 
 // Draw the same framework AdaptiveIconDrawable as the actual launcher; keep its
