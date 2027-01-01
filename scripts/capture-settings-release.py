@@ -301,14 +301,27 @@ def exercise_attachment_review(output):
 
 
 def check_screen_shortcut(output):
-    alias = f"{ui.PACKAGE}/.ScreenCaptureShortcut"
-    ui.shell("pm", "enable", alias)
+    # This is a disposable AOSP emulator. Stage its public Quick Settings tile
+    # instead of asking shell to enable the app's own disabled launcher alias.
+    tile = f"{ui.PACKAGE}/.ScreenCaptureTile"
+    ui.shell("cmd", "statusbar", "add-tile", tile)
     try:
-        ui.shell("am", "start", "-W", "-n", alias)
+        ui.shell("cmd", "statusbar", "expand-settings")
+        def find_tile():
+            tree = ui.snapshot()
+            return ui.matching(tree, ("Enfold 螢幕擷取", "Enfold screen capture"),
+                               "com.android.systemui", exact=False)
+        try:
+            matches = ui.poll("Enfold tile in Quick Settings", find_tile, seconds=12)
+        except RuntimeError:
+            ui.swipe_fraction(.82, .47, .22, .47)
+            matches = ui.poll("Enfold tile on the next Quick Settings page", find_tile, seconds=20)
+        if not any(ui.click_node(node) for node in matches):
+            raise RuntimeError("The Enfold Quick Settings tile was not tappable.")
+
         def consent_window():
             tree = ui.snapshot()
-            return any(n.get("package") == "com.android.systemui" and
-                       n.get("clickable") == "true" and
+            return any(n.get("package") in {"android", "com.android.systemui"} and
                        (str(n.get("resource-id")).endswith((":id/button_start", ":id/start_button")) or
                         n.get("text") in {"Start now", "Start screen sharing", "立即開始", "開始分享", "開始錄製"})
                        for n in tree.iter("node"))
@@ -316,11 +329,11 @@ def check_screen_shortcut(output):
         ui.shell("input", "keyevent", "KEYCODE_BACK")
         ui.wait_labels("收件匣")
         (output / "screen-shortcut-consent.txt").write_text(
-            "The optional launcher shortcut reached Android consent. The test declined it.\n",
+            "The Quick Settings tile reached Android consent. The test declined it.\n",
             encoding="utf-8",
         )
     finally:
-        ui.shell("pm", "disable", alias)
+        ui.shell("cmd", "statusbar", "remove-tile", tile)
 
 
 def review(apk, output):
