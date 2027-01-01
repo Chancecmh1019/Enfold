@@ -28,6 +28,7 @@ class DesktopViewer:
         self.choices = []
         self.items = []
         self.layout = None
+        self.placement = None
         self.texts = []
         self.language = tk.BooleanVar(master=root, value=True)
         self.collection_id = tk.StringVar(master=root)
@@ -134,12 +135,13 @@ class DesktopViewer:
         self.notice_label.grid_remove()
 
         self.query.trace_add("write", self.display)
-        self.body.bind("<Configure>", lambda event: self._relayout(event.width))
+        self.body.bind("<Configure>", self._relayout)
+        self.filters.bind("<Configure>", lambda _event: self._place_body())
         for accelerator in ("Control", "Command") if root.tk.call("tk", "windowingsystem") == "aqua" else ("Control",):
             root.bind(f"<{accelerator}-o>", self.open_file)
             root.bind(f"<{accelerator}-f>", self.focus_search)
             root.bind(f"<{accelerator}-w>", self.close_file)
-        self._relayout(0)
+        self._relayout()
         self._update_language()
         self.open_button.focus_set()
 
@@ -167,37 +169,39 @@ class DesktopViewer:
         self.notice.set("")
         self.notice_label.grid_remove()
 
-    def _relayout(self, width):
+    def _relayout(self, event=None):
+        width = self.body.winfo_width() if event is None else event.width
         wide = width >= self.wide_threshold
-        if self.layout is wide:
-            return
-        # Regridding may temporarily unmap the focused input. Remember it before moving panes.
-        focused = self.root.focus_get()
-        self.layout = wide
-        self.body.columnconfigure(0, weight=0 if wide else 1)
-        self.body.columnconfigure(1, weight=1 if wide else 0)
-        self.body.rowconfigure(0, weight=1 if wide else 0)
-        self.body.rowconfigure(1, weight=0 if wide else 1)
-        self.filters.grid(row=0, column=0, sticky="new",
-                          padx=(0, self.edge * 2 if wide else 0),
-                          pady=(0, 0 if wide else self.edge))
-        self.filters.columnconfigure(1, weight=0 if wide else 1)
-        self.collection_label.grid(row=0, column=0, sticky="w")
-        self.selector.configure(width=24 if wide else 12)
-        self.selector.grid(row=1, column=0, sticky="ew",
-                           pady=(self.gap, self.edge if wide else 0),
-                           padx=(0, 0 if wide else self.gap))
-        self.id_label.grid(row=2 if wide else 0, column=0 if wide else 1, sticky="w")
-        self.identifiers.grid(row=3 if wide else 1, column=0 if wide else 1,
-                              sticky="ew", pady=(self.gap, 0))
-        self.results.grid(row=0 if wide else 1, column=1 if wide else 0, sticky="nsew")
-        if focused is not None and str(focused).startswith(f"{self.body}."):
-            self.root.after_idle(self._restore_focus, focused)
+        if self.layout is not wide:
+            self.layout = wide
+            self.filters.columnconfigure(1, weight=0 if wide else 1)
+            self.collection_label.grid(row=0, column=0, sticky="w")
+            self.selector.configure(width=24 if wide else 12)
+            self.selector.grid(row=1, column=0, sticky="ew",
+                               pady=(self.gap, self.edge if wide else 0),
+                               padx=(0, 0 if wide else self.gap))
+            self.id_label.grid(row=2 if wide else 0, column=0 if wide else 1, sticky="w")
+            self.identifiers.grid(row=3 if wide else 1, column=0 if wide else 1,
+                                  sticky="ew", pady=(self.gap, 0))
+            self.body.after_idle(self._place_body)
+        self._place_body()
 
-    def _restore_focus(self, widget):
-        if (widget.winfo_exists() and widget.winfo_viewable() and
-                self.root.focus_get() in (None, self.root)):
-            widget.focus_set()
+    def _place_body(self):
+        # Move the existing panes, not a grid row that can unmap the search field.
+        width, height = self.body.winfo_width(), self.body.winfo_height()
+        if width <= 1 or height <= 1:
+            return
+        if self.layout:
+            rail = min(width // 3, max(self.base_font.measure("0" * 27), self.filters.winfo_reqwidth()))
+            x, y = rail + self.edge * 2, 0
+        else:
+            rail = width
+            x, y = 0, self.filters.winfo_reqheight() + self.edge
+        placement = self.layout, width, height, rail, x, y
+        if self.placement != placement:
+            self.placement = placement
+            self.filters.place(x=0, y=0, width=rail)
+            self.results.place(x=x, y=y, width=max(width - x, 1), height=max(height - y, 1))
 
     def _reading_width(self, event):
         inset = max(self.edge, (event.width - self.line_limit) // 2)
