@@ -85,6 +85,20 @@ class GuardTest(unittest.TestCase):
 
 
 class DockAccessibilityTest(unittest.TestCase):
+    def test_settings_heading_must_precede_categories_not_be_a_dock_label(self):
+        spec = importlib.util.spec_from_file_location(
+            "settings_screens", Path(__file__).with_name("capture-settings-release.py"))
+        screens = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(screens)
+        tree = ET.fromstring(
+            '<hierarchy><node package="com.enfold.studio" text="設定" bounds="[67,479][238,560]"/>'
+            '<node package="com.enfold.studio" text="資料" bounds="[66,655][172,704]"/>'
+            '<node package="com.enfold.studio" text="設定" bounds="[620,2100][725,2240]"/></hierarchy>')
+        self.assertTrue(screens.settings_heading_precedes_content(tree, "設定", 2400))
+        tree.remove(tree[0])
+        self.assertFalse(screens.settings_heading_precedes_content(tree, "設定", 2400))
+
+
     def test_about_uses_unique_visible_region_even_without_button_metadata(self):
         spec = importlib.util.spec_from_file_location(
             "settings_screens", Path(__file__).with_name("capture-settings-release.py"))

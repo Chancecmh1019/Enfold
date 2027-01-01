@@ -121,6 +121,24 @@ def rewind():
         ui.swipe_fraction(0.52, 0.28, 0.52, 0.85, duration=190)
 
 
+def settings_heading_precedes_content(tree, title, height):
+    def text_bounds(label):
+        for node in ui.find_nodes(tree, ui.PACKAGE):
+            if node.get("text") != label:
+                continue
+            bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+            if bounds:
+                left, top, right, bottom = map(int, bounds.groups())
+                if right > left and 0 <= top < bottom <= height:
+                    yield top, bottom
+
+    first_sections = [top for top, _ in text_bounds("資料")]
+    return bool(first_sections and any(
+        bottom <= min(first_sections) and top <= 0.33 * height
+        for top, bottom in text_bounds(title)
+    ))
+
+
 def capture(output, file, title, dark, scale, is_index=False):
     tree = ui.wait_labels(SETTINGS, ROUTES[0][1]) if is_index else page(title)
     reject_preview(tree)
@@ -139,11 +157,8 @@ def capture(output, file, title, dark, scale, is_index=False):
         dock_bounds = list(map(int, re.findall(r"\d+", dock.get("bounds", ""))))
         if dock_bounds[1] < 0.70 * height:
             raise RuntimeError("The About action is not in the bottom dock.")
-    if is_index:
-        bounds = [node.get("bounds", "") for node in ui.matching(tree, (title,), ui.PACKAGE)]
-        if not any((m := re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bound))
-                   and int(m[4]) <= 0.22 * height for bound in bounds):
-            raise RuntimeError("Settings title is not visible in the compact top area.")
+    if is_index and not settings_heading_precedes_content(tree, title, height):
+        raise RuntimeError("The Settings heading must be visible above the first category, not only in the dock.")
     qualifiers = ui.config()
     if ("-night-" in qualifiers) != dark:
         raise RuntimeError("Requested night configuration was not active.")
