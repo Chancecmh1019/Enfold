@@ -2,7 +2,7 @@ name: Settings release verification
 
 on:
   push:
-    branches: [release/settings-cleanup, feat/first-run-guide, feat/smart-models-play, feat/quick-screen-capture, feat/app-language-picker, feat/local-reminders, release/verified-integration, fix/collection-selection, fix/trailing-save-actions, 'fix/smart-model-*']
+    branches: [release/settings-cleanup, feat/first-run-guide, feat/smart-models-play, feat/quick-screen-capture, feat/app-language-picker, feat/local-reminders, release/verified-integration, fix/collection-selection, fix/trailing-save-actions, 'fix/smart-model-*', release/play-dex-optimization]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release-settings-review:
-    if: github.ref == 'refs/heads/release/settings-cleanup' || github.ref == 'refs/heads/feat/first-run-guide' || github.ref == 'refs/heads/feat/smart-models-play' || github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/feat/app-language-picker' || github.ref == 'refs/heads/feat/local-reminders' || github.ref == 'refs/heads/release/verified-integration' || github.ref == 'refs/heads/fix/collection-selection' || github.ref == 'refs/heads/fix/trailing-save-actions' || startsWith(github.ref, 'refs/heads/fix/smart-model-')
+    if: github.ref == 'refs/heads/release/settings-cleanup' || github.ref == 'refs/heads/feat/first-run-guide' || github.ref == 'refs/heads/feat/smart-models-play' || github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/feat/app-language-picker' || github.ref == 'refs/heads/feat/local-reminders' || github.ref == 'refs/heads/release/verified-integration' || github.ref == 'refs/heads/fix/collection-selection' || github.ref == 'refs/heads/fix/trailing-save-actions' || startsWith(github.ref, 'refs/heads/fix/smart-model-') || github.ref == 'refs/heads/release/play-dex-optimization'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -50,12 +50,15 @@ jobs:
           python3 -B scripts/check-settings-release.py "$RUNNER_TEMP/settings-release-manifest.xml" "$apk" \
             "$(git rev-parse HEAD)" > build/settings-release-review/package-verification.json
       - name: Verify the normal Play bundle without release credentials
-        if: github.ref == 'refs/heads/feat/quick-screen-capture'
+        if: github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/release/play-dex-optimization'
         shell: bash
         run: |
           set -euo pipefail
           unset ENFOLD_RELEASE_STORE_FILE ENFOLD_KEYSTORE_PASSWORD ENFOLD_KEYSTORE_B64
           ./gradlew --no-daemon --max-workers=2 :androidApp:bundleRelease
+          if [[ "$GITHUB_REF" == 'refs/heads/release/play-dex-optimization' ]]; then
+            test -s androidApp/build/outputs/mapping/release/mapping.txt
+          fi
           bundletool="$RUNNER_TEMP/bundletool-1.18.3.jar"
           curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$bundletool"
           echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $bundletool" | sha256sum -c
