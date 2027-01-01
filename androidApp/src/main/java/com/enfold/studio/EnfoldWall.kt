@@ -147,7 +147,10 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
                         modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                         color = if (featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant, maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
-                    if (selecting) Checkbox(checked = active, onCheckedChange = null, modifier = Modifier.size(20.dp))
+                    // Keep the metadata width and line count stable on entering selection.
+                    Box(Modifier.size(20.dp)) {
+                        if (selecting) Checkbox(checked = active, onCheckedChange = null, modifier = Modifier.fillMaxSize())
+                    }
                 }
             }
         }

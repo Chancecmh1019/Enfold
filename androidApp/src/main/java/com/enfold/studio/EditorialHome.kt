@@ -11,7 +11,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -62,14 +61,12 @@ internal fun EditorialHome(
             else -> columns.coerceIn(2, 4)
         }
         val pillInset = if (maxWidth < 440.dp) EnfoldDesign.small else EnfoldDesign.medium
-        val density = LocalDensity.current
-        var barHeightPx by remember { mutableIntStateOf(0) }
-        val barHeight = if (barHeightPx == 0) Editorial.filterBarTouch else with(density) { barHeightPx.toDp() }
+        val largeType = (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
+        val barHeight = Editorial.filterBarTouch + 24.dp * largeType
         val metrics = primaryTitleMetrics(short)
-        val titleHeight = if (selecting) 0.dp else metrics.expanded
         val scrollPx = if (grid.firstVisibleItemIndex > 0) Int.MAX_VALUE else grid.firstVisibleItemScrollOffset
         val toolbar: @Composable () -> Unit = {
-            Column(Modifier.fillMaxWidth().onSizeChanged { barHeightPx = it.height }) {
+            Box(Modifier.fillMaxWidth().height(barHeight), contentAlignment = Alignment.Center) {
                 if (selectionActions != null) {
                     selectionActions()
                 } else {
@@ -106,7 +103,7 @@ internal fun EditorialHome(
                         }
                     }
                 }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.BottomCenter))
             }
         }
         val backdrop: @Composable () -> Unit = {
@@ -116,7 +113,7 @@ internal fun EditorialHome(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = Editorial.edge, end = Editorial.edge,
-                    top = titleHeight + barHeight + EnfoldDesign.medium,
+                    top = metrics.expanded + barHeight + EnfoldDesign.medium,
                     bottom = Editorial.section + floatingInset,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
@@ -149,7 +146,7 @@ internal fun EditorialHome(
         Box(Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxSize()) {
             PrimaryHeaderLayout(
                 R.string.inbox, metrics, scrollPx,
-                showTitle = !selecting, body = backdrop, controls = toolbar,
+                body = backdrop, controls = toolbar,
             )
         }
     }

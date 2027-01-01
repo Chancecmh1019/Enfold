@@ -148,7 +148,7 @@ def hold_label(label):
             x, y = (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2
             ui.shell("input", "swipe", x, y, x, y, 850)
             return
-    raise RuntimeError("Expected a reachable collection to long-press.")
+    raise RuntimeError(f"No visible item could be held: {label!r}.")
 
 
 def evaluate_collections(output, shots):
@@ -197,6 +197,20 @@ def exercise_detail_layers(output, shots):
         raise RuntimeError(f"Inbox bounds changed on detail dismissal: {before} -> {after}")
     shots.append(screenshot_overlay(output, "inbox-after-detail.png", ("收件匣", text)))
 
+
+    # A long press changes the card affordance, not the title or viewport bounds.
+    hold_label(text)
+    ui.wait_labels("已選取 1 筆", text)
+    selected_bounds = position()
+    if before != selected_bounds:
+        raise RuntimeError(f"Inbox bounds changed on entering selection: {before} -> {selected_bounds}")
+    shots.append(screenshot_overlay(output, "inbox-selecting.png", ("已選取 1 筆", "收件匣", text)))
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait_labels("收件匣", text)
+    after_selection = position()
+    if before != after_selection:
+        raise RuntimeError(f"Inbox bounds changed on leaving selection: {before} -> {after_selection}")
+    shots.append(screenshot_overlay(output, "inbox-after-selection.png", ("收件匣", text)))
 
 def review(apk, output):
     device_guard()

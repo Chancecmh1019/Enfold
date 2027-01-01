@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -385,7 +386,13 @@ internal fun EnfoldScreen(
                 )
             }
         val selectionDock: (@Composable (Modifier) -> Unit)? =
-            if (homeActive || selectionBar == null) null else { modifier -> selectionBar(modifier, false) }
+            if (homeActive || selectionBar == null) null else { modifier ->
+                Surface(modifier.fillMaxWidth(), shape = EnfoldDesign.pill,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+                    selectionBar(Modifier, true)
+                }
+            }
+        val reserveRailSelection = inTrash || searching || (inCollections && collection != null)
         val renderListing: @Composable (Int, Boolean, Boolean, ManualCollection?) -> Unit = listing@{ columns, short, showBrand, shownCollection ->
             if (homeActive) {
                 EditorialHome(
@@ -474,7 +481,7 @@ internal fun EnfoldScreen(
                                 }
                                 if (inTrash && matching.isNotEmpty()) {
                                     Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), contentAlignment = Alignment.CenterEnd) {
-                                        if (!selectingExport) EnfoldTextButton(enabled = !state.busy, onClick = { startSelection(null) }) {
+                                        EnfoldTextButton(enabled = !state.busy && !selectingExport, onClick = { startSelection(null) }) {
                                             Text(stringResource(R.string.manage_trash_items))
                                         }
                                     }
@@ -790,7 +797,8 @@ internal fun EnfoldScreen(
         }) {
             val panes: @Composable () -> Unit = {
                 AdaptivePanes(fold, destination, destinationBackwards, ::navigate, selectedRow?.id, listing, detail, settings,
-                    searching = searching, selectionDock = selectionDock, dismissDetail = ::closeDetail,
+                    searching = searching, selectionDock = selectionDock, reserveRailSelection = reserveRailSelection,
+                    dismissDetail = ::closeDetail,
                     add = {
                         when {
                             inCollections && collection == null -> collectionEditor = ""
@@ -1092,9 +1100,13 @@ private fun FixedSelectionBar(
                     modifier = Modifier.padding(end = EnfoldDesign.small), maxLines = 1)
                 InboxUtilityAction(R.drawable.ic_select_all,
                     if (allSelected) R.string.deselect_all else R.string.select_all_items, selectAll, canSelect)
-                InboxUtilityAction(R.drawable.ic_export_items, R.string.selection_export, export, canAct)
-                InboxUtilityAction(R.drawable.ic_nav_collections, R.string.add_to_collection_recovery, collect, canAct)
-                InboxUtilityAction(R.drawable.ic_nav_trash, R.string.selection_trash, delete, canAct, destructive = true)
+                if (trash) InboxUtilityAction(R.drawable.ic_restore, R.string.restore, restore, canAct)
+                else {
+                    InboxUtilityAction(R.drawable.ic_export_items, R.string.selection_export, export, canAct)
+                    InboxUtilityAction(R.drawable.ic_nav_collections, R.string.add_to_collection_recovery, collect, canAct)
+                }
+                InboxUtilityAction(R.drawable.ic_nav_trash,
+                    if (trash) R.string.delete_forever else R.string.selection_trash, delete, canAct, destructive = true)
             }
             InboxUtilityAction(R.drawable.ic_wall_close, R.string.cancel, close)
         }
@@ -1171,7 +1183,7 @@ private fun AdaptivePanes(
     fold: FoldingFeature?, destination: Destination, reverse: Boolean, navigate: (Destination) -> Unit,
     selectedId: String?, listing: @Composable (Int, Boolean, Boolean) -> Unit,
     detail: @Composable (Boolean, Boolean, () -> Unit) -> Unit, settings: @Composable (Boolean) -> Unit,
-    searching: Boolean, selectionDock: (@Composable (Modifier) -> Unit)?,
+    searching: Boolean, selectionDock: (@Composable (Modifier) -> Unit)?, reserveRailSelection: Boolean,
     dismissDetail: () -> Unit, add: () -> Unit, addLabel: Int, addEnabled: Boolean, snackbar: SnackbarHostState,
 ) {
     val hasSelection = selectedId != null
@@ -1292,10 +1304,10 @@ private fun AdaptivePanes(
                     Row(Modifier.fillMaxSize()) {
                         DestinationRail(destination, short, railWidth, navigate, add, addEnabled, addLabel)
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                            var chromePixels by remember { mutableIntStateOf(0) }
-                            val inset = if (selectionDock == null) 0.dp else with(density) { chromePixels.toDp() }
+                            val inset = if (reserveRailSelection) Editorial.filterBarTouch + 24.dp *
+                                (density.fontScale - 1f).coerceAtLeast(0f) else 0.dp
                             dockAwareBody(inset, movingBody)
-                            selectionDock?.invoke(Modifier.align(Alignment.BottomCenter).onSizeChanged { chromePixels = it.height })
+                            selectionDock?.invoke(Modifier.align(Alignment.BottomCenter).height(inset))
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                                 .padding(horizontal = EnfoldDesign.large).padding(bottom = inset))
                         }
@@ -1314,10 +1326,11 @@ private fun AdaptivePanes(
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                                 .padding(start = EnfoldDesign.large, end = EnfoldDesign.large, bottom = bottom))
                             val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
-                            if (selectionDock != null) selectionDock(barModifier)
-                            else if (!listDetail || !hasSelection || destination == Destination.Settings) {
-                                CompositionLocalProvider(LocalCaptureRoll provides { rotation.toFloat() }) {
-                                    DestinationBar(destination, navigate, add, addEnabled, addLabel, modifier = barModifier, glass = true)
+                            if (!listDetail || !hasSelection || destination == Destination.Settings) {
+                                StableSelectionDock(barModifier, selectionDock) {
+                                    CompositionLocalProvider(LocalCaptureRoll provides { rotation.toFloat() }) {
+                                        DestinationBar(destination, navigate, add, addEnabled, addLabel, glass = true)
+                                    }
                                 }
                             }
                         }
@@ -1329,10 +1342,11 @@ private fun AdaptivePanes(
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                                 .padding(horizontal = EnfoldDesign.large).padding(bottom = inset))
                             val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
-                            if (selectionDock != null) selectionDock(barModifier)
-                            else if (!listDetail || !hasSelection || destination == Destination.Settings) {
-                                CompositionLocalProvider(LocalCaptureRoll provides { rotation.toFloat() }) {
-                                    DestinationBar(destination, navigate, add, addEnabled, addLabel, modifier = barModifier)
+                            if (!listDetail || !hasSelection || destination == Destination.Settings) {
+                                StableSelectionDock(barModifier, selectionDock) {
+                                    CompositionLocalProvider(LocalCaptureRoll provides { rotation.toFloat() }) {
+                                        DestinationBar(destination, navigate, add, addEnabled, addLabel)
+                                    }
                                 }
                             }
                         }
@@ -1388,6 +1402,24 @@ private fun PaneTitle(label: Int, short: Boolean) {
     Text(stringResource(label), Modifier.padding(start = 4.dp),
         style = if (short) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineLarge,
         fontWeight = FontWeight.Bold)
+}
+
+/** Keep the list viewport based on the navigation dock, even while showing batch actions. */
+@Composable
+private fun StableSelectionDock(
+    modifier: Modifier, selection: (@Composable (Modifier) -> Unit)?, navigation: @Composable () -> Unit,
+) {
+    SubcomposeLayout(modifier.fillMaxWidth()) { constraints ->
+        val normal = subcompose("navigation", navigation).single().measure(constraints)
+        val batch = selection?.let { actions ->
+            subcompose("selection") { actions(Modifier) }.single()
+                .measure(constraints.copy(minHeight = 0, maxHeight = normal.height))
+        }
+        layout(normal.width, normal.height) {
+            val visible = batch ?: normal
+            visible.placeRelative((normal.width - visible.width) / 2, (normal.height - visible.height) / 2)
+        }
+    }
 }
 
 @Composable
