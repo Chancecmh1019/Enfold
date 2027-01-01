@@ -60,6 +60,7 @@
     <string name="ocr_cancel">取消辨識</string>
     <string name="ocr_run">辨識文字</string>
     <string name="ocr_retry">重新辨識</string>
+    <string name="ocr_add_text">補上文字</string>
     <string name="ocr_edit">修正辨識文字</string>
     <string name="ocr_all">辨識全部未處理項目</string>
     <string name="ocr_partial">僅保留部分文字：辨識結果已達大小上限，原始檔案未變更。</string>

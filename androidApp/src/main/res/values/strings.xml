@@ -60,6 +60,7 @@
     <string name="ocr_cancel">Cancel recognition</string>
     <string name="ocr_run">Recognize text</string>
     <string name="ocr_retry">Run recognition again</string>
+    <string name="ocr_add_text">Add text</string>
     <string name="ocr_edit">Correct recognized text</string>
     <string name="ocr_all">Recognize all</string>
     <string name="ocr_partial">Partial text: the recognition result reached the size limit. The original is unchanged.</string>

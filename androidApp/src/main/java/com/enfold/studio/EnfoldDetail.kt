@@ -361,17 +361,22 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     var draft by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     var historyOpen by rememberSaveable(row.id) { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
+    val edited = draft
+    val editing = !row.trashed && edited != null
+    val canEdit = !row.trashed && (row.ocrState != "queued" || recognized.isNotBlank())
+    val canSave = edited != null && edited != recognized && (recognized.isNotBlank() || edited.isNotBlank())
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
         Box(Modifier.weight(1f)) { DetailLabel(stringResource(R.string.ocr_heading)) }
-        val edited = draft
-        if (!row.trashed && edited != null && edited != recognized) {
-            WallIconAction(R.drawable.ic_ocr_confirm, R.string.save, action = {
-                if (!busy) model.saveOcrCorrection(row.id, edited) { draft = null }
-            })
-        } else if (!row.trashed && edited == null && recognized.isNotBlank()) {
+        if (editing && canSave && edited != null) {
+            EnfoldTextButton(enabled = !busy, onClick = {
+                model.saveOcrCorrection(row.id, edited) { draft = null }
+            }) {
+                Text(stringResource(R.string.save))
+            }
+        } else if (!editing && canEdit) {
             EnfoldTextButton(onClick = { draft = recognized }, enabled = !busy) {
-                Text(stringResource(R.string.ocr_edit))
+                Text(stringResource(if (recognized.isBlank()) R.string.ocr_add_text else R.string.ocr_edit))
             }
         }
     }
@@ -379,20 +384,23 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
         "queued" -> R.string.ocr_pending
         "cancelled" -> R.string.ocr_cancelled
         "failed" -> R.string.ocr_failed
-        else -> if (recognized.isBlank()) R.string.ocr_empty else null
+        else -> if (!editing && recognized.isBlank()) R.string.ocr_empty else null
     }
     status?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
     if (row.ocrPartial) Text(stringResource(R.string.ocr_partial), style = MaterialTheme.typography.bodySmall)
-    if (!row.trashed && draft != null) {
+    if (editing) {
         TextField(
-            value = draft.orEmpty(), onValueChange = { if (it.length <= MAX_OCR) draft = it },
+            value = edited.orEmpty(), onValueChange = { if (it.length <= MAX_OCR) draft = it },
             enabled = !busy, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 8,
-            shape = EnfoldDesign.input, label = { Text(stringResource(R.string.ocr_edit)) },
+            shape = EnfoldDesign.input,
+            label = { Text(stringResource(if (recognized.isBlank()) R.string.ocr_add_text else R.string.ocr_edit)) },
             colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
         )
-        EnfoldTextButton(onClick = { draft = null }, enabled = !busy, modifier = Modifier) {
-            Text(stringResource(R.string.cancel))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            EnfoldTextButton(onClick = { draft = null }, enabled = !busy) {
+                Text(stringResource(R.string.cancel))
+            }
         }
     } else if (recognized.isNotBlank()) {
         Surface(shape = EnfoldDesign.card, color = colors.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
@@ -400,10 +408,6 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
                 Text(recognized.take(700), Modifier.padding(EnfoldDesign.large), maxLines = 4,
                     overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
             }
-        }
-    } else if (!row.trashed && row.ocrState != "queued") {
-        EnfoldTextButton(enabled = !busy, onClick = { draft = "" }) {
-            Text(stringResource(R.string.ocr_edit))
         }
     }
     if (row.ocrText != null || row.ocrCorrection != null) {
