@@ -79,18 +79,16 @@ class DesktopViewer:
         self.body.grid(row=3, sticky="nsew", pady=(self.edge, self.gap))
         self.filters = ttk.Frame(self.body)
         self.filters.columnconfigure(0, weight=1)
-        self._label(ttk.Label(self.filters), "Collection", "收藏集").grid(row=0, column=0, sticky="w")
+        self.collection_label = self._label(ttk.Label(self.filters), "Collection", "收藏集")
         self.selector = ttk.Combobox(self.filters, state="disabled", width=24)
-        self.selector.grid(row=1, column=0, sticky="ew", pady=(self.gap, self.edge))
         self.selector.bind("<<ComboboxSelected>>", self.choose_collection)
 
-        self._label(ttk.Label(self.filters), "Collection ID", "收藏集識別碼").grid(row=2, column=0, sticky="w")
-        identifiers = ttk.Frame(self.filters)
-        identifiers.grid(row=3, column=0, sticky="ew", pady=(self.gap, 0))
-        identifiers.columnconfigure(0, weight=1)
-        self.id_entry = ttk.Entry(identifiers, width=10, textvariable=self.collection_id, state="readonly")
+        self.id_label = self._label(ttk.Label(self.filters), "Collection ID", "收藏集識別碼")
+        self.identifiers = ttk.Frame(self.filters)
+        self.identifiers.columnconfigure(0, weight=1)
+        self.id_entry = ttk.Entry(self.identifiers, width=10, textvariable=self.collection_id, state="readonly")
         self.id_entry.grid(row=0, column=0, sticky="ew")
-        self.copy_button = self._label(ttk.Button(identifiers, command=self.copy_id), "Copy", "複製")
+        self.copy_button = self._label(ttk.Button(self.identifiers, command=self.copy_id), "Copy", "複製")
         self.copy_button.grid(row=0, column=1, sticky="e", padx=(self.gap, 0))
 
         self.results = ttk.Frame(self.body)
@@ -133,6 +131,7 @@ class DesktopViewer:
         ttk.Label(self.footer, textvariable=self.count).grid(row=0, column=1, sticky="e", padx=(self.gap, 0))
         self.notice_label = ttk.Label(self.footer, textvariable=self.notice, anchor="w")
         self.notice_label.grid(row=1, column=0, columnspan=2, sticky="ew")
+        self.notice_label.grid_remove()
 
         self.query.trace_add("write", self.display)
         self.body.bind("<Configure>", lambda event: self._relayout(event.width))
@@ -161,8 +160,12 @@ class DesktopViewer:
             widget.configure(text=self._tr(english, chinese))
         if self.path is None:
             self.source_name.set(self._tr("No export open", "尚未開啟匯出檔"))
-        self.notice.set("")
+        self._clear_notice()
         self.display()
+
+    def _clear_notice(self):
+        self.notice.set("")
+        self.notice_label.grid_remove()
 
     def _relayout(self, width):
         wide = width >= self.wide_threshold
@@ -176,6 +179,15 @@ class DesktopViewer:
         self.filters.grid(row=0, column=0, sticky="new",
                           padx=(0, self.edge * 2 if wide else 0),
                           pady=(0, 0 if wide else self.edge))
+        self.filters.columnconfigure(1, weight=0 if wide else 1)
+        self.collection_label.grid(row=0, column=0, sticky="w")
+        self.selector.configure(width=24 if wide else 12)
+        self.selector.grid(row=1, column=0, sticky="ew",
+                           pady=(self.gap, self.edge if wide else 0),
+                           padx=(0, 0 if wide else self.gap))
+        self.id_label.grid(row=2 if wide else 0, column=0 if wide else 1, sticky="w")
+        self.identifiers.grid(row=3 if wide else 1, column=0 if wide else 1,
+                              sticky="ew", pady=(self.gap, 0))
         self.results.grid(row=0 if wide else 1, column=1 if wide else 0, sticky="nsew")
 
     def _reading_width(self, event):
@@ -198,7 +210,8 @@ class DesktopViewer:
                 right += 1
                 shortened = name[:left] + "…" + name[right:]
             name = shortened
-        self.source_name.set(name)
+        if self.source_name.get() != name:
+            self.source_name.set(name)
 
     def _show_error(self):
         messagebox.showerror(
@@ -232,7 +245,7 @@ class DesktopViewer:
         self.selector.current(0)
         self.collection_id.set(resolved)
         self.query.set("")
-        self.notice.set("")
+        self._clear_notice()
         self._update_source_name()
         self.focus_search()
         return True
@@ -253,7 +266,7 @@ class DesktopViewer:
             return
         self.collection_id.set(resolved)
         self.items = items
-        self.notice.set("")
+        self._clear_notice()
         self.display()
 
     def close_file(self, _event=None):
@@ -278,6 +291,7 @@ class DesktopViewer:
             self.root.clipboard_clear()
             self.root.clipboard_append(self.collection_id.get())
             self.notice.set(self._tr("Collection ID copied.", "已複製收藏集識別碼。"))
+            self.notice_label.grid()
 
     def display(self, *_):
         opened = self.path is not None

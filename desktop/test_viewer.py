@@ -1,5 +1,6 @@
 """Exercise the real Tk widgets against local, synthetic exports under Xvfb."""
 
+import faulthandler
 import hashlib
 import json
 import os
@@ -32,7 +33,7 @@ def evidence(root, name):
     destination.mkdir(parents=True, exist_ok=True)
     capture = shutil.which("import")
     if capture:
-        subprocess.run([capture, "-silent", "-window", str(root.winfo_id()),
+        subprocess.run([capture, "-silent", "-window", hex(root.winfo_id()),
                         str(destination / f"{name}.png")], check=True, timeout=15)
 
 
@@ -43,6 +44,9 @@ class DesktopWindowTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.work = Path(self.temp.name)
+        dialogs = patch("viewer.messagebox.showerror")
+        self.rejected = dialogs.start()
+        self.addCleanup(dialogs.stop)
         self.app = DesktopViewer(self.root)
         self.root.update()
         self.root.focus_force()
@@ -69,6 +73,8 @@ class DesktopWindowTest(unittest.TestCase):
         collections = [(identifier(1), "Field notes"), (identifier(2), "Meeting notes")]
         with ZipFile(export, "w") as z:
             z.writestr("manifest.json", json.dumps({"schemaVersion": 6, "recordCount": 3}))
+            z.writestr("ocr-versions.jsonl", "")
+            z.writestr("review-audit.jsonl", "")
             z.writestr("collections.jsonl", "\n".join(
                 json.dumps({"id": cid, "name": name}) for cid, name in collections))
             z.writestr("collection-items.jsonl", "\n".join(json.dumps({"collectionId": cid, "captureId": item}) for
@@ -98,6 +104,7 @@ class DesktopWindowTest(unittest.TestCase):
             self.app.open_button.invoke()
             picker.assert_called_once()
         self.root.update()
+        self.rejected.assert_not_called()
         self.assertIn("Field checklist", self.shown())
         self.assertIn("臺南踏查", self.shown())
         self.assertNotIn("Expired specimen", self.shown())
@@ -151,6 +158,7 @@ class DesktopWindowTest(unittest.TestCase):
     def test_collection_switch_clipboard_and_invalid_file(self):
         export = self.fixture_zip()
         self.assertTrue(self.app.load_path(export))
+        self.rejected.assert_not_called()
         self.assertIn("First collection", self.shown())
         self.app.selector.current(1)
         self.app.selector.event_generate("<<ComboboxSelected>>")
@@ -162,13 +170,13 @@ class DesktopWindowTest(unittest.TestCase):
         self.assertEqual(self.root.clipboard_get(), identifier(2))
         bad = self.work / "wrong.json"
         bad.write_text('{"format": "invalid"}', encoding="utf-8")
-        with patch("viewer.messagebox.showerror") as rejected:
-            self.assertFalse(self.app.load_path(bad))
-            rejected.assert_called_once()
+        self.assertFalse(self.app.load_path(bad))
+        self.rejected.assert_called_once()
         self.assertIs(self.app.path, export)
         self.assertIn("Second collection", self.shown())
         self.assertNotIn("Private", self.shown())
 
 
 if __name__ == "__main__":
-    unittest.main()
+    faulthandler.dump_traceback_later(25, repeat=True)
+    unittest.main(verbosity=2)

@@ -28,7 +28,7 @@ jobs:
       - name: Exercise the real Tk window at desktop and narrow sizes
         env:
           ENFOLD_DESKTOP_REVIEW: build/desktop-review
-        run: xvfb-run -a --server-args="-screen 0 1440x900x24" /usr/bin/python3 -B desktop/test_viewer.py
+        run: timeout 100s xvfb-run -a --server-args="-screen 0 1440x900x24" /usr/bin/python3 -B desktop/test_viewer.py
       - name: Upload synthetic desktop review evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
