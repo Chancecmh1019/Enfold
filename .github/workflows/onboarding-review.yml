@@ -2,7 +2,7 @@ name: Enfold onboarding review
 
 on:
   push:
-    branches: [design/onboarding, release/verified-integration]
+    branches: [design/onboarding, release/verified-integration, test/onboarding-runner-stability]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,10 @@ permissions:
 
 jobs:
   onboarding:
-    if: github.ref == 'refs/heads/design/onboarding' || github.ref == 'refs/heads/release/verified-integration'
+    if: >-
+      github.ref == 'refs/heads/design/onboarding' ||
+      github.ref == 'refs/heads/release/verified-integration' ||
+      github.ref == 'refs/heads/test/onboarding-runner-stability'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -34,14 +37,29 @@ jobs:
           set -euo pipefail
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
           python3 -B scripts/check-design.py
+          python3 -B scripts/test-onboarding-runner.py
           ./gradlew --no-daemon --max-workers=2 :androidApp:assembleDebug :androidApp:lintDebug
       - name: Enable KVM
         run: |
           set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          test -r /dev/kvm && test -w /dev/kvm
+          mkdir -p build/onboarding-review
+          {
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            sudo udevadm settle --timeout=15
+            for attempt in {1..12}; do
+              if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+                ls -l /dev/kvm
+                exit 0
+              fi
+              sleep 1
+            done
+            id
+            ls -l /dev/kvm || true
+            echo "::error::The runner did not expose usable KVM after waiting for udev."
+            exit 1
+          } 2>&1 | tee build/onboarding-review/host-kvm.txt
       - name: Review first run on a dedicated AOSP emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:

@@ -392,7 +392,7 @@ def capture(output, name, width_band, orientation, *labels):
     }
 
 
-def ensure_boot_ready():
+def ensure_boot_ready(*, require_home=True):
     global LAUNCHER
     poll("Android boot completion", lambda: shell("getprop", "sys.boot_completed") == "1", seconds=200)
     poll("boot animation stopped", lambda: shell("getprop", "init.svc.bootanim") in {"", "stopped"}, seconds=70)
@@ -400,6 +400,11 @@ def ensure_boot_ready():
         "found" in shell("service", "check", name) for name in ("activity", "package", "appwidget")
     ), seconds=75)
     poll("system user unlocked", lambda: "RUNNING_UNLOCKED" in shell("am", "get-started-user-state", "0"), seconds=90)
+    shell("input", "keyevent", "KEYCODE_WAKEUP")
+    shell("wm", "dismiss-keyguard")
+    if not require_home:
+        print(f"AOSP emulator ready; API {shell('getprop', 'ro.build.version.sdk')}; direct activity launch", flush=True)
+        return
     launcher = shell("cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN",
                      "-c", "android.intent.category.HOME").splitlines()[-1]
     if "/" not in launcher:
@@ -407,8 +412,6 @@ def ensure_boot_ready():
     LAUNCHER = launcher.split("/", 1)[0]
     if LAUNCHER in {"android", "com.android.intentresolver"}:
         raise RuntimeError(f"HOME requires a launcher choice: {launcher}")
-    shell("input", "keyevent", "KEYCODE_WAKEUP")
-    shell("wm", "dismiss-keyguard")
     go_home()
     print(f"AOSP emulator ready; API {shell('getprop', 'ro.build.version.sdk')}; HOME {LAUNCHER}", flush=True)
 
