@@ -409,6 +409,53 @@ class CaptureStoreTest {
         assertTrue(File(root, "staging").listFiles().orEmpty().isEmpty())
     }
 
+    @Test fun reviewedAttachmentSavesNoteAndAudioInTheSameRecord() = runBlocking {
+        val (root, rows, store) = fixture()
+        val voice = File(root, "review.wav").apply { writeText("voice fixture") }
+        store.capture(listOf(CaptureInput("image", "entry", name = "Screenshot.png", mime = "image/png") {
+            "frame fixture".byteInputStream()
+        }), companionNote = "Capture annotation", companionVoice = voice)
+        val saved = rows.rows.values.single()
+        assertEquals("Capture annotation", saved.note)
+        assertEquals("frame fixture", store.asset(requireNotNull(saved.asset)).readText())
+        assertEquals("voice fixture", store.asset(requireNotNull(saved.voiceAsset)).readText())
+        assertTrue(saved.canRecognize())
+    }
+
+    @Test fun failedCompanionAudioDoesNotSaveHalfAnAttachment() = runBlocking {
+        val (root, rows, store) = fixture()
+        val missing = File(root, "missing.wav")
+        val attempt = runCatching {
+            store.capture(listOf(CaptureInput("image", "entry", name = "Screenshot.png", mime = "image/png") {
+                "frame fixture".byteInputStream()
+            }), companionVoice = missing)
+        }
+        assertTrue(attempt.isFailure)
+        assertTrue(rows.rows.isEmpty())
+        assertTrue(File(root, "assets").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun unreadableDocumentDoesNotPublishARecordOrAsset() = runBlocking {
+        val (root, records, store) = fixture()
+        val rejected = CaptureInput("pdf", "share", name = "renamed.pdf", mime = "application/pdf",
+            verifyStaged = { throw UnreadableCaptureFile() }) { "not a PDF".byteInputStream() }
+        assertTrue(runCatching { store.capture(listOf(rejected)) }.exceptionOrNull() is UnreadableCaptureFile)
+        assertTrue(records.rows.isEmpty())
+        assertTrue(File(root, "assets").listFiles().orEmpty().isEmpty())
+        assertTrue(File(root, "staging").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun markdownIsSearchableWithoutChangingItsBytes() = runBlocking {
+        val (_, records, store) = fixture()
+        val original = "# 行程\n\n抵達臺南"
+        store.capture(listOf(CaptureInput("file", "file", name = "travel.md", mime = "text/markdown") {
+            original.byteInputStream()
+        }))
+        val saved = records.rows.values.single()
+        assertEquals(listOf(saved.id), store.list(false, "臺南").map { it.id })
+        assertEquals(original, store.asset(requireNotNull(saved.asset)).readText())
+    }
+
     @Test fun interruptedSaveLeavesNoRecordOrPublishedAsset() = runBlocking {
         val (root, records, store) = fixture()
         val broken = CaptureInput("file", "file", name = "broken.txt") {
@@ -756,6 +803,66 @@ class CaptureStoreTest {
         destination.import(zip.toByteArray().inputStream())
         assertEquals(result.text, copied.rows.getValue(job.id).ocrText)
         assertTrue(copied.rows.getValue(job.id).ocrPartial)
+    }
+
+    @Test fun automaticImageRecognitionDefaultsOnAndOnlyChangesNewImagesAfterReopen() = runBlocking {
+        val (root, records, store) = fixture()
+        fun original(kind: String, name: String) = CaptureInput(kind, "file", name = name) { name.byteInputStream() }
+        store.recover()
+        assertEquals(true, store.autoImageOcr.value)
+        store.capture(listOf(original("image", "already-queued.png")))
+        val queued = records.rows.values.single()
+
+        val synchronized = mutableListOf<File>()
+        val reopened = CaptureStore(root, records) { synchronized += it }
+        reopened.setAutoImageOcr(false)
+        assertEquals(listOf(root), synchronized)
+        assertEquals(false, reopened.autoImageOcr.value)
+        assertEquals(queued, records.rows.getValue(queued.id))
+
+        val retest = CaptureStore(root, records) {}
+        retest.recover()
+        assertEquals(false, retest.autoImageOcr.value)
+        retest.capture(listOf(original("image", "manual.png"), original("pdf", "automatic.pdf")))
+        val manual = records.rows.values.single { it.name == "manual.png" }
+        val pdf = records.rows.values.single { it.name == "automatic.pdf" }
+        assertEquals("idle", manual.ocrState)
+        assertNull(manual.ocrTicket)
+        assertEquals("queued", pdf.ocrState)
+        assertEquals(setOf(queued.id, pdf.id), retest.ocrQueueSnapshot().pending.map { it.id }.toSet())
+        retest.queueOcr(manual.id)
+        assertEquals("queued", records.rows.getValue(manual.id).ocrState)
+
+        retest.capture(listOf(original("image", "not-backfilled.png")))
+        retest.setAutoImageOcr(true)
+        val restarted = CaptureStore(root, records) {}
+        restarted.capture(listOf(original("image", "auto.png")))
+        assertEquals("idle", records.rows.values.single { it.name == "not-backfilled.png" }.ocrState)
+        assertEquals("queued", records.rows.values.single { it.name == "auto.png" }.ocrState)
+        assertEquals(1, restarted.queueUnprocessedOcr())
+    }
+
+    @Test fun ocrQueueUsesTheSamePendingRowsForCountAndListRegardlessOfSearch() = runBlocking {
+        val (_, records, store) = fixture()
+        store.capture(listOf(CaptureInput("text", "entry", text = "search result")))
+        fun image(name: String) = CaptureInput("image", "file", name = name) { name.byteInputStream() }
+        store.capture(listOf(image("pending"), image("cancelled"), image("failed"), image("trash"), image("excluded")))
+        assertEquals(1, store.list(false, "search result").size)
+        val imageRows = records.rows.values.filter(Capture::canRecognize).associateBy { it.name }
+        fun testImage(name: String) = checkNotNull(imageRows[name])
+        store.trash(testImage("trash").id, true)
+        store.saveReview(testImage("excluded"), """{"zone":"private"}""", excluded = true)
+        store.cancelOcr(testImage("cancelled").id)
+        testImage("failed").let { store.completeOcr(it.id, checkNotNull(it.ocrTicket), null) }
+        store.setAutoImageOcr(false)
+        store.capture(listOf(image("unprocessed")))
+
+        val queue = store.ocrQueueSnapshot()
+        assertEquals(1, queue.pendingCount)
+        assertEquals(listOf("pending"), queue.pending.map { it.title })
+        assertEquals(setOf("cancelled", "failed"), queue.failed.map { it.title }.toSet())
+        assertEquals(listOf("unprocessed"), queue.unprocessed.map { it.title })
+        assertEquals(setOf("cancelled", "failed"), queue.failed.map { it.ocrState }.toSet())
     }
 
     @Test fun pausedRecognitionLetsInFlightWorkFinishAndPreservesTheQueueAcrossReopen() = runBlocking {

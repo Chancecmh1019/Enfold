@@ -1,0 +1,6 @@
+<resources>
+    <string name="detail_text_organized">AI-organized content</string>
+    <string name="detail_text_copy_title">Choose text to copy</string>
+    <string name="detail_text_share_title">Choose text to share</string>
+    <string name="detail_text_no_content">That text is no longer available.</string>
+</resources>

@@ -40,9 +40,9 @@ internal enum class CaptureFilter(val label: Int) {
         All -> true
         Image -> row.kind == "image"
         Link -> row.kind == "url"
-        Text -> row.kind == "text" || row.isTextAttachment()
+        Text -> row.kind == "text" || row.isReadableTextDocument()
         Pdf -> row.kind == "pdf"
-        File -> row.kind == "file" && !row.isTextAttachment()
+        File -> row.kind == "file" && !row.isReadableTextDocument()
     }
 }
 
@@ -97,14 +97,14 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
     }
     val progress = captureTitleProgress(row, model)
     val visibleTitle = shownCaptureTitle(row, progress)
-    val attachmentPreview = if (row.isTextAttachment() && file != null) EnfoldTextPreview(file) else null
+    val attachmentPreview = if (row.isReadableTextDocument() && file != null) EnfoldTextPreview(file) else null
     val recognized = row.searchableOcr()?.takeIf(String::isNotBlank)
     val annotation = row.note.takeIf(String::isNotBlank)
     val preview = when {
         row.kind == "url" -> linked ?: row.text
         rich && annotation != null -> annotation
         recognized != null -> recognized
-        row.isTextAttachment() -> attachmentPreview
+        row.isReadableTextDocument() -> attachmentPreview
         row.text != null -> row.text
         else -> row.note.takeIf(String::isNotBlank) ?: row.transcript()?.takeIf(String::isNotBlank)
     }
@@ -147,7 +147,10 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
                         modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                         color = if (featured) scheme.onPrimaryContainer else scheme.onSurfaceVariant, maxLines = 2,
                         overflow = TextOverflow.Ellipsis)
-                    if (selecting) Checkbox(checked = active, onCheckedChange = null, modifier = Modifier.size(20.dp))
+                    // Keep the metadata width and line count stable on entering selection.
+                    Box(Modifier.size(20.dp)) {
+                        if (selecting) Checkbox(checked = active, onCheckedChange = null, modifier = Modifier.fillMaxSize())
+                    }
                 }
             }
         }
@@ -159,7 +162,7 @@ internal fun kindLabel(row: Capture): Int = when {
     row.kind == "url" -> R.string.kind_link
     row.kind == "image" -> R.string.kind_image
     row.kind == "pdf" -> R.string.kind_pdf
-    row.kind == "file" -> if (row.isTextAttachment()) R.string.kind_text else R.string.kind_file
+    row.kind == "file" -> if (row.isReadableTextDocument()) R.string.kind_text else R.string.kind_file
     else -> R.string.kind_text
 }
 
@@ -188,15 +191,14 @@ internal fun WallAction(label: Int, onClick: () -> Unit, enabled: Boolean = true
 }
 
 @Composable
-internal fun WallEmpty(title: Int, capture: (() -> Unit)?) {
+internal fun WallEmpty(title: Int, supporting: Int? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.section, horizontal = EnfoldDesign.large),
         verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(title), style = MaterialTheme.typography.titleLarge,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        if (capture != null) {
-            Text(stringResource(R.string.wall_empty_hint), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (supporting != null) {
+            Text(stringResource(supporting), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            WallAction(R.string.capture, capture)
         }
     }
 }

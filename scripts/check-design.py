@@ -65,13 +65,30 @@ for mode, folder in (("light", "values"), ("dark", "values-night")):
     check(launch is not None and launch.text == token(f"canvas-{mode}"),
           f"{mode}: startup surface differs from the brand canvas")
 
-for name in ("EditorialHome", "EnfoldDetail", "EnfoldWall", "EnfoldScreen", "EnfoldLibrary"):
+for name in ("EditorialHome", "EnfoldDetail", "EnfoldWall", "EnfoldScreen", "EnfoldLibrary", "ReleaseSettingsContent", "BackupAndExport"):
     src = (SOURCE / f"{name}.kt").read_text()
     forbidden = r"\b(?:Color\(0x|(?:FilledTonal|Filled|Outlined)?IconButton\s*\(|Popup\s*\(|BlurEffect\s*\(|dragHandle\s*=)"
     for found in re.finditer(forbidden, src):
         line = src.count("\n", 0, found.start()) + 1
         ERRORS.append(f"{name}.kt:{line}: use a shared design primitive: {found[0]}")
+settings = (SOURCE / "EnfoldScreen.kt").read_text()
+check("aboutOpen" not in settings and "AboutEnfoldSheet(" not in settings,
+      "About belongs in the settings directory, not a floating action")
+settings_index = settings.partition("private enum class SettingsCategory")[2].partition("private enum class AboutPage")[0]
+check("R.string.privacy_policy" not in settings_index and "R.string.third_party_licenses" not in settings_index,
+      "Privacy policy and licenses must only be reachable inside About")
+check("LocalInboxHeaderVisible" not in settings and "LocalInboxHeaderVisible" not in (SOURCE / "EditorialHome.kt").read_text(),
+      "Opening detail must not hide or resize the underlying inbox header")
+check("bodyAboveDock" in settings and "dockAwareBody(" in settings,
+      "Settings and Trash must reserve the dock's space")
+check("capabilities.showDiagnostics" in settings and "capabilities.canOrganize" in settings,
+      "Model and developer destinations need real capability gates")
+check("CaptureRecognitionSettings(model, state.busy, termsAvailable)" in settings,
+      "The queue belongs to the shared recognition page")
+capture = (SOURCE / "ReleaseSettingsContent.kt").read_text()
+check("queue.pendingCount" in capture and "else -> queue.pending" in capture,
+      "Recognition queue title and rows must use the same snapshot")
 if ERRORS:
     print("\n".join(ERRORS), file=sys.stderr)
     sys.exit(1)
-print("Design check passed: 8 text pairs, 2 startup surfaces, 5 Compose files.")
+print("Design check passed: 8 text pairs, 2 startup surfaces, 7 Compose files, Settings navigation guards.")

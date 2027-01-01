@@ -4,4 +4,11 @@
         <item name="android:windowBackground">@color/enfold_launch_surface</item>
     </style>
     <style name="Theme.Enfold" parent="Theme.Enfold.Base"/>
+    <style name="Theme.Enfold.ScreenCapture" parent="Theme.Enfold">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
 </resources>

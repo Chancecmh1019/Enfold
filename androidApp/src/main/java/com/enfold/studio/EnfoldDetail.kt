@@ -7,8 +7,6 @@ import com.enfold.studio.design.WallIconAction
 import com.enfold.studio.design.rememberConnectedControls
 import androidx.compose.foundation.interaction.MutableInteractionSource
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,12 +60,18 @@ internal fun Detail(
     sharedPreview: Modifier = Modifier,
     addToCollection: (() -> Unit)? = null,
     inSheet: Boolean = false,
+    initialPrivacy: Boolean = false,
 ) {
     var edit by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     val progress = captureTitleProgress(row, model)
     val visibleTitle = edit?.takeIf(String::isNotBlank) ?: shownCaptureTitle(row, progress)
     val title = edit ?: userCaptureTitle(row.title, row.name, row.text) ?: progress?.title.orEmpty()
     var menu by remember { mutableStateOf(false) }
+    var privacyEditor by rememberSaveable(row.id, initialPrivacy) { mutableStateOf(initialPrivacy) }
+    if (privacyEditor && !row.trashed) ScrollDialog(stringResource(R.string.privacy_item_title),
+        { privacyEditor = false }, allowDismiss = { !state.busy }) {
+        ItemPrivacyEditor(row, model, state.busy) { privacyEditor = false }
+    }
     val summaryAllowed = !row.trashed && !row.excluded &&
         reviewData(row.review).optString("zone") != "private" && row.evidence().isNotBlank()
     var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
@@ -84,16 +88,10 @@ internal fun Detail(
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
     }
-    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
-    val recognized = row.searchableOcr()?.takeIf { it.isNotBlank() }
-    val copyable = recognized ?: row.text?.takeIf { it.isNotBlank() }
-    val copyLabel = stringResource(if (recognized != null) R.string.ocr_heading else R.string.original)
-    val copy: () -> Unit = {
-        copyable?.let { text ->
-            clipboard?.setPrimaryClip(ClipData.newPlainText(copyLabel, text))
-            copied()
-        }
-    }
+    val context = LocalContext.current
+    val browserChooserTitle = stringResource(R.string.detail_web_open)
+    val links = remember(row.text) { row.text?.let { sharedWebLinks(it) }.orEmpty() }
+    val textActions = rememberDetailTextActions(row, model, shareOriginal = { share(row) }, copied = copied)
     fun editTitle(newTitle: String) {
         edit = newTitle
         model.edit(row.id, newTitle, row.note)
@@ -142,6 +140,8 @@ internal fun Detail(
                                     onClick = { menu = false; saveOriginal.launch(row.name ?: "attachment") },
                                 )
                                 if (!row.trashed) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.privacy_item_title)) },
+                                        enabled = !state.busy, onClick = { menu = false; privacyEditor = true })
                                     if (!row.excluded && row.canRecognize() && row.ocrState != "queued") {
                                         DropdownMenuItem(text = { Text(stringResource(R.string.ocr_retry)) }, enabled = !state.busy,
                                             onClick = { menu = false; model.queueOcr(row.id) })
@@ -186,18 +186,39 @@ internal fun Detail(
                                         }
                                     }
                                 } else DetailActions(
-                                    row, model, state.busy, copyable != null, copy, { share(row) },
+                                    row, model, state.busy || !textActions.ready, textActions.hasCopy, textActions.copy, textActions.share,
                                     addToCollection, imageFirst = photo != null,
                                 )
+                                if (!row.trashed && links.isNotEmpty()) DetailSection {
+                                    DetailLabel(stringResource(R.string.detail_web_links))
+                                    for (link in links) {
+                                        EnfoldTextButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(link.value))
+                                                .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+                                            try {
+                                                context.startActivity(android.content.Intent.createChooser(
+                                                    intent, browserChooserTitle))
+                                            } catch (_: android.content.ActivityNotFoundException) {
+                                                model.platformFailure(R.string.detail_web_unavailable)
+                                            }
+                                        }) {
+                                            Text(stringResource(R.string.detail_web_open_host, link.host),
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        }
+                                    }
+                                }
                                 if (photo != null) DetailMetadata(row, grouped = true)
-                                if (row.kind == "url" || row.isTextAttachment()) {
+                                if (row.kind == "url" || row.isReadableTextDocument()) {
                                     DetailSection {
                                         DetailLabel(stringResource(R.string.original))
                                         row.text?.let { value -> SelectionContainer { Text(value) } }
-                                        if (row.isTextAttachment() && attachment != null) {
+                                        if (row.isReadableTextDocument() && attachment != null) {
                                             key(row.id) { TextAttachment(attachment) }
                                         }
                                     }
+                                }
+                                if (row.note.isNotBlank()) DetailSection {
+                                    SelectionContainer { Text(row.note) }
                                 }
                                 if (row.canRecognize()) DetailSection {
                                     DetailOcr(row, model, state.busy)

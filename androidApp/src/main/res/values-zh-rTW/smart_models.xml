@@ -1,0 +1,37 @@
+<resources>
+    <string name="smart_model_defaults">預設模型</string>
+    <string name="smart_model_defaults_note">這些模型負責辨識，不占可選整理模型的名額。</string>
+    <string name="smart_model_ocr_name">圖片與 PDF 文字辨識</string>
+    <string name="smart_model_ocr_status">App 內附 Google ML Kit 中文文字辨識模型。</string>
+    <string name="smart_model_speech_name">華語語音轉錄</string>
+    <string name="smart_model_speech_unavailable">這個安裝版本未提供語音模型，仍可錄音和播放。</string>
+    <string name="smart_model_speech_ready">這部裝置可使用 Vosk 華語語音辨識。</string>
+    <string name="smart_model_downloads">選擇整理模型</string>
+    <string name="smart_model_one">最多選一款。整理會在裝置上進行。檔案大小不代表實際記憶體用量、速度或準確度。</string>
+    <string name="smart_model_nonplay">應用程式內下載須使用提供模型套件的 Google Play 版本。這個安裝版本無法下載。</string>
+    <string name="smart_model_lfm_detail">輕量多語指令模型，可用於測試筆記摘要及簡單格式。日期、數字與繁體中文細節仍需核對。</string>
+    <string name="smart_model_granite_detail">IBM 的小型指令模型，適合測試文件摘要及結構化文字。三款中檔案最大，在手機上的速度與繁中品質仍待驗證。</string>
+    <string name="smart_model_realigned_detail">三款中檔案最小。這是 Qwen 的社群調整版，曾用於 Enfold 預覽測試，並不保證內容中立或忠於原文。</string>
+    <string name="smart_model_size_format">模型檔大小：%1$s</string>
+    <string name="smart_model_active">已選擇的裝置端模型</string>
+    <string name="smart_model_not_selected">尚未選擇整理模型。</string>
+    <string name="smart_model_unavailable">這個安裝版本無法下載。</string>
+    <string name="smart_model_device">這部裝置無法執行本版本的整理模型。</string>
+    <string name="smart_model_consent_needed">Google Play 正在等待 Wi-Fi，或需要您確認下載。</string>
+    <string name="smart_model_open_consent">在 Google Play 確認下載</string>
+    <string name="smart_model_downloading">正在下載或準備模型…</string>
+    <string name="smart_model_remove">移除模型</string>
+    <string name="smart_model_retry">重新下載</string>
+    <string name="smart_model_replace">切換至這款模型</string>
+    <string name="smart_model_download">下載模型</string>
+    <string name="smart_model_checking">正在驗證已下載的模型檔案…</string>
+    <string name="smart_model_problem_request">Google Play 無法開始或完成下載，請再試一次。</string>
+    <string name="smart_model_space">裝置剩餘空間不足，無法下載這款模型。</string>
+    <string name="smart_model_problem_remove">上一款模型尚未移除，因此沒有下載另一款模型。</string>
+    <string name="smart_model_problem_integrity">下載的檔案未通過驗證，不會用於整理。</string>
+    <string name="smart_model_confirm_title">下載 %1$s</string>
+    <string name="smart_model_replace_confirm">會先移除上一款整理模型，再下載約 %1$s 的模型檔。已儲存的項目不受影響。</string>
+    <string name="smart_model_download_confirm">Google Play 將下載約 %1$s 的模型檔。Enfold 驗證檔案後才會使用。</string>
+    <string name="smart_model_remove_confirm">從裝置移除 %1$s。已儲存的項目不受影響。</string>
+    <string name="smart_model_problem_inference">這款模型未通過裝置端基本測試，不會用於整理。請確認可用記憶體，或選擇另一款模型。</string>
+</resources>

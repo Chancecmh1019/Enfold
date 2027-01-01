@@ -1,0 +1,15 @@
+<resources>
+    <string name="settings_theme">主題</string>
+    <string name="settings_theme_system">跟隨系統</string>
+    <string name="settings_theme_light">淺色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_glass">玻璃效果</string>
+    <string name="settings_glass_auto">自動</string>
+    <string name="settings_glass_off">關閉</string>
+    <string name="settings_glass_help">自動模式會在裝置或系統設定不支援玻璃效果時，改用不透明底色。</string>
+    <string name="settings_protect_screen">保護畫面內容</string>
+    <string name="settings_protect_screen_help">請 Android 隱藏最近使用的應用程式預覽，並阻擋 Enfold 的螢幕截圖與畫面分享。</string>
+    <string name="settings_app_language">應用程式語言</string>
+    <string name="settings_app_language_unavailable">這部裝置無法開啟 Android 的應用程式語言設定。</string>
+    <string name="settings_replay_intro">重新觀看使用介紹</string>
+</resources>

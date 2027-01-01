@@ -1,0 +1,16 @@
+<resources>
+    <string name="permissions_android_access">Android 存取範圍</string>
+    <string name="permissions_mic_usage">僅在您選擇錄製語音筆記時使用。</string>
+    <string name="permissions_files">檔案</string>
+    <string name="permissions_files_body">Android 檔案選擇器只會授予您所選檔案的存取權。Enfold 不會要求存取所有檔案。</string>
+    <string name="permissions_contacts">聯絡人</string>
+    <string name="permissions_contacts_body">Android 選擇器只會回傳您選取的聯絡人姓名與電話。您可在儲存前先預覽，Enfold 不會讀取整本通訊錄。</string>
+    <string name="permissions_calendar">行事曆</string>
+    <string name="permissions_calendar_body">您確認後，Enfold 才會開啟行事曆應用程式，是否儲存活動由該應用程式處理。Enfold 不會直接讀取或修改行事曆。</string>
+    <string name="permissions_notifications">通知</string>
+    <string name="permissions_notifications_body">Enfold 不會要求傳送通知，也不會要求讀取其他應用程式的通知。</string>
+    <string name="permissions_internet">網際網路</string>
+    <string name="permissions_internet_offline">此版本沒有 Android 網際網路權限。儲存連結時不會下載網頁。</string>
+    <string name="permissions_internet_optional">此版本宣告網際網路權限，供選用的網頁閱讀功能使用。開啟網頁閱讀後，Enfold 可下載新連結中公開 HTTPS 網頁的可閱讀文字。</string>
+    <string name="permissions_internet_unknown">Enfold 無法讀取此版本的網路權限宣告。</string>
+</resources>

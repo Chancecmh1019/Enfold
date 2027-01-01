@@ -1,0 +1,8 @@
+<resources>
+    <string name="intro_access_web">Web links</string>
+    <string name="intro_access_web_body">You can keep links and shared text offline. To read a live webpage, choose a browser. Enfold never fetches it.</string>
+    <string name="detail_web_links">Web links</string>
+    <string name="detail_web_open">Open in browser</string>
+    <string name="detail_web_open_host">Open %1$s in browser</string>
+    <string name="detail_web_unavailable">No browser is available to open this link.</string>
+</resources>

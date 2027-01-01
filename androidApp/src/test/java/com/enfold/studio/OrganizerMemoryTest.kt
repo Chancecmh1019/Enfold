@@ -14,6 +14,19 @@ class OrganizerMemoryTest {
         id, title, "personal", true, false, false, false, 42,
     )
 
+    @Test fun newMemorySettingsAreOnButSavedOptOutsArePreserved() {
+        val fresh = OrganizerMemory()
+        assertTrue(fresh.enabled)
+        assertTrue(fresh.referencePinned)
+        assertTrue(fresh.deadlinesFirst)
+        val persisted = decodeOrganizerMemory(org.json.JSONObject(
+            """{"version":1,"enabled":false,"referencePinned":false,"deadlinesFirst":false,"saved":[]}""",
+        ))
+        assertFalse(persisted.enabled)
+        assertFalse(persisted.referencePinned)
+        assertFalse(persisted.deadlinesFirst)
+    }
+
     @Test fun disabledOrOneOffMemoryNeverAddsContext() {
         val candidates = listOf(row("related", "校務報名截止提醒"))
         assertTrue(selectOrganizerContext(prefs.copy(enabled = false), false, focus, focus.title, candidates).isEmpty)

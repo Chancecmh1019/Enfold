@@ -1,0 +1,13 @@
+<resources>
+    <string name="voice_finish_recording">停止錄音</string>
+    <string name="voice_recording_now">錄音中</string>
+    <string name="voice_preview">預覽錄音</string>
+    <string name="voice_discard">捨棄錄音</string>
+    <string name="voice_send">將錄音送至收件匣</string>
+    <string name="voice_preparing">正在準備錄音…</string>
+    <string name="voice_discarding">正在捨棄錄音…</string>
+    <string name="voice_pause_preview">暫停預覽</string>
+    <string name="voice_preview_failed">無法播放這段錄音，草稿仍保留。</string>
+    <string name="voice_review_failed">錄音仍保留，可重試或捨棄。</string>
+    <string name="voice_consent">請先取得錄音同意。停止錄音不會自動送出。</string>
+</resources>

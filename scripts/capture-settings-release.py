@@ -1,0 +1,461 @@
+#!/usr/bin/env python3
+"""Exercise the offline release Settings routes on a fresh AOSP phone only."""
+
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+import time
+
+spec = importlib.util.spec_from_file_location("emulator_review", Path(__file__).with_name("capture-emulator-screenshots.py"))
+ui = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ui)
+
+SETTINGS = "設定"
+BACK = "返回"
+ROUTES = (
+    ("backup", "備份與匯出"),
+    ("storage", "儲存空間"),
+    ("trash", "垃圾桶"),
+    ("capture-ocr", "擷取與辨識"),
+    ("appearance", "外觀"),
+    ("privacy-permissions", "隱私與權限"),
+    ("about", "關於"),
+)
+ABOUT_CHILDREN = (("privacy-policy", "隱私政策"), ("licenses", "第三方授權"))
+PREVIEW_ONLY = ("離線模型", "診斷", "個人詞庫", "測試模型", "匯入語音模型", "下載模型",
+                "推論測試", "開發工具")
+
+
+def device_guard():
+    devices = [line.split() for line in ui.adb("devices").splitlines()[1:] if line.strip()]
+    if (len(devices) != 1 or len(devices[0]) < 2 or devices[0][1] != "device"
+            or not re.fullmatch(r"emulator-\d+", devices[0][0])):
+        raise RuntimeError("Requires exactly one disposable AOSP emulator; no physical device allowed.")
+    if ui.shell("getprop", "ro.kernel.qemu") != "1" or ui.shell("getprop", "ro.build.version.sdk") != "35":
+        raise RuntimeError("Requires the isolated API 35 AVD.")
+    ui.poll("boot completed", lambda: ui.shell("getprop", "sys.boot_completed") == "1", seconds=120)
+    ui.poll("system user unlocked",
+            lambda: "RUNNING_UNLOCKED" in ui.shell("am", "get-started-user-state", "0"), seconds=90)
+    if ui.shell("pm", "list", "packages", "-3"):
+        raise RuntimeError("The AVD is not disposable and empty; no install was attempted.")
+    ui.shell("input", "keyevent", "KEYCODE_WAKEUP")
+    ui.shell("wm", "dismiss-keyguard")
+
+
+def labels(tree):
+    return {label for node in ui.find_nodes(tree, ui.PACKAGE) for label in ui.labels_of(node) if label}
+
+
+def reject_preview(tree):
+    found = sorted(labels(tree).intersection(PREVIEW_ONLY))
+    if found:
+        raise RuntimeError(f"Preview-only controls visible in the release configuration: {found!r}")
+
+
+def page(title):
+    def visible():
+        tree = ui.snapshot()
+        shown = labels(tree)
+        return tree if title in shown and BACK in shown and ui.where_is_app() else None
+    tree = ui.poll(f"Settings page {title!r} with accessible back", visible, seconds=30)
+    reject_preview(tree)
+    return tree
+
+
+def seek(label):
+    for attempt in range(13):
+        tree = ui.snapshot()
+        reject_preview(tree)
+        candidates = sorted(ui.matching(tree, (label,), ui.PACKAGE),
+                            key=lambda node: node.get("clickable") != "true")
+        if any(ui.click_node(node) for node in candidates):
+            return
+        if attempt < 6:
+            ui.swipe_fraction(0.52, 0.78, 0.52, 0.40)
+        else:
+            ui.swipe_fraction(0.52, 0.37, 0.52, 0.82)
+        time.sleep(0.4)
+    raise RuntimeError(f"No reachable Settings row for {label!r}.")
+
+
+def rewind():
+    for _ in range(3):
+        ui.swipe_fraction(0.52, 0.28, 0.52, 0.85, duration=190)
+
+
+def capture(output, file, title, dark, scale, is_index=False):
+    tree = ui.wait_labels(SETTINGS, ROUTES[0][1]) if is_index else page(title)
+    reject_preview(tree)
+    if is_index and any(node.get("content-desc") == "關於" for node in ui.find_nodes(tree, ui.PACKAGE)):
+        raise RuntimeError("The Settings dock exposes the retired About action.")
+    if is_index and BACK in labels(tree):
+        raise RuntimeError("The Settings index still exposes a nested back control.")
+    # Accessibility can be published just before the transition settles.
+    time.sleep(0.6)
+    image = ui.adb("exec-out", "screencap", "-p", binary=True)
+    width, height = ui.png_dimensions(image)
+    if width >= height:
+        raise RuntimeError("Expected a portrait phone screenshot.")
+    if is_index:
+        bounds = [node.get("bounds", "") for node in ui.matching(tree, (title,), ui.PACKAGE)]
+        if not any((m := re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bound))
+                   and int(m[4]) <= 0.22 * height for bound in bounds):
+            raise RuntimeError("Settings title is not visible in the compact top area.")
+    qualifiers = ui.config()
+    if ("-night-" in qualifiers) != dark:
+        raise RuntimeError("Requested night configuration was not active.")
+    if float(ui.shell("settings", "get", "system", "font_scale")) != scale:
+        raise RuntimeError("Requested font scale was not active.")
+    destination = output / file
+    destination.write_bytes(image)
+    return dict(file=file, page=title, pixels=[width, height], theme="dark" if dark else "light",
+                fontScale=scale, sha256=hashlib.sha256(image).hexdigest())
+
+
+def back_to_index(on_screen):
+    if on_screen:
+        ui.tap_label(BACK, seconds=20)
+    else:
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+    # The visited row may no longer be at the top at 200%; preserve its position.
+    def returned():
+        tree = ui.snapshot()
+        shown = labels(tree)
+        return tree if (SETTINGS in shown and BACK not in shown
+                        and any(label in shown for _, label in ROUTES)) else None
+    reject_preview(ui.poll("Settings index after returning", returned, seconds=30))
+
+
+def screenshot_overlay(output, filename, expected):
+    tree = ui.wait_labels(*expected)
+    reject_preview(tree)
+    time.sleep(0.5)
+    image = ui.adb("exec-out", "screencap", "-p", binary=True)
+    (output / filename).write_bytes(image)
+    return dict(file=filename, page=expected[0], pixels=list(ui.png_dimensions(image)),
+                sha256=hashlib.sha256(image).hexdigest())
+
+
+def hold_label(label):
+    tree = ui.wait_labels(label)
+    nodes = ui.matching(tree, (label,), ui.PACKAGE)
+    for node in nodes:
+        bounds = [int(x) for x in re.findall(r"\d+", node.get("bounds", ""))]
+        if len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
+            x, y = (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2
+            ui.shell("input", "swipe", x, y, x, y, 850)
+            return
+    raise RuntimeError(f"No visible item could be held: {label!r}.")
+
+
+def evaluate_collections(output, shots):
+    name = "CollectionFlowFixture"
+    ui.tap_label("收藏集")
+    ui.tap_label("新增收藏集")
+    ui.wait_labels("收藏集名稱")
+    ui.shell("input", "text", name)
+    ui.tap_label("建立")
+    ui.wait_labels(name, BACK, "加入收藏集")
+    shots.append(screenshot_overlay(output, "collections-create-opened.png", (name, BACK)))
+    ui.tap_label(BACK)
+    ui.wait_labels("收藏集", name)
+    hold_label(name)
+    shots.append(screenshot_overlay(output, "collections-long-press-menu.png", ("重新命名", "刪除收藏集")))
+    ui.tap_label("重新命名")
+    ui.wait_labels("收藏集名稱", "重新命名")
+    ui.tap_label("取消")
+    hold_label(name)
+    ui.tap_label("刪除收藏集")
+    shots.append(screenshot_overlay(output, "collections-delete-confirmation.png", ("刪除收藏集", "取消")))
+    ui.tap_label("取消")
+    ui.wait_labels("收藏集", name)
+
+
+def exercise_detail_layers(output, shots):
+    text = "Header stability fixture"
+    ui.tap_label("收件匣")
+    ui.shell("am", "start", "-W", "-n", ui.ACTIVITY, "-a", "android.intent.action.SEND",
+             "-t", "text/plain", "--es", "android.intent.extra.TEXT", text)
+
+    def position():
+        tree = ui.wait_labels("收件匣", text)
+        nodes = ui.matching(tree, (text,), ui.PACKAGE)
+        return next((n.get("bounds") for n in nodes if n.get("bounds")), None)
+
+    before = position()
+    if not before:
+        raise RuntimeError("The synthetic Inbox capture has no visible bounds.")
+    shots.append(screenshot_overlay(output, "inbox-before-detail.png", ("收件匣", text)))
+    ui.tap_label(text)
+    shots.append(screenshot_overlay(output, "inbox-detail-layer.png", ("關閉", text)))
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    after = position()
+    if before != after:
+        raise RuntimeError(f"Inbox bounds changed on detail dismissal: {before} -> {after}")
+    shots.append(screenshot_overlay(output, "inbox-after-detail.png", ("收件匣", text)))
+
+
+    # A long press changes the card affordance, not the title or viewport bounds.
+    hold_label(text)
+    ui.wait_labels("已選取 1 筆", text)
+    selected_bounds = position()
+    if before != selected_bounds:
+        raise RuntimeError(f"Inbox bounds changed on entering selection: {before} -> {selected_bounds}")
+    shots.append(screenshot_overlay(output, "inbox-selecting.png", ("已選取 1 筆", "收件匣", text)))
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait_labels("收件匣", text)
+    after_selection = position()
+    if before != after_selection:
+        raise RuntimeError(f"Inbox bounds changed on leaving selection: {before} -> {after_selection}")
+    shots.append(screenshot_overlay(output, "inbox-after-selection.png", ("收件匣", text)))
+
+def exercise_first_run(output, shots, *, approve=False):
+    prefix = "intro-granted" if approve else "intro"
+    def stage(key, title, *required):
+        shots.append(screenshot_overlay(output, f"{prefix}-{key}.png", (title, *required)))
+
+    stage("welcome", "收好筆記與檔案", "下一步")
+    ui.tap_label("下一步")
+    stage("capture", "擷取與收納", "下一步")
+    ui.tap_label("下一步")
+    show = ui.wait_labels("權限與存取", "略過")
+    if "下一步" in labels(show):
+        raise RuntimeError("Permissions offered Next before microphone consent.")
+    stage("permission-choice", "權限與存取", "略過")
+    if approve:
+        ui.tap_reachable("允許使用麥克風")
+
+        def foreground_permission():
+            tree = ui.snapshot()
+            return [n for n in ui.find_nodes(tree, None)
+                    if n.get("package", "").endswith("permissioncontroller")
+                    and n.get("resource-id", "").endswith(":id/permission_allow_foreground_only_button")]
+
+        choices = ui.poll("Android microphone permission dialog", foreground_permission, seconds=35)
+        if not any(ui.click_node(n) for n in choices):
+            raise RuntimeError("Could not accept microphone access in the system dialog.")
+        granted = ui.wait_labels("已允許使用麥克風。", "下一步")
+        if "略過" in labels(granted):
+            raise RuntimeError("Permissions retained Skip after microphone consent.")
+        stage("permission-granted", "已允許使用麥克風。", "下一步")
+        ui.tap_label("下一步")
+    else:
+        ui.tap_label("略過")
+    stage("appearance", "外觀", "下一步")
+    ui.tap_label("下一步")
+    stage("models", "智慧模型", "略過")
+    ui.tap_reachable("應用程式內下載須使用提供模型套件的 Google Play 版本。這個安裝版本無法下載。", tap=False)
+    if "下載" in labels(ui.snapshot()):
+        raise RuntimeError("An offline APK offered a Play model download.")
+
+    ui.tap_label("略過")
+    stage("restore", "從備份還原", "下一步")
+    ui.tap_label("下一步")
+    stage("ready", "收件匣準備好了", "進入收件匣")
+    ui.tap_label("進入收件匣")
+    ui.wait_labels("收件匣", "收藏集", SETTINGS)
+
+
+def exercise_attachment_review(output):
+    fixture = "enfold-review-note.txt"
+    text = "Attachment review verification specimen."
+    destination = f"/sdcard/Download/{fixture}"
+    with tempfile.TemporaryDirectory() as path:
+        source = Path(path) / fixture
+        source.write_text(text, encoding="utf-8")
+        ui.adb("push", str(source), destination)
+    ui.shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+             "-d", f"file://{destination}")
+
+    def open_attachment():
+        ui.tap_label("收錄")
+        ui.tap_reachable("PDF 與文字檔")
+        def choose():
+            tree = ui.snapshot()
+            if any(ui.click_node(node) for node in ui.matching(tree, (fixture,), exact=False)):
+                return True
+            roots = ui.matching(tree, ("Show roots", "Open navigation drawer", "顯示根目錄", "開啟導覽匣"),
+                                exact=False)
+            if any(ui.click_node(node) for node in roots):
+                ui.tap_label("下載", package=None, seconds=20)
+            return False
+        ui.poll("single text document in the Android picker", choose, seconds=55)
+        ui.wait_labels(text, "輸入文字", "儲存擷取項目")
+
+    open_attachment()
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    inbox = ui.wait_labels("收件匣", "收藏集")
+    if ui.has_labels(inbox, text):
+        raise RuntimeError("Cancel published the attachment.")
+    open_attachment()
+    ui.tap_label("儲存擷取項目")
+    ui.wait_labels("收件匣", text)
+    (output / "attachment-review.txt").write_text(
+        "Single system-picker preview; empty annotation allowed; Cancel did not save; Send did.\n",
+        encoding="utf-8",
+    )
+
+
+def check_screen_shortcut(output):
+    # This is a disposable AOSP emulator. Stage its public Quick Settings tile
+    # instead of asking shell to enable the app's own disabled launcher alias.
+    tile = f"{ui.PACKAGE}/.ScreenCaptureTile"
+    ui.shell("cmd", "statusbar", "add-tile", tile)
+    try:
+        ui.shell("cmd", "statusbar", "expand-settings")
+        def find_tile():
+            tree = ui.snapshot()
+            return ui.matching(tree, ("Enfold 螢幕擷取", "Enfold screen capture"),
+                               "com.android.systemui", exact=False)
+        try:
+            matches = ui.poll("Enfold tile in Quick Settings", find_tile, seconds=12)
+        except RuntimeError:
+            ui.swipe_fraction(.82, .47, .22, .47)
+            matches = ui.poll("Enfold tile on the next Quick Settings page", find_tile, seconds=20)
+        if not any(ui.click_node(node) for node in matches):
+            raise RuntimeError("The Enfold Quick Settings tile was not tappable.")
+
+        def consent_window():
+            tree = ui.snapshot()
+            nodes = [n for n in tree.iter("node") if n.get("package") in {"android", "com.android.systemui"}]
+            texts = [" ".join(n.get("text", "").casefold().split()) for n in nodes]
+            prompt = any("enfold" in label and ("recording or casting" in label or "擷取" in label or
+                         "分享" in label or "投放" in label or "錄製" in label) for label in texts)
+            if not prompt:
+                return None
+            return [n for n in nodes if (str(n.get("resource-id")).endswith(
+                (":id/button_cancel", ":id/cancel_button", ":id/button2"))
+                or n.get("text", "").strip().casefold() in {"cancel", "取消"})]
+
+        cancel = ui.poll("Android MediaProjection consent UI for Enfold", consent_window, seconds=45)
+        (output / "screen-shortcut-platform-consent.png").write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
+        if not any(ui.click_node(node) for node in cancel):
+            raise RuntimeError("The system consent dialog could not be canceled.")
+        ui.wait_labels("收件匣")
+        (output / "screen-shortcut-consent.txt").write_text(
+            "The Quick Settings tile reached Android consent. The test declined it.\n",
+            encoding="utf-8",
+        )
+    finally:
+        ui.shell("cmd", "statusbar", "remove-tile", tile)
+
+
+def review(apk, output):
+    device_guard()
+    ui.adb("install", str(apk), timeout=180)
+    ui.zh_tw()
+    ui.set_orientation("port")
+    root = ui.width_dp(ui.config())
+    if root is None or not 320 <= root < 600:
+        raise RuntimeError(f"Expected a compact AVD, got {root}dp.")
+    shots = []
+    completed = []
+    for dark, scale in ((False, 1.0), (True, 1.0), (False, 2.0), (True, 2.0)):
+        prefix = f"{'dark' if dark else 'light'}-font{int(scale * 100)}"
+        ui.shell("am", "force-stop", ui.PACKAGE)
+        ui.theme(dark)
+        ui.set_font_scale(str(scale))
+        ui.start_app()
+        if not dark and scale == 1.0:
+            def started():
+                tree = ui.snapshot()
+                return tree if ui.has_labels(tree, "收好筆記與檔案") or ui.has_labels(tree, SETTINGS, "收件匣") else None
+            initial = ui.poll("initial setup or the Inbox", started, seconds=60)
+            if ui.has_labels(initial, "收好筆記與檔案"):
+                exercise_first_run(output, shots)
+                ui.tap_label(SETTINGS)
+                seek("關於")
+                ui.tap_reachable("重新觀看使用介紹")
+                exercise_first_run(output, shots, approve=True)
+                ui.tap_label("搜尋")
+                empty = ui.wait_labels("搜尋", "目前沒有可搜尋的項目")
+                if "擷取" in labels(empty):
+                    raise RuntimeError("Empty Search still has an extra Capture button.")
+                shots.append(screenshot_overlay(output, "empty-search.png", ("目前沒有可搜尋的項目",)))
+                ui.tap_label(BACK)
+                ui.wait_labels("收件匣", "收藏集")
+        def home():
+            tree = ui.snapshot()
+            shown = labels(tree)
+            if "略過" in shown:
+                for node in ui.matching(tree, ("略過",), ui.PACKAGE):
+                    if ui.click_node(node):
+                        break
+                return None
+            ready = ui.has_labels(tree, SETTINGS, "收件匣", "收藏集")
+            return tree if ready and ui.where_is_app() else None
+        ui.poll("Enfold navigation", home, seconds=60)
+        ui.tap_label(SETTINGS)
+        ui.wait_labels(SETTINGS, ROUTES[0][1])
+        shots.append(capture(output, f"{prefix}-index.png", SETTINGS, dark, scale, is_index=True))
+        for index, (key, title) in enumerate(ROUTES):
+            seek(title)
+            shots.append(capture(output, f"{prefix}-{key}.png", title, dark, scale))
+            if key == "about":
+                for nested_key, nested_title in ABOUT_CHILDREN:
+                    seek(nested_title)
+                    shots.append(capture(output, f"{prefix}-{nested_key}.png", nested_title, dark, scale))
+                    ui.tap_label(BACK, seconds=20)
+                    page(title)
+            back_to_index(on_screen=index % 2 == 0)
+            completed.append(f"{prefix}-{key}")
+        rewind()
+        shots.append(capture(output, f"{prefix}-index-returned.png", SETTINGS, dark, scale, is_index=True))
+        ui.tap_label("收件匣")
+        ui.tap_label("收錄")
+        ui.tap_reachable("文字、連結與語音", tap=False)
+        shots.append(screenshot_overlay(output, f"{prefix}-capture-actions.png", ("文字、連結與語音",)))
+        ui.tap_reachable("儲存聯絡電話", tap=False)
+        shots.append(screenshot_overlay(output, f"{prefix}-capture-contact.png", ("儲存聯絡電話",)))
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait_labels("收件匣", "收藏集")
+        ui.tap_label("收錄")
+        ui.tap_label("文字、連結與語音")
+        shots.append(screenshot_overlay(output, f"{prefix}-composer.png", ("語音筆記", "取消")))
+        ui.tap_label("語音筆記")
+        shots.append(screenshot_overlay(output, f"{prefix}-recording-ready.png", ("開始錄音", "語音筆記")))
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait_labels("語音筆記", "取消")
+        ui.tap_label("取消")
+        ui.wait_labels("收件匣", "收藏集")
+        if not dark and scale == 1.0:
+            evaluate_collections(output, shots)
+            exercise_detail_layers(output, shots)
+            exercise_attachment_review(output)
+            check_screen_shortcut(output)
+    proof = dict(api=35, displayWidthDp=root, locale="zh-TW", completedRoutes=completed, screenshots=shots,
+                 build="unsigned release configuration with disposable emulator signature",
+                 scope="Synthetic empty phone; navigation only, not device or store approval")
+    (output / "screen-verification.json").write_text(json.dumps(proof, indent=2, ensure_ascii=False) + "\n",
+                                                      encoding="utf-8")
+
+
+def main():
+    if len(sys.argv) != 3:
+        raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY")
+    apk = Path(sys.argv[1]).resolve(strict=True)
+    output = Path(sys.argv[2])
+    output.mkdir(parents=True, exist_ok=True)
+    try:
+        review(apk, output)
+    except Exception as error:
+        (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
+        try:
+            (output / "failure-screen.png").write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
+            tree = ui.raw_snapshot()
+            focused = ui.shell("dumpsys", "window", "windows")
+            focus_lines = [line.strip() for line in focused.splitlines() if "mCurrentFocus=" in line]
+            lines = [*focus_lines, f"App accessibility labels: {sorted(labels(tree))!r}"]
+            (output / "failure-ui.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            print("\n".join(lines), flush=True)
+        except Exception as capture_error:
+            print(f"Could not capture failing emulator state: {capture_error!r}", flush=True)
+        raise
+
+
+if __name__ == "__main__":
+    main()

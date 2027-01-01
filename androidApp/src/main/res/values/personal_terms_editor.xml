@@ -1,0 +1,10 @@
+<resources>
+    <string name="terms_editor_help">Add one whole phrase at a time. Changes stay in this editor until you select Save.</string>
+    <string name="terms_editor_empty">No terms in this list yet.</string>
+    <string name="terms_discard_warning">You have unsaved changes to your personal terms.</string>
+    <string name="terms_keep_editing">Keep editing</string>
+    <string name="terms_discard_changes">Discard changes</string>
+    <string name="terms_save_conflict">The saved list changed elsewhere. Close and reopen this editor to see the latest list.</string>
+    <string name="terms_invalid">Use a new phrase without commas or line breaks and keep the list within its size limit.</string>
+    <string name="terms_organizer_help">When an on-device organizer is available, saved terms found in the source guide its title spelling. They do not change recording or speech recognition.</string>
+</resources>

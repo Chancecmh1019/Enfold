@@ -52,7 +52,9 @@ once and retains the same visual treatment; do not promote the newest item to
 an oversized card. Use one whole-row tap to open; use long press for selection
 or the visible overflow action. Inbox, Collections and Settings open with a left-aligned title set into the
 canvas. A large title settles into a compact header as the body actually
-scrolls. Use a borderless, rounded lower edge with a frosted backdrop on
+scrolls on Inbox and Collections. Settings uses a compact heading from the
+start; its subpages share one pinned title and Back row above the scrolling
+content. Use a borderless, rounded lower edge with a frosted backdrop on
 supported devices, or an opaque tonal surface otherwise. The Inbox utility
 row stays reachable under the title; selection takes its place.
 
@@ -75,7 +77,10 @@ fallback and unchanged user content. Use vector icons.
 
 Content, editable fields and detail backgrounds are always opaque. Navigation
 chrome is the only initial candidate for frosted or refractive treatment.
-Both device color and navigation glass are automatic; there are no appearance switches.
+Device color and navigation glass start in automatic mode and can be turned
+off in Settings. Theme defaults to following Android; Light and Dark are
+explicit overrides. Settings and Trash reserve dock space rather than
+putting their last control under the floating navigation.
 Keep a solid navigation fallback when the device cannot render glass, flags low RAM,
 uses battery saving, or requests increased contrast. System wallpaper color is used
 where Android supports it; otherwise use the brand palette. Material renders only

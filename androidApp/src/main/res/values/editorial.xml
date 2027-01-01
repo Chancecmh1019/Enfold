@@ -23,7 +23,7 @@
     <string name="intro_apply_appearance">Save preferences and open inbox</string>
     <string name="intro_appearance_body">Choose how the inbox looks. Enfold needs no account, and you can change these preferences later.</string>
     <string name="settings_processing">On-device processing</string>
-    <string name="settings_processing_summary">Text recognition, action review and model files</string>
+    <string name="settings_processing_summary">Automatic text recognition, its queue and shortcuts</string>
     <string name="settings_library">Library and shortcuts</string>
     <string name="settings_library_summary">Readable exports, inbox focus, storage and quick capture</string>
     <string name="settings_privacy_connections">Privacy and connections</string>
@@ -33,6 +33,14 @@
     <string name="intro_progress">Step %1$d of %2$d</string>
     <string name="intro_permissions">Permissions and access</string>
     <string name="intro_permissions_body">Microphone access is optional. You only need it to record voice notes.</string>
+    <string name="intro_access_voice">Microphone</string>
+    <string name="intro_access_voice_body">Allow it to record voice notes. You can continue without it.</string>
+    <string name="intro_access_photos">Photo library</string>
+    <string name="intro_access_photos_body">Enfold can read only the images you choose in the Android picker. It does not ask for library-wide access.</string>
+    <string name="intro_access_camera">Camera</string>
+    <string name="intro_access_camera_body">Your camera app takes the photo and returns only the result. Enfold does not request camera access.</string>
+    <string name="intro_access_other">Files and other apps</string>
+    <string name="intro_access_other_body">The system shares only the file or contact you select. Calendar events are confirmed in your calendar app.</string>
     <string name="intro_allow_microphone">Allow microphone access</string>
     <string name="intro_microphone_allowed">Microphone access is allowed.</string>
     <string name="intro_restore">Restore from a backup</string>

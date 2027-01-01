@@ -31,6 +31,7 @@ internal val SOURCES = setOf("share", "entry", "photo", "camera", "file")
 internal data class CaptureInput(
     val kind: String, val source: String, val text: String? = null,
     val name: String? = null, val mime: String? = null,
+    val verifyStaged: ((File) -> Unit)? = null,
     val open: (() -> InputStream)? = null,
 )
 
@@ -94,6 +95,9 @@ internal class CaptureStore(
     private val staging = File(root, "staging")
     // Device-local setting, independent of the exported library and database schema.
     private val ocrPauseMarker = File(root, "ocr-paused")
+    private val imageOcrDisabledMarker = File(root, "new-image-ocr-disabled")
+    private val _autoImageOcr = MutableStateFlow<Boolean?>(null)
+    val autoImageOcr = _autoImageOcr.asStateFlow()
     private val _ocrPaused = MutableStateFlow<Boolean?>(null)
     val ocrPaused = _ocrPaused.asStateFlow()
 
@@ -116,6 +120,7 @@ internal class CaptureStore(
     private suspend fun recoverLocked() {
         if (recovered) return
         dirs()
+        readAutoImageOcrLocked()
         staging.listFiles().orEmpty().filter { it.isFile }.forEach { it.delete() }
         reclaim()
         recovered = true
@@ -174,10 +179,13 @@ internal class CaptureStore(
         syncDirectory(assets)
     }
 
-    suspend fun capture(inputs: List<CaptureInput>) = lock.withLock {
+    suspend fun capture(inputs: List<CaptureInput>, companionNote: String = "", companionVoice: File? = null) = lock.withLock {
+        require(companionNote.length <= MAX_TEXT)
+        require(companionNote.isEmpty() && companionVoice == null || inputs.singleOrNull()?.open != null)
         require(inputs.isNotEmpty() && inputs.size <= 64)
         dirs()
         val temporary = mutableListOf<File>()
+        val autoRecognizeImages = readAutoImageOcrLocked()
         try {
             val staged = inputs.map { original ->
                 require(original.kind in KINDS && original.source in SOURCES)
@@ -191,13 +199,22 @@ internal class CaptureStore(
                 val hash = input.open?.invoke()?.use { stream ->
                     val (tmp, sha) = stage(stream, MAX_ASSET)
                     temporary += tmp
+                    input.verifyStaged?.invoke(tmp)
+                    publish(tmp, sha)
+                    sha
+                }
+                val voice = companionVoice?.inputStream()?.use { stream ->
+                    val (tmp, sha) = stage(stream, MAX_ASSET)
+                    temporary += tmp
                     publish(tmp, sha)
                     sha
                 }
                 Capture(UUID.randomUUID().toString(), input.kind, input.source, System.currentTimeMillis(),
                     text?.lineSequence()?.first()?.take(120)?.ifBlank { null } ?: input.name?.take(255).orEmpty(),
-                    "", input.text, input.name?.take(255), input.mime?.take(150), hash).let { row ->
-                    if (row.canRecognize()) row.queuedForOcr() else row
+                    companionNote, input.text, input.name?.take(255), input.mime?.take(150), hash, voiceAsset = voice).let { row ->
+                    if (row.kind == "pdf" || (row.kind == "image" && autoRecognizeImages)) {
+                        row.queuedForOcr()
+                    } else row
                 }
             }
             // Even if the optional derived-work journal cannot be written, preserve the original.
@@ -236,10 +253,11 @@ internal class CaptureStore(
         if (q.isEmpty()) return@withLock records.list(trash)
         val gram = SearchText.grams(q).firstOrNull()
         val candidates = gram?.let { records.match(trash, it) } ?: records.list(trash)
-        val textAttachments = if (gram == null) emptyList() else records.textAttachments(trash)
+        val textAttachments = if (gram == null) emptyList() else
+            records.list(trash).filter(Capture::isReadableTextDocument)
         (candidates + textAttachments).distinctBy(Capture::id).filter { row ->
             row.fields().any { q in SearchText.normalize(it) } ||
-                (row.isTextAttachment() && row.asset?.let { asset(it).containsText(q) } == true)
+                (row.isReadableTextDocument() && row.asset?.let { asset(it).containsText(q) } == true)
         }.sortedWith(compareByDescending<Capture> { it.rank(q) }.thenByDescending { it.created }.thenByDescending { it.id })
     }
 
@@ -332,6 +350,29 @@ internal class CaptureStore(
     }
 
     private fun Capture.queuedForOcr() = copy(ocrState = "queued", ocrTicket = UUID.randomUUID().toString(), ocrAttempts = 0)
+
+    private fun readAutoImageOcrLocked(): Boolean =
+        (!imageOcrDisabledMarker.exists()).also { _autoImageOcr.value = it }
+
+    /** A device-local preference for future inputs only; never edits an existing queue entry. */
+    suspend fun setAutoImageOcr(enabled: Boolean) = lock.withLock {
+        if (readAutoImageOcrLocked() == enabled) return@withLock
+        if (enabled) {
+            check(imageOcrDisabledMarker.delete()) { "Could not enable automatic image recognition" }
+        } else {
+            dirs()
+            check(imageOcrDisabledMarker.createNewFile()) { "Could not disable automatic image recognition" }
+        }
+        try {
+            syncDirectory(root)
+        } finally {
+            readAutoImageOcrLocked()
+        }
+    }
+
+    suspend fun ocrQueueSnapshot(): OcrQueueSnapshot = lock.withLock {
+        summarizeOcrQueue(records.list(false))
+    }
 
     suspend fun setOcrPaused(paused: Boolean) = lock.withLock {
         val wasPaused = ocrPauseMarker.exists()

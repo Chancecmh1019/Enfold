@@ -112,7 +112,7 @@ Java_com_enfold_studio_LocalSummary_nativeBuildInfo(JNIEnv *env, jobject) {
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_enfold_studio_LocalSummary_nativeSummarize(
     JNIEnv *env, jobject, jstring path, jbyteArray prompt, jobject cancelled,
-    jint line_count, jboolean structured, jobject model_ready, jlong budget_ms, jlongArray timing_out
+    jint line_count, jboolean structured, jboolean prepend_bos, jobject model_ready, jlong budget_ms, jlongArray timing_out
 ) {
     NativeTiming timing(env, timing_out);
     try {
@@ -155,8 +155,16 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         const auto *vocab = llama_model_get_vocab(model.get());
         std::vector<llama_token> tokens(kContext - output_limit);
         timing.value[10] = 3;
-        int count = llama_tokenize(vocab, input.data(), size, tokens.data(), tokens.size(), false, true);
+        const int prefix = prepend_bos ? 1 : 0;
+        if (prefix) {
+            const auto bos = llama_vocab_bos(vocab);
+            if (bos < 0) return nullptr;
+            tokens[0] = bos;
+        }
+        int count = llama_tokenize(vocab, input.data(), size, tokens.data() + prefix,
+                                   tokens.size() - prefix, false, true);
         if (count <= 0) return nullptr;
+        count += prefix;
         timing.value[4] = count;
         timing.value[10] = 4;
         auto config = llama_context_default_params();

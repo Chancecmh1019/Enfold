@@ -1,0 +1,27 @@
+<resources>
+    <string name="release_backup_and_export">備份與匯出</string>
+    <string name="release_backup_summary">還原備份或匯出收藏庫</string>
+    <string name="release_storage_summary">查看收藏庫與檔案的空間用量</string>
+    <string name="release_capture_recognition">擷取與辨識</string>
+    <string name="release_capture_summary">自動辨識文字、辨識佇列與快速擷取</string>
+    <string name="release_appearance">外觀</string>
+    <string name="release_appearance_summary">主題、裝置色彩、玻璃效果與語言</string>
+    <string name="release_privacy_permissions">隱私與權限</string>
+    <string name="release_privacy_summary">麥克風權限、受保護的項目與最近使用畫面</string>
+    <string name="release_about_summary">版本、隱私政策、授權與使用介紹</string>
+    <string name="release_group_data">資料</string>
+    <string name="release_group_capture">擷取</string>
+    <string name="release_group_personal">應用程式設定</string>
+    <string name="release_group_information">應用程式資訊</string>
+    <string name="release_group_ai">智慧功能</string>
+    <string name="release_group_debug">開發工具</string>
+    <string name="release_ocr_section">文字辨識</string>
+    <string name="release_auto_ocr">自動辨識新圖片</string>
+    <string name="release_auto_ocr_description">只影響新加入的圖片，不會變更既有作業或 PDF。仍可手動辨識。</string>
+    <string name="release_queue_unprocessed">尚未辨識</string>
+    <string name="release_queue_recognize">辨識文字</string>
+    <string name="release_capture_shortcuts">快速擷取</string>
+    <string name="release_widget_help">將 Enfold 小工具加入主畫面，即可快速擷取文字與相片。小工具不會顯示已儲存的內容。</string>
+    <string name="release_tile_help">從畫面頂端往下滑兩次，在快速設定選擇編輯，再將 Enfold 磁磚移到啟用區。</string>
+    <string name="release_microphone">麥克風</string>
+</resources>

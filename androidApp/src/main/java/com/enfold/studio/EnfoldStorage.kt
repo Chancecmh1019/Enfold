@@ -30,14 +30,13 @@ internal fun StoragePanel(model: CaptureModel, rows: List<Capture>, busy: Boolea
     }
     Surface(shape = EnfoldDesign.card, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.storage_heading), style = MaterialTheme.typography.titleMedium)
             val stats = result?.getOrNull()
             when {
                 stats != null -> {
                     StorageLine(R.string.storage_originals, Formatter.formatFileSize(context, stats.originals))
                     StorageLine(R.string.storage_database, Formatter.formatFileSize(context, stats.database))
                     StorageLine(R.string.storage_temporary, Formatter.formatFileSize(context, stats.temporary))
-                    StorageLine(R.string.storage_models, Formatter.formatFileSize(context, stats.modelCache))
+                    if (stats.modelCache > 0) StorageLine(R.string.storage_models, Formatter.formatFileSize(context, stats.modelCache))
                     StorageLine(R.string.storage_free, Formatter.formatFileSize(context, stats.available))
                     Text(stringResource(R.string.storage_note), style = MaterialTheme.typography.bodySmall)
                 }

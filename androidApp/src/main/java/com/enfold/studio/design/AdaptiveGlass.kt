@@ -1,5 +1,7 @@
 package com.enfold.studio.design
 
+import com.enfold.studio.LocalEnfoldPreferences
+
 import android.animation.ValueAnimator
 import android.app.ActivityManager
 import android.app.UiModeManager
@@ -66,11 +68,12 @@ internal val LocalFloatingChromeInset = staticCompositionLocalOf { 0.dp }
 internal fun glassTier(enabled: Boolean): GlassTier {
     val context = LocalContext.current
     val view = LocalView.current
+    val allowed = LocalEnfoldPreferences.current.glassAllowed(Build.VERSION.SDK_INT)
     val lowRam = remember(context) { context.getSystemService(ActivityManager::class.java)?.isLowRamDevice == true }
     val power = remember(context) { context.getSystemService(PowerManager::class.java) }
-    var saving by remember(power) { mutableStateOf(power?.isPowerSaveMode == true) }
-    var useContrast by remember(context) { mutableStateOf(Build.VERSION.SDK_INT >= 34 && contrast(context)) }
-    val disabled = !enabled || Build.VERSION.SDK_INT < 31 || lowRam || !view.isHardwareAccelerated
+    var saving by remember(power, allowed, enabled) { mutableStateOf(power?.isPowerSaveMode == true) }
+    var useContrast by remember(context, allowed, enabled) { mutableStateOf(Build.VERSION.SDK_INT >= 34 && contrast(context)) }
+    val disabled = !enabled || !allowed || lowRam || !view.isHardwareAccelerated
     if (!disabled) {
         DisposableEffect(context, power) {
             val receiver = object : BroadcastReceiver() {

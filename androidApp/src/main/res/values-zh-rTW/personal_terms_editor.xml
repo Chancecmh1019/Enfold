@@ -1,0 +1,10 @@
+<resources>
+    <string name="terms_editor_help">每次加入一個完整詞語。按下「儲存」前，變更只會保留在這裡。</string>
+    <string name="terms_editor_empty">目前還沒有詞語。</string>
+    <string name="terms_discard_warning">個人詞庫有尚未儲存的變更。</string>
+    <string name="terms_keep_editing">繼續編輯</string>
+    <string name="terms_discard_changes">捨棄變更</string>
+    <string name="terms_save_conflict">已儲存的詞庫有其他變更。請關閉並重新開啟，查看最新詞庫。</string>
+    <string name="terms_invalid">請輸入未加入過的詞語，不含逗號或換行，並確認詞庫未超出容量。</string>
+    <string name="terms_organizer_help">啟用裝置端整理時，已儲存且出現在原文中的詞語會供 AI 產生標題時參考。不會改動錄音或自動辨識結果。</string>
+</resources>

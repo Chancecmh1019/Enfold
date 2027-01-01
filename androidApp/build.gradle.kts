@@ -1,3 +1,7 @@
+import groovy.json.JsonSlurper
+import java.nio.file.Files
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.android.application)
@@ -6,12 +10,58 @@ plugins {
 }
 val includeLocalAi = providers.gradleProperty("enfoldLocalAi").orNull == "true"
 val reAlignedPreview = providers.gradleProperty("enfoldReAlignedTest").orNull == "true"
+val includePlayAi = providers.gradleProperty("enfoldPlayAi").orNull == "true"
 val speechPreview = providers.gradleProperty("enfoldSpeechTest").orNull == "true"
 val perfRevision = providers.gradleProperty("enfoldPerfRevision").orElse("local").get()
 require(perfRevision == "local" || perfRevision.matches(Regex("[a-f0-9]{7,40}"))) {
     "Use a Git commit SHA for enfoldPerfRevision."
 }
 require(!(includeLocalAi && reAlignedPreview)) { "Use one optional AI profile at a time." }
+require(!includePlayAi || (!includeLocalAi && !reAlignedPreview && !speechPreview)) {
+    "Use the Play delivery profile separately from existing local and test profiles."
+}
+if (includePlayAi) {
+    require(providers.gradleProperty("enfoldPlayDataSyncReviewed").orNull == "true") {
+        "Review the Play delivery foreground-service permissions and declarations before enabling the profile."
+    }
+    require(providers.gradleProperty("enfoldLfmTermsReviewed").orNull == "true") {
+        "Review Liquid AI redistribution conditions before enabling the Play delivery profile."
+    }
+    val entries = JsonSlurper().parse(rootProject.file("gradle/play-ai-inputs.json")) as List<*>
+    for (raw in entries) {
+        val entry = raw as Map<*, *>
+        val assets = rootProject.file("${entry["pack"]}/src/main/assets")
+        val payload = assets.resolve(entry["file"] as String)
+        require(payload.isFile && !Files.isSymbolicLink(payload.toPath()) && payload.length() == (entry["bytes"] as Number).toLong()) {
+            "Missing or wrong-sized Play input: ${entry["pack"]}/${entry["file"]}."
+        }
+        val digest = MessageDigest.getInstance("SHA-256")
+        payload.inputStream().buffered().use { input ->
+            val buffer = ByteArray(1 shl 20)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        require(digest.digest().joinToString("") { "%02x".format(it) } == entry["sha256"]) {
+            "SHA-256 does not match the pinned Play input for ${entry["pack"]}."
+        }
+        val legal = entry["legal"] as List<*>
+        require(legal.all { name ->
+            assets.resolve(name as String).let { file -> file.isFile && !Files.isSymbolicLink(file.toPath()) && file.length() in 1..(1L shl 20) }
+        }) { "Stage the required upstream legal files for ${entry["pack"]}." }
+        val license = assets.resolve("LICENSE.txt").readBytes()
+        require(MessageDigest.getInstance("SHA-256").digest(license).joinToString("") { "%02x".format(it) }
+            == entry["licenseSha256"]) { "Wrong license text for ${entry["pack"]}." }
+        val notice = assets.resolve("NOTICE.txt").readText()
+        require(notice.contains(entry["source"] as String) && notice.contains(entry["revision"] as String)) {
+            "NOTICE must include the pinned upstream source and revision for ${entry["pack"]}."
+        }
+        val allowed = setOf(entry["file"]) + legal
+        require(assets.list()?.toSet() == allowed) { "Unexpected assets in ${entry["pack"]}." }
+    }
+}
 val llamaRevision = "c5d32a1369bd50305e1371f745d0068dea36de29"
 android {
     namespace = "com.enfold.studio"
@@ -23,6 +73,7 @@ android {
         versionName = "0.0.1"
         versionCode = 1
         buildConfigField("String", "PERF_REVISION", "\"$perfRevision\"")
+        buildConfigField("boolean", "PLAY_AI_DELIVERY", includePlayAi.toString())
     }
     val releaseStore = providers.environmentVariable("ENFOLD_RELEASE_STORE_FILE")
     val releasePassword = providers.environmentVariable("ENFOLD_KEYSTORE_PASSWORD")
@@ -52,7 +103,11 @@ android {
             "Run scripts/prepare-test-speech.sh first."
         }
     }
-    if (includeLocalAi || reAlignedPreview) {
+    sourceSets.named("main") {
+        kotlin.directories += if (includePlayAi) "src/playAi/java" else "src/offlineAi/java"
+    }
+    if (includePlayAi) assetPacks += setOf(":play_lfm", ":play_granite", ":play_realigned", ":play_speech")
+    if (includeLocalAi || reAlignedPreview || includePlayAi) {
         if (includeLocalAi) assetPacks += setOf(":local_ai")
         if (reAlignedPreview) {
             sourceSets.getByName("preview").assets.srcDir("src/reAlignedPreview/assets")
@@ -80,6 +135,9 @@ android {
     buildFeatures { compose = true; buildConfig = true }
 }
 androidComponents {
+    beforeVariants(selector().withBuildType("debug")) { variant ->
+        if (includePlayAi) variant.enable = false
+    }
     beforeVariants(selector().withBuildType("preview")) { variant ->
         variant.enable = reAlignedPreview || speechPreview
     }
@@ -90,6 +148,7 @@ androidComponents {
 ksp { arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.path) }
 
 dependencies {
+    if (includePlayAi) implementation(libs.play.ai.delivery)
     implementation(libs.opencc4j)
     implementation("net.java.dev.jna:jna:5.18.1@aar")
     implementation("com.alphacephei:vosk-android:0.3.75@aar")

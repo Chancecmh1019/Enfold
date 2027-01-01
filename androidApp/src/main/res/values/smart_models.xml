@@ -1,0 +1,37 @@
+<resources>
+    <string name="smart_model_defaults">Models supplied with Enfold</string>
+    <string name="smart_model_defaults_note">These models perform recognition. They do not count as the one optional organization model.</string>
+    <string name="smart_model_ocr_name">Image and PDF text recognition</string>
+    <string name="smart_model_ocr_status">Google ML Kit Chinese text recognition, included with the app.</string>
+    <string name="smart_model_speech_name">Mandarin audio transcription</string>
+    <string name="smart_model_speech_unavailable">This installation does not include the speech model. Recording and playback still work.</string>
+    <string name="smart_model_speech_ready">Vosk Mandarin speech recognition is available on this device.</string>
+    <string name="smart_model_downloads">Choose an organization model</string>
+    <string name="smart_model_one">Choose at most one. Text is organized on this device; file size is not a guarantee of memory use, speed, or accuracy.</string>
+    <string name="smart_model_nonplay">App downloads require the Google Play edition with AI model packs. This installation cannot download them.</string>
+    <string name="smart_model_lfm_detail">A lightweight multilingual instruction model. Suitable for testing note summaries and simple formats, but check dates, figures and Traditional Chinese details.</string>
+    <string name="smart_model_granite_detail">A compact IBM instruction model for summarizing documents and producing structured text. The largest file here; mobile speed and Traditional Chinese quality still need validation.</string>
+    <string name="smart_model_realigned_detail">The smallest download here. A community adaptation of Qwen for multilingual prompts. Earlier Enfold previews used it; neutrality and faithfulness are not guaranteed.</string>
+    <string name="smart_model_size_format">Model file: %1$s</string>
+    <string name="smart_model_active">Selected on-device model</string>
+    <string name="smart_model_not_selected">No organization model is selected.</string>
+    <string name="smart_model_unavailable">Unavailable in this installation.</string>
+    <string name="smart_model_device">A compatible model runtime is not available on this device.</string>
+    <string name="smart_model_consent_needed">Google Play is waiting for Wi-Fi or download confirmation.</string>
+    <string name="smart_model_open_consent">Review download in Google Play</string>
+    <string name="smart_model_downloading">Downloading or preparing the model…</string>
+    <string name="smart_model_remove">Remove model</string>
+    <string name="smart_model_retry">Retry download</string>
+    <string name="smart_model_replace">Switch to this model</string>
+    <string name="smart_model_download">Download model</string>
+    <string name="smart_model_checking">Checking the downloaded model file…</string>
+    <string name="smart_model_problem_request">Google Play could not start or finish this download. Please retry.</string>
+    <string name="smart_model_space">There is not enough free space for this model.</string>
+    <string name="smart_model_problem_remove">The old model was not removed. Another model was not downloaded.</string>
+    <string name="smart_model_problem_integrity">The downloaded file did not match the verified model. It will not be used.</string>
+    <string name="smart_model_confirm_title">Download %1$s</string>
+    <string name="smart_model_replace_confirm">Remove the previous organization model before downloading %1$s. Your saved captures stay on this device.</string>
+    <string name="smart_model_download_confirm">Google Play will download a model file of about %1$s. Enfold will verify the file before using it.</string>
+    <string name="smart_model_remove_confirm">Remove %1$s from this device. Your saved captures are not affected.</string>
+    <string name="smart_model_problem_inference">The model did not pass a basic on-device check. It will not be used. Check available memory or choose another model.</string>
+</resources>

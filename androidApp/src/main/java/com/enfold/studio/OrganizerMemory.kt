@@ -7,10 +7,10 @@ internal const val MAX_MEMORY_CHARS = 120
 
 internal data class SavedMemory(val id: String, val text: String)
 internal data class OrganizerMemory(
-    val enabled: Boolean = false,
-    val referencePinned: Boolean = false,
+    val enabled: Boolean = true,
+    val referencePinned: Boolean = true,
     val saved: List<SavedMemory> = emptyList(),
-    val deadlinesFirst: Boolean = false,
+    val deadlinesFirst: Boolean = true,
 )
 
 internal data class OrganizerReference(
@@ -22,6 +22,7 @@ internal data class OrganizerContext(
     val preferences: List<String> = emptyList(),
     val relatedTitles: List<String> = emptyList(),
     val deadlinesFirst: Boolean = false,
+    val spellings: List<String> = emptyList(),
 ) {
     val isEmpty get() = preferences.isEmpty() && relatedTitles.isEmpty()
 }

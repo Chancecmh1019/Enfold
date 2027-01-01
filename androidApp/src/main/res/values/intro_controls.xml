@@ -1,0 +1,5 @@
+<resources>
+    <string name="intro_stage_capture_title">Capture and collect</string>
+    <string name="intro_stage_microphone_note">Optional. Choose Skip at the top to continue without granting access.</string>
+    <string name="intro_stage_system_apps">System camera and calendar</string>
+</resources>

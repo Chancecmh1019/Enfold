@@ -57,6 +57,15 @@ Use the [Enfold issue tracker](https://github.com/Chancecmh1019/Enfold/issues)
 to contact the maintainers about privacy. It is a public GitHub service; do
 not include private captures, backups, identifiers, or other sensitive details.
 
+## Optional screen capture
+
+If you choose Enfold screen capture, Android asks you to approve access for
+that session. Enfold takes one frame, immediately stops screen access, and
+shows a draft for review. The screenshot, optional text and optional recording
+are stored in your library only when you select Send. Enfold does not observe
+your hardware keys, monitor your screen in the background, or use an overlay
+permission. Optional shortcut setup does not itself grant access to the screen.
+
 ## Optional microphone and manual handoff
 
 Enfold requests microphone access only after you explicitly choose to enable it in setup or choose to record. Recording ends when stopped or when you leave the app. Interrupted drafts can remain in private storage

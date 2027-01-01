@@ -1,0 +1,8 @@
+<resources>
+    <string name="backup_plain_zip">匯出未加密的 ZIP</string>
+    <string name="backup_plain_warning">任何可存取未加密備份檔案的人，都能讀取其中的內容。</string>
+    <string name="backup_import_hint">可先預覽備份再還原。現有的項目與收藏集會保留。</string>
+    <string name="backup_other_formats">其他格式</string>
+    <string name="capture_add_url">新增網頁連結</string>
+    <string name="capture_add_contact">儲存聯絡電話</string>
+</resources>

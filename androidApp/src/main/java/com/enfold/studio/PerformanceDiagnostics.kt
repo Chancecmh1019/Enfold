@@ -65,12 +65,14 @@ private suspend fun diagnoseOcr(context: Context, timing: OcrTiming) = withConte
 
 @Composable
 internal fun PerformanceDiagnostics() {
+    val capabilities = LocalReleaseCapabilities.current
+    if (!capabilities.showDiagnostics) return
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
     var result by rememberSaveable { mutableStateOf("") }
     fun test(model: Boolean) {
-        if (running) return
+        if (running || model && !capabilities.canOrganize) return
         running = true
         scope.launch {
             val modelTiming = InferenceTiming()
@@ -100,7 +102,7 @@ internal fun PerformanceDiagnostics() {
     }
     Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
         Text(stringResource(R.string.perf_explanation), style = MaterialTheme.typography.bodyMedium)
-        EnfoldButton(onClick = { test(true) }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+        if (capabilities.canOrganize) EnfoldButton(onClick = { test(true) }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.perf_test_model))
         }
         EnfoldOutlinedButton(onClick = { test(false) }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
