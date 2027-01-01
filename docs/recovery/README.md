@@ -25,7 +25,7 @@ later ff79b67 APK. The shipped APK is not a substitute for a source backup.
   organizer draft with a grammar-constrained title/category and verbatim
   evidence chosen by index. Source outlines are presented as an indented
   hierarchy, not the original mind-map graphic.
-- Not restored: the exact ff79b67 build tree and distribution-specific speech
+- Not restored: the exact ff79b67 build tree and Google Play on-demand speech
   assets. Neither the rebuilt model profile nor these visual changes have been
   tested on a device. This is not a release.
 
@@ -33,3 +33,15 @@ later ff79b67 APK. The shipped APK is not a substitute for a source backup.
 Keep signing keys, model weights, user captures, and APKs out of Git. Do not
 release a test build until its source commit is present on the remote and a
 fresh checkout can be verified against that commit. Keep release signing on main.
+
+To include offline Mandarin recognition in the debug preview:
+
+```sh
+bash scripts/prepare-test-speech.sh
+bash scripts/prepare-local-ai.sh --realigned
+./gradlew -PenfoldSpeechTest=true -PenfoldReAlignedTest=true :androidApp:assembleDebug
+```
+
+The speech asset is fetched from the official Vosk model list, hash checked at
+build preparation and checked again when staged. This does not restore Google
+Play's prior on-demand speech pack or enable the INTERNET permission.

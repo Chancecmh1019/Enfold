@@ -6,6 +6,7 @@ plugins {
 }
 val includeLocalAi = providers.gradleProperty("enfoldLocalAi").orNull == "true"
 val reAlignedPreview = providers.gradleProperty("enfoldReAlignedTest").orNull == "true"
+val speechPreview = providers.gradleProperty("enfoldSpeechTest").orNull == "true"
 require(!(includeLocalAi && reAlignedPreview)) { "Use one optional AI profile at a time." }
 val llamaRevision = "c5d32a1369bd50305e1371f745d0068dea36de29"
 android {
@@ -34,6 +35,12 @@ android {
         isDebuggable = false
         isMinifyEnabled = false
     }
+    if (speechPreview) {
+        sourceSets.getByName("debug").assets.srcDir("src/speechPreview/assets")
+        require(file("src/speechPreview/assets/vosk-model-small-cn-0.22.zip").length() == 43898754L) {
+            "Run scripts/prepare-test-speech.sh first."
+        }
+    }
     if (includeLocalAi || reAlignedPreview) {
         if (includeLocalAi) assetPacks += setOf(":local_ai")
         if (reAlignedPreview) {
@@ -61,7 +68,7 @@ android {
 }
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (reAlignedPreview) variant.enable = false
+        if (reAlignedPreview || speechPreview) variant.enable = false
     }
 }
 ksp { arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.path) }

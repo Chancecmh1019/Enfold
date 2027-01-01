@@ -42,7 +42,9 @@ internal class VoiceWork(
         if (edits.value[id] === saved) edits.value = edits.value - id
     }
 
-    fun start(id: String, model: File) {
+    fun start(id: String, model: File) = start(id) { model }
+
+    fun start(id: String, prepareModel: suspend () -> File) {
         if (id in jobs) return
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -51,6 +53,8 @@ internal class VoiceWork(
                     report(VoiceIssue.Unavailable)
                     return@launch
                 }
+                val model = prepareModel()
+                ensureActive()
                 val raw = recognize(store.asset(hash), model)
                 ensureActive()
                 if (!withContext(Dispatchers.IO) { store.saveRecognition(id, hash, raw, model.name) }) {

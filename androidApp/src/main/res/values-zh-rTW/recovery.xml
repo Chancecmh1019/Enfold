@@ -13,4 +13,5 @@
     <string name="source_table">原文表格</string>
     <string name="source_outline">顯示原文架構</string>
     <string name="hide_source_outline">收起原文架構</string>
-    <string name="draft_category_work">工作</string>\n    <string name="draft_category_study">學習</string>\n    <string name="draft_category_personal">生活</string>\n    <string name="draft_category_reference">參考資料</string>\n    <string name="draft_category_general">一般</string>\n</resources>
+    <string name="draft_category_work">工作</string>\n    <string name="draft_category_study">學習</string>\n    <string name="draft_category_personal">生活</string>\n    <string name="draft_category_reference">參考資料</string>\n    <string name="draft_category_general">一般</string>\n    <string name="transcribe_offline_mandarin">離線轉錄華語</string>
+</resources>

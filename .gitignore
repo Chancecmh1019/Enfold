@@ -11,3 +11,5 @@ local.properties
 **/.cxx/
 /androidApp/src/reAlignedPreview/assets/*.gguf
 /androidApp/src/reAlignedPreview/assets/*.gguf.part
+/androidApp/src/speechPreview/assets/*.zip
+/androidApp/src/speechPreview/assets/*.part

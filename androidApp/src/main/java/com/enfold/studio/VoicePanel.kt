@@ -203,12 +203,20 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
     val active by model.voice.active.collectAsState()
     val corrected = drafts[row.id]?.text ?: data.optString("transcript", data.optString("asr"))
     val status by model.state.collectAsState()
+    val bundled by produceState(false, context) {
+        value = BundledVoicePreview.available(context.applicationContext)
+    }
     Text(stringResource(R.string.asr_hint))
     if (row.id in active) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         WallAction(R.string.cancel, { model.voice.cancel(row.id) })
-    } else if (!data.has("asr")) files.forEach { file ->
-        WallActionWithHash(file.name, !status.busy) { model.voice.start(row.id, file) }
+    } else if (!data.has("asr")) {
+        if (bundled) WallAction(R.string.transcribe_offline_mandarin,
+            { model.voice.start(row.id) { BundledVoicePreview.prepare(context.applicationContext) } },
+            !status.busy)
+        files.filterNot { bundled && it.name == BundledVoicePreview.sha }.forEach { file ->
+            WallActionWithHash(file.name, !status.busy) { model.voice.start(row.id, file) }
+        }
     }
     if (data.has("asr")) {
         Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainer,
