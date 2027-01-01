@@ -1,0 +1,67 @@
+name: Enfold onboarding review
+
+on:
+  push:
+    branches: [design/onboarding, release/verified-integration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  onboarding:
+    if: github.ref == 'refs/heads/design/onboarding' || github.ref == 'refs/heads/release/verified-integration'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: phone
+            profile: pixel_6
+          - device: tablet
+            profile: pixel_c
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build and check onboarding
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
+          python3 -B scripts/check-design.py
+          ./gradlew --no-daemon --max-workers=2 :androidApp:assembleDebug :androidApp:lintDebug
+      - name: Enable KVM
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Review first run on a dedicated AOSP emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          ram-size: 3072M
+          cores: 2
+          emulator-boot-timeout: 420
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: false
+          script: >-
+            python3 -B scripts/capture-onboarding-review.py
+            androidApp/build/outputs/apk/debug/androidApp-debug.apk
+            build/onboarding-review
+            ${{ matrix.device }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Enfold-onboarding-${{ matrix.device }}
+          path: build/onboarding-review/
+          if-no-files-found: warn

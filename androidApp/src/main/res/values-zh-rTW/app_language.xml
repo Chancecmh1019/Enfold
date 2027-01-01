@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_language_title">選擇語言</string>
-    <string name="app_language_intro_body">請選擇介面與接下來的設定流程所使用的語言。這不會更改您已儲存的內容，之後也可以在設定中切換。</string>
+    <string name="app_language_intro_body">請選擇介面語言。已儲存的內容不會變更。</string>
     <string name="app_language_change_failed">無法切換應用程式語言，請再試一次。</string>
 </resources>

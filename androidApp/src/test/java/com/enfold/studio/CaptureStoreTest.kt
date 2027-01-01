@@ -666,6 +666,25 @@ class CaptureStoreTest {
         assertNotNull(rows.rows[id])
     }
 
+    @Test fun deletingSelectedCollectionsLeavesCapturesAndUnselectedMemberships() = runBlocking {
+        val (_, rows, store) = fixture()
+        store.capture(listOf(textInput("Shared capture", "entry"), textInput("Another capture", "entry")))
+        val (first, second) = rows.rows.values.toList()
+        val left = store.createCollection("Left collection")
+        val middle = store.createCollection("Middle collection")
+        val keep = store.createCollection("Keep this collection")
+        store.setCollectionItem(left, first.id, true)
+        store.setCollectionItem(middle, second.id, true)
+        store.setCollectionItem(keep, first.id, true)
+        val before = rows.rows.toMap()
+
+        store.deleteCollections(setOf(left, middle))
+
+        assertEquals(listOf(ManualCollection(keep, "Keep this collection")), store.library().collections)
+        assertEquals(listOf(CollectionItem(keep, first.id)), store.library().items)
+        assertEquals(before, rows.rows)
+    }
+
     @Test fun selectedItemAndCollectionExportsContainOnlyTheirVisibleScope() = runBlocking {
         val (_, original, source) = fixture()
         source.capture(listOf(file("Shared payload"), file("Shared payload"), file("Outside scope")))

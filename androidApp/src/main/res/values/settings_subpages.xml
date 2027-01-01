@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_plain_note">This ZIP is not encrypted.</string>
+    <string name="settings_restore_note">Review the backup before importing.</string>
+    <string name="settings_storage_note">The library total counts each original file once.</string>
+    <string name="settings_auto_ocr_note">Recognize text in new images automatically.</string>
+    <string name="settings_mic_note">The microphone is used only when you start recording.</string>
+    <string name="settings_picker_note">Enfold can access only the files you select.</string>
+    <string name="settings_camera_note">Your camera app takes the photo.</string>
+    <string name="settings_calendar_note">Review the event in your calendar app before saving.</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_reminders_note">Allow notifications so scheduled reminders can appear.</string>
+    <string name="settings_widgets_picker">You can also add widgets from your launcher\'s widget picker.</string>
+    <string name="settings_tile_note">Add a capture tile to Quick Settings.</string>
+    <string name="settings_launcher_note">Touch and hold the Enfold icon for capture shortcuts.</string>
+    <string name="settings_desktop_note">Preview the excerpts before exporting them to your computer.</string>
+    <string name="settings_rule_preview">Preview matches</string>
+    <string name="settings_rule_note">This preview does not change any items.</string>
+    <string name="settings_one_model">You can use one organizing model at a time.</string>
+</resources>

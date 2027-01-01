@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.SettingsDetailRow
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -36,15 +37,11 @@ internal fun DesktopAccessSettings(model: CaptureModel, state: InboxState) {
     val save = rememberLauncherForActivityResult(remember { DesktopExcerptDestination() }) {
         model.completeDesktopExcerptExport(it)
     }
-    SettingsSection(R.string.desktop_access_title) {
-        Text(stringResource(R.string.desktop_access_how), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(R.string.desktop_access_boundary), style = MaterialTheme.typography.bodySmall)
-    }
-    HorizontalDivider()
-    SettingsSection(R.string.collections) {
+    SettingsSection(R.string.collections, R.drawable.ic_desktop_scope) {
+        Text(stringResource(R.string.settings_desktop_note), style = MaterialTheme.typography.bodySmall)
         if (state.library.collections.isEmpty()) Text(stringResource(R.string.desktop_access_no_collections))
         for (collection in state.library.collections) {
-            EnfoldOutlinedButton(onClick = {
+            SettingsDetailRow(collection.name, R.drawable.ic_nav_collections, enabled = !loading && !state.busy, onClick = {
                 loading = true
                 scope.launch {
                     try {
@@ -57,9 +54,7 @@ internal fun DesktopAccessSettings(model: CaptureModel, state: InboxState) {
                         loading = false
                     }
                 }
-            }, modifier = Modifier.fillMaxWidth(), enabled = !loading && !state.busy) {
-                Text(collection.name)
-            }
+            })
         }
     }
     preview?.let { approved ->

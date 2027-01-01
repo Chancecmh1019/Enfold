@@ -1,0 +1,56 @@
+name: Enfold launch motion review
+
+on:
+  push:
+    branches: [design/launch-motion, release/verified-integration]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  launch-motion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build the emulator APK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
+          ./gradlew --no-daemon --max-workers=2 :androidApp:assembleDebug
+      - name: Enable virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+      - name: Record real launcher, direct capture and reduced-motion paths
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          cores: 2
+          emulator-boot-timeout: 420
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim
+          disable-animations: false
+          script: >-
+            python3 -B scripts/check-launch-motion.py
+            androidApp/build/outputs/apk/debug/androidApp-debug.apk
+            build/launch-motion-review
+      - name: Upload launch recordings
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Enfold-launch-motion-review
+          path: build/launch-motion-review/
+          if-no-files-found: warn
+          retention-days: 7

@@ -2,7 +2,7 @@ name: Screenshot foreground review
 
 on:
   push:
-    branches: [fix/screenshot-foreground]
+    branches: [fix/screenshot-foreground, release/verified-integration]
   workflow_dispatch:
 
 permissions:

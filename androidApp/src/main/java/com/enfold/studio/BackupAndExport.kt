@@ -1,22 +1,14 @@
 package com.enfold.studio
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.enfold.studio.design.Editorial
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import com.enfold.studio.design.EnfoldButton
-import com.enfold.studio.design.EnfoldDesign
-import com.enfold.studio.design.EnfoldFilledTonalButton
-import com.enfold.studio.design.EnfoldOutlinedButton
-import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.design.SettingsDetailRow
 
 @Composable
 internal fun BackupAndExportContent(
@@ -26,40 +18,32 @@ internal fun BackupAndExportContent(
     exportPlain: () -> Unit,
     importBackup: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
-        SettingsSection(R.string.backup_settings_library_copy) {
-            Text(stringResource(R.string.backup_settings_library_help),
-                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            EnfoldButton(onClick = exportEncrypted, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.export_encrypted))
-            }
-            EnfoldFilledTonalButton(onClick = importBackup, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.import_zip))
-            }
-            EnfoldTextButton(onClick = exportPlain, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.backup_plain_zip))
-            }
-            Text(stringResource(R.string.backup_plain_warning), style = MaterialTheme.typography.bodySmall,
-                color = colors.onSurfaceVariant)
+    SettingsSection(R.string.backup_settings_library_copy, R.drawable.ic_settings_disk) {
+        Column(verticalArrangement = Arrangement.spacedBy(Editorial.join)) {
+            SettingsDetailRow(stringResource(R.string.export_encrypted), R.drawable.ic_settings_lock,
+                emphasized = true, enabled = !busy, shape = Editorial.rowShape(0, 1), onClick = exportEncrypted)
+            SettingsDetailRow(stringResource(R.string.backup_plain_zip), R.drawable.ic_export_items,
+                detail = stringResource(R.string.settings_plain_note), enabled = !busy,
+                shape = Editorial.rowShape(1, 1), onClick = exportPlain)
         }
-        HorizontalDivider(color = colors.outlineVariant)
-        SettingsSection(R.string.backup_settings_files) {
-            Text(stringResource(R.string.backup_settings_files_help),
-                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            listOf(
-                Readable.Markdown to R.string.backup_settings_markdown,
-                Readable.Originals to R.string.backup_settings_originals,
-            ).forEach { (format, label) ->
-                key(format) {
-                    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) {
-                        if (it != null) model.readable(it, format)
-                    }
-                    EnfoldOutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+    }
+    SettingsSection(R.string.restore, R.drawable.ic_restore) {
+        SettingsDetailRow(stringResource(R.string.import_zip), R.drawable.ic_restore,
+            detail = stringResource(R.string.settings_restore_note), enabled = !busy, onClick = importBackup)
+    }
+    SettingsSection(R.string.backup_settings_files, R.drawable.ic_editorial_document) {
+        listOf(
+            Triple(Readable.Markdown, R.string.backup_settings_markdown, R.drawable.ic_editorial_document),
+            Triple(Readable.Originals, R.string.backup_settings_originals, R.drawable.ic_settings_layers),
+        ).forEach { (format, label, icon) ->
+            key(format) {
+                val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) {
+                    if (it != null) model.readable(it, format)
+                }
+                SettingsDetailRow(stringResource(label), icon, enabled = !busy, onClick = {
                         model.flushDetailEdits()
                         picker.launch("Enfold-${format.name}.${format.suffix}")
-                    }) { Text(stringResource(label)) }
-                }
+                    })
             }
         }
     }

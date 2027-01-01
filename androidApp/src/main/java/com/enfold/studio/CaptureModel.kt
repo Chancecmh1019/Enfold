@@ -298,7 +298,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     }
     fun renameCollection(id: String, name: String, onRenamed: () -> Unit) =
         action(onSuccess = onRenamed) { store.renameCollection(id, name) }
-    fun deleteCollection(id: String) = action { store.deleteCollection(id) }
+    fun deleteCollections(ids: Set<String>, onDeleted: () -> Unit) =
+        action(onSuccess = onDeleted) { store.deleteCollections(ids) }
     fun setCollectionItem(collectionId: String, captureId: String, included: Boolean) = action {
         store.setCollectionItem(collectionId, captureId, included)
     }

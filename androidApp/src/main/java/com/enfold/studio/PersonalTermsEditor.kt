@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.SettingsDetailRow
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -23,9 +24,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun PersonalTermsSettingsEntry() {
     var open by rememberSaveable { mutableStateOf(false) }
-    EnfoldOutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.personal_terms_title))
-    }
+    SettingsDetailRow(stringResource(R.string.personal_terms_title), R.drawable.ic_editorial_document,
+        onClick = { open = true })
     if (open) PersonalTermsEditor { open = false }
 }
 

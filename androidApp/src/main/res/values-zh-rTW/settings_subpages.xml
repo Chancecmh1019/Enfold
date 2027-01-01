@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_plain_note">此 ZIP 檔未加密。</string>
+    <string name="settings_restore_note">匯入前可先預覽備份。</string>
+    <string name="settings_storage_note">收藏庫總量不重複計算共用的原始檔。</string>
+    <string name="settings_auto_ocr_note">自動辨識新圖片中的文字。</string>
+    <string name="settings_mic_note">只有在您開始錄音時才會使用麥克風。</string>
+    <string name="settings_picker_note">Enfold 只能存取您所選的檔案。</string>
+    <string name="settings_camera_note">由您裝置的相機應用程式拍攝。</string>
+    <string name="settings_calendar_note">儲存前，請在行事曆應用程式確認活動內容。</string>
+    <string name="settings_notifications">通知</string>
+    <string name="settings_reminders_note">請允許通知，以便接收已排定的提醒。</string>
+    <string name="settings_widgets_picker">您也可以從主畫面的小工具選單新增。</string>
+    <string name="settings_tile_note">將擷取圖塊加入快速設定。</string>
+    <string name="settings_launcher_note">長按 Enfold 圖示即可使用擷取捷徑。</string>
+    <string name="settings_desktop_note">匯出至電腦前，請先確認要分享的摘錄。</string>
+    <string name="settings_rule_preview">預覽符合條件的項目</string>
+    <string name="settings_rule_note">預覽不會修改任何項目。</string>
+    <string name="settings_one_model">一次只能使用一個整理模型。</string>
+</resources>

@@ -25,4 +25,5 @@
     <string name="backup_unlock_failed">비밀번호가 올바르지 않거나 백업이 손상되었거나 변경되었습니다. 가져온 항목이 없습니다.</string>
     <string name="backup_enter_again">보안을 위해 백업 비밀번호를 다시 입력하십시오.</string>
     <string name="collection_name_in_use">같은 이름의 컬렉션이 이미 있습니다.</string>
+    <string name="select_collections">컬렉션 선택</string>
 </resources>

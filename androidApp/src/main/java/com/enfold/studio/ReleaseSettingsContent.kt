@@ -1,5 +1,8 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.SettingsDetailRow
+import com.enfold.studio.design.SettingsDetailHeading
+import com.enfold.studio.design.SettingsToggleRow
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -21,9 +24,9 @@ import com.enfold.studio.design.EnfoldOutlinedButton
 import com.enfold.studio.design.EnfoldTextButton
 
 @Composable
-internal fun SettingsSection(title: Int, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsSection(title: Int, icon: Int, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-        Text(stringResource(title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        SettingsDetailHeading(title, icon)
         content()
     }
 }
@@ -35,23 +38,21 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
     val queue by model.ocrQueue.collectAsState()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var page by rememberSaveable { mutableIntStateOf(0) }
-    SettingsSection(R.string.release_ocr_section) {
-        ToggleLine(R.string.release_auto_ocr, automatic == true, automatic != null && !busy, model::setAutoImageOcr)
-        Text(stringResource(R.string.release_auto_ocr_description), style = MaterialTheme.typography.bodySmall)
-        EnfoldOutlinedButton(onClick = model::recognizeAll, enabled = !busy && queue.unprocessed.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ocr_all)) }
+    SettingsSection(R.string.release_ocr_section, R.drawable.ic_settings_scan) {
+        SettingsToggleRow(R.string.release_auto_ocr, R.drawable.ic_settings_scan, automatic == true,
+            enabled = automatic != null && !busy, detail = R.string.settings_auto_ocr_note, onChange = model::setAutoImageOcr)
+        SettingsDetailRow(stringResource(R.string.ocr_all), R.drawable.ic_settings_scan,
+            enabled = !busy && queue.unprocessed.isNotEmpty(), onClick = model::recognizeAll)
     }
-    HorizontalDivider()
-    SettingsSection(R.string.queue) {
+    SettingsSection(R.string.queue, R.drawable.ic_reminder_clock) {
         Text(stringResource(R.string.queue_hint, queue.pendingCount), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.recognition_queue_counts, queue.failed.size, queue.unprocessed.size),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         paused?.let { state ->
             if (state) Text(stringResource(R.string.ocr_queue_paused), style = MaterialTheme.typography.bodySmall)
-            EnfoldOutlinedButton(onClick = { model.setOcrPaused(!state) }, enabled = !busy,
-                modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (state) R.string.ocr_queue_resume else R.string.ocr_queue_pause))
-            }
+            SettingsDetailRow(stringResource(if (state) R.string.ocr_queue_resume else R.string.ocr_queue_pause),
+                if (state) R.drawable.ic_voice_play else R.drawable.ic_voice_pause,
+                enabled = !busy, onClick = { model.setOcrPaused(!state) })
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
             listOf(R.string.background_filter_pending, R.string.background_filter_failed,
@@ -68,16 +69,17 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
         val current = page.coerceIn(0, last)
         if (tasks.isEmpty()) Text(stringResource(R.string.background_task_empty), style = MaterialTheme.typography.bodySmall)
         tasks.drop(current * 12).take(12).forEach { task ->
-            Text(task.title.ifBlank { stringResource(R.string.untitled) }, style = MaterialTheme.typography.labelLarge)
-            EnfoldTextButton(enabled = !busy, onClick = {
-                if (task.ocrState == "queued") model.cancelOcr(task.id) else model.queueOcr(task.id)
-            }) {
-                Text(stringResource(when (task.ocrState) {
-                    "queued" -> R.string.ocr_cancel
-                    "idle" -> R.string.release_queue_recognize
-                    else -> R.string.ocr_retry
-                }))
+            val action = when (task.ocrState) {
+                "queued" -> R.string.ocr_cancel
+                "idle" -> R.string.release_queue_recognize
+                else -> R.string.ocr_retry
             }
+            SettingsDetailRow(
+                task.title.ifBlank { stringResource(R.string.untitled) }, R.drawable.ic_editorial_document,
+                detail = stringResource(action), enabled = !busy, onClick = {
+                    if (task.ocrState == "queued") model.cancelOcr(task.id) else model.queueOcr(task.id)
+                },
+            )
         }
         if (last > 0) FlowRow {
             if (current > 0) EnfoldTextButton(onClick = { page = current - 1 }) {
@@ -89,13 +91,9 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
         }
     }
     if (BuildConfig.SIDELOAD_AI_DELIVERY) {
-        HorizontalDivider()
-        SettingsSection(R.string.intro_access_web) { WebReadingPreference() }
+        SettingsSection(R.string.intro_access_web, R.drawable.ic_editorial_link) { WebReadingPreference() }
     }
-    if (termsAvailable) {
-        HorizontalDivider()
-        PersonalTermsSettingsEntry()
-    }
+    if (termsAvailable) PersonalTermsSettingsEntry()
 }
 
 @Composable
@@ -115,11 +113,11 @@ internal fun MicrophoneSettings(model: CaptureModel) {
             null
         }
     }
-    SettingsSection(R.string.permissions_android_access) {
-        PermissionExplanation(R.string.release_microphone,
+    SettingsSection(R.string.permissions_android_access, R.drawable.ic_settings_privacy) {
+        PermissionExplanation(R.string.release_microphone, R.drawable.ic_mic,
             if (microphone) R.string.connection_mic_granted else R.string.connection_mic_not_granted)
-        Text(stringResource(R.string.permissions_mic_usage), style = MaterialTheme.typography.bodySmall)
-        EnfoldOutlinedButton(onClick = {
+        Text(stringResource(R.string.settings_mic_note), style = MaterialTheme.typography.bodySmall)
+        SettingsDetailRow(stringResource(R.string.connection_android_settings), R.drawable.ic_nav_settings, onClick = {
             try {
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName)))
             } catch (_: ActivityNotFoundException) {
@@ -127,27 +125,22 @@ internal fun MicrophoneSettings(model: CaptureModel) {
             } catch (_: SecurityException) {
                 model.platformFailure(R.string.operation_error)
             }
-        }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.connection_android_settings)) }
-        HorizontalDivider()
-        PermissionExplanation(R.string.intro_access_photos, R.string.intro_access_photos_body)
-        PermissionExplanation(R.string.intro_access_camera, R.string.intro_access_camera_body)
-        PermissionExplanation(R.string.permissions_files, R.string.permissions_files_body)
-        PermissionExplanation(R.string.permissions_calendar, R.string.permissions_calendar_body)
-        ReminderPreferences()
-        PermissionExplanation(R.string.permissions_internet, when (network) {
+        })
+        PermissionExplanation(R.string.intro_access_photos, R.drawable.ic_photo, R.string.settings_picker_note)
+        PermissionExplanation(R.string.intro_access_camera, R.drawable.ic_take_photo, R.string.settings_camera_note)
+        PermissionExplanation(R.string.permissions_files, R.drawable.ic_editorial_document, R.string.settings_picker_note)
+        PermissionExplanation(R.string.permissions_calendar, R.drawable.ic_reminder_clock, R.string.settings_calendar_note)
+        PermissionExplanation(R.string.permissions_internet, R.drawable.ic_editorial_link, when (network) {
             true -> R.string.permissions_internet_optional
             false -> R.string.permissions_internet_offline
             null -> R.string.permissions_internet_unknown
         })
     }
+    SettingsSection(R.string.settings_notifications, R.drawable.ic_reminder_clock) {
+        ReminderPreferences(compact = true)
+    }
 }
 
 @Composable
-private fun PermissionExplanation(title: Int, summary: Int) {
-    Column(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.tiny),
-        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-        Text(stringResource(title), style = MaterialTheme.typography.labelLarge)
-        Text(stringResource(summary), style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
+private fun PermissionExplanation(title: Int, icon: Int, summary: Int) =
+    SettingsDetailRow(stringResource(title), icon, detail = stringResource(summary))

@@ -1,5 +1,7 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.SettingsGlyph
+import com.enfold.studio.design.SettingsDetailRow
 import com.enfold.studio.design.EnfoldButton
 import com.enfold.studio.design.EnfoldTextButton
 
@@ -34,18 +36,18 @@ internal fun StoragePanel(model: CaptureModel, rows: List<Capture>, busy: Boolea
     val stats = result?.getOrNull()
     when {
         stats != null -> {
-            SettingsSection(R.string.storage_local_library) {
+            SettingsSection(R.string.storage_local_library, R.drawable.ic_settings_disk) {
                 Text(Formatter.formatFileSize(context, stats.originals + stats.database),
                     style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                StorageUsageRow(R.string.storage_originals, Formatter.formatFileSize(context, stats.originals))
-                StorageUsageRow(R.string.storage_database, Formatter.formatFileSize(context, stats.database))
-                Text(stringResource(R.string.storage_note), style = MaterialTheme.typography.bodySmall)
+                StorageUsageRow(R.string.storage_originals, R.drawable.ic_photo, Formatter.formatFileSize(context, stats.originals))
+                StorageUsageRow(R.string.storage_database, R.drawable.ic_editorial_document, Formatter.formatFileSize(context, stats.database))
+                Text(stringResource(R.string.settings_storage_note), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            HorizontalDivider()
-            SettingsSection(R.string.storage_other_space) {
-                StorageUsageRow(R.string.storage_temporary, Formatter.formatFileSize(context, stats.temporary))
-                if (stats.modelCache > 0) StorageUsageRow(R.string.storage_models, Formatter.formatFileSize(context, stats.modelCache))
-                StorageUsageRow(R.string.storage_free, Formatter.formatFileSize(context, stats.available))
+            SettingsSection(R.string.storage_other_space, R.drawable.ic_settings_layers) {
+                StorageUsageRow(R.string.storage_temporary, R.drawable.ic_reminder_clock, Formatter.formatFileSize(context, stats.temporary))
+                if (stats.modelCache > 0) StorageUsageRow(R.string.storage_models, R.drawable.ic_settings_chip, Formatter.formatFileSize(context, stats.modelCache))
+                StorageUsageRow(R.string.storage_free, R.drawable.ic_settings_disk, Formatter.formatFileSize(context, stats.available))
             }
         }
         result == null -> Text(stringResource(R.string.storage_calculating))
@@ -54,16 +56,14 @@ internal fun StoragePanel(model: CaptureModel, rows: List<Capture>, busy: Boolea
 }
 
 @Composable
-private fun StorageUsageRow(label: Int, value: String) {
+private fun StorageUsageRow(label: Int, icon: Int, value: String) {
     val title = stringResource(label)
     val valueStyle = MaterialTheme.typography.labelLarge
     if (LocalDensity.current.fontScale >= 1.6f) {
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-            Text(value, style = valueStyle, color = MaterialTheme.colorScheme.primary)
-        }
-    } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-        verticalAlignment = Alignment.CenterVertically) {
+        SettingsDetailRow(title, icon, detail = value)
+    } else Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.medium),
+        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium), verticalAlignment = Alignment.CenterVertically) {
+        SettingsGlyph(icon)
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(value, style = valueStyle, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.End)
     }
