@@ -13,6 +13,7 @@ from zipfile import ZipFile
 APP = "com.enfold.studio"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 PERMISSIONS = frozenset(("android.permission.RECORD_AUDIO", "android.permission.FOREGROUND_SERVICE",
+                         "android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED",
                          "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
                          APP + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"))
 FAMILIES = frozenset(("arm64-v8a", "armeabi-v7a", "x86", "x86_64"))

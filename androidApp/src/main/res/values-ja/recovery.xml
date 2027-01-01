@@ -8,8 +8,8 @@
     <string name="no_items_to_add">追加できる項目はすべてこのコレクションに入っています。</string>
     <string name="hold_to_record">長押しで録音し、指を離すと保存されます。</string>
     <string name="recovery_organize">整理する</string>
-    <string name="source_dates">原文の日付</string>
-    <string name="source_date_review">日付や時刻を原文と照合してください。</string>
+
+
     <string name="source_actions">原文から読み取った行動</string>
     <string name="source_table">原文の表</string>
     <string name="source_outline">原文のアウトラインを表示</string>

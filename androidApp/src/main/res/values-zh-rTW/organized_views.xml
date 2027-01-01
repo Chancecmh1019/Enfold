@@ -7,7 +7,7 @@
     <string name="organized_view_map">心智圖</string>
     <string name="organized_view_outline">文字大綱</string>
     <string name="organized_view_export">匯出 Markdown</string>
-    <string name="organized_view_edit">編輯整理結果</string>
+    <string name="organized_view_edit">調整整理結構</string>
     <string name="organized_view_source_line">原文行：%1$s</string>
     <string name="organized_view_empty">沒有需要顯示的重點。</string>
     <string name="organized_view_item">原文項目</string>

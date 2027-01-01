@@ -8,8 +8,6 @@
     <string name="no_items_to_add">目前沒有可加入的項目。</string>
     <string name="hold_to_record">按住錄音，放開即可儲存。</string>
     <string name="recovery_organize">開始整理</string>
-    <string name="source_dates">原文日期</string>
-    <string name="source_date_review">請依原文確認日期或時間。</string>
     <string name="source_actions">原文提到的待辦</string>
     <string name="source_table">原文表格</string>
     <string name="source_outline">顯示原文架構</string>
@@ -121,4 +119,11 @@
     <string name="settings_group_device">裝置端功能</string>
     <string name="settings_group_controls">權限與診斷</string>
     <string name="capture_title_generating">標題生成中</string>
+    <string name="ocr_preview_expand">展開辨識文字</string>
+    <string name="ocr_preview_collapse">收合辨識文字</string>
+    <string name="organized_text_heading">整理內容</string>
+    <string name="organized_text_edit">編輯文字</string>
+    <string name="organized_text_original">首次編輯前的整理內容</string>
+    <string name="organized_text_empty">這個版本沒有整理內容。</string>
+    <string name="organized_text_history_error">無法讀取已儲存的整理內容。原始資料未受影響。</string>
 </resources>

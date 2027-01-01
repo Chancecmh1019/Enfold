@@ -267,4 +267,27 @@
     <string name="screen_capture_motorola">在支援的 Motorola 手機開啟「設定」中的「手勢」與「快速啟動」。如果有應用程式選單，啟用捷徑後可選「Enfold 螢幕擷取」。</string>
     <string name="screen_capture_realme">在支援的 realme 手機開啟設定中的「快速啟動」，點「編輯」選擇應用程式。這是指紋啟動手勢，不是電源鍵或音量鍵。若清單沒有「Enfold 螢幕擷取」，請保留下拉按鈕。</string>
     <string name="screen_capture_xr21">在 XR21 開啟「設定」的「快速存取按鈕」。只選擇非緊急用途、且有提供應用程式選單的按鍵動作；若清單有「Enfold 螢幕擷取」即可選用。請勿更改緊急聯絡捷徑。</string>
+    <string name="reminder_setup_title">提醒</string>
+    <string name="reminder_setup_body">預設關閉。開啟後，Enfold 會送出通知，但不顯示項目內容。</string>
+    <string name="reminder_os_disabled">Android 通知目前未開啟。已設定的提醒會保留，直到允許通知。</string>
+    <string name="reminder_android_settings">開啟 Android 通知設定</string>
+    <string name="reminder_storage_error">無法更新提醒，請再試一次。</string>
+    <string name="reminder_notification_title">Enfold 提醒</string>
+    <string name="reminder_notification_body">您設定的提醒時間已到。請開啟 Enfold 查看收件匣。</string>
+    <string name="reminder_add">新增提醒</string>
+    <string name="reminder_edit">編輯提醒</string>
+    <string name="reminder_when">提醒時間：%1$s</string>
+    <string name="reminder_remove">取消提醒</string>
+    <string name="reminder_approximate">Android 可能延後送出通知，尤其是在省電模式下。</string>
+    <string name="reminder_in_thirty">30 分鐘後提醒我</string>
+    <string name="reminder_request">輸入提醒指令</string>
+    <string name="reminder_example">例如：2 小時後提醒我，或輸入 2027-01-05 09:30。</string>
+    <string name="reminder_schedule">排入提醒</string>
+    <string name="reminder_invalid">請輸入一年內的一個明確未來時間。系統不會猜測時間。</string>
+    <string name="reminder_queued">提醒已儲存在此裝置。</string>
+    <string name="reminder_removed">已取消提醒。</string>
+    <string name="reminder_queue_full">提醒已達上限，請先取消一項現有提醒。</string>
+    <string name="reminder_pending_off">此提醒已儲存，但尚未啟用通知。請開啟提醒後接收。</string>
+    <string name="reminder_choose_date">選擇日期</string>
+    <string name="reminder_choose_time">選擇時間</string>
 </resources>

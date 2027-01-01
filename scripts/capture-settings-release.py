@@ -363,6 +363,25 @@ def check_screen_shortcut(output):
         ui.shell("cmd", "statusbar", "remove-tile", tile)
 
 
+def exercise_reminder(output, shots):
+    fixture = "Header stability fixture"
+    ui.tap_label(fixture)
+    ui.tap_reachable("新增提醒")
+    ui.tap_reachable("30 分鐘後提醒我")
+    ui.wait_labels("提醒已儲存在此裝置。", "此提醒已儲存，但尚未啟用通知。請開啟提醒後接收。")
+    shots.append(screenshot_overlay(output, "reminder-queued-disabled.png", ("提醒已儲存在此裝置。",)))
+    ui.tap_reachable("取消提醒", direction="up")
+    ui.wait_labels("已取消提醒。")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait_labels("關閉", "新增提醒")
+    ui.tap_label("關閉")
+    ui.wait_labels("收件匣", fixture)
+    (output / "reminder-review.txt").write_text(
+        "A reminder was queued while notifications were off, then canceled through the item UI. Software delivery timing was not asserted.\n",
+        encoding="utf-8",
+    )
+
+
 def review(apk, output):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
@@ -455,6 +474,7 @@ def review(apk, output):
         if not dark and scale == 1.0:
             evaluate_collections(output, shots)
             exercise_detail_layers(output, shots)
+            exercise_reminder(output, shots)
             exercise_attachment_review(output)
             check_screen_shortcut(output)
     proof = dict(api=35, displayWidthDp=root, locale="zh-TW", completedRoutes=completed, screenshots=shots,

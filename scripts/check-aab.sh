@@ -43,6 +43,8 @@ assert permissions == {
     "com.enfold.studio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
     "android.permission.RECORD_AUDIO",
     "android.permission.FOREGROUND_SERVICE",
+    "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
 }, permissions
 projection = next(s for s in app.findall("service") if s.get(ns + "name", "").endswith(".ScreenCaptureService"))

@@ -1,0 +1,36 @@
+<resources>
+    <string name="ocr_preview_expand">認識したテキストをすべて表示</string>
+    <string name="ocr_preview_collapse">認識したテキストを折りたたむ</string>
+    <string name="organized_text_heading">整理済みテキスト</string>
+    <string name="organized_text_edit">テキストを編集</string>
+    <string name="organized_text_original">初回編集前</string>
+    <string name="organized_text_empty">この版には整理済みテキストがありません。</string>
+    <string name="organized_text_history_error">保存した整理済みテキストを読み込めませんでした。元の項目は変更されていません。</string>
+    <string name="organizer_coverage_title">整理の下書き</string>
+    <string name="organizer_coverage_result">テキスト区分 %2$d 件のうち %1$d 件（原文 %3$d 行）を確認しました。</string>
+    <string name="organizer_coverage_incomplete">原文全体を読み取れなかったため、新しい下書きは保存されませんでした。</string>
+    <string name="organizer_coverage_previous">以前保存した下書きを表示しています。今回の処理では更新されませんでした。</string>
+    <string name="reminder_setup_title">リマインダー</string>
+    <string name="reminder_setup_body">初期設定ではオフです。有効にすると、保存した内容を表示せずに通知します。</string>
+    <string name="reminder_os_disabled">Android の通知がオフです。通知を許可すると、保存したリマインダーが有効になります。</string>
+    <string name="reminder_android_settings">Android の通知設定を開く</string>
+    <string name="reminder_storage_error">リマインダーを更新できませんでした。もう一度お試しください。</string>
+    <string name="reminder_notification_title">Enfold のリマインダー</string>
+    <string name="reminder_notification_body">リマインダーの時刻になりました。Enfold を開いて受信トレイを確認してください。</string>
+    <string name="reminder_add">リマインダーを追加</string>
+    <string name="reminder_edit">リマインダーを編集</string>
+    <string name="reminder_when">設定時刻：%1$s</string>
+    <string name="reminder_remove">リマインダーを取り消す</string>
+    <string name="reminder_approximate">省電力モードなどでは、Android により通知が遅れることがあります。</string>
+    <string name="reminder_in_thirty">30 分後に通知</string>
+    <string name="reminder_request">リマインダーの時刻を入力</string>
+    <string name="reminder_example">入力例：2027-01-05 09:30</string>
+    <string name="reminder_schedule">リマインダーを設定</string>
+    <string name="reminder_invalid">今後 1 年以内の日時を 1 件入力してください。時刻の推定は行いません。</string>
+    <string name="reminder_queued">この端末にリマインダーを保存しました。</string>
+    <string name="reminder_removed">リマインダーを取り消しました。</string>
+    <string name="reminder_queue_full">リマインダーの上限に達しました。既存のリマインダーを取り消してから追加してください。</string>
+    <string name="reminder_pending_off">リマインダーは保存済みですが停止中です。通知を受け取るには有効にしてください。</string>
+    <string name="reminder_choose_date">日付を選択</string>
+    <string name="reminder_choose_time">時刻を選択</string>
+</resources>

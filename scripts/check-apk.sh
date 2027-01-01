@@ -20,7 +20,7 @@ while IFS= read -r -d '' lib; do
 done < <(find "$work" -name '*.so' -print0)
 permissions=$("$tools/aapt" dump permissions "$apk")
 printf '%s\n' "$permissions"
-expected='android\.permission\.(RECORD_AUDIO|FOREGROUND_SERVICE|FOREGROUND_SERVICE_MEDIA_PROJECTION)|com\.enfold\.studio\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+expected='android\.permission\.(RECORD_AUDIO|POST_NOTIFICATIONS|RECEIVE_BOOT_COMPLETED|FOREGROUND_SERVICE|FOREGROUND_SERVICE_MEDIA_PROJECTION)|com\.enfold\.studio\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
 if [[ "$mode" == sideload ]]; then
     expected+='|android\.permission\.INTERNET'
     grep -F "uses-permission: name='android.permission.INTERNET'" <<< "$permissions"

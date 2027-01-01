@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="organizer_coverage_title">整理草稿</string>
+    <string name="organizer_coverage_result">已讀取 %2$d 段中的 %1$d 段，原文共 %3$d 行。</string>
+    <string name="organizer_coverage_incomplete">無法讀取完整原文，未儲存新的整理草稿。</string>
+    <string name="organizer_coverage_previous">目前顯示先前已儲存的整理草稿，這次沒有取代它。</string>
+</resources>

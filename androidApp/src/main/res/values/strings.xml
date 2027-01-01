@@ -267,4 +267,27 @@
     <string name="screen_capture_motorola">On a supported Motorola phone, open Settings, Gestures, Quick Launch. If it offers an app picker, choose Enfold screen capture there after enabling the shortcut below.</string>
     <string name="screen_capture_realme">On supported realme phones, open Quick Launch in Settings and use Edit to choose an app. This is the fingerprint launch gesture, not a power or volume key. If the picker does not list Enfold screen capture, keep the Quick Settings button.</string>
     <string name="screen_capture_xr21">On an XR21, open Settings, Quick access buttons. For a non-emergency button action that offers an app chooser, select Enfold screen capture if listed. Never replace an emergency contact shortcut.</string>
+    <string name="reminder_setup_title">Reminders</string>
+    <string name="reminder_setup_body">Off by default. When enabled, Enfold sends a notification without showing capture content.</string>
+    <string name="reminder_os_disabled">Android notifications are turned off. Saved reminders will wait until notifications are allowed.</string>
+    <string name="reminder_android_settings">Open Android notification settings</string>
+    <string name="reminder_storage_error">Could not update reminders. Please try again.</string>
+    <string name="reminder_notification_title">Enfold reminder</string>
+    <string name="reminder_notification_body">A reminder you scheduled is due. Open Enfold to review your inbox.</string>
+    <string name="reminder_add">Add reminder</string>
+    <string name="reminder_edit">Edit reminder</string>
+    <string name="reminder_when">Scheduled: %1$s</string>
+    <string name="reminder_remove">Cancel reminder</string>
+    <string name="reminder_approximate">Android may delay notifications, especially in battery saver mode.</string>
+    <string name="reminder_in_thirty">Remind me in 30 minutes</string>
+    <string name="reminder_request">Ask for a reminder</string>
+    <string name="reminder_example">For example: remind me in 2 hours or 2027-01-05 09:30.</string>
+    <string name="reminder_schedule">Schedule reminder</string>
+    <string name="reminder_invalid">Enter one clear future time within a year. No time was guessed.</string>
+    <string name="reminder_queued">Reminder saved on this device.</string>
+    <string name="reminder_removed">Reminder canceled.</string>
+    <string name="reminder_queue_full">The reminder queue is full. Cancel an existing reminder first.</string>
+    <string name="reminder_pending_off">This reminder is saved but paused. Turn on reminders to receive it.</string>
+    <string name="reminder_choose_date">Choose a date</string>
+    <string name="reminder_choose_time">Choose a time</string>
 </resources>

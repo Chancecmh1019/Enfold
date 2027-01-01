@@ -6,6 +6,8 @@ import android.content.Context
 import android.util.AtomicFile
 import java.io.File
 import java.io.FileNotFoundException
+import java.io.InputStreamReader
+import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.util.UUID
 import kotlinx.coroutines.*
@@ -25,6 +27,7 @@ internal data class OrganizationJob(
     val preferences: Int = 0, val references: Int = 0, val partial: Boolean = false,
     val phase: OrganizerPhase? = null, val force: Boolean = false,
     val edited: OrganizedDoc? = null, val checked: Set<Int> = emptySet(),
+    val coverage: OrganizerCoverage? = null,
 )
 
 internal fun organizerPipelineWidth(context: Context): Int {
@@ -101,7 +104,7 @@ internal class AutomaticOrganizer(
             // Never enqueue a second job for the same item.
             if (old?.status !in setOf("running", "queued", "transcribing")) {
                 put(OrganizationJob(id, skipMemory = skipMemory, force = force,
-                    edited = old?.edited, checked = old?.checked.orEmpty()))
+                    draft = old?.draft, edited = old?.edited, checked = old?.checked.orEmpty()))
             }
             wake.trySend(Unit)
         }
@@ -193,7 +196,10 @@ internal class AutomaticOrganizer(
                 force = data.optBoolean("force"),
                 edited = data.optJSONObject("edited")?.let { OrganizedDoc.decode(it) },
                 checked = data.optJSONArray("checked").let { ids ->
-                    if (ids == null) emptySet() else (0 until ids.length().coerceAtMost(24)).map(ids::getInt).toSet()
+                    if (ids == null) emptySet() else (0 until ids.length().coerceAtMost(CoverageOrganizer.SOURCE_LINE_LIMIT)).map(ids::getInt).toSet()
+                },
+                coverage = data.optJSONObject("coverage")?.let {
+                    OrganizerCoverage(it.getInt("lines"), it.getInt("chunks"), it.getInt("completed"))
                 })
         } catch (_: FileNotFoundException) { null }
         catch (_: org.json.JSONException) { null }
@@ -207,6 +213,8 @@ internal class AutomaticOrganizer(
             .put("fingerprint", job.fingerprint).put("preferences", job.preferences)
             .put("references", job.references).put("partial", job.partial).put("force", job.force)
             .put("edited", job.edited?.encode()).put("checked", JSONArray(job.checked.toList()))
+        job.coverage?.let { data.put("coverage", JSONObject().put("lines", it.lines)
+            .put("chunks", it.chunks).put("completed", it.completed)) }
         job.draft?.let { data.put("draft", JSONObject().put("title", it.title)
             .put("category", it.category).put("evidence", JSONArray(it.evidence))
             .put("document", it.document?.encode())) }
@@ -239,10 +247,10 @@ internal class AutomaticOrganizer(
             return
         }
         if (!capabilities.mayRunBackground(row.needsOrganizerTranscript())) return
-        val job = if (stored.status in setOf("done", "empty", "ocr_failed", "unsupported", "abstained") &&
+        val job = if (stored.status in setOf("done", "empty", "ocr_failed", "unsupported", "abstained", "source_incomplete") &&
             stored.fingerprint != null && stored.fingerprint != fingerprint(row)) {
             OrganizationJob(stored.id, skipMemory = stored.skipMemory,
-                edited = stored.edited, checked = stored.checked).also {
+                draft = stored.draft, edited = stored.edited, checked = stored.checked).also {
                 if (!put(it, stored.ticket)) return
             }
         } else stored
@@ -263,8 +271,11 @@ internal class AutomaticOrganizer(
             attempts = if (job.status in setOf("text_model", "speech_model")) 1 else job.attempts + 1,
         )
         if (!put(running, job.ticket)) return
+        var coverage: OrganizerCoverage? = null
         val finished = try {
-            organize(row, running)
+            organize(row, running) { coverage = it }
+        } catch (_: IncompleteOrganizerSource) {
+            running.copy(status = "source_incomplete")
         } catch (_: TimeoutCancellationException) {
             running.copy(status = "timeout")
         } catch (cancelled: CancellationException) {
@@ -289,8 +300,9 @@ internal class AutomaticOrganizer(
         val current = store.findCurrentForOrganizer(job.id)
         if (current == null || !current.allowsOrganization()) remove(job.id)
         else if (finished.fingerprint != null && finished.fingerprint != fingerprint(current)) {
-            if (put(OrganizationJob(job.id, skipMemory = job.skipMemory), job.ticket)) wake.trySend(Unit)
-        } else put(finished.copy(fingerprint = finished.fingerprint ?: fingerprint(current)), job.ticket)
+            if (put(OrganizationJob(job.id, skipMemory = job.skipMemory,
+                draft = job.draft, edited = job.edited, checked = job.checked), job.ticket)) wake.trySend(Unit)
+        } else put(finished.copy(fingerprint = finished.fingerprint ?: fingerprint(current), coverage = coverage), job.ticket)
     }
 
     suspend fun prepareSource(row: Capture, source: String): OrganizerSource = withContext(Dispatchers.IO) {
@@ -302,7 +314,9 @@ internal class AutomaticOrganizer(
         OrganizerSignals.prepare(source, row.name, isOcr, geometry, reference)
     }
 
-    private suspend fun organize(initial: Capture, job: OrganizationJob): OrganizationJob {
+    private suspend fun organize(
+        initial: Capture, job: OrganizationJob, reportCoverage: (OrganizerCoverage) -> Unit,
+    ): OrganizationJob {
         var row = initial
         if (row.voiceSource() != null && row.transcript().isNullOrBlank()) {
             val hash = store.transcriptionSource(row.id) ?: return job.copy(status = "empty")
@@ -312,27 +326,20 @@ internal class AutomaticOrganizer(
                 else return job.copy(status = "speech_model")
             val text = GeneratedChineseText.mandarinTranscript(transcribe(store.asset(hash), speech, app.cacheDir, budgetMs = 150_000L))
             if (text.isBlank()) return job.copy(status = "empty")
-            store.saveRecognition(row.id, hash, text.take(MAX_TEXT), speech.name)
+            if (text.length > MAX_TEXT) throw IncompleteOrganizerSource()
+            store.saveRecognition(row.id, hash, text, speech.name)
             row = store.findCurrentForOrganizer(row.id) ?: return job.copy(status = "empty")
         }
         if (!row.allowsOrganization()) return job.copy(status = "empty")
+        if (row.canRecognize() && row.ocrCorrection == null) {
+            if (row.ocrState == "failed") return job.copy(status = "ocr_failed")
+            if (row.ocrState != "done" || row.ocrPartial) throw IncompleteOrganizerSource()
+        }
         val source = organizationSource(row)
-        if (source.isBlank()) return job.copy(status = if (row.canRecognize() && row.ocrState == "failed") "ocr_failed"
-            else if (row.kind == "file" && row.voiceSource() == null) "unsupported" else "empty")
-        // Keep test-only model output opt-in while the controlled quality gate is open.
-        val preview = BuildConfig.BUILD_TYPE == "preview"
-        val structured = preview && app.getSharedPreferences("organizer_experiments", 0)
-            .getBoolean("structured", false)
-        val evidence = if (preview) prepareSource(row, source) else null
-        val inputLines = if (evidence == null) null else when {
-            evidence.lines.isNotEmpty() -> evidence.lines
-            job.force -> OrganizerSignals.prepare(source, null, false, null,
-                java.time.Instant.ofEpochMilli(row.created).atZone(java.time.ZoneId.systemDefault()).toLocalDate()).lines
-            else -> evidence.lines
-        }
-        if (evidence?.abstain == true && (!job.force || inputLines.isNullOrEmpty())) {
-            return job.copy(status = "abstained", fingerprint = fingerprint(row), partial = evidence.partial)
-        }
+        if (source.isBlank()) return job.copy(status = if (row.kind == "file" && row.voiceSource() == null) "unsupported"
+            else "empty")
+        val input = CoverageOrganizer.prepare(source)
+        reportCoverage(input.coverage(0))
         LocalSummary.unavailable(app)?.let {
             return job.copy(status = when (it) {
                 R.string.local_ai_device -> "device"
@@ -345,48 +352,62 @@ internal class AutomaticOrganizer(
         val context = organizationContextFor(store, saved, row, source, job.skipMemory)
         val locale = RecoveredOrganizer.outputLocale(EnfoldAppLanguages.effective(app))
         put(job.copy(status = "running"), job.ticket)
-        val input = if (evidence != null && structured) {
-            OrganizerInput(inputLines.orEmpty().map(OrganizerLine::text), evidence.partial)
-        } else RecoveredOrganizer.prepare(inputLines?.joinToString("\n") { it.text } ?: source)
-        val spellings = if (job.skipMemory) emptyList() else {
+        val terms = if (job.skipMemory) emptyList() else {
             val storedTerms = app.getSharedPreferences("voice", 0).getString("terms", "").orEmpty()
-            organizerSpellings(personalTerms(storedTerms).map { it.text }, input.excerpts)
+            personalTerms(storedTerms).map { it.text }
         }
-        val draft = LocalSummary.summarize(app, input.excerpts, locale, context.copy(spellings = spellings),
-            structure = inputLines.takeIf { structured }) { phase ->
-            active.update { it + (job.ticket to phase) }
-            epoch.update { it + 1 }
+        val expectedFingerprint = fingerprint(row)
+        val referenceDate = java.time.Instant.ofEpochMilli(row.created)
+            .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val organized = CoverageOrganizer.run(input, app.getString(R.string.organizer_coverage_title),
+            context.deadlinesFirst, reportCoverage, referenceDate) { window ->
+            currentCoroutineContext().ensureActive()
+            val current = store.findCurrentForOrganizer(job.id)
+            if (current == null || !current.allowsOrganization() || fingerprint(current) != expectedFingerprint) {
+                throw IncompleteOrganizerSource()
+            }
+            val excerpts = window.core.map(OrganizerSlice::raw)
+            requireNotNull(LocalSummary.summarize(app, excerpts, locale,
+                context.copy(spellings = organizerSpellings(terms, excerpts)), coverage = input to window) { phase ->
+                active.update { it + (job.ticket to phase) }
+                epoch.update { it + 1 }
+            }.document)
         }
+        val draft = OrganizerDraft(organized.title, "general", organized.evidence, organized)
         if (!job.skipMemory && saved != memory.state.value && memory.state.value != null) {
             wake.trySend(Unit)
             return job.copy(status = "queued", attempts = 0)
         }
+        if (organized.sections.isEmpty()) return job.copy(status = "abstained", fingerprint = fingerprint(row))
         return job.copy(status = "done", draft = draft, fingerprint = fingerprint(row),
-            preferences = context.preferences.size, references = context.relatedTitles.size,
-            partial = input.partial || evidence?.partial == true)
+            preferences = context.preferences.take(2).size, references = 0, partial = false)
     }
 
     private fun Capture.needsOrganizerTranscript(): Boolean = voiceSource() != null && transcript().isNullOrBlank()
 
     private fun organizationSource(row: Capture): String {
-        val main = listOfNotNull(row.text, row.searchableOcr(), row.transcript(), row.note)
-            .filter(String::isNotBlank).distinct().joinToString("\n").take(RecoveredOrganizer.scanLimit + 1)
-        if (main.isNotBlank()) return main
-        if (row.asset == null || !(row.mime?.startsWith("text/") == true || row.mime in STRUCTURED_TEXT)) return ""
-        return store.asset(row.asset).bufferedReader().use { reader ->
-            val text = CharArray(RecoveredOrganizer.scanLimit + 1)
-            var used = 0
-            while (used < text.size) {
-                val count = reader.read(text, used, text.size - used)
-                if (count <= 0) break
-                used += count
+        val sources = mutableListOf<String>()
+        row.text?.let(sources::add)
+        if (row.asset != null && (row.mime?.startsWith("text/") == true || row.mime in STRUCTURED_TEXT)) {
+            val decoder = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+            try {
+                val asset = InputStreamReader(store.asset(row.asset).inputStream(), decoder).buffered().use {
+                    CoverageOrganizer.readText(it)
+                }
+                sources += asset
+            } catch (_: java.nio.charset.CharacterCodingException) {
+                throw IncompleteOrganizerSource()
             }
-            String(text, 0, used).takeUnless { it.any { char -> char == '\u0000' } }.orEmpty()
         }
+        sources += listOfNotNull(row.searchableOcr(), row.transcript(), row.note)
+        val size = sources.sumOf { it.length.toLong() } + sources.size.coerceAtLeast(1) - 1
+        if (size > CoverageOrganizer.SOURCE_CHAR_LIMIT) throw IncompleteOrganizerSource()
+        return sources.joinToString("\n")
     }
 
     private fun fingerprint(row: Capture): String = MessageDigest.getInstance("SHA-256")
-        .digest(JSONArray(listOf(row.text, row.searchableOcr(), row.transcript(), row.asset, row.voiceSource(), row.note))
+        .digest(JSONArray(listOf(row.text, row.searchableOcr(), row.transcript(), row.asset, row.voiceSource(), row.note, row.ocrState, row.ocrPartial))
             .toString().encodeToByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
 
     private companion object {

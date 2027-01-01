@@ -263,6 +263,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         model.refresh()
+        LocalReminders.get(this).refresh()
     }
 
     override fun onStop() {

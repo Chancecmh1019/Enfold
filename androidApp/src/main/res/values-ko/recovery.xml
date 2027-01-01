@@ -9,8 +9,8 @@
     <string name="no_items_to_add">사용 가능한 항목이 모두 이 컬렉션에 들어 있습니다.</string>
     <string name="hold_to_record">길게 눌러 녹음하고, 손을 떼어 저장합니다.</string>
     <string name="recovery_organize">정리</string>
-    <string name="source_dates">원본의 날짜</string>
-    <string name="source_date_review">원본과 비교해 날짜나 시간을 확인하십시오.</string>
+
+
     <string name="source_actions">원본에서 찾은 작업</string>
     <string name="source_table">원본 표</string>
     <string name="source_outline">원본 개요 보기</string>

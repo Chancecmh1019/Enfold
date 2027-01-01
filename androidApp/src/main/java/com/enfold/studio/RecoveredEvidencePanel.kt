@@ -24,14 +24,6 @@ internal fun RecoveredEvidencePanel(row: Capture) {
     }
     var showBranches by remember(row.id, source) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-        if (evidence.dates.isNotEmpty()) {
-            Text(stringResource(R.string.source_dates), style = MaterialTheme.typography.titleMedium)
-            evidence.dates.forEach { date ->
-                SelectionContainer { Text(date.quote) }
-                if (date.needsReview) Text(stringResource(R.string.source_date_review),
-                    style = MaterialTheme.typography.labelMedium)
-            }
-        }
         if (evidence.actions.isNotEmpty()) {
             Text(stringResource(R.string.source_actions), style = MaterialTheme.typography.titleMedium)
             evidence.actions.forEach { action -> SelectionContainer { Text(action) } }
