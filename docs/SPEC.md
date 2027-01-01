@@ -223,7 +223,9 @@ ZIP 5 includes the separate histories in `ocr-versions.jsonl` and `review-audit.
 and move the embedded entries on import. Backup is separate from the
 database migration; take a verified pre-upgrade backup. Older Android builds
 cannot open a Room 6 database or import a ZIP 5 archive. The desktop snapshot
-reader remains ZIP 4 only. This integrity branch does not expand desktop or MCP access.
+reader accepts plaintext ZIP 4–6. It projects only explicitly opted-in,
+non-private, active records from a selected collection. It does not read
+attachments, history, or encrypted archives and does not expand MCP scope.
 
 An excluded record cannot start new OCR. Setting it invalidates an active
 ticket. Exclusion cannot undo recognition already performed. Privacy zones are
@@ -293,3 +295,22 @@ prohibitions ahead of general excerpts when selecting what fits, then emit
 the selected excerpts in source order. Mark the result partial whenever a
 cap omits unique source content. The model may still select only some
 highlights from its input, and the result is not proof of a missing deadline.
+
+
+## Offline queue, source export, and calendar handoff
+
+- Settings > Text recognition can pause future OCR starts. An already-claimed
+  OCR item may finish; its original, retry count and ticket are not changed by
+  pausing. This preference is device-local and intentionally not in a backup.
+- Settings > Library offers Source evidence CSV. Each row identifies its
+  capture, optional original asset, source lane, UTF-8 SHA-256 of that entire
+  lane, and half-open UTF-16 range before spreadsheet-safety escaping. OCR
+  and transcript corrections are distinct from recognition results. The export
+  excludes Private, excluded and trashed captures. It reads saved text rather
+  than opening original files and does not export generated drafts.
+- Calendar review uses a saved event's time zone instead of silently replacing
+  it after travel. Invalid times, including daylight saving gaps and overlaps,
+  are not normalized. Conflict hints compare start instants and all-day civil
+  dates in the device's display zone; weekly checks have an eight-week bound
+  from the later first date. Duration and the external calendar are not read.
+  A handoff to the external editor is not proof of a saved calendar event.

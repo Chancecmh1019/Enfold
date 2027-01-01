@@ -1,5 +1,27 @@
 # Enfold product roadmap
 
+## Offline completion pass
+
+This pass targets items already authorized for offline operation. Full-row status
+remains in the [checklist](CHECKLIST.md). The historical rows below are not the
+status of the latest build. No main-branch merge or release is authorized.
+
+| IDs | Completed engineering slice | Remaining acceptance or work |
+| --- | --- | --- |
+| 02, N2, I02, G18 | Compare timed starts as instants across event zones; preserve all-day civil dates and the saved time zone. Check weekly starts for eight weeks from the later start. Warn for equivalent one-off handoffs, including older audit rows. | Android calendar-app and time-zone-change behavior, other recurrence strategies, durations and external event IDs are not verified. The calendar editor alone can save. |
+| 04, M3-R03, G05, G07 | Pause new OCR starts from Settings and keep the pause across restart. Resuming wakes the worker even if no capture changed. The current item may finish. | Device UI, hard process death and low-resource tests; AI and transcription scheduling are separate. |
+| 01, 03, 05, 11, G09 | Export source-linked evidence as CSV from Library settings. Original text, OCR, ASR and corrections remain separate; each row carries a source-lane hash and text range. | This is evidence export, not an editable smart table or synchronization. Excel formula safety changes the spelling of dangerous spreadsheet cells. |
+| 08, MCP-02, PLATFORM-01, G14, G16 | Desktop viewer and scoped stdio reader now accept unencrypted Enfold ZIP 4–6 metadata, preserving explicit item opt-in and excluding Private, excluded and trashed captures. | Native desktop windows on supported systems, encrypted desktop restore, pairing and sync are not covered. The snapshots are not live data and cannot be recalled. |
+| 9.3, 9.4, G15 | Compact Inbox toolbar removes the large header and replaces filters with selection actions in place. [Light/dark Android emulator screenshots](https://github.com/Chancecmh1019/Enfold/actions/runs/53105773610/artifacts/18388261977) exercised filter, search and selection at `7bb38cb`. | Device, tablet, 200% font, TalkBack and physical motion remain separate acceptance. |
+| AI-05–07, G03, G17 | [Paired 30-case Traditional Chinese benchmark](testing/structured-organizer-results.md) and [Play delivery gate](play/ai-delivery-gate.md) are recorded. Keep the new grouping opt-in; a failed model-evidence gate does not authorize a shipped default or pack. | Better source-line recall on fresh cases, fair comparison between model variants, opt-in delivery and physical tests. |
+
+The owner-directed removal of the daily-focus presentation and capture-to-capture
+comparison still stands. Neither is resurrected by this pass. Existing local
+review and history remain available. New network scope, provider integrations,
+hosted sync, billing, platform expansion decisions and Play submission are
+[tracked separately](BLOCKED.md). This pass does not add permissions or change
+the Room or backup schema, app version, package identity or signing.
+
 ## Review branch from 4e6840a
 
 Owner authorized continuous A–H implementation on roadmap-complete. The tables below preserve the baseline. [Current per-ID status](CHECKLIST.md) supersedes baseline status. No release authorization.
