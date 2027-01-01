@@ -74,7 +74,8 @@ def main(apk, out, orientation):
         ui.shell("getprop", "ro.kernel.qemu"), ui.shell("getprop", "ro.boot.qemu")
     }:
         raise RuntimeError("A disposable Android emulator is required.")
-    ui.ensure_boot_ready()
+    # Only Enfold is measured; a launcher is not needed for direct activity capture.
+    ui.ensure_boot_ready(require_home=False)
     ui.adb("install", "-r", apk, timeout=180)
     ui.shell("settings", "put", "system", "accelerometer_rotation", "0")
     ui.set_font_scale("1.0")
