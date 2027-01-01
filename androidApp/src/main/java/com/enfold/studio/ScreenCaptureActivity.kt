@@ -29,9 +29,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.lifecycleScope
@@ -201,6 +204,9 @@ internal class ScreenReviewModel(app: Application) : AndroidViewModel(app) {
 @Composable
 private fun ScreenReview(frame: ScreenFrame, model: ScreenReviewModel, microphone: () -> Unit, exit: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val light = colors.surface.luminance() > 0.4f
+    val backdrop = if (light) colors.inverseSurface else colors.surface
+    val ink = if (light) colors.inverseOnSurface else colors.onSurface
     val bitmap by produceState<android.graphics.Bitmap?>(null, frame) {
         value = withContext(Dispatchers.IO) {
             val asset = frame as? ScreenFrame.Ready ?: return@withContext null
@@ -226,7 +232,7 @@ private fun ScreenReview(frame: ScreenFrame, model: ScreenReviewModel, microphon
         }
     }
     BackHandler(enabled = model.saving || model.sent) {}
-    Surface(color = colors.scrim, contentColor = colors.inverseOnSurface, modifier = Modifier.fillMaxSize()) {
+    Surface(color = backdrop, contentColor = ink, modifier = Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -291,7 +297,7 @@ private fun ScreenReview(frame: ScreenFrame, model: ScreenReviewModel, microphon
                         val hint = stringResource(R.string.screen_capture_note)
                         BasicTextField(model.note, { if (it.length <= MAX_TEXT) model.note = it },
                             enabled = !model.saving && !model.sent,
-                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                            modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = hint },
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
                             cursorBrush = SolidColor(colors.primary), maxLines = 3,
                             decorationBox = { field ->
