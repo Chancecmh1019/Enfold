@@ -323,15 +323,23 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
             latest.importResult == presented.importResult && latest.ocrQueuedCount == presented.ocrQueuedCount
         ) _state.value = latest.copy(status = null, error = false, importResult = null, ocrQueuedCount = null)
     }
-    fun trash(id: String) = action(R.string.moved_to_trash) { store.trash(id, true) }
+    fun trash(id: String) = action(R.string.moved_to_trash) {
+        store.trash(id, true)
+        LocalReminders.get(getApplication<Application>()).cancel(setOf(id))
+    }
     fun trashSelected(ids: Set<String>, saved: () -> Unit) =
-        action(R.string.moved_to_trash, onSuccess = saved) { store.trashSelected(ids) }
+        action(R.string.moved_to_trash, onSuccess = saved) {
+            store.trashSelected(ids)
+            LocalReminders.get(getApplication<Application>()).cancel(ids)
+        }
     fun restore(id: String, saved: () -> Unit = {}) = restoreSelected(setOf(id), saved)
     fun restoreSelected(ids: Set<String>, saved: () -> Unit = {}) =
         action(R.string.restored, onSuccess = saved) { store.restoreSelected(ids) }
     fun deleteSelected(ids: Set<String>, saved: () -> Unit = {}) =
         action(R.string.deleted, onSuccess = saved) {
-            automaticOrganizer.discard(store.destroySelected(ids))
+            val deleted = store.destroySelected(ids)
+            LocalReminders.get(getApplication<Application>()).cancel(deleted.toSet())
+            automaticOrganizer.discard(deleted)
         }
     fun review(row: Capture, data: String, excluded: Boolean, saved: () -> Unit = {}) =
         action(R.string.saved, onSuccess = saved) { store.saveReview(row, data, excluded) }

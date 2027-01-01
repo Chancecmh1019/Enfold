@@ -2,7 +2,7 @@ name: Settings release verification
 
 on:
   push:
-    branches: [release/settings-cleanup, feat/first-run-guide, feat/smart-models-play, feat/quick-screen-capture]
+    branches: [release/settings-cleanup, feat/first-run-guide, feat/smart-models-play, feat/quick-screen-capture, feat/local-reminders]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release-settings-review:
-    if: github.ref == 'refs/heads/release/settings-cleanup' || github.ref == 'refs/heads/feat/first-run-guide' || github.ref == 'refs/heads/feat/smart-models-play' || github.ref == 'refs/heads/feat/quick-screen-capture'
+    if: github.ref == 'refs/heads/release/settings-cleanup' || github.ref == 'refs/heads/feat/first-run-guide' || github.ref == 'refs/heads/feat/smart-models-play' || github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/feat/local-reminders'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -50,7 +50,7 @@ jobs:
           python3 -B scripts/check-settings-release.py "$RUNNER_TEMP/settings-release-manifest.xml" "$apk" \
             "$(git rev-parse HEAD)" > build/settings-release-review/package-verification.json
       - name: Verify the normal Play bundle without release credentials
-        if: github.ref == 'refs/heads/feat/quick-screen-capture'
+        if: github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/feat/local-reminders'
         shell: bash
         run: |
           set -euo pipefail

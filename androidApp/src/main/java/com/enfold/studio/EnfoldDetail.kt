@@ -207,7 +207,7 @@ internal fun Detail(
                                         }
                                     }
                                 }
-                                if (photo != null) DetailMetadata(row, grouped = true)
+                                if (photo != null) DetailMetadata(row)
                                 if (row.kind == "url" || row.isReadableTextDocument()) {
                                     DetailSection {
                                         DetailLabel(stringResource(R.string.original))
@@ -251,7 +251,7 @@ internal fun Detail(
             }
         }
         if (viewingPhoto && photo != null) {
-            FullImagePreview(photo, { viewingPhoto = false }) { DetailMetadata(row, grouped = true) }
+            FullImagePreview(photo, { viewingPhoto = false }) { DetailMetadata(row, showReminder = false) }
         }
         if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {
             OutlinedTextField(title, { if (it.length <= 255) editTitle(it) }, modifier = Modifier.fillMaxWidth(),
@@ -307,8 +307,7 @@ private fun DetailPreview(
 }
 
 @Composable
-private fun DetailMetadata(row: Capture, grouped: Boolean = false) {
-    val kind = stringResource(kindLabel(row))
+private fun DetailMetadata(row: Capture, showReminder: Boolean = true) {
     val source = stringResource(when (row.source) {
         "share" -> R.string.source_share
         "photo" -> R.string.choose_photo
@@ -320,10 +319,12 @@ private fun DetailMetadata(row: Capture, grouped: Boolean = false) {
     val date = remember(row.created, locale) { DateFormat.getDateTimeInstance(
         DateFormat.MEDIUM, DateFormat.SHORT, locale,
     ).format(Date(row.created)) }
-    if (grouped) {
-        val colors = MaterialTheme.colorScheme
-        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
-            Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
+        Box {
+            Column(Modifier.padding(EnfoldDesign.large)
+                .padding(end = if (showReminder && !row.trashed) 40.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                 for ((label, value) in listOf(R.string.capture_origin to source, R.string.capture_time to date)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                         Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
@@ -332,11 +333,9 @@ private fun DetailMetadata(row: Capture, grouped: Boolean = false) {
                     }
                 }
             }
+            if (showReminder) ReminderClock(row, Modifier.align(Alignment.TopEnd))
         }
-        return
     }
-    Text(stringResource(R.string.metadata, kind, source, date), style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onBackground)
 }
 
 private data class DetailAction(val label: Int, val dominant: Boolean = false, val click: () -> Unit)

@@ -314,3 +314,11 @@ highlights from its input, and the result is not proof of a missing deadline.
   dates in the device's display zone; weekly checks have an eight-week bound
   from the later first date. Duration and the external calendar are not read.
   A handoff to the external editor is not proof of a saved calendar event.
+
+### Local reminders
+
+Capture reminders are opt-in and use the same permission control in first-run
+setup and Settings. Explicit requests in the capture's reminder editor are the
+only text input that can schedule a reminder. Capture content and local model
+outputs cannot schedule anything. See [local reminders](REMINDERS.md) for
+persistence, Android permission behavior and verification limits.

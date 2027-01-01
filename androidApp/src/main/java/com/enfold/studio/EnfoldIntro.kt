@@ -114,6 +114,8 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                                             R.string.intro_system_camera_calendar)
                                         HorizontalDivider(color = colors.outlineVariant)
                                         ScreenLaunchControls()
+                                        HorizontalDivider(color = colors.outlineVariant)
+                                        ReminderPreferences()
                                     }
                                     IntroStage.Appearance -> {
                                         AppearancePreferencesControls()
