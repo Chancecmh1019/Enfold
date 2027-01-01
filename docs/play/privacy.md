@@ -39,10 +39,11 @@ the destination you choose, which may include a cloud storage provider. That pro
 privacy practices apply once you choose it; Enfold does not run a backup
 or synchronization service.
 
-If you explicitly share a capture through Android's share menu, the receiving
-app can read the selected original text or file. Enfold does not include its
-notes or recognized text in that share. The receiving app may keep its own
-copy.
+If you choose Share, Android sends only the content you select to the receiving
+app. You can share an original or recognized text; editions with on-device
+organization can also share the organized result when you select it. You can
+also copy selected content to the system clipboard. The receiver may keep
+its own copy. Other captures are not sent automatically.
 
 Captures remain on the device until you delete them. Moving a capture to Trash
 keeps it recoverable. To remove it from Enfold, use **Delete forever** in Trash.
@@ -50,6 +51,13 @@ If another capture references the same attachment, Enfold retains that copy
 until the last reference is removed. Clearing app storage or uninstalling
 removes Enfold's local app data. Neither action removes backups you previously
 exported or copies kept by other apps; manage those separately.
+
+## Optional local reminders
+
+If you turn on reminders, Enfold stores a reminder time and its item reference
+on the device and asks Android to show a local notification. Enfold can restore
+future reminders after restart. Notifications use generic wording rather than
+including the capture's text. No remote push service is used.
 
 ## Privacy contact
 

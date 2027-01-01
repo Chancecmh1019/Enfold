@@ -1,9 +1,9 @@
 # Google Play release checklist
 
-Scope: Enfold M2.1, `com.enfold.studio`, version name `0.0.1`, version code
+Scope: the standard offline release of Enfold, `com.enfold.studio`, version name `0.0.1`, version code
 `1`, Android 8.0+ (API 26). Phone, tablet, foldable, and supported ChromeOS
-devices are in scope; Wear OS, TV, and Auto are not. No Play Console entry,
-upload, test track, or submission is performed by this repository.
+devices are in scope; Wear OS, TV, and Auto are not. No Console upload or submission is performed by this repository. Read the
+[release audit and evidence](../GOOGLE_PLAY_AUDIT.md) before filling the forms.
 
 ## Build and device gates
 
@@ -102,3 +102,13 @@ make Google use that key for distribution.
   check the [closed test requirement](https://support.google.com/googleplay/android-developer/answer/14151465):
   at least 12 testers opted in continuously for the preceding 14 days before
   applying for production access. Confirm actual eligibility in the account.
+
+- [ ] Declare trader status by February 1, 2027, and complete the
+  [MediaProjection foreground service declaration](https://support.google.com/googleplay/android-developer/answer/13392821)
+  with a video of the actual flow. Verify the developer and privacy contacts.
+- [ ] Confirm the exact DEX size and applicable optimization coverage in App
+  Bundle Explorer, and review low-memory device results and the 2027-02-15
+  [quality thresholds](https://support.google.com/googleplay/android-developer/answer/18852573).
+  Do not treat a green lint result as policy or memory compliance.
+- [ ] Review the Pre-launch report on the test-track upload and Android Vitals
+  after release. Use staged rollout only for updates, not initial publication.
