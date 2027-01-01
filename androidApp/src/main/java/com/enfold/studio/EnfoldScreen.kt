@@ -691,7 +691,7 @@ internal fun EnfoldScreen(
                         }
                     },
                     addLabel = when {
-                        destination == Destination.Settings || inTrash -> R.string.about_enfold
+                        destination == Destination.Settings || inTrash -> R.string.about_action
                         inCollections && collection == null -> R.string.new_collection
                         inCollections -> R.string.add_to_collection_recovery
                         else -> R.string.capture_wall
@@ -1296,7 +1296,7 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, addLabel: Int
         Destination.Inbox -> R.drawable.ic_wall_add
     }
     val caption = when (displayed) {
-        Destination.Settings, Destination.Trash -> R.string.about_enfold
+        Destination.Settings, Destination.Trash -> R.string.about_action
         else -> if (displayed == target && addLabel == R.string.add_to_collection_recovery) addLabel
             else R.string.inbox_add_short
     }

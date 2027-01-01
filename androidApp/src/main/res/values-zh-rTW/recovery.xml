@@ -1,5 +1,6 @@
 <resources>
     <string name="about_enfold">關於 Enfold</string>
+    <string name="about_action">關於</string>
     <string name="enfold_version">版本 %1$s</string>
     <string name="open_source_enfold">開放原始碼</string>
     <string name="add_to_collection_recovery">加入收藏集</string>

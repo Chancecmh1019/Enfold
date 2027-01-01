@@ -30,6 +30,7 @@ internal object Editorial {
     const val featureMediaRatio = 1.6f
     val outer = 28.dp
     val inner = 6.dp
+    val inboxHeaderShape = RoundedCornerShape(bottomStart = outer, bottomEnd = outer)
     val addShape = RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp, bottomEnd = 10.dp, bottomStart = 23.dp)
     val pressedRadius = 14.dp
     val featureShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 22.dp, bottomEnd = 22.dp)

@@ -96,9 +96,10 @@ internal fun EditorialHome(
         val header: @Composable () -> Unit = {
             val frame = Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxWidth()
                 .onSizeChanged { headerPixels = it.height }
-            val layer = if (tier == GlassTier.Flat) frame.background(colors.surfaceContainer)
+            val headerShape = Editorial.inboxHeaderShape
+            val layer = if (tier == GlassTier.Flat) frame.background(colors.surfaceContainer, headerShape)
                 else frame.enfoldGlass(colors.surfaceContainer, colors.outline, { 0f },
-                    shape = androidx.compose.ui.graphics.RectangleShape, tintedControl = true)
+                    shape = headerShape, tintedControl = true)
             Column(layer.padding(horizontal = Editorial.edge, vertical = EnfoldDesign.small),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                 Row(
