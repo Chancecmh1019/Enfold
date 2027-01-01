@@ -611,173 +611,185 @@ internal fun EnfoldScreen(
         val settings: @Composable (Boolean) -> Unit = { short ->
             val category = settingsCategory
             val licenseDetail = selectedLicense.takeIf { category == SettingsCategory.Licenses }
-            paneState.SaveableStateProvider("settings/" + (category?.name ?: "index") + (licenseDetail?.let { "/$it" } ?: "")) {
-                BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                    val wideCards = maxWidth >= 840.dp && LocalDensity.current.fontScale < 1.6f
-                    val left: @Composable () -> Unit = {
-                        if (category == SettingsCategory.Backup) SettingsContentCard(R.string.backups, R.drawable.ic_restore, featured = true, showHeading = false) {
-                            Text(stringResource(R.string.backup_summary), style = MaterialTheme.typography.bodyMedium)
-                            Text(stringResource(R.string.backup_restore_group), style = MaterialTheme.typography.titleSmall)
-                            EnfoldButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
-                                importer.launch(arrayOf("application/zip", "application/octet-stream"))
-                            }) { Text(stringResource(R.string.import_zip)) }
-                            HorizontalDivider()
-                            Text(stringResource(R.string.backup_export_group), style = MaterialTheme.typography.titleSmall)
-                            EnfoldFilledTonalButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
-                                onClick = { exportPlain(BackupScope.All) }) { Text(stringResource(R.string.export_zip)) }
-                            EnfoldOutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
-                                onClick = { encryptedScope = BackupScope.All }) {
-                                Text(stringResource(R.string.export_encrypted))
-                            }
-                        }
-                        if (category == SettingsCategory.Library) SettingsContentCard(R.string.settings_library, R.drawable.ic_nav_collections, showHeading = false) {
-                            StoragePanel(model, state.rows, state.busy)
-                            ReadablePanel(model, state.busy)
-                            if (captureWidgetPinSupported(context)) EnfoldFilledTonalButton(enabled = !state.busy, onClick = {
-                                if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
-                            }) { Text(stringResource(R.string.add_capture_widget)) }
-                        }
-                        if (category == SettingsCategory.Processing) SettingsContentCard(R.string.settings_processing, R.drawable.ic_editorial_document, showHeading = false) {
-                            EnfoldButton(enabled = !state.busy, onClick = model::recognizeAll,
-                                modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ocr_all)) }
-                            val eligible = state.rows.filterNot { it.trashed || it.excluded }
-                                .filter(Capture::canRecognize)
-                            Text(stringResource(R.string.queue), style = MaterialTheme.typography.titleMedium)
-                            Text(stringResource(R.string.queue_hint, eligible.count { it.ocrState == "queued" }))
-                            val isPaused by model.ocrPaused.collectAsState()
-                            isPaused?.let { paused ->
-                                if (paused) Text(stringResource(R.string.ocr_queue_paused),
-                                    style = MaterialTheme.typography.bodySmall)
+            val route = "settings/" + (category?.name ?: "index") + (licenseDetail?.let { "/$it" } ?: "")
+            val depth = when {
+                category == null -> 0
+                category == SettingsCategory.Scope || licenseDetail != null -> 2
+                else -> 1
+            }
+            val committedDepth = remember { intArrayOf(depth) }
+            val returning = remember(route) { depth < committedDepth[0] }
+            SideEffect { committedDepth[0] = depth }
+            // The animation owner must outlive each SaveableStateProvider subtree.
+            // Otherwise a changed key remounts the modifier and suppresses its first reveal.
+            Box(Modifier.fillMaxSize().clipToBounds().enfoldPageEnter(route, reverse = returning, animateInitial = false)) {
+                paneState.SaveableStateProvider(route) {
+                    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        val wideCards = maxWidth >= 840.dp && LocalDensity.current.fontScale < 1.6f
+                        val left: @Composable () -> Unit = {
+                            if (category == SettingsCategory.Backup) SettingsContentCard(R.string.backups, R.drawable.ic_restore, featured = true, showHeading = false) {
+                                Text(stringResource(R.string.backup_summary), style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.backup_restore_group), style = MaterialTheme.typography.titleSmall)
+                                EnfoldButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
+                                    importer.launch(arrayOf("application/zip", "application/octet-stream"))
+                                }) { Text(stringResource(R.string.import_zip)) }
+                                HorizontalDivider()
+                                Text(stringResource(R.string.backup_export_group), style = MaterialTheme.typography.titleSmall)
+                                EnfoldFilledTonalButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
+                                    onClick = { exportPlain(BackupScope.All) }) { Text(stringResource(R.string.export_zip)) }
                                 EnfoldOutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
-                                    onClick = { model.setOcrPaused(!paused) }) {
-                                    Text(stringResource(if (paused) R.string.ocr_queue_resume else R.string.ocr_queue_pause))
+                                    onClick = { encryptedScope = BackupScope.All }) {
+                                    Text(stringResource(R.string.export_encrypted))
                                 }
                             }
-                            var failedOnly by rememberSaveable { mutableStateOf(false) }
-                            var taskPage by rememberSaveable { mutableIntStateOf(0) }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                                FilterChip(selected = !failedOnly, onClick = { failedOnly = false; taskPage = 0 },
-                                    label = { Text(stringResource(R.string.background_filter_pending)) })
-                                FilterChip(selected = failedOnly, onClick = { failedOnly = true; taskPage = 0 },
-                                    label = { Text(stringResource(R.string.background_filter_failed)) })
+                            if (category == SettingsCategory.Library) SettingsContentCard(R.string.settings_library, R.drawable.ic_nav_collections, showHeading = false) {
+                                StoragePanel(model, state.rows, state.busy)
+                                ReadablePanel(model, state.busy)
+                                if (captureWidgetPinSupported(context)) EnfoldFilledTonalButton(enabled = !state.busy, onClick = {
+                                    if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
+                                }) { Text(stringResource(R.string.add_capture_widget)) }
                             }
-                            val tasks = eligible.filter {
-                                if (failedOnly) it.ocrState == "failed" || it.ocrState == "cancelled"
-                                else it.ocrState == "queued" || it.ocrState == "idle"
-                            }
-                            if (tasks.isEmpty()) Text(stringResource(R.string.background_task_empty),
-                                style = MaterialTheme.typography.bodySmall)
-                            val lastTaskPage = (tasks.size - 1).coerceAtLeast(0) / 12
-                            val visibleTaskPage = taskPage.coerceIn(0, lastTaskPage)
-                            tasks.drop(visibleTaskPage * 12).take(12).forEach { task ->
-                                Text(task.title.ifBlank { stringResource(R.string.untitled) },
-                                    style = MaterialTheme.typography.labelLarge)
-                                WallAction(if (task.ocrState == "queued") R.string.ocr_cancel else R.string.ocr_retry,
-                                    { if (task.ocrState == "queued") model.cancelOcr(task.id) else model.queueOcr(task.id) },
-                                    !state.busy)
-                            }
-                            if (lastTaskPage > 0) FlowRow {
-                                if (visibleTaskPage > 0) EnfoldTextButton(onClick = { taskPage = visibleTaskPage - 1 }) {
-                                    Text(stringResource(R.string.previous_page))
+                            if (category == SettingsCategory.Processing) SettingsContentCard(R.string.settings_processing, R.drawable.ic_editorial_document, showHeading = false) {
+                                EnfoldButton(enabled = !state.busy, onClick = model::recognizeAll,
+                                    modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ocr_all)) }
+                                val eligible = state.rows.filterNot { it.trashed || it.excluded }
+                                    .filter(Capture::canRecognize)
+                                Text(stringResource(R.string.queue), style = MaterialTheme.typography.titleMedium)
+                                Text(stringResource(R.string.queue_hint, eligible.count { it.ocrState == "queued" }))
+                                val isPaused by model.ocrPaused.collectAsState()
+                                isPaused?.let { paused ->
+                                    if (paused) Text(stringResource(R.string.ocr_queue_paused),
+                                        style = MaterialTheme.typography.bodySmall)
+                                    EnfoldOutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
+                                        onClick = { model.setOcrPaused(!paused) }) {
+                                        Text(stringResource(if (paused) R.string.ocr_queue_resume else R.string.ocr_queue_pause))
+                                    }
                                 }
-                                if (visibleTaskPage < lastTaskPage) EnfoldTextButton(onClick = { taskPage = visibleTaskPage + 1 }) {
-                                    Text(stringResource(R.string.next_page))
+                                var failedOnly by rememberSaveable { mutableStateOf(false) }
+                                var taskPage by rememberSaveable { mutableIntStateOf(0) }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                                    FilterChip(selected = !failedOnly, onClick = { failedOnly = false; taskPage = 0 },
+                                        label = { Text(stringResource(R.string.background_filter_pending)) })
+                                    FilterChip(selected = failedOnly, onClick = { failedOnly = true; taskPage = 0 },
+                                        label = { Text(stringResource(R.string.background_filter_failed)) })
                                 }
-                            }
-                            val pending = focusRows(state.rows, "All")
-                            if (pending.isNotEmpty()) {
-                                Text(stringResource(R.string.inbox_review_heading), style = MaterialTheme.typography.titleMedium)
-                                pending.take(8).forEach { item ->
-                                    EnfoldTextButton(onClick = { navigate(Destination.Inbox); select(item.id) }) {
-                                        Text(item.title.ifBlank { stringResource(R.string.untitled) })
+                                val tasks = eligible.filter {
+                                    if (failedOnly) it.ocrState == "failed" || it.ocrState == "cancelled"
+                                    else it.ocrState == "queued" || it.ocrState == "idle"
+                                }
+                                if (tasks.isEmpty()) Text(stringResource(R.string.background_task_empty),
+                                    style = MaterialTheme.typography.bodySmall)
+                                val lastTaskPage = (tasks.size - 1).coerceAtLeast(0) / 12
+                                val visibleTaskPage = taskPage.coerceIn(0, lastTaskPage)
+                                tasks.drop(visibleTaskPage * 12).take(12).forEach { task ->
+                                    Text(task.title.ifBlank { stringResource(R.string.untitled) },
+                                        style = MaterialTheme.typography.labelLarge)
+                                    WallAction(if (task.ocrState == "queued") R.string.ocr_cancel else R.string.ocr_retry,
+                                        { if (task.ocrState == "queued") model.cancelOcr(task.id) else model.queueOcr(task.id) },
+                                        !state.busy)
+                                }
+                                if (lastTaskPage > 0) FlowRow {
+                                    if (visibleTaskPage > 0) EnfoldTextButton(onClick = { taskPage = visibleTaskPage - 1 }) {
+                                        Text(stringResource(R.string.previous_page))
+                                    }
+                                    if (visibleTaskPage < lastTaskPage) EnfoldTextButton(onClick = { taskPage = visibleTaskPage + 1 }) {
+                                        Text(stringResource(R.string.next_page))
+                                    }
+                                }
+                                val pending = focusRows(state.rows, "All")
+                                if (pending.isNotEmpty()) {
+                                    Text(stringResource(R.string.inbox_review_heading), style = MaterialTheme.typography.titleMedium)
+                                    pending.take(8).forEach { item ->
+                                        EnfoldTextButton(onClick = { navigate(Destination.Inbox); select(item.id) }) {
+                                            Text(item.title.ifBlank { stringResource(R.string.untitled) })
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                    val right: @Composable () -> Unit = {
-                        if (category == SettingsCategory.Memory) MemoryPersonalization(model, state.busy) {
-                            scopeReturn = SettingsCategory.Memory
-                            settingsCategory = SettingsCategory.Scope
-                        }
-                        if (category == SettingsCategory.Scope) SettingsContentCard(R.string.memory_item_scope, R.drawable.ic_nav_inbox, showHeading = false) {
-                            MemorySettings(state.rows, model, state.busy)
-                        }
-                        if (category == SettingsCategory.Diagnostics)
-                            SettingsContentCard(R.string.perf_diagnostics, R.drawable.ic_editorial_document,
-                                showHeading = false) { PerformanceDiagnostics() }
-                        if (category == SettingsCategory.PersonalTerms)
-                            SettingsContentCard(R.string.personal_terms_title, R.drawable.ic_mic,
-                                showHeading = false) { VoiceTermsSettings() }
-                        if (category == SettingsCategory.Models) SettingsContentCard(R.string.models, R.drawable.ic_editorial_document, showHeading = false) { ModelPanel() }
-                        if (category == SettingsCategory.Privacy) {
-                            Connections(model, state.busy, openItems = {
-                                scopeReturn = SettingsCategory.Privacy
+                        val right: @Composable () -> Unit = {
+                            if (category == SettingsCategory.Memory) MemoryPersonalization(model, state.busy) {
+                                scopeReturn = SettingsCategory.Memory
                                 settingsCategory = SettingsCategory.Scope
-                            }, openFiles = { files.launch(arrayOf("*/*")) })
-                        }
-                        if (category == SettingsCategory.Policy) {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { PolicyText() }
-                        }
-                        if (category == SettingsCategory.Licenses) {
-                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                                ThirdPartyLicenses(licenseDetail) { selectedLicense = it }
+                            }
+                            if (category == SettingsCategory.Scope) SettingsContentCard(R.string.memory_item_scope, R.drawable.ic_nav_inbox, showHeading = false) {
+                                MemorySettings(state.rows, model, state.busy)
+                            }
+                            if (category == SettingsCategory.Diagnostics)
+                                SettingsContentCard(R.string.perf_diagnostics, R.drawable.ic_editorial_document,
+                                    showHeading = false) { PerformanceDiagnostics() }
+                            if (category == SettingsCategory.PersonalTerms)
+                                SettingsContentCard(R.string.personal_terms_title, R.drawable.ic_mic,
+                                    showHeading = false) { VoiceTermsSettings() }
+                            if (category == SettingsCategory.Models) SettingsContentCard(R.string.models, R.drawable.ic_editorial_document, showHeading = false) { ModelPanel() }
+                            if (category == SettingsCategory.Privacy) {
+                                Connections(model, state.busy, openItems = {
+                                    scopeReturn = SettingsCategory.Privacy
+                                    settingsCategory = SettingsCategory.Scope
+                                }, openFiles = { files.launch(arrayOf("*/*")) })
+                            }
+                            if (category == SettingsCategory.Policy) {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { PolicyText() }
+                            }
+                            if (category == SettingsCategory.Licenses) {
+                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                    ThirdPartyLicenses(licenseDetail) { selectedLicense = it }
+                                }
                             }
                         }
-                    }
-                    Column(Modifier.widthIn(max = 900.dp).fillMaxSize().enfoldPageEnter(licenseDetail ?: category ?: "overview",
-                        reverse = category == null, animateInitial = false)
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = EnfoldDesign.large, vertical = if (short) EnfoldDesign.small else EnfoldDesign.large)
-                        .padding(bottom = LocalFloatingChromeInset.current),
-                        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
-                        if (category == null) {
-                            PaneTitle(R.string.settings, short)
-                            SettingsCategoryRow(
-                                SettingsCategory.Models.title,
-                                SettingsCategory.Models.summary,
-                                SettingsCategory.Models.icon,
-                                featured = true,
-                            ) { openSettingsCategory(SettingsCategory.Models) }
-                            val library: @Composable () -> Unit = {
-                                SettingsCategories(R.string.settings_group_library, ::openSettingsCategory,
-                                    SettingsCategory.Library, SettingsCategory.Backup, SettingsCategory.Trash)
-                            }
-                            val device: @Composable () -> Unit = {
-                                SettingsCategories(R.string.settings_group_device, ::openSettingsCategory,
-                                    SettingsCategory.Processing, SettingsCategory.PersonalTerms, SettingsCategory.Memory)
-                            }
-                            val controls: @Composable () -> Unit = {
-                                SettingsCategories(R.string.settings_group_controls, ::openSettingsCategory,
-                                    SettingsCategory.Privacy, SettingsCategory.Diagnostics)
-                            }
-                            if (wideCards) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
-                                        library()
-                                        controls()
+                        Column(Modifier.widthIn(max = 900.dp).fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = EnfoldDesign.large, vertical = if (short) EnfoldDesign.small else EnfoldDesign.large)
+                            .padding(bottom = LocalFloatingChromeInset.current),
+                            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                            if (category == null) {
+                                PaneTitle(R.string.settings, short)
+                                SettingsCategoryRow(
+                                    SettingsCategory.Models.title,
+                                    SettingsCategory.Models.summary,
+                                    SettingsCategory.Models.icon,
+                                    featured = true,
+                                ) { openSettingsCategory(SettingsCategory.Models) }
+                                val library: @Composable () -> Unit = {
+                                    SettingsCategories(R.string.settings_group_library, ::openSettingsCategory,
+                                        SettingsCategory.Library, SettingsCategory.Backup, SettingsCategory.Trash)
+                                }
+                                val device: @Composable () -> Unit = {
+                                    SettingsCategories(R.string.settings_group_device, ::openSettingsCategory,
+                                        SettingsCategory.Processing, SettingsCategory.PersonalTerms, SettingsCategory.Memory)
+                                }
+                                val controls: @Composable () -> Unit = {
+                                    SettingsCategories(R.string.settings_group_controls, ::openSettingsCategory,
+                                        SettingsCategory.Privacy, SettingsCategory.Diagnostics)
+                                }
+                                if (wideCards) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+                                            library()
+                                            controls()
+                                        }
+                                        Column(Modifier.weight(1f)) { device() }
                                     }
-                                    Column(Modifier.weight(1f)) { device() }
+                                } else {
+                                    library()
+                                    device()
+                                    controls()
                                 }
                             } else {
-                                library()
-                                device()
-                                controls()
-                            }
-                        } else {
-                            Row(verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                                WallIconAction(R.drawable.ic_wall_back, R.string.back) {
-                                    when {
-                                        licenseDetail != null -> selectedLicense = null
-                                        category == SettingsCategory.Scope -> settingsCategory = scopeReturn
-                                        else -> settingsCategory = null
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                                    WallIconAction(R.drawable.ic_wall_back, R.string.back) {
+                                        when {
+                                            licenseDetail != null -> selectedLicense = null
+                                            category == SettingsCategory.Scope -> settingsCategory = scopeReturn
+                                            else -> settingsCategory = null
+                                        }
                                     }
+                                    PaneTitle(category.title, short)
                                 }
-                                PaneTitle(category.title, short)
+                                left()
+                                right()
                             }
-                            left()
-                            right()
                         }
                     }
                 }

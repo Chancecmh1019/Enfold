@@ -77,8 +77,10 @@ it does not display a simulated waveform or unimplemented bookmark control.
 Saved voice items group playback in one surface and keep original transcript
 text visually distinct from the editable correction.
 
-Transition policy: settings subpages reveal without replacing the navigation
-chrome; inbox additions fade in without animated rearrangement or ghost cards;
+Transition policy: one Settings transition owner stays mounted above the
+saved state of each page; all internal rows and nested routes use the same
+short slide and fade, reversed on Back, without moving the navigation chrome.
+Trash uses the same reveal at the tab host. Reduced motion bypasses the reveal; inbox additions fade in without animated rearrangement or ghost cards;
 navigation highlights blend in place. The quick note composer rises a few dp
 without moving the keyboard or parent layout. Recording and transcription
 reveal only once per state, and the meter follows real microphone samples.
