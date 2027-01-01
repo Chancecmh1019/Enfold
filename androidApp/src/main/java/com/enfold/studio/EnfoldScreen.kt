@@ -280,6 +280,12 @@ internal fun EnfoldScreen(
                 if (next == Destination.Settings) settingsCategory = null
                 return
             }
+            if (next == Destination.Settings) {
+                settingsCategory = null
+                selectedLicense = null
+                // Trash belongs to Settings; only re-entry from another primary tab resets the index.
+                if (destination != Destination.Trash) paneState.removeState("settings/index")
+            }
             selected?.let(model::flushDetailEdit)
             pendingDestroyIds = null
             if (next != destination) {

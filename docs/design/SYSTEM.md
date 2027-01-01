@@ -29,8 +29,9 @@ contrast for every pair, platform motion settings, or whether a screen feels
 coherent. Screenshot inspection and device checks remain separate.
 
 Settings is a directory of full-width destinations. Backup, library, device
-processing and privacy each open a separate page. Returning restores the
-directory scroll state. Item-specific organization tools have a separate page
+processing and privacy each open a separate page. Back from a Settings
+subpage keeps the directory scroll state. Entering Settings from another
+primary tab always opens the directory at the top. Item-specific organization tools have a separate page
 and do not expand the details layout. Trash stays directly reachable. Detail previews keep their original aspect
 ratio and use a height-bounded fit so tall originals do not swallow actions.
 
