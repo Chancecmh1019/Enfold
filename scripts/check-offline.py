@@ -33,6 +33,13 @@ def strings(directory):
 base = strings("values")
 local = strings("values-zh-rTW")
 assert base == local, [k for k in base.keys() | local.keys() if base.get(k) != local.get(k)]
+removed_controls = {
+    "attach_voice_note", "focus_title", "focus_rule", "focus_hour", "focus_enable",
+    "focus_preview", "focus_digest", "focus_history",
+}
+assert not removed_controls.intersection(name for _, name in base)
+assert not list((src / "java").rglob("Compare.kt")), "The retired capture comparison must not return"
+
 for path in (src / "java").rglob("*.kt"):
     for label in re.findall(r"(?<!android\.)\bR.string\.(\w+)", path.read_text(encoding="utf8")):
         assert ("string", label) in base, (path, label)

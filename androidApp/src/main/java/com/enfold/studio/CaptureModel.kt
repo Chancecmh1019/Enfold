@@ -131,7 +131,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun record(target: String? = null) {
+    fun record() {
         if (mic.busy || _voiceCapture.value == VoiceCapturePhase.Saving) return
         _voiceCapture.value = VoiceCapturePhase.Starting
         mic.begin(viewModelScope) { file ->
@@ -139,12 +139,12 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
                 _voiceCapture.value = VoiceCapturePhase.Failed
                 platformFailure(R.string.mic_failed)
             } else {
-                saveVoice(file, target)
+                saveVoice(file)
             }
         }
     }
 
-    fun saveVoice(file: File, target: String? = null) {
+    fun saveVoice(file: File) {
         if (mic.busy || _voiceCapture.value == VoiceCapturePhase.Saving) return
         _voiceCapture.value = VoiceCapturePhase.Saving
         var saved = false
@@ -159,9 +159,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
                 it.write(wavHeader((it.length() - 44).toInt()))
                 it.fd.sync()
             }
-            if (target == null) {
-                store.capture(listOf(CaptureInput("file", "entry", name = file.name, mime = "audio/wav") { file.inputStream() }))
-            } else file.inputStream().use { store.attachVoice(target, it) }
+            store.capture(listOf(CaptureInput("file", "entry", name = file.name, mime = "audio/wav") { file.inputStream() }))
             file.delete()
         }
     }

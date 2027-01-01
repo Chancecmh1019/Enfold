@@ -50,8 +50,11 @@ The inbox is a chronological reading surface. Use a stable newest-first list,
 grouped by date, with a visible type and time on every row. A capture appears
 once and retains the same visual treatment; do not promote the newest item to
 an oversized card. Use one whole-row tap to open; use long press for selection
-or the visible overflow action. Keep the compact Inbox utility row fixed,
-without a decorative headline or panel.
+or the visible overflow action. Inbox, Collections and Settings open with a left-aligned title set into the
+canvas. A large title settles into a compact header as the body actually
+scrolls. Use a borderless, rounded lower edge with a frosted backdrop on
+supported devices, or an opaque tonal surface otherwise. The Inbox utility
+row stays reachable under the title; selection takes its place.
 
 On phones use one adaptive pane; on wider devices keep the rail and do not
 reserve detail space before a selection. Bound wide reading surfaces, avoid

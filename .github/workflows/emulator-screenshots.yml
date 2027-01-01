@@ -10,6 +10,7 @@ on:
       - design/final-zip
       - design/interaction-corrections
       - design/essential-expressive
+      - ci/enfold-native-headers-*
   workflow_dispatch:
     inputs:
       inbox_only:
@@ -66,6 +67,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
           disable-animations: false
           script: >-
+            PRIMARY_HEADER_REVIEW=${{ startsWith(github.ref_name, 'ci/enfold-native-headers-') }}
             ESSENTIAL_REVIEW=${{ github.ref_name == 'design/essential-expressive' }}
             INTERACTION_REVIEW=${{ github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive' }}
             FINAL_ZIP_REVIEW=${{ github.ref_name == 'design/final-zip' }}
