@@ -124,6 +124,7 @@ internal fun GlassScene(tier: GlassTier, backdrop: @Composable () -> Unit,
 internal fun Modifier.enfoldGlass(
     surface: Color, edge: Color, movement: () -> Float, lightCenter: (() -> Offset)? = null,
     shape: Shape? = null, tintedControl: Boolean = false, backdropBlur: Dp = 8.dp,
+    fadeBackdropTowardBottom: Boolean = false,
 ): Modifier {
     val source = LocalGlassSource.current ?: return this
     val layer = rememberGraphicsLayer()
@@ -167,11 +168,20 @@ internal fun Modifier.enfoldGlass(
                 darkFace -> 0.56f
                 else -> 0.60f
             }
-            drawRect(surface.copy(alpha = tint))
-            drawRect(Brush.verticalGradient(listOf(
-                (if (darkFace) Color.White else Color.Black).copy(alpha = if (darkFace) 0.085f else 0.027f),
-                Color.Transparent, Color.Transparent,
-            )))
+            if (fadeBackdropTowardBottom) {
+                // Protect the title and secondary line; reveal more of the cards below the chips.
+                drawRect(Brush.verticalGradient(
+                    0f to surface.copy(alpha = 0.96f),
+                    0.62f to surface.copy(alpha = if (darkFace) 0.88f else 0.90f),
+                    1f to surface.copy(alpha = if (darkFace) 0.46f else 0.54f),
+                ))
+            } else {
+                drawRect(surface.copy(alpha = tint))
+                drawRect(Brush.verticalGradient(listOf(
+                    (if (darkFace) Color.White else Color.Black).copy(alpha = if (darkFace) 0.085f else 0.027f),
+                    Color.Transparent, Color.Transparent,
+                )))
+            }
             val strength = movement().coerceIn(0f, 1f)
             if (strength > 0f && lightCenter != null) {
                 val focus = lightCenter().takeIf { it != Offset.Unspecified } ?: center

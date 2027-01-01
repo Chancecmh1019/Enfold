@@ -102,7 +102,7 @@ internal fun EditorialHome(
             val headerShape = Editorial.inboxHeaderShape
             val layer = if (tier == GlassTier.Flat) frame.background(colors.surfaceContainer, headerShape)
                 else frame.enfoldGlass(colors.surfaceContainer, colors.outline, { 0f },
-                    shape = headerShape, tintedControl = true)
+                    shape = headerShape, tintedControl = true, fadeBackdropTowardBottom = true)
             Column(layer.padding(horizontal = Editorial.edge, vertical = EnfoldDesign.small),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                 Row(
