@@ -143,7 +143,9 @@ def save_and_assert_recognition(output):
 
 def review(apk, output):
     settings.device_guard()
-    if ui.shell("pm", "path", "com.google.android.gms"):
+    # "pm path" exits with an error when a package is absent, which is expected here.
+    installed = ui.shell("pm", "list", "packages", "com.google.android.gms").splitlines()
+    if "package:com.google.android.gms" in installed:
         raise RuntimeError("This offline check requires an AOSP image without Google Play Services.")
     ui.shell("cmd", "connectivity", "airplane-mode", "enable")
     ui.shell("svc", "wifi", "disable")
