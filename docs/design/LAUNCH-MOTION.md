@@ -6,20 +6,25 @@ destination. There is no second activity, forced platform wait or replay on
 a hot task resume.
 
 On the first genuine launcher visit, the Enfold wordmark and authentic app
-icon sit above a dark, softly lit horizon. The lower transparent lens
-rises automatically, reveals a fan of paper shapes and three brief phrases,
-then returns to its original position. Continue to setup is visible and
-tappable immediately and does not move through the reveal. It interrupts the
-drawing at its current position, sweeps a circular rim upward, and dissolves
-the cover into the existing language screen. System Back enters setup directly.
+icon share the same scene above a dark, stationary horizon. The clear lens
+starts low at the left, travels across the surface to the right, rebounds once,
+then rises and contracts at the center. Original paper fragments fan upward
+from that focal point and leave the copy on an unobstructed reading surface.
+Continue to setup is visible, stationary and tappable throughout. It can
+interrupt the sequence immediately, sweeping a circular rim upward to
+dissolve the cover into the existing language screen. System Back enters
+setup directly.
 
 An original two-layer Blender lighting study informed the persistent body,
 circular lens and directional diffuse highlight. The higher-density fine
-relief is stationary within the body and uses a single bounded procedural
-bitmap generated once per palette; neither film nor premade art is packaged. The room between the bright edge and
+relief uses a single bounded procedural bitmap generated once per palette.
+Inside the circular glass clip and the horizon overlap, a second sample of
+that bitmap is magnified and the local highlight is displaced. Uncovered
+sections of the lens remain nearly clear; there is no filled disk behind copy.
+Neither film nor premade art is packaged. The room between the bright edge and
 the reading area keeps the copy clear. These are layered vector gradients
 and painted highlights, not optical refraction. The authentic adaptive app
-icon is fixed in size and position, fading gently only during the reveal.
+icon appears unwarped at the center after the lens contracts.
 On Android 12 and later, the illustration follows the installed Android
 wallpaper when device coloring is enabled. Otherwise it uses the Enfold
 palette. Very short windows and disabled system animation go directly to a

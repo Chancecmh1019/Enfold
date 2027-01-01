@@ -33,14 +33,19 @@ def wait_exact(*labels):
 
 
 def launcher():
-    ui.shell("am", "start", "-W", "-a", "android.intent.action.MAIN",
-             "-c", "android.intent.category.LAUNCHER", "-n", ui.ACTIVITY)
+    print("Dispatching explicit MAIN/CATEGORY_LAUNCHER", flush=True)
+    started = ui.adb("shell", "am", "start", "-W", "-a", "android.intent.action.MAIN",
+                     "-c", "android.intent.category.LAUNCHER", "-n", ui.ACTIVITY, timeout=30)
+    print(started, flush=True)
+    ui.poll("Enfold resumed after explicit launcher intent", ui.where_is_app, seconds=18)
 
 
 def tap_launcher_icon():
     ui.go_home()
     ui.swipe_fraction(0.48, 0.89, 0.48, 0.28)
     ui.tap_label("Enfold", package=ui.LAUNCHER, seconds=15)
+    print("Tapped the actual launcher icon", flush=True)
+    ui.poll("Enfold resumed after launcher icon tap", ui.where_is_app, seconds=18)
 
 
 def finished_frame(output, name):
@@ -81,7 +86,7 @@ def record_observed_motion(output, name, trigger, visible, seconds=16):
         raise RuntimeError(f"Missing valid AOSP MP4 launch recording: {name}")
 
 
-def horizon_sample(raw):
+def sample_colors(raw, x_range, y_range):
     # AOSP screencap writes uint32 width, height, pixel format, and data space,
     # followed by tightly packed rows. RGB888, RGBX8888 and RGBA8888 start RGB.
     if len(raw) < 16:
@@ -92,18 +97,24 @@ def horizon_sample(raw):
         raise RuntimeError(f"Unexpected AOSP frame geometry: {width}×{height}, format {pixel_format}")
     sample = bytearray()
     for row in range(18):
-        y = int(height * (0.80 + 0.15 * (row + 0.5) / 18))
+        y = int(height * (y_range[0] + (y_range[1] - y_range[0]) * (row + 0.5) / 18))
         for column in range(48):
-            x = int(width * (0.10 + 0.80 * (column + 0.5) / 48))
+            x = int(width * (x_range[0] + (x_range[1] - x_range[0]) * (column + 0.5) / 48))
             start = 16 + (y * width + x) * bpp
             sample.extend(raw[start:start + 3])
     return sample
 
 
+def mean_rgb_change(first, second):
+    if len(first) != 48 * 18 * 3 or len(second) != len(first):
+        raise RuntimeError("Could not compare sampled AOSP frames")
+    return sum(abs(left - right) for left, right in zip(first, second)) / len(first)
+
+
 def capture_palette(output, name):
     png = ui.adb("exec-out", "screencap", "-p", binary=True)
     (output / f"{name}.png").write_bytes(png)
-    return horizon_sample(ui.adb("exec-out", "screencap", binary=True))
+    return sample_colors(ui.adb("exec-out", "screencap", binary=True), (0.10, 0.90), (0.80, 0.95))
 
 
 def install_brand_color_fixture():
@@ -141,17 +152,26 @@ def tap_during_illustration(output):
     # Use the system animation scale only in this functional check, so UI
     # Automator can sample a real mid-scene frame; the demo runs at scale one.
     tree = wait_exact(ENTER_LABEL, INTRO_PHRASE)
+    def moving_paper():
+        return sample_colors(ui.adb("exec-out", "screencap", binary=True), (0.18, 0.82), (0.18, 0.50))
+    first = moving_paper()
+    time.sleep(0.4)
+    second = moving_paper()
+    movement = mean_rgb_change(first, second)
+    if movement < 0.14:
+        raise RuntimeError(f"No visible paper motion before early CTA tap: delta {movement:.3f}")
     finished_frame(output, "first-run-active-illustration")
     matched = ui.matching(tree, (ENTER_LABEL,), package=ui.PACKAGE)
     if not any(ui.click_node(node) for node in matched):
         raise RuntimeError("The single CTA was not tappable during the illustration")
     wait_exact(LANGUAGE_LABEL)
+    return movement
 
 
 def main():
     apk, output = Path(sys.argv[1]), Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
-    ui.ensure_boot_ready()
+    ui.ensure_boot_ready(require_home=False)
     # Preserve the Pixel phone's dp layout but draw fewer host/guest pixels.
     ui.shell("wm", "size", "720x1600")
     ui.shell("wm", "density", "280")
@@ -159,7 +179,7 @@ def main():
     ui.zh_tw()
     ui.theme(False)
     ui.set_font_scale("1.0")
-    ui.ensure_boot_ready()
+    ui.ensure_boot_ready(require_home=False)
     (output / "emulator-display.txt").write_text(
         ui.shell("wm", "size") + "\n" + ui.shell("wm", "density") + "\n"
     )
@@ -193,23 +213,23 @@ def main():
     ui.shell("settings", "put", "global", "animator_duration_scale", "5")
     cold()
     launcher()
-    tap_during_illustration(output)
+    paper_movement = tap_during_illustration(output)
     for scale in scales:
         ui.shell("settings", "put", "global", scale, "0")
     cold()
-    tap_launcher_icon()
+    launcher()
     wait_exact(LANGUAGE_LABEL)
     ui.tap_label("略過")
     wait_exact("收好筆記與檔案")
     ui.tap_label("略過")
     wait_exact("收件匣", "收藏集", "設定")
     cold()
-    tap_launcher_icon()
+    launcher()
     wait_exact("收件匣", "收藏集", "設定")
     ui.shell("pm", "clear", ui.PACKAGE)
     ui.zh_tw()
     cold()
-    tap_launcher_icon()
+    launcher()
     tree = wait_exact(ENTER_LABEL)
     if INTRO_PHRASE in exact_labels(tree):
         raise RuntimeError("Reduced motion must present the static opening")
@@ -257,15 +277,14 @@ def main():
     wait_exact(ENTER_LABEL)
     time.sleep(3.3)
     brand_palette = capture_palette(output, "first-run-brand-colors")
-    if len(wallpaper_palette) != 48 * 18 * 3 or len(brand_palette) != len(wallpaper_palette):
-        raise RuntimeError("Could not decode settled launch palette evidence")
-    palette_delta = sum(abs(left - right) for left, right in zip(wallpaper_palette, brand_palette)) / len(brand_palette)
+    palette_delta = mean_rgb_change(wallpaper_palette, brand_palette)
     if palette_delta < 1.0:
         raise RuntimeError(f"The stock AOSP wallpaper and brand launch render match: delta {palette_delta:.3f}")
     (output / "launch-review.json").write_text(json.dumps({
         "api": 35,
         "locale": "zh-TW",
         "settledHorizonMeanRgbAbsoluteDifference": round(palette_delta, 3),
+        "movingPaperMeanRgbAbsoluteDifferenceBeforeEarlyTap": round(paper_movement, 3),
         "verified": ["single CTA opens language while the illustration is active",
                      "single CTA opens language after the illustration settles",
                      "next cold launch enters inbox",
