@@ -32,8 +32,10 @@ def fixture_is_visible():
 
 
 def system_controls(tree, labels):
-    return [node for node in ui.matching(tree, labels)
-            if node.get("package") in (SYSTEM_UI, "android")]
+    expected = {label.casefold() for label in labels}
+    return [node for node in ui.find_nodes(tree, None)
+            if node.get("package") in (SYSTEM_UI, "android")
+            and any(value.strip().casefold() in expected for value in ui.labels_of(node))]
 
 
 def launch_tile():
@@ -54,7 +56,8 @@ def launch_tile():
 
     def consent_action():
         tree = ui.snapshot()
-        titles = [node.get("text", "").casefold() for node in ui.find_nodes(tree, SYSTEM_UI)]
+        titles = [value.casefold() for node in ui.find_nodes(tree, None)
+                  if node.get("package") in (SYSTEM_UI, "android") for value in ui.labels_of(node)]
         if any("enfold" in title and ("record" in title or "sharing" in title) for title in titles):
             return system_controls(tree, ("Start", "Start now", "Start recording", "Share screen"))
         return []
@@ -146,13 +149,19 @@ def main():
         (output / "enfold-comparison.png").write_bytes(enfold)
         outcomes = {}
         for name, closed in (("enfold-warm", False), ("enfold-closed", True)):
+            print(f"Starting {name} real Quick Settings capture.", flush=True)
             outcomes[name] = test_case(name, closed, enfold, output)
+            print(f"{name}: {outcomes[name]}", flush=True)
             (output / "foreground-capture.json").write_text(
                 json.dumps(outcomes, indent=2) + "\n", encoding="utf-8")
     except Exception:
         (output / "failed-state.png").write_bytes(screenshot())
         (output / "focused-windows.txt").write_text(
             ui.shell("dumpsys", "activity", "activities") + "\n", encoding="utf-8")
+        try:
+            ui.ET.ElementTree(ui.raw_snapshot()).write(output / "failed-ui.xml", encoding="utf-8")
+        except Exception as diagnostic_error:
+            print(f"Could not collect failure accessibility nodes: {diagnostic_error}", flush=True)
         raise
 
 
