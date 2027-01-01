@@ -1018,7 +1018,7 @@ private fun FixedSelectionBar(
     restore: () -> Unit, delete: () -> Unit, close: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(modifier.fillMaxWidth(), color = colors.surfaceContainerHigh) {
+    Surface(modifier.fillMaxWidth(), shape = EnfoldDesign.sheet, color = colors.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {

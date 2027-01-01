@@ -122,3 +122,7 @@ content cards, stacked on phones and balanced in unequal columns on wide
 screens. Backup, processing, focus, models, privacy and Trash controls
 are visible in place. System pickers, authenticated backup confirmation
 and permanent deletion confirmation are distinct safety boundaries.
+
+Inbox and Trash share a fixed, full-width selection toolbar. Its 40 dp upper
+corners follow the sheet shape; the bottom edge stays flush with the window.
+The centered action row and its wrapping behavior do not change with the shape.
