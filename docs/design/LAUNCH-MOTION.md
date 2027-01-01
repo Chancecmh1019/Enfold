@@ -15,8 +15,8 @@ the cover into the existing language screen. System Back enters setup directly.
 
 An original two-layer Blender lighting study informed the persistent body,
 circular lens and directional diffuse highlight. The higher-density fine
-relief is stationary within the body and stored in two cached paths; neither
-a film nor a frame texture is packaged. The room between the bright edge and
+relief is stationary within the body and uses a single bounded procedural
+bitmap generated once per palette; neither film nor premade art is packaged. The room between the bright edge and
 the reading area keeps the copy clear. These are layered vector gradients
 and painted highlights, not optical refraction. The authentic adaptive app
 icon is fixed in size and position, fading gently only during the reveal.
@@ -38,7 +38,8 @@ References:
 - [Android splash screen lifecycle](https://developer.android.com/develop/ui/views/launch/splash-screen)
 - [Android guidance on avoiding duplicate splash screens](https://developer.android.com/develop/ui/views/launch/splash-screen/migrate)
 
-The API 35 launch review checks the CTA during the visible introductory
+The API 35 launch review retains the phone layout at 720 × 1600 to limit
+software-renderer pressure. It checks the CTA during the visible introductory
 phrases and after the scene has settled, verifies the actual language screen
 after tapping, normal reopening, direct capture, animators disabled, dark
 mode at 200 percent, first genuine launcher visit

@@ -137,10 +137,11 @@ def see_first_run_and_language():
     tap_enter()
 
 
-def tap_during_illustration():
+def tap_during_illustration(output):
     # Use the system animation scale only in this functional check, so UI
     # Automator can sample a real mid-scene frame; the demo runs at scale one.
     tree = wait_exact(ENTER_LABEL, INTRO_PHRASE)
+    finished_frame(output, "first-run-active-illustration")
     matched = ui.matching(tree, (ENTER_LABEL,), package=ui.PACKAGE)
     if not any(ui.click_node(node) for node in matched):
         raise RuntimeError("The single CTA was not tappable during the illustration")
@@ -150,11 +151,18 @@ def tap_during_illustration():
 def main():
     apk, output = Path(sys.argv[1]), Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
+    ui.ensure_boot_ready()
+    # Preserve the Pixel phone's dp layout but draw fewer host/guest pixels.
+    ui.shell("wm", "size", "720x1600")
+    ui.shell("wm", "density", "280")
     ui.adb("install", str(apk.resolve()), timeout=180)
     ui.zh_tw()
     ui.theme(False)
     ui.set_font_scale("1.0")
     ui.ensure_boot_ready()
+    (output / "emulator-display.txt").write_text(
+        ui.shell("wm", "size") + "\n" + ui.shell("wm", "density") + "\n"
+    )
     scales = ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
     for scale in scales:
         ui.shell("settings", "put", "global", scale, "1")
@@ -185,7 +193,7 @@ def main():
     ui.shell("settings", "put", "global", "animator_duration_scale", "5")
     cold()
     launcher()
-    tap_during_illustration()
+    tap_during_illustration(output)
     for scale in scales:
         ui.shell("settings", "put", "global", scale, "0")
     cold()

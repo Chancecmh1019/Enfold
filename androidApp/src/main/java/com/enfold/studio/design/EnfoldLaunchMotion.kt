@@ -2,6 +2,7 @@ package com.enfold.studio.design
 
 import android.animation.ValueAnimator
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -41,18 +42,20 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -63,6 +66,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.R
 import kotlin.math.PI
@@ -229,8 +234,6 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
             paper = colors.primaryContainer,
             secondary = colors.tertiary,
         )
-        val grain = remember { createGlassGrain() }
-        val contour = remember { Path() }
         val largeType = LocalDensity.current.fontScale > 1.45f
         BoxWithConstraints(
             Modifier.fillMaxSize()
@@ -243,6 +246,10 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             val short = maxHeight < (if (largeType) 520.dp else 410.dp)
+            val grain = remember(short, palette.diffuse, palette.shadow) {
+                if (short) null else createGlassGrain(palette.diffuse, palette.shadow)
+            }
+            val contour = remember { Path() }
             val phrasesVisible by remember(lift, short) {
                 derivedStateOf { !short && lift.value > 0.63f }
             }
@@ -251,7 +258,7 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                 Modifier.fillMaxSize().semantics { hideFromAccessibility() }
                     .pointerInput(Unit) { detectTapGestures(onTap = {}) },
             ) {
-                if (!short) {
+                if (grain != null) {
                     val raised = lift.value
                     val fragments = eased(raised, 0.26f, 0.97f)
                     drawWelcomeHorizon(palette, raised * 0.56f, grain, contour)
@@ -354,28 +361,29 @@ private data class WelcomePalette(
     val secondary: Color,
 )
 
-private data class GlassGrain(val light: Path, val dark: Path)
-
-private fun createGlassGrain(): GlassGrain {
+private fun createGlassGrain(diffuse: Color, shadow: Color): ImageBitmap {
+    // One 512 KiB texture per appearance, generated at runtime. Keep the
+    // pixel seed fixed between frames and avoid path tessellation for grain.
+    val width = 512
+    val height = 256
+    val light = diffuse.toArgb() and 0x00FFFFFF
+    val dark = shadow.toArgb() and 0x00FFFFFF
     val random = Random(714)
-    val light = Path()
-    val dark = Path()
-    // Cache two sparse, normalized paths. The grain stays in the material
-    // rather than flickering along with the directional light.
-    repeat(4600) { index ->
-        val x = random.nextFloat()
-        val y = random.nextFloat() * 0.52f
-        val radius = 0.00043f + random.nextFloat() * 0.00062f
-        val point = Rect(x - radius, y - radius, x + radius, y + radius)
-        (if (index % 3 == 0) light else dark).addOval(point)
+    val pixels = IntArray(width * height) {
+        val grain = random.nextInt(100)
+        when {
+            grain < 30 -> ((grain * 2 + 13) shl 24) or dark
+            grain > 61 -> (((grain - 61) * 2 + 8) shl 24) or light
+            else -> 0
+        }
     }
-    return GlassGrain(light, dark)
+    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
 private fun DrawScope.drawWelcomeHorizon(
     palette: WelcomePalette,
     t: Float,
-    grain: GlassGrain,
+    grain: ImageBitmap,
     contour: Path,
 ) {
     val width = min(size.width * 1.20f, size.height * 1.42f)
@@ -399,12 +407,13 @@ private fun DrawScope.drawWelcomeHorizon(
     contour.reset()
     contour.addOval(Rect(offset, ellipse))
     clipPath(contour) {
-        translate(left = offset.x, top = offset.y) {
-            scale(width, height, pivot = Offset.Zero) {
-                drawPath(grain.dark, palette.shadow, alpha = 0.34f)
-                drawPath(grain.light, palette.diffuse, alpha = 0.30f)
-            }
-        }
+        drawImage(
+            grain,
+            dstOffset = IntOffset(offset.x.roundToInt(), offset.y.roundToInt()),
+            dstSize = IntSize(width.roundToInt(), (height * 0.52f).roundToInt()),
+            alpha = 0.47f,
+            filterQuality = FilterQuality.Low,
+        )
     }
     drawArc(
         Brush.horizontalGradient(
