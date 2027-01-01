@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -65,6 +66,7 @@ internal fun EditorialHome(
             maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.6f -> 1
             else -> columns.coerceIn(2, 4)
         }
+        val pillInset = if (maxWidth < 440.dp) EnfoldDesign.small else EnfoldDesign.medium
         val density = LocalDensity.current
         var barHeightPx by remember { mutableIntStateOf(0) }
         val barHeight = if (barHeightPx == 0) Editorial.filterBarTouch else with(density) { barHeightPx.toDp() }
@@ -94,7 +96,7 @@ internal fun EditorialHome(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 InboxKind.entries.forEach { type ->
-                                    InboxFilterPill(stringResource(type.label), badges.getValue(type), kind == type) {
+                                    InboxFilterPill(stringResource(type.label), badges.getValue(type), kind == type, pillInset) {
                                         changeKind(type)
                                     }
                                 }
@@ -173,7 +175,9 @@ internal fun EditorialHome(
 }
 
 @Composable
-private fun InboxFilterPill(label: String, count: Int, selected: Boolean, onClick: () -> Unit) {
+private fun InboxFilterPill(
+    label: String, count: Int, selected: Boolean, horizontalInset: Dp, onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography.labelLarge
     val countLabel = if (count > 0) stringResource(R.string.members_count, count) else ""
@@ -188,7 +192,7 @@ private fun InboxFilterPill(label: String, count: Int, selected: Boolean, onClic
             Row(
                 Modifier.clip(EnfoldDesign.pill).background(face)
                     .heightIn(min = Editorial.filterFace).padding(
-                        horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.tiny,
+                        horizontal = horizontalInset, vertical = EnfoldDesign.tiny,
                     ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny),
