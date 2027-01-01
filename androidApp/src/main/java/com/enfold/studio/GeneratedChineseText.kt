@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import com.github.houbb.opencc4j.util.ZhTwConverterUtil
+import java.util.Locale
 
 /**
  * Normalizes generated text only. Do not apply to originals, OCR, backups, or user edits.
@@ -9,6 +10,10 @@ import com.github.houbb.opencc4j.util.ZhTwConverterUtil
 internal object GeneratedChineseText {
     fun draft(text: String, targetChinese: Boolean): String =
         if (targetChinese) normalize(text) else text
+
+    fun organizerTitle(text: String, locale: Locale): String =
+        // A kana-free Japanese title may still be Japanese. Never transliterate it.
+        if (locale.language in setOf("ja", "ko")) text else normalize(text)
 
     fun mandarinTranscript(text: String): String = normalize(text)
 

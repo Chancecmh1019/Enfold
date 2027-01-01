@@ -12,7 +12,7 @@ internal data class RecoveredEvidence(
         private val cutoff = Regex("""(?<![0-9０-９])(?:24|２４)\s*(?:[:：]\s*(?:00|００)|時)""")
         private val range = Regex("""(?:至|到|[~～〜–—]|\bto\b)""", RegexOption.IGNORE_CASE)
         private val action = Regex(
-            """^(?:(?:請|務必|須|需|應|不要|不得|禁止|不必)\s*\S|(?:please|must|do not|submit|bring|register|send|cancel)\b)""",
+            """^(?:(?:請|務必|須|需(?!要)|應(?!該是)|不要|不得|禁止|不必)\s*\S|(?:please|must|do not|submit|bring|register|send|cancel)\b)""",
             RegexOption.IGNORE_CASE,
         )
         private val marker = Regex("""^\s*(?:[-*]|\d{1,3}[.)、])\s*""")

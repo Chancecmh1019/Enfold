@@ -18,6 +18,7 @@ internal data class OrganizationJob(
     val status: String = "queued", val attempts: Int = 0, val skipMemory: Boolean = false,
     val draft: OrganizerDraft? = null, val fingerprint: String? = null,
     val preferences: Int = 0, val references: Int = 0, val partial: Boolean = false,
+    val phase: OrganizerPhase? = null,
 )
 
 internal fun Capture.allowsOrganization() =
@@ -33,6 +34,7 @@ internal class AutomaticOrganizer(
     private val epoch = MutableStateFlow(0L)
     val updates = epoch.asStateFlow()
     private val disk = Any()
+    private val active = MutableStateFlow<Pair<String, OrganizerPhase>?>(null)
 
     fun start() {
         scope.launch { store.changes.collect { wake.trySend(Unit) } }
@@ -72,7 +74,9 @@ internal class AutomaticOrganizer(
         }
     }
 
-    suspend fun snapshot(id: String): OrganizationJob? = withContext(Dispatchers.IO) { read(id) }
+    suspend fun snapshot(id: String): OrganizationJob? = withContext(Dispatchers.IO) {
+        read(id)?.let { job -> job.copy(phase = active.value?.takeIf { it.first == job.ticket }?.second) }
+    }
 
     private fun entry(id: String): AtomicFile {
         require(ID.matches(id))
@@ -159,10 +163,21 @@ internal class AutomaticOrganizer(
             running.copy(status = "timeout")
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (failure: OrganizerFailure) {
+            running.copy(status = when (failure.label) {
+                R.string.organizer_model_read_failed -> "model_read_failed"
+                R.string.organizer_engine_failed -> "engine_failed"
+                R.string.organizer_output_failed -> "output_failed"
+                R.string.organizer_memory -> "memory"
+                R.string.organizer_timeout -> "timeout"
+                else -> "failed"
+            })
         } catch (_: OutOfMemoryError) {
             running.copy(status = "memory")
         } catch (_: Exception) {
             running.copy(status = "failed")
+        } finally {
+            active.value = null
         }
         val current = store.findCurrentForOrganizer(job.id)
         if (current == null || !current.allowsOrganization()) remove(job.id)
@@ -194,10 +209,12 @@ internal class AutomaticOrganizer(
         val saved = try { memory.load() } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { OrganizerMemory() }
         val context = organizationContextFor(store, saved, row, source, job.skipMemory)
-        val chinese = app.resources.configuration.locales[0].language == "zh" ||
-            source.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }
+        val locale = RecoveredOrganizer.outputLocale(app.resources.configuration.locales[0])
         put(job.copy(status = "running"), job.ticket)
-        val draft = LocalSummary.summarize(app, source, chinese, context) { }
+        val draft = LocalSummary.summarize(app, source, locale, context) { phase ->
+            active.value = job.ticket to phase
+            epoch.value++
+        }
         if (!job.skipMemory && saved != memory.state.value && memory.state.value != null) {
             wake.trySend(Unit)
             return job.copy(status = "queued", attempts = 0)

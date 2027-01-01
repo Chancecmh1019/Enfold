@@ -25,6 +25,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.Locale
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
 
@@ -34,11 +35,12 @@ internal enum class OrganizerPhase(@StringRes val label: Int) {
     Drafting(R.string.organizer_drafting),
 }
 
-private class OrganizerFailure(@StringRes val label: Int) : Exception()
+internal class OrganizerFailure(@StringRes val label: Int) : Exception()
 
 internal object LocalSummary {
     const val modelName = "Qwen3.5-0.8B Q4_0"
     const val inputLimit = 720
+    private const val nativeBudgetMs = 120_000L
     private data class Checkpoint(val asset: String, val bytes: Long, val sha: String)
     private const val asset = "Qwen3.5-0.8B-Q4_0.gguf"
     const val bytes = 563036064L
@@ -126,7 +128,7 @@ internal object LocalSummary {
     }
 
     suspend fun summarize(
-        context: Context, source: String, traditionalChinese: Boolean,
+        context: Context, source: String, locale: Locale,
         organizerContext: OrganizerContext = OrganizerContext(),
         phase: (OrganizerPhase) -> Unit,
     ): OrganizerDraft = withContext(Dispatchers.IO) {
@@ -153,13 +155,17 @@ internal object LocalSummary {
                 val cancelled = AtomicBoolean(false)
                 result.invokeOnCancellation { cancelled.set(true) }
                 result.resumeWith(runCatching {
+                    val started = android.os.SystemClock.elapsedRealtime()
                     val bytes = nativeSummarize(
-                        file.path, RecoveredOrganizer.prompt(excerpts, traditionalChinese, organizerContext), cancelled, excerpts.size,
-                        Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) },
-                    ) ?: throw OrganizerFailure(R.string.organizer_engine_failed)
+                        file.path, RecoveredOrganizer.prompt(excerpts, locale, organizerContext), cancelled, excerpts.size,
+                        Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) }, nativeBudgetMs,
+                    ) ?: throw OrganizerFailure(
+                        if (android.os.SystemClock.elapsedRealtime() - started >= nativeBudgetMs)
+                            R.string.organizer_timeout else R.string.organizer_engine_failed,
+                    )
                     runCatching {
                         RecoveredOrganizer.read(bytes.decodeToString(throwOnInvalidSequence = true).trim(),
-                            excerpts, traditionalChinese, organizerContext)
+                            excerpts, locale, organizerContext)
                     }
                         .getOrElse { throw OrganizerFailure(R.string.organizer_output_failed) }
                 })
@@ -168,7 +174,7 @@ internal object LocalSummary {
     }
 
     private external fun nativeSummarize(
-        path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int, modelReady: Runnable,
+        path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int, modelReady: Runnable, budgetMs: Long,
     ): ByteArray?
 }
 
@@ -184,9 +190,13 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
     val job = resultState?.takeIf { it.id == row.id }
     val result = job?.draft
     val isWorking = job?.status in setOf("loading", "queued", "running", "transcribing")
+    val rawExcerpt = remember(row.text, row.searchableOcr(), row.transcript()) {
+        listOfNotNull(row.text, row.searchableOcr(), row.transcript()).firstOrNull(String::isNotBlank)
+            ?.let { RecoveredOrganizer.excerpts(it).firstOrNull() }
+    }
     val notice = when (job?.status) {
         "loading", "queued" -> if (row.ocrState == "queued") R.string.organizer_waiting_ocr else R.string.organizer_queued
-        "running" -> R.string.organizer_auto_running
+        "running" -> job.phase?.label ?: R.string.organizer_auto_running
         "transcribing" -> R.string.organizer_auto_transcribing
         "text_model" -> R.string.local_ai_not_packaged
         "speech_model" -> R.string.organizer_speech_model
@@ -196,6 +206,9 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
         "unsupported" -> R.string.organizer_unsupported_file
         "memory" -> R.string.organizer_memory
         "timeout" -> R.string.organizer_timeout
+        "model_read_failed" -> R.string.organizer_model_read_failed
+        "engine_failed" -> R.string.organizer_engine_failed
+        "output_failed" -> R.string.organizer_output_failed
         "failed" -> R.string.local_ai_error
         else -> null
     }
@@ -203,6 +216,14 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
     val colors = MaterialTheme.colorScheme
     if (!isWorking && memory?.enabled == true) {
         ToggleLine(R.string.memory_skip_once, sessionOptOut) { sessionOptOut = it }
+    }
+    if (rawExcerpt != null && (isWorking || job?.status in setOf("timeout", "failed", "model_read_failed", "engine_failed", "output_failed"))) {
+        Column(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.small),
+            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+            Text(stringResource(R.string.organizer_original_excerpt),
+                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
+            SelectionContainer { Text(rawExcerpt, style = MaterialTheme.typography.bodyLarge) }
+        }
     }
     when {
         isWorking -> Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card,

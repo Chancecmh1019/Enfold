@@ -39,6 +39,7 @@
     <string name="organizer_output_failed">The model returned a draft that could not be verified against the source.</string>
     <string name="organizer_timeout">Organization took too long. Please try again.</string>
     <string name="organizer_draft">On-device draft</string>
+    <string name="organizer_original_excerpt">Source excerpt</string>
     <string name="organizer_key_points">Key points from the source</string>
     <string name="organizer_again">Organize again</string>
     <string name="organizer_retry">Retry</string>

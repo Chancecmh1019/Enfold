@@ -23,6 +23,11 @@ class RecoveredEvidenceTest {
         assertEquals(listOf("請勿寄送附件", "請帶學生證"), evidence.actions)
     }
 
+    @Test fun wrappedQuotationIsNotAToDo() {
+        val evidence = RecoveredEvidence.from("有人在某些時候\n需要你。\n請帶雨傘。", reference)
+        assertEquals(listOf("請帶雨傘"), evidence.actions)
+    }
+
     @Test fun tableAndOutlineKeepWrittenValuesOnly() {
         val evidence = RecoveredEvidence.from(
             "| 項目 | 金額 |\n| --- | --- |\n| 書籍 | 120 元 |\n\n校務\n  - 報名\n  - 借用場地",

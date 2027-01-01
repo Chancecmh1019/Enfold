@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <llama.h>
 #include <algorithm>
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -9,6 +10,10 @@
 namespace {
 constexpr int kContext = 2048;
 constexpr int kOutput = 128;
+using Clock = std::chrono::steady_clock;
+bool deadline_reached(void *data) {
+    return Clock::now() >= *static_cast<const Clock::time_point *>(data);
+}
 // The model can select source indexes but cannot write replacement evidence.
 constexpr const char *kDraftGrammar = R"gbnf(
 root ::= "{" ws "\"title\"" ws ":" ws "\"" title-char{1,64} "\"" ws "," ws "\"category\"" ws ":" ws category ws "," ws "\"highlights\"" ws ":" ws "[" ws index (ws "," ws index){0,3} ws "]" ws "}"
@@ -41,7 +46,7 @@ struct Decode {
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_enfold_studio_LocalSummary_nativeSummarize(
     JNIEnv *env, jobject, jstring path, jbyteArray prompt, jobject cancelled,
-    jint line_count, jobject model_ready
+    jint line_count, jobject model_ready, jlong budget_ms
 ) {
     try {
         const jsize size = env->GetArrayLength(prompt);
@@ -50,7 +55,11 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         if (cls == nullptr) return nullptr;
         const jmethodID check = env->GetMethodID(cls, "get", "()Z");
         if (check == nullptr) return nullptr;
-        auto stop = [&]() { return env->CallBooleanMethod(cancelled, check) || env->ExceptionCheck(); };
+        if (budget_ms <= 0) return nullptr;
+        auto deadline = Clock::now() + std::chrono::milliseconds(budget_ms);
+        auto stop = [&]() {
+            return deadline_reached(&deadline) || env->CallBooleanMethod(cancelled, check) || env->ExceptionCheck();
+        };
         if (stop()) return nullptr;
         std::string input(size, '\0');
         env->GetByteArrayRegion(prompt, 0, size, reinterpret_cast<jbyte *>(input.data()));
@@ -60,6 +69,8 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         if (location == nullptr) return nullptr;
         auto params = llama_model_default_params();
         params.n_gpu_layers = 0;
+        params.progress_callback = [](float, void *data) { return !deadline_reached(data); };
+        params.progress_callback_user_data = &deadline;
         auto *raw = llama_model_load_from_file(location, params);
         env->ReleaseStringUTFChars(path, location);
         std::unique_ptr<llama_model, decltype(&llama_model_free)> model(raw, llama_model_free);
@@ -74,6 +85,8 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         config.n_ubatch = 128;
         config.n_threads = 3;
         config.n_threads_batch = 3;
+        config.abort_callback = deadline_reached;
+        config.abort_callback_data = &deadline;
         std::unique_ptr<llama_context, decltype(&llama_free)> context(
             llama_init_from_model(model.get(), config), llama_free);
         if (!context || stop()) return nullptr;
@@ -103,6 +116,7 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         if (!greedy) return nullptr;
         llama_sampler_chain_add(sampler.get(), greedy);
         std::string output;
+        bool inside_string = false;
         for (int i = 0; i < kOutput; ++i) {
             if (stop()) return nullptr;
             const auto token = llama_sampler_sample(sampler.get(), context.get(), -1);
@@ -110,7 +124,14 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
             char piece[512];
             const int length = llama_token_to_piece(vocab, token, piece, sizeof(piece), 0, false);
             if (length < 0) return nullptr;
-            output.append(piece, length);
+            for (int j = 0; j < length; ++j) {
+                const char next = piece[j];
+                output.push_back(next);
+                // The grammar disallows escapes. A brace inside a title does not end the object.
+                if (next == '"') inside_string = !inside_string;
+                if (!inside_string && next == '}') break;
+            }
+            if (!inside_string && !output.empty() && output.back() == '}') break;
             if (i + 1 < kOutput && batch.run(context.get(), &token, 1, count + i) != 0) return nullptr;
         }
         auto *result = env->NewByteArray(output.size());
