@@ -65,10 +65,6 @@ internal fun Detail(
     var menu by remember { mutableStateOf(false) }
     val summaryAllowed = !row.trashed && !row.excluded &&
         reviewData(row.review).optString("zone") != "private" && row.evidence().isNotBlank()
-    val context = LocalContext.current
-    val hasSummaryEngine by produceState(false, context, summaryAllowed) {
-        value = if (summaryAllowed) withContext(Dispatchers.IO) { LocalSummary.unavailable(context) == null } else false
-    }
     var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
     val detailScroll = rememberScrollState()
     val attachment = row.asset?.let(model::asset)
@@ -165,7 +161,7 @@ internal fun Detail(
                         val material: @Composable (Modifier) -> Unit = { modifier ->
                             Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                                 DetailMetadata(row)
-                                if (summaryAllowed && hasSummaryEngine) LocalSummaryPanel(row, model)
+                                if (row.allowsOrganization()) LocalSummaryPanel(row, model)
                                 if (summaryAllowed) RecoveredEvidencePanel(row)
                                 if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
                                     VoicePanel(row, model)

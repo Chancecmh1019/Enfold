@@ -21,10 +21,12 @@ import kotlinx.coroutines.withContext
 
 internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val resolver = app.contentResolver
-    private val store = CaptureService.get(app)
+    private val services = CaptureService.get(app)
+    private val store = services.store
+    val automaticOrganizer = services.organizer
     private val mutex = Mutex()
     private val drafts = DraftStore.get(app.filesDir)
-    private val organizerMemoryStore = OrganizerMemoryStore(app.noBackupFilesDir)
+    private val organizerMemoryStore = services.memory
     val organizerMemory = organizerMemoryStore.state
     val organizerMemoryReadFailed = organizerMemoryStore.readFailed
     private val _state = MutableStateFlow(InboxState(draft = drafts.snapshot.value?.text.orEmpty()))
@@ -56,27 +58,6 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun changeOrganizerMemory(onSaved: () -> Unit = {}, transform: (OrganizerMemory) -> OrganizerMemory) =
         action(failure = R.string.memory_write_failed, onSuccess = onSaved) {
             organizerMemoryStore.change(transform)
-        }
-
-    suspend fun organizationContext(row: Capture, source: String, sessionOptOut: Boolean): OrganizerContext =
-        withContext(Dispatchers.IO) {
-            val memory = organizerMemory.value ?: return@withContext OrganizerContext()
-            if (!memory.enabled || sessionOptOut) return@withContext OrganizerContext()
-            fun reference(capture: Capture): OrganizerReference {
-                val review = reviewData(capture.review)
-                val expires = review.optString("expires")
-                val expired = expires.isNotBlank() && runCatching {
-                    java.time.LocalDate.parse(expires).isBefore(java.time.LocalDate.now())
-                }.getOrDefault(true)
-                return OrganizerReference(capture.id, capture.title, review.optString("zone", "personal"),
-                    review.optBoolean("pin"), capture.excluded, capture.trashed, expired, capture.created)
-            }
-            val live = store.findCurrentForOrganizer(row.id) ?: return@withContext OrganizerContext()
-            val subject = reference(live)
-            if (subject.excluded || subject.trashed || subject.zone == "private") return@withContext OrganizerContext()
-            val related = if (memory.referencePinned) store.list(false, "").asSequence()
-                .filterNot { it.trashed || it.excluded }.map(::reference).toList() else emptyList()
-            selectOrganizerContext(memory, sessionOptOut, subject, source, related)
         }
 
     fun capture(intent: Intent) {
@@ -472,13 +453,26 @@ internal data class InboxState(
     val restorePreview: RestorePreview? = null,
 )
 
-/** One database and one filesystem transaction lock for every activity in this process. */
+/** One database and one derived-work dispatcher for every activity in this process. */
 private object CaptureService {
-    private var instance: CaptureStore? = null
-    @Synchronized fun get(app: Application): CaptureStore = instance ?: CaptureStore(
-        File(app.filesDir, "inbox"), RoomRecords(CaptureDatabase.open(app)),
-    ) { dir ->
-        val fd = Os.open(dir.absolutePath, OsConstants.O_RDONLY, 0)
-        try { Os.fsync(fd) } finally { Os.close(fd) }
-    }.also { instance = it; OfflineOcr(it).start() }
+    data class Services(
+        val store: CaptureStore, val memory: OrganizerMemoryStore, val organizer: AutomaticOrganizer,
+    )
+
+    private var instance: Services? = null
+    @Synchronized fun get(app: Application): Services {
+        instance?.let { return it }
+        val store = CaptureStore(File(app.filesDir, "inbox"), RoomRecords(CaptureDatabase.open(app))) { dir ->
+            val fd = Os.open(dir.absolutePath, OsConstants.O_RDONLY, 0)
+            try { Os.fsync(fd) } finally { Os.close(fd) }
+        }
+        val memory = OrganizerMemoryStore(app.noBackupFilesDir)
+        val organizer = AutomaticOrganizer(app, store, memory)
+        store.stageNewOrganization = organizer::stage
+        return Services(store, memory, organizer).also {
+            instance = it
+            OfflineOcr(store).start()
+            organizer.start()
+        }
+    }
 }

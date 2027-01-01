@@ -14,14 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.EnfoldButton
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldOutlinedButton
-import com.enfold.studio.design.EnfoldTextButton
 import java.io.File
 import java.io.FileNotFoundException
 import java.nio.file.Files
@@ -177,64 +174,32 @@ internal object LocalSummary {
 
 @Composable
 internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
-    val source = row.evidence()
-    if (source.isBlank()) return
-    val context = LocalContext.current
-    val chinese = LocalConfiguration.current.locales[0].language == "zh"
+    val worker = model.automaticOrganizer
     val memory by model.organizerMemory.collectAsState()
-    var sessionOptOut by remember(row.id) { mutableStateOf(false) }
-    var runOptOut by remember(row.id, source) { mutableStateOf(false) }
-    var memoryAtStart by remember(row.id, source) { mutableStateOf<OrganizerMemory?>(null) }
-    var usedContext by remember(row.id, source, chinese) { mutableStateOf(OrganizerContext()) }
-    var generation by remember(row.id, source, chinese) { mutableIntStateOf(0) }
-    var requested by remember(row.id, source, chinese) { mutableStateOf(false) }
-    var draft by remember(row.id, source, chinese) { mutableStateOf<OrganizerDraft?>(null) }
-    val phases = remember(row.id, source, chinese) {
-        kotlinx.coroutines.flow.MutableStateFlow(OrganizerPhase.Preparing)
+    var sessionOptOut by androidx.compose.runtime.saveable.rememberSaveable(row.id) { mutableStateOf(false) }
+    val resultState by produceState<OrganizationJob?>(OrganizationJob(row.id, status = "loading"), row.id, worker) {
+        value = OrganizationJob(row.id, status = "loading")
+        worker.updates.collect { value = worker.snapshot(row.id) }
     }
-    val phase by phases.collectAsState()
-    var failure by remember(row.id, source, chinese) { mutableStateOf<Int?>(null) }
-    LaunchedEffect(memory) {
-        if (requested && memoryAtStart != memory) {
-            requested = false
-            draft = null
-            failure = null
-        }
+    val job = resultState?.takeIf { it.id == row.id }
+    val result = job?.draft
+    val isWorking = job?.status in setOf("loading", "queued", "running", "transcribing")
+    val notice = when (job?.status) {
+        "loading", "queued" -> if (row.ocrState == "queued") R.string.organizer_waiting_ocr else R.string.organizer_queued
+        "running" -> R.string.organizer_auto_running
+        "transcribing" -> R.string.organizer_auto_transcribing
+        "text_model" -> R.string.local_ai_not_packaged
+        "speech_model" -> R.string.organizer_speech_model
+        "device" -> R.string.local_ai_device
+        "ocr_failed" -> R.string.organizer_waiting_ocr_failed
+        "empty" -> R.string.organizer_no_text
+        "unsupported" -> R.string.organizer_unsupported_file
+        "memory" -> R.string.organizer_memory
+        "timeout" -> R.string.organizer_timeout
+        "failed" -> R.string.local_ai_error
+        else -> null
     }
-    LaunchedEffect(row.id, source, chinese, requested, generation) {
-        if (requested) {
-            phases.value = OrganizerPhase.Preparing
-            draft = null
-            failure = null
-            try {
-                draft = withTimeout(150_000) {
-                    val selected = model.organizationContext(row, source, runOptOut)
-                    usedContext = selected
-                    LocalSummary.summarize(context.applicationContext, source, chinese, selected) { step ->
-                        phases.value = step
-                    }
-                }
-            } catch (_: TimeoutCancellationException) {
-                failure = R.string.organizer_timeout
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (problem: OrganizerFailure) {
-                failure = problem.label
-            } catch (_: OutOfMemoryError) {
-                failure = R.string.organizer_memory
-            } catch (_: Exception) {
-                failure = R.string.local_ai_error
-            }
-        }
-    }
-    fun organize() {
-        runOptOut = sessionOptOut
-        memoryAtStart = memory
-        generation++
-        requested = true
-    }
-    val result = draft
-    val isWorking = requested && result == null && failure == null
+    fun organize() = worker.request(row.id, sessionOptOut)
     val colors = MaterialTheme.colorScheme
     if (!isWorking && memory?.enabled == true) {
         ToggleLine(R.string.memory_skip_once, sessionOptOut) { sessionOptOut = it }
@@ -244,12 +209,9 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
             color = colors.surfaceContainer) {
             Column(Modifier.padding(EnfoldDesign.large), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                Text(stringResource(phase.label), textAlign = TextAlign.Center,
+                Text(stringResource(notice ?: R.string.organizer_queued), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleSmall)
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                EnfoldTextButton(onClick = { requested = false }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.cancel), textAlign = TextAlign.Center)
-                }
             }
         }
         result != null -> {
@@ -266,8 +228,8 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
                     }
                     Text(stringResource(R.string.organizer_draft), style = MaterialTheme.typography.labelLarge,
                         color = colors.primary)
-                    if (!usedContext.isEmpty) Text(
-                        stringResource(R.string.memory_used_summary, usedContext.preferences.size, usedContext.relatedTitles.size),
+                    if (job != null && (job.preferences > 0 || job.references > 0)) Text(
+                        stringResource(R.string.memory_used_summary, job.preferences, job.references),
                         style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                     )
                     SelectionContainer {
@@ -292,7 +254,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
                             }
                         }
                     }
-                    if (source.length > LocalSummary.inputLimit) {
+                    if (job?.partial == true) {
                         Text(stringResource(R.string.local_ai_excerpt, LocalSummary.inputLimit),
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
@@ -304,13 +266,15 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
             }
         }
         else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-            failure?.let {
+            notice?.let {
                 Text(stringResource(it), Modifier.fillMaxWidth(), color = colors.error, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall)
             }
-            EnfoldButton(onClick = ::organize, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                Text(stringResource(if (failure == null) R.string.recovery_organize else R.string.organizer_retry),
-                    textAlign = TextAlign.Center)
+            if (job?.status !in setOf("unsupported", "device")) {
+                EnfoldButton(onClick = ::organize, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text(stringResource(if (notice == null) R.string.recovery_organize else R.string.organizer_retry),
+                        textAlign = TextAlign.Center)
+                }
             }
         }
     }

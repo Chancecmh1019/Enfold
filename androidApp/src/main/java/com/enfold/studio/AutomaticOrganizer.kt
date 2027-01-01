@@ -1,0 +1,247 @@
+package com.enfold.studio
+
+import android.app.Application
+import android.util.AtomicFile
+import java.io.File
+import java.io.FileNotFoundException
+import java.security.MessageDigest
+import java.util.UUID
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+
+internal data class OrganizationJob(
+    val id: String, val ticket: String = UUID.randomUUID().toString(),
+    val status: String = "queued", val attempts: Int = 0, val skipMemory: Boolean = false,
+    val draft: OrganizerDraft? = null, val fingerprint: String? = null,
+    val preferences: Int = 0, val references: Int = 0, val partial: Boolean = false,
+)
+
+internal fun Capture.allowsOrganization() =
+    !trashed && !excluded && !expired() && reviewData(review).optString("zone") != "private"
+
+/** Durable, device-local drafts. Neither queue state nor generated content changes the backup format. */
+internal class AutomaticOrganizer(
+    private val app: Application, private val store: CaptureStore, private val memory: OrganizerMemoryStore,
+) {
+    private val directory = File(app.noBackupFilesDir, "organizer-jobs")
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val wake = Channel<Unit>(Channel.CONFLATED)
+    private val epoch = MutableStateFlow(0L)
+    val updates = epoch.asStateFlow()
+    private val disk = Any()
+
+    fun start() {
+        scope.launch { store.changes.collect { wake.trySend(Unit) } }
+        scope.launch {
+            for (signal in wake) {
+                try {
+                    directory.list().orEmpty().filter { it.endsWith(".json") }.sorted()
+                        .forEach { name ->
+                            val id = name.removeSuffix(".json")
+                            if (ID.matches(id)) read(id)?.let { process(it) }
+                        }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    delay(2_000)
+                    wake.trySend(Unit)
+                }
+            }
+        }
+    }
+
+    // Invoked under the capture lock before the database insert; reads wait for that lock.
+    fun stage(rows: List<Capture>) {
+        rows.forEach { row -> put(OrganizationJob(row.id)) }
+    }
+
+    fun request(id: String, skipMemory: Boolean) {
+        scope.launch {
+            val row = store.findCurrentForOrganizer(id)
+            if (row == null || !row.allowsOrganization()) return@launch
+            val old = read(id)
+            // Never enqueue a second job for the same item.
+            if (old?.status !in setOf("running", "queued", "transcribing")) {
+                put(OrganizationJob(id, skipMemory = skipMemory))
+            }
+            wake.trySend(Unit)
+        }
+    }
+
+    suspend fun snapshot(id: String): OrganizationJob? = withContext(Dispatchers.IO) { read(id) }
+
+    private fun entry(id: String): AtomicFile {
+        require(ID.matches(id))
+        return AtomicFile(File(directory, "$id.json"))
+    }
+
+    private fun read(id: String): OrganizationJob? = synchronized(disk) {
+        try {
+            val data = JSONObject(entry(id).openRead().bufferedReader().use { it.readText() })
+            val result = data.optJSONObject("draft")?.let { stored ->
+                val evidence = stored.getJSONArray("evidence")
+                OrganizerDraft(stored.getString("title"), stored.getString("category"),
+                    List(evidence.length()) { evidence.getString(it) })
+            }
+            OrganizationJob(id, data.getString("ticket"), data.getString("status"),
+                data.getInt("attempts"), data.getBoolean("skipMemory"), result,
+                data.optString("fingerprint").takeIf { it.isNotBlank() },
+                data.optInt("preferences"), data.optInt("references"), data.optBoolean("partial"))
+        } catch (_: FileNotFoundException) { null }
+        catch (_: org.json.JSONException) { null }
+    }
+
+    private fun put(job: OrganizationJob, expected: String? = null): Boolean = synchronized(disk) {
+        if (expected != null && read(job.id)?.ticket != expected) return@synchronized false
+        check(directory.isDirectory || directory.mkdirs())
+        val data = JSONObject().put("ticket", job.ticket).put("status", job.status)
+            .put("attempts", job.attempts).put("skipMemory", job.skipMemory)
+            .put("fingerprint", job.fingerprint).put("preferences", job.preferences)
+            .put("references", job.references).put("partial", job.partial)
+        job.draft?.let { data.put("draft", JSONObject().put("title", it.title)
+            .put("category", it.category).put("evidence", JSONArray(it.evidence))) }
+        val file = entry(job.id)
+        val stream = file.startWrite()
+        try {
+            stream.write(data.toString().encodeToByteArray())
+            file.finishWrite(stream)
+        } catch (failure: Exception) {
+            file.failWrite(stream)
+            throw failure
+        }
+        epoch.value++
+        true
+    }
+
+    private fun remove(id: String) = synchronized(disk) {
+        entry(id).delete()
+        epoch.value++
+    }
+
+    private suspend fun process(stored: OrganizationJob) {
+        val row = store.findCurrentForOrganizer(stored.id)
+        if (row == null || !row.allowsOrganization()) {
+            remove(stored.id)
+            return
+        }
+        val job = if (stored.status in setOf("done", "empty", "ocr_failed", "unsupported") &&
+            stored.fingerprint != null && stored.fingerprint != fingerprint(row)) {
+            OrganizationJob(stored.id, skipMemory = stored.skipMemory).also {
+                if (!put(it, stored.ticket)) return
+            }
+        } else stored
+        val runnable = when (job.status) {
+            "queued", "running", "transcribing" -> true
+            "text_model" -> LocalSummary.unavailable(app) == null
+            "speech_model" -> BundledVoicePreview.available(app) ||
+                ModelFiles(File(app.filesDir, "models")).packages().any { it.name == BundledVoicePreview.sha }
+            else -> false
+        }
+        if (!runnable || row.canRecognize() && row.ocrState == "queued") return
+        if (job.attempts >= 2 && job.status in setOf("queued", "running", "transcribing")) {
+            put(job.copy(status = "failed"), job.ticket)
+            return
+        }
+        val running = job.copy(
+            status = if (row.voiceSource() != null && row.transcript().isNullOrBlank()) "transcribing" else "running",
+            attempts = if (job.status in setOf("text_model", "speech_model")) 1 else job.attempts + 1,
+        )
+        if (!put(running, job.ticket)) return
+        val finished = try {
+            withTimeout(150_000) { organize(row, running) }
+        } catch (_: TimeoutCancellationException) {
+            running.copy(status = "timeout")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: OutOfMemoryError) {
+            running.copy(status = "memory")
+        } catch (_: Exception) {
+            running.copy(status = "failed")
+        }
+        val current = store.findCurrentForOrganizer(job.id)
+        if (current == null || !current.allowsOrganization()) remove(job.id)
+        else if (finished.fingerprint != null && finished.fingerprint != fingerprint(current)) {
+            if (put(OrganizationJob(job.id, skipMemory = job.skipMemory), job.ticket)) wake.trySend(Unit)
+        } else put(finished.copy(fingerprint = finished.fingerprint ?: fingerprint(current)), job.ticket)
+    }
+
+    private suspend fun organize(initial: Capture, job: OrganizationJob): OrganizationJob {
+        var row = initial
+        if (row.voiceSource() != null && row.transcript().isNullOrBlank()) {
+            val hash = store.transcriptionSource(row.id) ?: return job.copy(status = "empty")
+            val installed = ModelFiles(File(app.filesDir, "models")).packages()
+                .firstOrNull { it.name == BundledVoicePreview.sha }
+            val speech = installed ?: if (BundledVoicePreview.available(app)) BundledVoicePreview.prepare(app)
+                else return job.copy(status = "speech_model")
+            val text = GeneratedChineseText.mandarinTranscript(transcribe(store.asset(hash), speech, app.cacheDir))
+            if (text.isBlank()) return job.copy(status = "empty")
+            store.saveRecognition(row.id, hash, text.take(MAX_TEXT), speech.name)
+            row = store.findCurrentForOrganizer(row.id) ?: return job.copy(status = "empty")
+        }
+        if (!row.allowsOrganization()) return job.copy(status = "empty")
+        val source = organizationSource(row)
+        if (source.isBlank()) return job.copy(status = if (row.canRecognize() && row.ocrState == "failed") "ocr_failed"
+            else if (row.kind == "file" && row.voiceSource() == null) "unsupported" else "empty")
+        LocalSummary.unavailable(app)?.let {
+            return job.copy(status = if (it == R.string.local_ai_device) "device" else "text_model")
+        }
+        val saved = try { memory.load() } catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) { OrganizerMemory() }
+        val context = organizationContextFor(store, saved, row, source, job.skipMemory)
+        val chinese = app.resources.configuration.locales[0].language == "zh" ||
+            source.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }
+        put(job.copy(status = "running"), job.ticket)
+        val draft = LocalSummary.summarize(app, source, chinese, context) { }
+        if (!job.skipMemory && saved != memory.state.value && memory.state.value != null) {
+            wake.trySend(Unit)
+            return job.copy(status = "queued", attempts = 0)
+        }
+        return job.copy(status = "done", draft = draft, fingerprint = fingerprint(row),
+            preferences = context.preferences.size, references = context.relatedTitles.size,
+            partial = source.length > LocalSummary.inputLimit)
+    }
+
+    private fun organizationSource(row: Capture): String {
+        val main = listOfNotNull(row.text, row.searchableOcr(), row.transcript())
+            .filter(String::isNotBlank).distinct().joinToString("\n").take(LocalSummary.inputLimit + 1)
+        if (main.isNotBlank()) return main
+        if (row.asset == null || !(row.mime?.startsWith("text/") == true || row.mime in STRUCTURED_TEXT)) return ""
+        return store.asset(row.asset).bufferedReader().use { reader ->
+            val text = CharArray(LocalSummary.inputLimit + 1)
+            var used = 0
+            while (used < text.size) {
+                val count = reader.read(text, used, text.size - used)
+                if (count <= 0) break
+                used += count
+            }
+            String(text, 0, used).takeUnless { it.any { char -> char == '\u0000' } }.orEmpty()
+        }
+    }
+
+    private fun fingerprint(row: Capture): String = MessageDigest.getInstance("SHA-256")
+        .digest(JSONArray(listOf(row.text, row.searchableOcr(), row.transcript(), row.asset, row.voiceSource()))
+            .toString().encodeToByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
+
+    private companion object {
+        val ID = Regex("[A-Za-z0-9_-]{1,128}")
+        val STRUCTURED_TEXT = setOf("application/json", "application/xml")
+    }
+}
+
+private suspend fun organizationContextFor(
+    store: CaptureStore, memory: OrganizerMemory, row: Capture, source: String, skipMemory: Boolean,
+): OrganizerContext {
+    if (!memory.enabled || skipMemory) return OrganizerContext()
+    fun reference(capture: Capture) = OrganizerReference(
+        capture.id, capture.title, reviewData(capture.review).optString("zone", "personal"),
+        reviewData(capture.review).optBoolean("pin"), capture.excluded, capture.trashed,
+        capture.expired(), capture.created,
+    )
+    val related = if (memory.referencePinned) store.list(false, "").asSequence()
+        .filterNot { it.trashed || it.excluded }.map(::reference).toList() else emptyList()
+    return selectOrganizerContext(memory, skipMemory, reference(row), source, related)
+}

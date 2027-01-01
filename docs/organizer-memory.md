@@ -28,3 +28,21 @@ Item-level privacy and MCP rights remain under Item access, reachable from eithe
 are separate from personalization and remain under Recognition and background
 tasks. No new permission, external service, dependency, database migration or
 backup schema was added.
+
+## Automatic organization
+
+New locally captured items enter a device-local job journal when the original
+is saved. A single in-process dispatcher drains the journal without requiring
+a detail screen, and resumes unfinished work when Enfold next starts. It does
+not start a foreground service or promise execution while Android has stopped
+the process. Existing imports and restored archives do not start inference by
+themselves.
+
+Text, URL strings, OCR from images and PDF pages, text-file excerpts and local
+WAV transcripts can feed the organizer. URLs are never fetched. The bundled
+or already installed pinned speech model supplies Mandarin transcription,
+then OpenCC converts its output before the transcript is saved and organized.
+Unsupported binaries, unavailable models and missing OCR are not treated as
+successful drafts. Generated results stay on device, outside the capture ZIP;
+original files and user corrections remain unchanged. Private, excluded,
+expired or trashed items do not produce or display a derived draft.

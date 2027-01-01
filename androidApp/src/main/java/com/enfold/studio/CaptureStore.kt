@@ -82,6 +82,7 @@ internal class CaptureStore(
     private val root: File, private val records: Records, private val syncDirectory: (File) -> Unit,
 ) {
     private val lock = Mutex()
+    internal var stageNewOrganization: (List<Capture>) -> Unit = {}
     private val revision = MutableStateFlow(0L)
     val changes = revision.asStateFlow()
     private fun changed() { revision.value++ }
@@ -192,6 +193,8 @@ internal class CaptureStore(
                     if (row.canRecognize()) row.queuedForOcr() else row
                 }
             }
+            // Even if the optional derived-work journal cannot be written, preserve the original.
+            runCatching { stageNewOrganization(staged) }
             records.insert(staged)
             changed()
         } catch (e: Exception) {
@@ -490,7 +493,7 @@ internal class CaptureStore(
         changed()
     }
 
-    suspend fun findCurrentForOrganizer(id: String): Capture? = records.find(id)
+    suspend fun findCurrentForOrganizer(id: String): Capture? = lock.withLock { records.find(id) }
 
     suspend fun addCollectionItems(collectionId: String, ids: Set<String>) = lock.withLock {
         records.atomically {

@@ -91,4 +91,12 @@
     <string name="connection_contact_scope">Choose one phone number in the system picker. Enfold does not read your full address book.</string>
     <string name="connection_contact_confirm">The name and number will be saved locally only after you confirm.</string>
     <string name="memory_deadlines_first">Show deadline highlights first</string>
+    <string name="organizer_queued">Waiting to organize on this device</string>
+    <string name="organizer_waiting_ocr">Waiting for text recognition</string>
+    <string name="organizer_auto_running">Organizing on this device</string>
+    <string name="organizer_speech_model">The offline speech model is not installed. The original audio is saved.</string>
+    <string name="organizer_waiting_ocr_failed">Text recognition failed. The original is saved; retry recognition to continue.</string>
+    <string name="organizer_no_text">There is no readable text to organize. The original is saved.</string>
+    <string name="organizer_unsupported_file">This file format does not support offline text extraction. The original is saved.</string>
+    <string name="organizer_auto_transcribing">Transcribing audio on this device</string>
 </resources>

@@ -142,6 +142,26 @@ class CaptureStoreTest {
         }
     }
 
+    @Test fun stagesOrganizerForEveryNewCaptureButNeverDropsAnOriginalOnQueueFailure() = runBlocking {
+        val (_, records, store) = fixture()
+        val staged = mutableListOf<Capture>()
+        store.stageNewOrganization = { rows ->
+            check(rows.none { it.id in records.rows })
+            staged += rows
+            throw IOException("Organizer journal unavailable")
+        }
+        store.capture(listOf(
+            CaptureInput("text", "entry", text = "Meeting"),
+            CaptureInput("url", "entry", text = "https://example.com/"),
+            CaptureInput("image", "photo", name = "photo.jpg", mime = "image/jpeg") { byteArrayOf(1).inputStream() },
+            CaptureInput("pdf", "file", name = "letter.pdf", mime = "application/pdf") { byteArrayOf(2).inputStream() },
+            CaptureInput("file", "entry", name = "voice.wav", mime = "audio/wav") { byteArrayOf(3).inputStream() },
+        ))
+        assertEquals(5, staged.size)
+        assertEquals(staged.map(Capture::id).toSet(), records.rows.keys)
+        assertEquals(listOf("queued", "queued"), staged.filter(Capture::canRecognize).map(Capture::ocrState))
+    }
+
     @Test fun batchTrashMovesOnlySelectedItemsAndKeepsTheirAttachments() = runBlocking {
         val (_, records, store) = fixture()
         store.capture(listOf(
