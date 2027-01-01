@@ -224,7 +224,7 @@ def review(apk, output):
                 ui.wait_labels("權限與存取", "允許使用麥克風", "相簿", "相機")
                 shots.append(screenshot_overlay(output, "first-run-access.png", ("權限與存取", "允許使用麥克風")))
                 ui.tap_label("下一步")
-                ui.wait_labels("下一步")
+                ui.wait_labels("從備份還原", "下一步")
                 ui.tap_label("下一步")
                 ui.tap_label("進入收件匣")
         def home():
@@ -257,8 +257,12 @@ def review(apk, output):
         ui.tap_label("收件匣")
         ui.tap_label("收進 Enfold")
         ui.tap_reachable("文字、連結與語音", tap=False)
-        shots.append(screenshot_overlay(output, f"{prefix}-capture-actions.png",
-                                       ("文字、連結與語音", "儲存聯絡電話")))
+        shots.append(screenshot_overlay(output, f"{prefix}-capture-actions.png", ("文字、連結與語音",)))
+        ui.tap_reachable("儲存聯絡電話", tap=False)
+        shots.append(screenshot_overlay(output, f"{prefix}-capture-contact.png", ("儲存聯絡電話",)))
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait_labels("收件匣", "收藏集")
+        ui.tap_label("收進 Enfold")
         ui.tap_label("文字、連結與語音")
         shots.append(screenshot_overlay(output, f"{prefix}-composer.png", ("語音筆記", "取消")))
         ui.tap_label("語音筆記")

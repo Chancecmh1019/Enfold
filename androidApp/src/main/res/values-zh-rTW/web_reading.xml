@@ -16,4 +16,5 @@
     <string name="web_reading_turned_off">自動下載網頁文字已關閉。</string>
     <string name="web_reading_retry">重新下載</string>
     <string name="web_reading_fetch">下載網頁文字</string>
+    <string name="web_reading_http_error">網站回傳 HTTP %1$d，未能下載文字。原連結已保留。</string>
 </resources>

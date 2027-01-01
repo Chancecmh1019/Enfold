@@ -91,3 +91,9 @@ original URL is never replaced; successful text copies are device-local and
 outside the existing backup format. A failed or empty download never stages
 a model job. Only existing, model-capable build configurations can organize
 the retrieved text. No Play disclosure has been submitted.
+The Personal terms editor stages additions and removals until its top-bar
+Save action commits. The stored list still supplies transcript editing
+shortcuts. In a model-capable build, matched saved terms also enter the
+standard and structured native organizer prompts as spelling hints, not
+instructions or facts. Title casing can follow a matched term; original
+evidence, source text, and speech decoding are not rewritten.

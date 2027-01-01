@@ -351,7 +351,11 @@ internal class AutomaticOrganizer(
         val input = if (evidence != null && structured) {
             OrganizerInput(inputLines.orEmpty().map(OrganizerLine::text), evidence.partial)
         } else RecoveredOrganizer.prepare(inputLines?.joinToString("\n") { it.text } ?: source)
-        val draft = LocalSummary.summarize(app, input.excerpts, locale, context,
+        val spellings = if (job.skipMemory) emptyList() else {
+            val storedTerms = app.getSharedPreferences("voice", 0).getString("terms", "").orEmpty()
+            organizerSpellings(personalTerms(storedTerms).map { it.text }, input.excerpts)
+        }
+        val draft = LocalSummary.summarize(app, input.excerpts, locale, context.copy(spellings = spellings),
             structure = inputLines.takeIf { structured }) { phase ->
             active.update { it + (job.ticket to phase) }
             epoch.update { it + 1 }

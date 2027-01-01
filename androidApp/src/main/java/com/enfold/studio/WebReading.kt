@@ -16,7 +16,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-internal data class WebReading(val status: String, val text: String? = null, val partial: Boolean = false)
+internal data class WebReading(val status: String, val text: String? = null, val partial: Boolean = false, val httpStatus: Int? = null)
 
 internal fun Capture.webReadingAddress(): String? =
     if (kind == "url") text?.let(::offlineLink)?.value else null
@@ -88,7 +88,7 @@ internal class WebReadingService(
         }
         val result = try {
             when (val page = readPage(address)) {
-                is WebReadResult.Failure -> WebReading(page.reason.name)
+                is WebReadResult.Failure -> WebReading(page.reason.name, httpStatus = page.httpStatus)
                 is WebReadResult.Success -> {
                     // No WebView, scripts, external resources, or network subrequests are used.
                     val readable = if (page.isHtml) renderedWebText(page.body) else page.body.trim()
@@ -122,7 +122,7 @@ internal class WebReadingService(
         try {
             val data = JSONObject(entry(id).openRead().bufferedReader().use { it.readText() })
             WebReading(data.getString("status"), data.optString("text").takeIf(String::isNotBlank),
-                data.optBoolean("partial"))
+                data.optBoolean("partial"), data.optInt("httpStatus").takeIf { it in 100..599 })
         } catch (_: FileNotFoundException) {
             null
         } catch (_: org.json.JSONException) {
@@ -135,6 +135,7 @@ internal class WebReadingService(
         check(directory.isDirectory || directory.mkdirs())
         val file = entry(id)
         val data = JSONObject().put("status", value.status).put("text", value.text).put("partial", value.partial)
+            .put("httpStatus", value.httpStatus)
         val stream = file.startWrite()
         try {
             stream.write(data.toString().encodeToByteArray())

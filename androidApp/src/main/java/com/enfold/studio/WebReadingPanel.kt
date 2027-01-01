@@ -59,7 +59,10 @@ internal fun WebReadingPanel(row: Capture, result: WebReading?, model: CaptureMo
             "RedirectLimit", "InvalidResponse", "Network" -> R.string.web_reading_failed
             else -> if (setting) R.string.web_reading_not_saved else R.string.web_reading_turned_off
         }
-        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
+        val message = result?.takeIf { it.status == "HttpStatus" }?.httpStatus?.let {
+            stringResource(R.string.web_reading_http_error, it)
+        } ?: stringResource(label)
+        Text(message, style = MaterialTheme.typography.bodyMedium)
         if (result?.status == "queued") LinearProgressIndicator(Modifier.fillMaxWidth())
         if (setting && result?.status != "queued" && row.webReadingAddress() != null) {
             EnfoldOutlinedButton({ model.webReading.retry(row.id) }, modifier = Modifier.fillMaxWidth()) {

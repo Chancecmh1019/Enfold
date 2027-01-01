@@ -22,6 +22,7 @@ internal data class OrganizerContext(
     val preferences: List<String> = emptyList(),
     val relatedTitles: List<String> = emptyList(),
     val deadlinesFirst: Boolean = false,
+    val spellings: List<String> = emptyList(),
 ) {
     val isEmpty get() = preferences.isEmpty() && relatedTitles.isEmpty()
 }

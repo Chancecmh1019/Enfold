@@ -22,7 +22,7 @@ import javax.net.ssl.SSLSocket
 
 internal sealed interface WebReadResult {
     data class Success(val body: String, val isHtml: Boolean, val partial: Boolean) : WebReadResult
-    data class Failure(val reason: WebReadFailure) : WebReadResult
+    data class Failure(val reason: WebReadFailure, val httpStatus: Int? = null) : WebReadResult
 }
 
 internal enum class WebReadFailure {
@@ -90,8 +90,8 @@ internal object PublicWebReader {
 
 internal data class PublicWebRequest(val host: String, val header: String)
 
-private class ReadRefusal(val reason: WebReadFailure) : Exception()
-private fun refuse(reason: WebReadFailure): Nothing = throw ReadRefusal(reason)
+private class ReadRefusal(val reason: WebReadFailure, val httpStatus: Int? = null) : Exception()
+private fun refuse(reason: WebReadFailure, status: Int? = null): Nothing = throw ReadRefusal(reason, status)
 private const val MAX_BODY_BYTES = 1024 * 1024
 private const val MAX_HEADER_BYTES = 40 * 1024
 private const val MAX_LINE_BYTES = 8192
@@ -127,7 +127,7 @@ internal fun readPublicWeb(
         @Suppress("UNREACHABLE_CODE")
         WebReadResult.Failure(WebReadFailure.InvalidResponse)
     } catch (failure: ReadRefusal) {
-        WebReadResult.Failure(failure.reason)
+        WebReadResult.Failure(failure.reason, failure.httpStatus)
     } catch (_: TimeoutException) {
         WebReadResult.Failure(WebReadFailure.Timeout)
     } catch (_: SocketTimeoutException) {
@@ -230,7 +230,7 @@ private fun readReply(input: BufferedInputStream): WebReply {
         return WebReply.Redirect(location)
     }
     if (status == 204) refuse(WebReadFailure.Empty)
-    if (status != 200) refuse(WebReadFailure.HttpStatus)
+    if (status != 200) refuse(WebReadFailure.HttpStatus, status)
     val type = header("content-type") ?: refuse(WebReadFailure.UnsupportedContent)
     val mime = type.substringBefore(';').trim().lowercase(Locale.ROOT)
     val isHtml = mime in setOf("text/html", "application/xhtml+xml")
@@ -246,8 +246,6 @@ private fun readReply(input: BufferedInputStream): WebReply {
         refuse(WebReadFailure.InvalidResponse)
     val charsetName = Regex("""(?:^|;)\s*charset\s*=\s*["']?([\w.-]+)""", RegexOption.IGNORE_CASE)
         .find(type)?.groupValues?.get(1)
-    val charset = if (charsetName == null) Charsets.UTF_8 else
-        runCatching { Charset.forName(charsetName) }.getOrElse { refuse(WebReadFailure.UnsupportedContent) }
     val bytes = ByteArrayOutputStream()
     val buffer = ByteArray(8192)
     val limit = MAX_BODY_BYTES + 1
@@ -276,6 +274,14 @@ private fun readReply(input: BufferedInputStream): WebReply {
     } else copy(length)
     val partial = bytes.size() > MAX_BODY_BYTES
     val raw = bytes.toByteArray()
+    val htmlDeclaration = if (isHtml && charsetName == null) {
+        val prefix = String(raw, 0, minOf(raw.size, 4096), Charsets.ISO_8859_1)
+        Regex("""<meta\b[^>]*?\bcharset\s*=\s*["']?([\w.-]+)""", RegexOption.IGNORE_CASE)
+            .find(prefix)?.groupValues?.get(1)
+    } else null
+    val charset = (charsetName ?: htmlDeclaration)?.let { name ->
+        runCatching { Charset.forName(name) }.getOrElse { refuse(WebReadFailure.UnsupportedContent) }
+    } ?: Charsets.UTF_8
     val decoded = String(raw, 0, minOf(raw.size, MAX_BODY_BYTES), charset).removePrefix("\uFEFF")
     if (decoded.isBlank()) refuse(WebReadFailure.Empty)
     return WebReply.Text(WebReadResult.Success(decoded, isHtml, partial))

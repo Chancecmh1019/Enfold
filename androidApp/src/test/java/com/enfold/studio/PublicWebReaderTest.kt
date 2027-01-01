@@ -77,6 +77,12 @@ class PublicWebReaderTest {
         assertTrue(result.partial)
     }
 
+    @Test fun latinAndBig5PagesCanBeDecodedUsingTheirDeclarations() {
+        val html = "<meta charset=Big5><p>臺灣的繁體中文網頁</p>"
+        assertEquals(WebReadResult.Success(html, true, false),
+            read("HTTP/1.0 200 OK\nContent-Type: text/html", html.toByteArray(java.nio.charset.Charset.forName("Big5"))))
+    }
+
     @Test fun charsetUnsupportedContentFramingErrorsAndTimeoutDiffer() {
         assertEquals(WebReadResult.Success("café", false, false),
             read("HTTP/1.0 200 OK\nContent-Type: text/plain; charset=ISO-8859-1",
@@ -85,7 +91,7 @@ class PublicWebReaderTest {
             read("HTTP/1.1 200 OK\nContent-Type: application/pdf", "test".toByteArray()))
         assertEquals(WebReadResult.Failure(WebReadFailure.InvalidResponse),
             read("HTTP/1.1 200 OK\nContent-Type: text/plain\nContent-Length: 7", "short".toByteArray()))
-        assertEquals(WebReadResult.Failure(WebReadFailure.HttpStatus), read("HTTP/1.1 404 Not Found"))
+        assertEquals(WebReadResult.Failure(WebReadFailure.HttpStatus, 404), read("HTTP/1.1 404 Not Found"))
         assertEquals(WebReadResult.Failure(WebReadFailure.Timeout),
             readPublicWeb("https://example.org/", { listOf(public) }) { _, _, _ -> throw SocketTimeoutException() })
     }

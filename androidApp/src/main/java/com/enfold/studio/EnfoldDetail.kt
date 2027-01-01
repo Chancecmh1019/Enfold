@@ -89,6 +89,7 @@ internal fun Detail(
         if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
     }
     val context = LocalContext.current
+    val browserChooserTitle = stringResource(R.string.detail_web_open)
     val links = remember(row.text) { row.text?.let { sharedWebLinks(it) }.orEmpty() }
     val web by produceState<WebReading?>(null, row.id, row.kind, model.webReading) {
         value = null
@@ -204,7 +205,7 @@ internal fun Detail(
                                                 .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
                                             try {
                                                 context.startActivity(android.content.Intent.createChooser(
-                                                    intent, context.getString(R.string.detail_web_open)))
+                                                    intent, browserChooserTitle))
                                             } catch (_: android.content.ActivityNotFoundException) {
                                                 model.platformFailure(R.string.detail_web_unavailable)
                                             }

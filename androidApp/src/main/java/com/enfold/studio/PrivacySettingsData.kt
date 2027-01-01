@@ -60,6 +60,16 @@ internal fun addPersonalTerm(raw: String, entered: String): String {
     return if (raw.isEmpty() || raw.endsWith(',') || raw.endsWith('，')) raw + term else "$raw,$term"
 }
 
+internal const val PERSONAL_TERMS_LIMIT = 4096
+
+/** A single submitted phrase is staged as one entry in the existing delimiter format. */
+internal fun stagePersonalTerm(raw: String, entered: String): String? {
+    if (entered.any { it.isISOControl() }) return null
+    val next = addPersonalTerm(raw, entered)
+    return next.takeIf { it != raw && it.length <= PERSONAL_TERMS_LIMIT &&
+        it.encodeToByteArray().decodeToString() == it }
+}
+
 internal fun itemPrivacyToken(row: Capture): String {
     val data = reviewData(row.review)
     return org.json.JSONArray().put(row.excluded).put(data.optString("zone", "personal"))

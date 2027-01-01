@@ -667,7 +667,7 @@ internal fun EnfoldScreen(
                 about != null -> 2
                 else -> 1
             }
-            val termsAvailable = capabilities.canTranscribe ||
+            val termsAvailable = capabilities.canOrganize || capabilities.canTranscribe ||
                 remember(state.rows) { state.rows.any { it.hasEditableTranscript() } }
             val modelsAvailable = capabilities.canOrganize || capabilities.canTranscribe
             LaunchedEffect(category, capabilities) {
@@ -846,7 +846,7 @@ internal fun EnfoldScreen(
                 ) {
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge)) {
                         val availableWidth = maxWidth
-                        val single = availableWidth < 330.dp || LocalDensity.current.fontScale >= 1.6f
+                        val single = availableWidth < 280.dp || LocalDensity.current.fontScale >= 1.6f
                         Column(Modifier.fillMaxWidth().imePadding().padding(bottom = EnfoldDesign.section),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth().padding(bottom = EnfoldDesign.medium),

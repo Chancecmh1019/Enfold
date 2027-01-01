@@ -16,4 +16,5 @@
     <string name="web_reading_turned_off">Automatic webpage download is off.</string>
     <string name="web_reading_retry">Try downloading again</string>
     <string name="web_reading_fetch">Download webpage text</string>
+    <string name="web_reading_http_error">The site returned HTTP %1$d. The original link is still saved.</string>
 </resources>
