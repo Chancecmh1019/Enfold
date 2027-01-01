@@ -131,7 +131,7 @@ def cold():
     ui.shell("input", "keyevent", "KEYCODE_HOME")
 
 
-ENTER_LABEL = "繼續設定"
+ENTER_LABEL = "開始"
 INTRO_PHRASE = "留存重要資訊。"
 LANGUAGE_LABEL = "選擇語言"
 

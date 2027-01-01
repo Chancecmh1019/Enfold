@@ -3,5 +3,5 @@
     <string name="launch_intro_label_capture">留存重要資訊。</string>
     <string name="launch_intro_label_find">隨時再次查找。</string>
     <string name="launch_intro_label_local">內容保留在這部裝置。</string>
-    <string name="launch_intro_continue">繼續設定</string>
+    <string name="launch_intro_continue">開始</string>
 </resources>
