@@ -44,6 +44,20 @@ class StructuredOrganizerTest {
         }
     }
 
+    @Test fun characterBudgetCannotTurnAClippedSpanIntoAFalseFact() {
+        for (original in listOf("NT\$ 850", "15:30", "115/01/15", "6月13日")) {
+            val source = "甲".repeat(897) + "\n" + original
+            val result = OrganizerSignals.prepare(source, null, false, null, reference)
+            assertTrue(original, result.partial)
+            assertTrue(result.lines.all { it.facts.isEmpty() })
+            assertEquals(listOf("甲".repeat(897)), result.lines.map(OrganizerLine::text))
+        }
+        val cutoff = "甲".repeat(23_994) + "。NT\$ 850"
+        val result = OrganizerSignals.prepare(cutoff, null, false, null, reference)
+        assertTrue(result.partial)
+        assertTrue(result.lines.flatMap(OrganizerLine::facts).isEmpty())
+    }
+
     @Test fun validatesEmptySectionsDuplicateIdsAndHeadings() {
         val lines = OrganizerSignals.prepare("材料費 120 元\n請勿攜帶相機", null, false, null, reference).lines
         val doc = OrganizedDoc.read(

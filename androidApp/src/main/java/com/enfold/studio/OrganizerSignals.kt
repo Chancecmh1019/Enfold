@@ -82,11 +82,20 @@ internal object OrganizerSignals {
         source: String, imageName: String?, isOcr: Boolean,
         geometry: List<OrganizerOcrLine>?, reference: LocalDate,
     ): OrganizerSource {
-        val sample = source.take(24_000)
-        var partial = source.length > sample.length
-        val input = geometry?.take(400) ?: sample.lineSequence().take(400).mapIndexed { index, text ->
-            OrganizerOcrLine(text, index, index, null, null, null, null)
-        }.toList()
+        val bounded = source.take(24_000)
+        var partial = source.length > bounded.length
+        val sample = if (!partial || source.getOrNull(bounded.length) == '\n') bounded else {
+            // A hard input boundary cannot turn the beginning of a fact into a valid source line.
+            val end = bounded.indexOfLast { it == '\n' || it in "。！？；" }
+            bounded.take(end + 1)
+        }
+        val input = geometry?.take(400) ?: sample.lineSequence().take(400)
+            .flatMapIndexed { index, text ->
+                val parts = if (text.length > MAX_CHARS) {
+                    text.splitToSequence(Regex("(?<=[。！？；])"))
+                } else sequenceOf(text)
+                parts.map { OrganizerOcrLine(it, index, index, null, null, null, null) }
+            }.take(400).toList()
         if ((geometry?.size ?: sample.count { it == '\n' } + 1) > 400) partial = true
         val screen = isOcr && (imageName?.let(screenshotName::containsMatchIn) == true ||
             input.count { isInterfaceLine(it.text) } >= 3)
@@ -115,11 +124,14 @@ internal object OrganizerSignals {
                     partial = true
                     break
                 }
-                // Do not pass a cut-off date or amount as a complete source line.
-                val prefix = text.take(left).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it }
-                if (prefix.length < text.length) partial = true
-                if (prefix.isNotBlank()) add(OrganizerLine(size + 1, prefix, facts(prefix, reference), sourceIds))
-                left -= prefix.length
+                // A model can quote any offered line verbatim. Omit an over-budget complete
+                // line rather than offering fake amounts, dates, times or truncated identifiers.
+                if (text.length > left) {
+                    partial = true
+                    continue
+                }
+                add(OrganizerLine(size + 1, text, facts(text, reference), sourceIds))
+                left -= text.length
             }
         }
         val substantive = lines.count { it.text.count(Char::isLetterOrDigit) >= 8 }
