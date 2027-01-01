@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.TrailingFormActions
 import com.enfold.studio.design.EnfoldTextButton
 import com.enfold.studio.design.EnfoldFilledTonalIconButton
 
@@ -472,8 +473,15 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
             }
         }
         if (row.id in drafts) {
-            WallAction(R.string.save, { model.saveTranscript(row.id) }, !status.busy && corrected.isNotBlank())
-            WallAction(R.string.voice_discard_draft, { model.voice.discardDraft(row.id) }, !status.busy)
+            TrailingFormActions {
+                EnfoldTextButton(onClick = { model.voice.discardDraft(row.id) }, enabled = !status.busy) {
+                    Text(stringResource(R.string.voice_discard_draft))
+                }
+                EnfoldButton(onClick = { model.saveTranscript(row.id) },
+                    enabled = !status.busy && corrected.isNotBlank()) {
+                    Text(stringResource(R.string.save))
+                }
+            }
         }
         var history by rememberSaveable(row.id) { mutableStateOf(false) }
         var offset by rememberSaveable(row.id) { mutableIntStateOf(0) }

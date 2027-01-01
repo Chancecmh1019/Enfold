@@ -22,6 +22,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.TrailingFormActions
 import com.enfold.studio.design.EnfoldTextButton
 import com.enfold.studio.design.SettingsDestination
 import kotlinx.coroutines.CancellationException
@@ -76,13 +78,7 @@ internal fun OrganizerTextPanel(
                 Text(stringResource(R.string.organized_text_heading), Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleSmall)
             }
-            if (edited != null) {
-                if (edited.isNotBlank() && edited != startingText) {
-                    EnfoldTextButton(enabled = !busy, onClick = {
-                        model.saveOrganizedText(row.id, expected, original, edited) { draft = null }
-                    }) { Text(stringResource(R.string.save)) }
-                }
-            } else if (canEdit) {
+            if (edited == null && canEdit) {
                 EnfoldTextButton(enabled = !busy, onClick = {
                     original = machine
                     expected = saved?.number
@@ -102,8 +98,13 @@ internal fun OrganizerTextPanel(
             colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent),
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TrailingFormActions {
             EnfoldTextButton(onClick = { draft = null }, enabled = !busy) { Text(stringResource(R.string.cancel)) }
+            if (edited.isNotBlank() && edited != startingText) {
+                EnfoldButton(enabled = !busy, onClick = {
+                    model.saveOrganizedText(row.id, expected, original, edited) { draft = null }
+                }) { Text(stringResource(R.string.save)) }
+            }
         }
     } else if (saved != null) {
         Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainerHigh) {

@@ -1,6 +1,8 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.SettingsDetailRow
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.TrailingFormActions
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -73,29 +75,6 @@ private fun PersonalTermsEditor(close: () -> Unit) {
                 WallIconAction(R.drawable.ic_wall_close, R.string.close, ::requestClose)
                 Text(stringResource(R.string.personal_terms_title), Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge)
-                if (draft != saved) EnfoldTextButton(enabled = !saving, onClick = {
-                    val target = draft
-                    val baseline = saved
-                    saving = true
-                    scope.launch {
-                        try {
-                            val result = withContext(Dispatchers.IO) {
-                                // Do not overwrite a newer list saved by a parallel editor.
-                                synchronized(preferences) {
-                                    preferences.getString("terms", "").orEmpty() == baseline &&
-                                        preferences.edit().putString("terms", target).commit()
-                                }
-                            }
-                            if (result) {
-                                saved = target
-                                warn = false
-                            }
-                            error = !result
-                        } finally {
-                            saving = false
-                        }
-                    }
-                }) { Text(stringResource(R.string.save)) }
             }
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
@@ -132,6 +111,31 @@ private fun PersonalTermsEditor(close: () -> Unit) {
                         }
                     }
                 }
+            }
+            if (draft != saved) TrailingFormActions {
+                EnfoldButton(enabled = !saving, onClick = {
+                    val target = draft
+                    val baseline = saved
+                    saving = true
+                    scope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) {
+                                // Do not overwrite a newer list saved by a parallel editor.
+                                synchronized(preferences) {
+                                    preferences.getString("terms", "").orEmpty() == baseline &&
+                                        preferences.edit().putString("terms", target).commit()
+                                }
+                            }
+                            if (result) {
+                                saved = target
+                                warn = false
+                            }
+                            error = !result
+                        } finally {
+                            saving = false
+                        }
+                    }
+                }) { Text(stringResource(R.string.save)) }
             }
         }
     }

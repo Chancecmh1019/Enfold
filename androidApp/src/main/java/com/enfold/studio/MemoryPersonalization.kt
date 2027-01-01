@@ -13,6 +13,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import com.enfold.studio.design.Editorial
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.TrailingFormActions
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.SettingsDetailRow
 import com.enfold.studio.design.SettingsToggleRow
@@ -144,14 +146,6 @@ private fun SavedPreferenceEditor(model: CaptureModel, current: List<SavedMemory
                 WallIconAction(R.drawable.ic_wall_close, R.string.close, ::requestClose)
                 Text(stringResource(R.string.memory_saved_title), Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleLarge)
-                if (draft != baseline) EnfoldTextButton(enabled = !busy && !conflict, onClick = {
-                    val target = draft
-                    val previous = baseline
-                    model.changeOrganizerMemory(onSaved = { baseline = target; warn = false }) { settings ->
-                        require(settings.saved == previous)
-                        settings.copy(saved = target)
-                    }
-                }) { Text(stringResource(R.string.save)) }
             }
             Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
@@ -185,6 +179,16 @@ private fun SavedPreferenceEditor(model: CaptureModel, current: List<SavedMemory
                         }
                     }
                 }
+            }
+            if (draft != baseline) TrailingFormActions {
+                EnfoldButton(enabled = !busy && !conflict, onClick = {
+                    val target = draft
+                    val previous = baseline
+                    model.changeOrganizerMemory(onSaved = { baseline = target; warn = false }) { settings ->
+                        require(settings.saved == previous)
+                        settings.copy(saved = target)
+                    }
+                }) { Text(stringResource(R.string.save)) }
             }
         }
     }

@@ -2,7 +2,7 @@ name: Settings release verification
 
 on:
   push:
-    branches: [release/settings-cleanup, feat/first-run-guide, feat/smart-models-play, feat/quick-screen-capture, feat/app-language-picker, feat/local-reminders, release/verified-integration, fix/collection-selection]
+    branches: [release/settings-cleanup, feat/first-run-guide, feat/smart-models-play, feat/quick-screen-capture, feat/app-language-picker, feat/local-reminders, release/verified-integration, fix/collection-selection, fix/trailing-save-actions]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release-settings-review:
-    if: github.ref == 'refs/heads/release/settings-cleanup' || github.ref == 'refs/heads/feat/first-run-guide' || github.ref == 'refs/heads/feat/smart-models-play' || github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/feat/app-language-picker' || github.ref == 'refs/heads/feat/local-reminders' || github.ref == 'refs/heads/release/verified-integration' || github.ref == 'refs/heads/fix/collection-selection'
+    if: github.ref == 'refs/heads/release/settings-cleanup' || github.ref == 'refs/heads/feat/first-run-guide' || github.ref == 'refs/heads/feat/smart-models-play' || github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/feat/app-language-picker' || github.ref == 'refs/heads/feat/local-reminders' || github.ref == 'refs/heads/release/verified-integration' || github.ref == 'refs/heads/fix/collection-selection' || github.ref == 'refs/heads/fix/trailing-save-actions'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -104,7 +104,7 @@ jobs:
             python3 -B scripts/capture-settings-release.py
             "$RUNNER_TEMP/enfold-settings-emulator.apk"
             build/settings-release-review
-            ${{ github.ref == 'refs/heads/fix/collection-selection' && '--collections-only' || '' }}
+            ${{ github.ref == 'refs/heads/fix/collection-selection' && '--collections-only' || github.ref == 'refs/heads/fix/trailing-save-actions' && '--trailing-actions-only' || '' }}
       - name: Remove the emulator-only APK and temporary manifest
         if: always()
         shell: bash
