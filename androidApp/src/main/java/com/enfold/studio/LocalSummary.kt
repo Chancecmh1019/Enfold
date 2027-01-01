@@ -242,6 +242,8 @@ internal object LocalSummary {
 
 @Composable
 internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
+    val capabilities = LocalReleaseCapabilities.current
+    val canGenerate = capabilities.mayGenerate(row)
     val worker = model.automaticOrganizer
     val memory by model.organizerMemory.collectAsState()
     var sessionOptOut by androidx.compose.runtime.saveable.rememberSaveable(row.id) { mutableStateOf(false) }
@@ -252,6 +254,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
     val job = resultState?.takeIf { it.id == row.id }
     val result = job?.draft
     val document = job?.edited ?: result?.document
+    if (!canGenerate && document == null && result == null) return
     val context = androidx.compose.ui.platform.LocalContext.current
     val exportScope = rememberCoroutineScope()
     var pendingMarkdown by remember(row.id) { mutableStateOf<String?>(null) }
@@ -267,12 +270,12 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
             if (!saved) model.platformFailure(R.string.operation_error)
         }
     }
-    val isWorking = job?.status in setOf("loading", "queued", "running", "transcribing")
+    val isWorking = canGenerate && job?.status in setOf("loading", "queued", "running", "transcribing")
     val rawExcerpt = remember(row.text, row.searchableOcr(), row.transcript()) {
         listOfNotNull(row.text, row.searchableOcr(), row.transcript()).firstOrNull(String::isNotBlank)
             ?.let { RecoveredOrganizer.excerpts(it).firstOrNull() }
     }
-    val notice = when (job?.status) {
+    val notice = if (canGenerate) when (job?.status) {
         "loading", "queued" -> if (row.ocrState == "queued") R.string.organizer_waiting_ocr else R.string.organizer_queued
         "running" -> job.phase?.label ?: R.string.organizer_auto_running
         "transcribing" -> R.string.organizer_auto_transcribing
@@ -292,12 +295,15 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
         "failed" -> R.string.local_ai_error
         else -> null
     }
-    fun organize() = worker.request(row.id, sessionOptOut, force = job?.status == "abstained")
+    else null
+    fun organize() {
+        if (canGenerate) worker.request(row.id, sessionOptOut, force = job?.status == "abstained")
+    }
     val colors = MaterialTheme.colorScheme
-    if (!isWorking && memory?.enabled == true) {
+    if (canGenerate && !isWorking && memory?.enabled == true) {
         ToggleLine(R.string.memory_skip_once, sessionOptOut) { sessionOptOut = it }
     }
-    if (rawExcerpt != null && (isWorking || job?.status in setOf("timeout", "failed", "model_read_failed", "engine_failed", "output_failed"))) {
+    if (canGenerate && rawExcerpt != null && (isWorking || job?.status in setOf("timeout", "failed", "model_read_failed", "engine_failed", "output_failed"))) {
         Column(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.small),
             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
             Text(stringResource(R.string.organizer_original_excerpt),
@@ -305,7 +311,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
             SelectionContainer { Text(rawExcerpt, style = MaterialTheme.typography.bodyLarge) }
         }
     }
-    if (document == null && BuildConfig.BUILD_TYPE == "preview") OrganizerImmediateFacts(row, worker)
+    if (document == null && capabilities.showOrganizationExperiment) OrganizerImmediateFacts(row, worker)
     when {
         document != null && job != null -> {
             val reference = java.time.Instant.ofEpochMilli(row.created)
@@ -327,7 +333,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
                         Text(stringResource(R.string.organized_draft_replace))
                     }
                 }
-                EnfoldOutlinedButton(onClick = ::organize, modifier = Modifier.fillMaxWidth()) {
+                if (canGenerate) EnfoldOutlinedButton(onClick = ::organize, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.organizer_again))
                 }
             }
@@ -396,7 +402,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
                     }
                 }
             }
-            EnfoldOutlinedButton(onClick = ::organize,
+            if (canGenerate) EnfoldOutlinedButton(onClick = ::organize,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text(stringResource(R.string.organizer_again), textAlign = TextAlign.Center)
             }

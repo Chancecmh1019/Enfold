@@ -126,7 +126,7 @@
     <string name="restore_content_size">解壓縮後的資料大小</string>
     <string name="restore_count">%1$,d</string>
     <string name="members_count">%1$d 筆項目</string>
-    <string name="read_hint">以未加密方式匯出非垃圾桶項目。Markdown 與 CSV 僅含中繼資料及內嵌文字。這些檔案無法還原資料庫。 來源證據 CSV 包含已儲存文字、OCR 和語音逐字稿的逐行範圍，不包含私人區及排除的項目。</string>
+    <string name="read_hint">以未加密方式匯出非垃圾桶項目。Markdown 與 CSV 僅含檔案基本資訊及內嵌文字。這些檔案無法還原資料庫。 來源證據 CSV 包含已儲存文字、OCR 和語音逐字稿的逐行範圍，不包含私人區及排除的項目。</string>
     <string name="read_done">匯出完成</string>
     <string name="only_originals">僅原始內容 ZIP</string>
     <string name="read_markdown">Markdown</string>

@@ -24,4 +24,5 @@
     <string name="backup_password_import">請輸入加密這份備份時設定的密碼。</string>
     <string name="backup_unlock_failed">密碼不正確，或備份已損壞或遭修改。未匯入任何資料。</string>
     <string name="backup_enter_again">為了安全起見，請重新輸入備份密碼。</string>
+    <string name="collection_name_in_use">已有同名的收藏集。</string>
 </resources>

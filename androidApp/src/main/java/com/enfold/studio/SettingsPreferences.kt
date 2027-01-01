@@ -1,0 +1,124 @@
+package com.enfold.studio
+
+import android.content.SharedPreferences
+import android.os.Build
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.EnfoldTextButton
+
+internal enum class EnfoldThemeMode(val value: String, val label: Int) {
+    System("system", R.string.settings_theme_system),
+    Light("light", R.string.settings_theme_light),
+    Dark("dark", R.string.settings_theme_dark);
+
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        System -> systemDark
+        Light -> false
+        Dark -> true
+    }
+}
+
+internal data class EnfoldPreferences(
+    val theme: EnfoldThemeMode = EnfoldThemeMode.System,
+    val dynamic: Boolean = true,
+    val glass: Boolean = true,
+    val secure: Boolean = false,
+) {
+    fun deviceColorsEnabled(sdk: Int): Boolean = dynamic && sdk >= 31
+    fun glassAllowed(sdk: Int): Boolean = glass && sdk >= 31
+
+    companion object {
+        const val THEME = "theme_mode"
+        const val DYNAMIC = "dynamic_color"
+        const val GLASS = "adaptive_glass"
+        const val SECURE = "secure_screen"
+
+        fun decode(values: Map<String, *>): EnfoldPreferences = EnfoldPreferences(
+            theme = EnfoldThemeMode.entries.firstOrNull { it.value == values[THEME] } ?: EnfoldThemeMode.System,
+            dynamic = values[DYNAMIC] as? Boolean ?: true,
+            glass = values[GLASS] as? Boolean ?: true,
+            secure = values[SECURE] as? Boolean ?: false,
+        )
+    }
+}
+
+/** Write only preferences changed by this event, leaving the shared intro flag untouched. */
+internal fun persistEnfoldPreferences(prefs: SharedPreferences, current: EnfoldPreferences, updated: EnfoldPreferences) {
+    prefs.edit().apply {
+        if (current.theme != updated.theme) putString(EnfoldPreferences.THEME, updated.theme.value)
+        if (current.dynamic != updated.dynamic) putBoolean(EnfoldPreferences.DYNAMIC, updated.dynamic)
+        if (current.glass != updated.glass) putBoolean(EnfoldPreferences.GLASS, updated.glass)
+        if (current.secure != updated.secure) putBoolean(EnfoldPreferences.SECURE, updated.secure)
+    }.apply()
+}
+
+internal val LocalEnfoldPreferences = staticCompositionLocalOf { EnfoldPreferences() }
+internal class EnfoldPreferenceActions(
+    val update: ((EnfoldPreferences) -> EnfoldPreferences) -> Unit,
+    val openLanguage: () -> Unit,
+    val replayIntro: () -> Unit,
+)
+internal val LocalEnfoldPreferenceActions = staticCompositionLocalOf<EnfoldPreferenceActions?> { null }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun AppearancePreferencesControls() {
+    val actions = LocalEnfoldPreferenceActions.current ?: return
+    val preferences = LocalEnfoldPreferences.current
+    Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        EnfoldThemeMode.entries.forEach { mode ->
+            FilterChip(selected = preferences.theme == mode, onClick = { actions.update { it.copy(theme = mode) } },
+                label = { Text(stringResource(mode.label)) })
+        }
+    }
+    ToggleLine(R.string.dynamic_color, preferences.deviceColorsEnabled(Build.VERSION.SDK_INT),
+        enabled = Build.VERSION.SDK_INT >= 31) { enabled -> actions.update { it.copy(dynamic = enabled) } }
+    Text(stringResource(if (Build.VERSION.SDK_INT >= 31) R.string.dynamic_color_desc else R.string.dynamic_color_unavailable),
+        style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.settings_glass), style = MaterialTheme.typography.labelLarge)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        FilterChip(selected = preferences.glass, onClick = { actions.update { it.copy(glass = true) } },
+            label = { Text(stringResource(R.string.settings_glass_auto)) })
+        FilterChip(selected = !preferences.glass, onClick = { actions.update { it.copy(glass = false) } },
+            label = { Text(stringResource(R.string.settings_glass_off)) })
+    }
+    Text(stringResource(R.string.settings_glass_help), style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+internal fun PrivacyWindowPreferencesControls() {
+    val actions = LocalEnfoldPreferenceActions.current ?: return
+    val preferences = LocalEnfoldPreferences.current
+    ToggleLine(R.string.settings_protect_screen, preferences.secure) { secure ->
+        actions.update { it.copy(secure = secure) }
+    }
+    Text(stringResource(R.string.settings_protect_screen_help), style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+internal fun AppLanguagePreference() {
+    val actions = LocalEnfoldPreferenceActions.current ?: return
+    if (Build.VERSION.SDK_INT < 33) return
+    EnfoldTextButton(onClick = actions.openLanguage, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.settings_app_language))
+    }
+}
+
+@Composable
+internal fun ReplayIntroPreference() {
+    val actions = LocalEnfoldPreferenceActions.current ?: return
+    EnfoldTextButton(onClick = actions.replayIntro, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.settings_replay_intro))
+    }
+}

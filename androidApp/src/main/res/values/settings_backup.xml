@@ -1,0 +1,8 @@
+<resources>
+    <string name="backup_plain_zip">Export unencrypted ZIP</string>
+    <string name="backup_plain_warning">An unencrypted backup can be read by anyone with access to the file.</string>
+    <string name="backup_import_hint">Review the backup before restoring it. Existing items and collections are kept.</string>
+    <string name="backup_other_formats">Other formats</string>
+    <string name="capture_add_url">Add a web link</string>
+    <string name="capture_add_contact">Save a contact number</string>
+</resources>

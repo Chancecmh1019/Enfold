@@ -62,12 +62,18 @@ internal fun Detail(
     sharedPreview: Modifier = Modifier,
     addToCollection: (() -> Unit)? = null,
     inSheet: Boolean = false,
+    initialPrivacy: Boolean = false,
 ) {
     var edit by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     val progress = captureTitleProgress(row, model)
     val visibleTitle = edit?.takeIf(String::isNotBlank) ?: shownCaptureTitle(row, progress)
     val title = edit ?: userCaptureTitle(row.title, row.name, row.text) ?: progress?.title.orEmpty()
     var menu by remember { mutableStateOf(false) }
+    var privacyEditor by rememberSaveable(row.id, initialPrivacy) { mutableStateOf(initialPrivacy) }
+    if (privacyEditor && !row.trashed) ScrollDialog(stringResource(R.string.privacy_item_title),
+        { privacyEditor = false }, allowDismiss = { !state.busy }) {
+        ItemPrivacyEditor(row, model, state.busy) { privacyEditor = false }
+    }
     val summaryAllowed = !row.trashed && !row.excluded &&
         reviewData(row.review).optString("zone") != "private" && row.evidence().isNotBlank()
     var titleEditor by rememberSaveable(row.id) { mutableStateOf(false) }
@@ -142,6 +148,8 @@ internal fun Detail(
                                     onClick = { menu = false; saveOriginal.launch(row.name ?: "attachment") },
                                 )
                                 if (!row.trashed) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.privacy_item_title)) },
+                                        enabled = !state.busy, onClick = { menu = false; privacyEditor = true })
                                     if (!row.excluded && row.canRecognize() && row.ocrState != "queued") {
                                         DropdownMenuItem(text = { Text(stringResource(R.string.ocr_retry)) }, enabled = !state.busy,
                                             onClick = { menu = false; model.queueOcr(row.id) })

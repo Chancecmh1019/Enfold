@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+"""Exercise the offline release Settings routes on a fresh AOSP phone only."""
+
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import re
+import sys
+import time
+
+spec = importlib.util.spec_from_file_location("emulator_review", Path(__file__).with_name("capture-emulator-screenshots.py"))
+ui = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ui)
+
+SETTINGS = "設定"
+BACK = "返回"
+ROUTES = (
+    ("backup", "備份與匯出"),
+    ("storage", "儲存空間"),
+    ("trash", "垃圾桶"),
+    ("capture-ocr", "擷取與辨識"),
+    ("appearance", "外觀"),
+    ("privacy-permissions", "隱私與權限"),
+    ("about", "關於"),
+)
+ABOUT_CHILDREN = (("privacy-policy", "隱私政策"), ("licenses", "第三方授權"))
+PREVIEW_ONLY = ("離線模型", "診斷", "個人詞庫", "測試模型", "匯入語音模型", "下載模型",
+                "推論測試", "開發工具", "裝置端 AI")
+
+
+def device_guard():
+    devices = [line.split() for line in ui.adb("devices").splitlines()[1:] if line.strip()]
+    if (len(devices) != 1 or len(devices[0]) < 2 or devices[0][1] != "device"
+            or not re.fullmatch(r"emulator-\d+", devices[0][0])):
+        raise RuntimeError("Requires exactly one disposable AOSP emulator; no physical device allowed.")
+    if ui.shell("getprop", "ro.kernel.qemu") != "1" or ui.shell("getprop", "ro.build.version.sdk") != "35":
+        raise RuntimeError("Requires the isolated API 35 AVD.")
+    ui.poll("boot completed", lambda: ui.shell("getprop", "sys.boot_completed") == "1", seconds=120)
+    ui.poll("system user unlocked",
+            lambda: "RUNNING_UNLOCKED" in ui.shell("am", "get-started-user-state", "0"), seconds=90)
+    if ui.shell("pm", "list", "packages", "-3"):
+        raise RuntimeError("The AVD is not disposable and empty; no install was attempted.")
+    ui.shell("input", "keyevent", "KEYCODE_WAKEUP")
+    ui.shell("wm", "dismiss-keyguard")
+
+
+def labels(tree):
+    return {label for node in ui.find_nodes(tree, ui.PACKAGE) for label in ui.labels_of(node) if label}
+
+
+def reject_preview(tree):
+    found = sorted(labels(tree).intersection(PREVIEW_ONLY))
+    if found:
+        raise RuntimeError(f"Preview-only controls visible in the release configuration: {found!r}")
+
+
+def page(title):
+    def visible():
+        tree = ui.snapshot()
+        shown = labels(tree)
+        return tree if title in shown and BACK in shown and ui.where_is_app() else None
+    tree = ui.poll(f"Settings page {title!r} with accessible back", visible, seconds=30)
+    reject_preview(tree)
+    return tree
+
+
+def seek(label):
+    for attempt in range(13):
+        tree = ui.snapshot()
+        reject_preview(tree)
+        candidates = sorted(ui.matching(tree, (label,), ui.PACKAGE),
+                            key=lambda node: node.get("clickable") != "true")
+        if any(ui.click_node(node) for node in candidates):
+            return
+        if attempt < 6:
+            ui.swipe_fraction(0.52, 0.78, 0.52, 0.40)
+        else:
+            ui.swipe_fraction(0.52, 0.37, 0.52, 0.82)
+        time.sleep(0.4)
+    raise RuntimeError(f"No reachable Settings row for {label!r}.")
+
+
+def rewind():
+    for _ in range(3):
+        ui.swipe_fraction(0.52, 0.28, 0.52, 0.85, duration=190)
+
+
+def capture(output, file, title, dark, scale, is_index=False):
+    tree = ui.wait_labels(SETTINGS, ROUTES[0][1]) if is_index else page(title)
+    reject_preview(tree)
+    if is_index and any(node.get("content-desc") == "關於" for node in ui.find_nodes(tree, ui.PACKAGE)):
+        raise RuntimeError("The Settings dock exposes the retired About action.")
+    if is_index and BACK in labels(tree):
+        raise RuntimeError("The Settings index still exposes a nested back control.")
+    # Accessibility can be published just before the transition settles.
+    time.sleep(0.6)
+    image = ui.adb("exec-out", "screencap", "-p", binary=True)
+    width, height = ui.png_dimensions(image)
+    if width >= height:
+        raise RuntimeError("Expected a portrait phone screenshot.")
+    if is_index:
+        bounds = [node.get("bounds", "") for node in ui.matching(tree, (title,), ui.PACKAGE)]
+        if not any((m := re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bound))
+                   and int(m[4]) <= 0.22 * height for bound in bounds):
+            raise RuntimeError("Settings title is not visible in the compact top area.")
+    qualifiers = ui.config()
+    if ("-night-" in qualifiers) != dark:
+        raise RuntimeError("Requested night configuration was not active.")
+    if float(ui.shell("settings", "get", "system", "font_scale")) != scale:
+        raise RuntimeError("Requested font scale was not active.")
+    destination = output / file
+    destination.write_bytes(image)
+    return dict(file=file, page=title, pixels=[width, height], theme="dark" if dark else "light",
+                fontScale=scale, sha256=hashlib.sha256(image).hexdigest())
+
+
+def back_to_index(on_screen):
+    if on_screen:
+        ui.tap_label(BACK, seconds=20)
+    else:
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+    # The visited row may no longer be at the top at 200%; preserve its position.
+    def returned():
+        tree = ui.snapshot()
+        shown = labels(tree)
+        return tree if (SETTINGS in shown and BACK not in shown
+                        and any(label in shown for _, label in ROUTES)) else None
+    reject_preview(ui.poll("Settings index after returning", returned, seconds=30))
+
+
+def screenshot_overlay(output, filename, expected):
+    tree = ui.wait_labels(*expected)
+    reject_preview(tree)
+    time.sleep(0.5)
+    image = ui.adb("exec-out", "screencap", "-p", binary=True)
+    (output / filename).write_bytes(image)
+    return dict(file=filename, page=expected[0], pixels=list(ui.png_dimensions(image)),
+                sha256=hashlib.sha256(image).hexdigest())
+
+
+def hold_label(label):
+    tree = ui.wait_labels(label)
+    nodes = ui.matching(tree, (label,), ui.PACKAGE)
+    for node in nodes:
+        bounds = [int(x) for x in re.findall(r"\d+", node.get("bounds", ""))]
+        if len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
+            x, y = (bounds[0] + bounds[2]) // 2, (bounds[1] + bounds[3]) // 2
+            ui.shell("input", "swipe", x, y, x, y, 850)
+            return
+    raise RuntimeError("Expected a reachable collection to long-press.")
+
+
+def evaluate_collections(output, shots):
+    name = "CollectionFlowFixture"
+    ui.tap_label("收藏集")
+    ui.tap_label("新增收藏集")
+    ui.wait_labels("收藏集名稱")
+    ui.shell("input", "text", name)
+    ui.tap_label("建立")
+    ui.wait_labels(name, BACK, "加入收藏集")
+    shots.append(screenshot_overlay(output, "collections-create-opened.png", (name, BACK)))
+    ui.tap_label(BACK)
+    ui.wait_labels("收藏集", name)
+    hold_label(name)
+    shots.append(screenshot_overlay(output, "collections-long-press-menu.png", ("重新命名", "刪除收藏集")))
+    ui.tap_label("重新命名")
+    ui.wait_labels("收藏集名稱", "重新命名")
+    ui.tap_label("取消")
+    hold_label(name)
+    ui.tap_label("刪除收藏集")
+    shots.append(screenshot_overlay(output, "collections-delete-confirmation.png", ("刪除收藏集", "取消")))
+    ui.tap_label("取消")
+    ui.wait_labels("收藏集", name)
+
+
+def review(apk, output):
+    device_guard()
+    ui.adb("install", str(apk), timeout=180)
+    ui.zh_tw()
+    ui.set_orientation("port")
+    root = ui.width_dp(ui.config())
+    if root is None or not 320 <= root < 600:
+        raise RuntimeError(f"Expected a compact AVD, got {root}dp.")
+    shots = []
+    completed = []
+    for dark, scale in ((False, 1.0), (True, 1.0), (False, 2.0), (True, 2.0)):
+        prefix = f"{'dark' if dark else 'light'}-font{int(scale * 100)}"
+        ui.shell("am", "force-stop", ui.PACKAGE)
+        ui.theme(dark)
+        ui.set_font_scale(str(scale))
+        ui.start_app()
+        if "略過" in labels(ui.snapshot()):
+            ui.tap_label("略過", seconds=20)
+        def home():
+            tree = ui.snapshot()
+            shown = labels(tree)
+            if "略過" in shown:
+                ui.tap_label("略過", seconds=10)
+                return None
+            return tree if SETTINGS in shown and "收件匣" in shown else None
+        ui.poll("Enfold navigation", home, seconds=30)
+        ui.tap_label(SETTINGS)
+        ui.wait_labels(SETTINGS, ROUTES[0][1])
+        shots.append(capture(output, f"{prefix}-index.png", SETTINGS, dark, scale, is_index=True))
+        for index, (key, title) in enumerate(ROUTES):
+            seek(title)
+            shots.append(capture(output, f"{prefix}-{key}.png", title, dark, scale))
+            if key == "about":
+                for nested_key, nested_title in ABOUT_CHILDREN:
+                    seek(nested_title)
+                    shots.append(capture(output, f"{prefix}-{nested_key}.png", nested_title, dark, scale))
+                    ui.tap_label(BACK, seconds=20)
+                    page(title)
+            back_to_index(on_screen=index % 2 == 0)
+            completed.append(f"{prefix}-{key}")
+        rewind()
+        shots.append(capture(output, f"{prefix}-index-returned.png", SETTINGS, dark, scale, is_index=True))
+        ui.tap_label("收件匣")
+        ui.tap_label("收進 Enfold")
+        ui.tap_reachable("新增網頁連結", tap=False)
+        shots.append(screenshot_overlay(output, f"{prefix}-capture-actions.png",
+                                       ("新增網頁連結", "儲存聯絡電話")))
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait_labels("收件匣", "收藏集")
+        if not dark and scale == 1.0:
+            evaluate_collections(output, shots)
+    proof = dict(api=35, displayWidthDp=root, locale="zh-TW", completedRoutes=completed, screenshots=shots,
+                 build="unsigned release configuration with disposable emulator signature",
+                 scope="Synthetic empty phone; navigation only, not device or store approval")
+    (output / "screen-verification.json").write_text(json.dumps(proof, indent=2, ensure_ascii=False) + "\n",
+                                                      encoding="utf-8")
+
+
+def main():
+    if len(sys.argv) != 3:
+        raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY")
+    apk = Path(sys.argv[1]).resolve(strict=True)
+    output = Path(sys.argv[2])
+    output.mkdir(parents=True, exist_ok=True)
+    try:
+        review(apk, output)
+    except Exception as error:
+        (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
+        raise
+
+
+if __name__ == "__main__":
+    main()

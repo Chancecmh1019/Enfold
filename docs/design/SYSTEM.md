@@ -28,8 +28,12 @@ and the migrated source scope. A literal scanner cannot establish runtime
 contrast for every pair, platform motion settings, or whether a screen feels
 coherent. Screenshot inspection and device checks remain separate.
 
-Settings is a directory of full-width destinations. Backup, library, device
-processing and privacy each open a separate page. Back from a Settings
+Settings is one directory of full-width destinations grouped by purpose.
+Data contains Backup and export, Storage, and Trash. Capture and recognition
+contains automatic OCR, the queue, widget and Quick Settings help. Appearance,
+Privacy and permissions, and About group related controls. Optional model
+routes appear only when the capability can run; developer diagnostics require
+a development build. Back from a Settings
 subpage keeps the directory scroll state. Entering Settings from another
 primary tab always opens the directory at the top. Item-specific organization tools have a separate page
 and do not expand the details layout. Trash stays directly reachable. Detail previews keep their original aspect
@@ -54,8 +58,9 @@ The text-capture composer floats above the keyboard, with a scrim, a rounded
 input surface, the existing voice entry, an accessible submit arrow and a
 separate Cancel action. It uses the existing draft and capture model.
 
-The Inbox, Collections overview and Settings overview use
-`design/PrimaryHeader.kt`. A single accessible title sits low in the open
+The Inbox and Collections overview use
+`design/PrimaryHeader.kt`. Settings uses a compact static heading; its
+subpages and Trash align the same title style beside Back. A single accessible title sits low in the open
 canvas and shrinks with actual content scroll, not unconsumed finger travel.
 Short windows start compact. On scroll, a clipped, borderless frost lets the
 body pass visually below the title and protects it from accidental taps;
@@ -132,10 +137,9 @@ control is the fixed X in phone detail; the sheet still handles drag and
 system Back. External calendar/map actions require an explicit final button;
 map queries are entered by the user rather than guessed from the first line.
 
-Collections has a direct creation field. Settings uses non-navigating
-content cards, stacked on phones and balanced in unequal columns on wide
-screens. Backup, processing, focus, models, privacy and Trash controls
-are visible in place. System pickers, authenticated backup confirmation
+Collections has a direct creation field. Settings groups related controls
+inline on their destination instead of nesting cards or adding one-control
+pages. The About action lives in Settings, not the floating dock. System pickers, authenticated backup confirmation
 and permanent deletion confirmation are distinct safety boundaries.
 
 Trash uses a fixed, full-width bottom selection toolbar. Its 40 dp upper

@@ -13,6 +13,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -191,10 +196,12 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         _state.value = _state.value.copy(status = message, error = true, importResult = null, ocrQueuedCount = null)
     }
 
-    fun createCollection(name: String, onCreated: () -> Unit = {}) = action(onSuccess = onCreated) {
-        store.createCollection(name)
+    fun createCollection(name: String, onCreated: (String) -> Unit) {
+        var id: String? = null
+        action(onSuccess = { onCreated(checkNotNull(id)) }) { id = store.createCollection(name) }
     }
-    fun renameCollection(id: String, name: String) = action { store.renameCollection(id, name) }
+    fun renameCollection(id: String, name: String, onRenamed: () -> Unit) =
+        action(onSuccess = onRenamed) { store.renameCollection(id, name) }
     fun deleteCollection(id: String) = action { store.deleteCollection(id) }
     fun setCollectionItem(collectionId: String, captureId: String, included: Boolean) = action {
         store.setCollectionItem(collectionId, captureId, included)
@@ -284,6 +291,20 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
             count = store.queueUnprocessedOcr()
         }
     }
+    val autoImageOcr = store.autoImageOcr
+    fun setAutoImageOcr(enabled: Boolean) = action { store.setAutoImageOcr(enabled) }
+
+    val ocrQueue = store.changes.map { store.ocrQueueSnapshot() }
+        .retryWhen { cause, _ ->
+            if (cause is CancellationException || cause !is Exception) false
+            else {
+                delay(5_000)
+                true
+            }
+        }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), OcrQueueSnapshot())
+
     val ocrPaused = store.ocrPaused
     fun setOcrPaused(paused: Boolean) = action { store.setOcrPaused(paused) }
     fun queueOcr(id: String) = action { store.queueOcr(id) }

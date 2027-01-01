@@ -193,17 +193,18 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
     if (prepared && player != null) {
         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
     }
-    if (!row.allowsTranscription()) return
+    if (!row.hasEditableTranscript()) return
     val data = remember(row.review) { reviewData(row.review) }
     val preferences = remember { context.getSharedPreferences("voice", 0) }
     val terms = remember(preferences) { preferences.getString("terms", "").orEmpty() }
     val drafts by model.voice.drafts.collectAsState()
-    val corrected = drafts[row.id]?.text ?: data.optString("transcript", data.optString("asr"))
+    val original = data.opt("asr") as? String
+    val corrected = drafts[row.id]?.text ?: (data.opt("transcript") as? String) ?: original.orEmpty()
     val status by model.state.collectAsState()
-    if (data.has("asr")) {
-        Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainer,
+    Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        if (!original.isNullOrBlank()) Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth().enfoldReveal(row.id)) {
-            Text(data.optString("asr"), modifier = Modifier.padding(EnfoldDesign.large),
+            Text(original, modifier = Modifier.padding(EnfoldDesign.large),
                 style = MaterialTheme.typography.bodyLarge)
         }
         TextField(corrected, { model.voice.edit(row.id, it) },
@@ -229,16 +230,32 @@ internal fun VoiceTermsSettings() {
     val preferences = remember(context) { context.getSharedPreferences("voice", 0) }
     var saved by remember(preferences) { mutableStateOf(preferences.getString("terms", "").orEmpty()) }
     var draft by rememberSaveable { mutableStateOf(saved) }
-    Text(stringResource(R.string.personal_terms_help), style = MaterialTheme.typography.bodyMedium)
-    EditLine(draft, R.string.dictionary) { draft = it }
-    if (draft != saved) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            EnfoldButton(onClick = {
-                preferences.edit().putString("terms", draft).apply()
-                saved = draft
-            }) {
-                Text(stringResource(R.string.save_terms))
-            }
+    var entered by rememberSaveable { mutableStateOf("") }
+    val terms = remember(draft) { personalTerms(draft) }
+    val canAdd = entered.isNotBlank() && entered.none { it == ',' || it == '，' } &&
+        terms.none { it.text == entered.trim() } && draft.length + entered.length < 4096
+    Text(stringResource(R.string.privacy_terms_help), style = MaterialTheme.typography.bodyMedium)
+    if (terms.isEmpty()) Text(stringResource(R.string.privacy_terms_empty), style = MaterialTheme.typography.bodySmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        terms.forEach { term ->
+            InputChip(selected = false, onClick = { draft = removePersonalTerm(draft, term) },
+                label = { Text(term.text) },
+                trailingIcon = {
+                    Icon(painterResource(R.drawable.ic_wall_close),
+                        contentDescription = stringResource(R.string.privacy_remove_term, term.text),
+                        modifier = Modifier.size(16.dp))
+                })
         }
+    }
+    EditLine(entered, R.string.privacy_new_term) { entered = it }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        EnfoldTextButton(enabled = canAdd, onClick = {
+            draft = addPersonalTerm(draft, entered)
+            entered = ""
+        }) { Text(stringResource(R.string.privacy_add_term)) }
+        EnfoldButton(enabled = draft != saved, onClick = {
+            preferences.edit().putString("terms", draft).apply()
+            saved = draft
+        }) { Text(stringResource(R.string.save_terms)) }
     }
 }

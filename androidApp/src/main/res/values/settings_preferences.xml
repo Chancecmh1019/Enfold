@@ -1,0 +1,15 @@
+<resources>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_glass">Glass effects</string>
+    <string name="settings_glass_auto">Automatic</string>
+    <string name="settings_glass_off">Off</string>
+    <string name="settings_glass_help">Automatic uses solid surfaces when the device or system settings do not support glass.</string>
+    <string name="settings_protect_screen">Protect on-screen content</string>
+    <string name="settings_protect_screen_help">Ask Android to hide the recent-apps preview and block screenshots and screen sharing in Enfold.</string>
+    <string name="settings_app_language">App language</string>
+    <string name="settings_app_language_unavailable">This device could not open Android’s app language settings.</string>
+    <string name="settings_replay_intro">Replay introduction</string>
+</resources>

@@ -57,6 +57,8 @@ internal class ModelFiles(private val root: File) {
 
 @Composable
 internal fun ModelPanel() {
+    val capabilities = LocalReleaseCapabilities.current
+    if (!capabilities.canOrganize && !capabilities.canTranscribe) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var revision by remember { mutableIntStateOf(0) }
@@ -74,18 +76,15 @@ internal fun ModelPanel() {
     }
     val experiments = remember(context) { context.getSharedPreferences("organizer_experiments", 0) }
     var structuredPreview by remember(experiments) { mutableStateOf(experiments.getBoolean("structured", false)) }
-    val speechPresent by produceState(false, context) {
-        value = BundledVoicePreview.available(context.applicationContext)
-    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(modelInfo.first, style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(status ?: R.string.local_ai_ready))
-        if (status == null) {
+        if (capabilities.canOrganize) Text(modelInfo.first, style = MaterialTheme.typography.titleMedium)
+        if (capabilities.canOrganize) Text(stringResource(status ?: R.string.local_ai_ready))
+        if (capabilities.canOrganize && status == null) {
             Text(stringResource(if (modelInfo.first.startsWith("ReAligned")) R.string.model_preview_delivery else R.string.local_ai_delivery))
             Text(stringResource(R.string.local_ai_pack_size, Formatter.formatFileSize(context, modelInfo.second)))
         }
-        Text(stringResource(if (speechPresent) R.string.model_speech_installed else R.string.model_speech_unbundled))
-        if (BuildConfig.BUILD_TYPE == "preview") {
+        if (capabilities.canTranscribe) Text(stringResource(R.string.model_speech_installed))
+        if (capabilities.showOrganizationExperiment) {
             ToggleLine(R.string.organizer_structured_experiment, structuredPreview) { enabled ->
                 experiments.edit().putBoolean("structured", enabled).apply()
                 structuredPreview = enabled
@@ -93,8 +92,10 @@ internal fun ModelPanel() {
             Text(stringResource(R.string.organizer_structured_experiment_note),
                 style = MaterialTheme.typography.bodySmall)
         }
-        Text(stringResource(R.string.local_ai_cache_size, Formatter.formatFileSize(context, cacheSize)))
-        if (cacheSize > 0) WallAction(R.string.local_ai_cache_clear, { confirm = true }, !clearing)
+        if (capabilities.canOrganize) {
+            Text(stringResource(R.string.local_ai_cache_size, Formatter.formatFileSize(context, cacheSize)))
+            if (cacheSize > 0) WallAction(R.string.local_ai_cache_clear, { confirm = true }, !clearing)
+        }
         if (clearing) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (failed) Text(stringResource(R.string.operation_error), color = MaterialTheme.colorScheme.error)
     }

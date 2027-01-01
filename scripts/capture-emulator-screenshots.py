@@ -304,7 +304,7 @@ RESTORE_LABELS = (
 
 
 def select_review_archive():
-    tap_reachable("備份", direction="up")
+    tap_reachable("備份與匯出", direction="up")
     tap_reachable("匯入備份", direction="up")
 
     def choose_archive():
@@ -514,7 +514,7 @@ def review(apk, output, device):
         wait_labels("收件匣", "設定")
         tap_label("設定")
         if os.getenv("INBOX_ONLY") != "true" and not editorial_only:
-            save("settings", "備份", "裝置端處理")
+            save("settings", "備份與匯出", "擷取與辨識")
         select_review_archive()
         if final_review:
             tap_reachable("還原")
@@ -611,15 +611,15 @@ def review(apk, output, device):
             wait_labels("收件匣", IMAGE_TITLE)
 
         tap_label("設定")
-        index = locate("備份")
-        save("settings-index", "設定", "備份")
-        tap_reachable("裝置端處理")
+        index = locate("備份與匯出")
+        save("settings-index", "設定", "備份與匯出")
+        tap_reachable("擷取與辨識")
         tap_reachable("辨識佇列", tap=False)
         save("settings-processing", "辨識佇列")
         tap_label("返回")
-        index_after = locate("備份")
+        index_after = locate("備份與匯出")
         tap_label("設定")
-        reselect_index = locate("備份")
+        reselect_index = locate("備份與匯出")
         if reselect_index != index_after:
             raise RuntimeError("Reselecting Settings moved the current position")
         tap_label("收件匣")
@@ -733,8 +733,8 @@ def review(apk, output, device):
         save("create-collection", "收藏集名稱")
         tap_label("取消")
         tap_label("設定")
-        save("settings", "設定", "備份")
-        tap_reachable("裝置端處理")
+        save("settings", "設定", "備份與匯出")
+        tap_reachable("擷取與辨識")
         save("settings-processing", "辨識佇列")
         tap_label("返回")
         tap_label("收件匣")
@@ -774,13 +774,13 @@ def review(apk, output, device):
     if os.getenv("SETTINGS_REVIEW") == "true":
         prefix = f"{device}-light-settings"
         tap_label("設定")
-        tap_reachable("備份")
-        save("backup", "匯出 ZIP")
+        tap_reachable("備份與匯出")
+        save("backup", "匯出未加密的 ZIP")
         tap_label("返回")
-        tap_reachable("收藏庫與捷徑")
+        tap_reachable("儲存空間")
         save("library", "儲存空間")
         tap_label("返回")
-        tap_reachable("裝置端處理")
+        tap_reachable("擷取與辨識")
         save("processing", "辨識佇列")
         tap_label("返回")
         tap_label("收件匣")

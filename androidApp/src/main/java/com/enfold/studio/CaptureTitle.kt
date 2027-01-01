@@ -18,12 +18,15 @@ internal fun userCaptureTitle(title: String, name: String?, text: String?): Stri
 
 @Composable
 internal fun captureTitleProgress(row: Capture, model: CaptureModel): CaptureTitleProgress? {
+    val canGenerate = LocalReleaseCapabilities.current.mayGenerate(row)
     val observe = row.allowsOrganization() && userCaptureTitle(row.title, row.name, row.text) == null
     val stream = remember(row.id, model, observe) {
         if (observe) model.automaticOrganizer.observeTitle(row.id) else flowOf(null)
     }
     return key(row.id, model, observe) {
-        stream.collectAsState(initial = null).value.takeIf { observe }
+        stream.collectAsState(initial = null).value.takeIf { observe }?.let {
+            if (canGenerate) it else it.copy(working = false)
+        }
     }
 }
 

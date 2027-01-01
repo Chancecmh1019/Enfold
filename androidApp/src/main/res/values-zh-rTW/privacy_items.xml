@@ -1,0 +1,25 @@
+<resources>
+    <string name="privacy_item_title">項目隱私</string>
+    <string name="privacy_item_help">開啟項目即可管理隱私。您可依標題或檔名搜尋未移至垃圾桶的項目。</string>
+    <string name="privacy_affected_items">需要核對的項目</string>
+    <string name="privacy_affected_empty">目前沒有私密、已排除、已過期或允許桌面預覽的項目。</string>
+    <string name="privacy_item_excluded">已排除處理</string>
+    <string name="privacy_excerpt_allowed">已允許桌面預覽摘錄</string>
+    <string name="privacy_item_expired">已過期</string>
+    <string name="privacy_reload">重新載入項目</string>
+    <string name="privacy_expiry_help">到期日只用來提醒您核對內容，不會刪除或隱藏原件。</string>
+    <string name="privacy_choose_expiry">選擇到期日</string>
+    <string name="privacy_expiry_value">到期日：%1$s</string>
+    <string name="privacy_clear_expiry">清除日期</string>
+    <string name="privacy_apply_date">使用日期</string>
+    <string name="privacy_terms_help">請逐一加入詞語。點選詞語即可從草稿移除，再儲存變更。已儲存的詞語可在校訂逐字稿時快速加入，不會改變自動辨識結果。</string>
+    <string name="privacy_terms_empty">尚未儲存任何詞語。</string>
+    <string name="privacy_remove_term">移除「%1$s」</string>
+    <string name="privacy_new_term">新增詞語</string>
+    <string name="privacy_add_term">加入詞語</string>
+    <string name="privacy_changed">另一個畫面已變更這筆項目的隱私設定。請關閉後重新開啟再儲存。</string>
+    <string name="privacy_open_detail">開啟項目：%1$s</string>
+    <string name="privacy_exclude_control">不執行文字辨識或提供建議。備份仍會包含這筆項目。</string>
+    <string name="privacy_excerpt_control">允許桌面工具從您選擇的備份預覽標題及最多 240 個字元</string>
+    <string name="privacy_pin_control">允許整理時參考這筆項目</string>
+</resources>

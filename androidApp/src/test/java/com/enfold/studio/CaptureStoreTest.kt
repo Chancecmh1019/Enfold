@@ -758,6 +758,66 @@ class CaptureStoreTest {
         assertTrue(copied.rows.getValue(job.id).ocrPartial)
     }
 
+    @Test fun automaticImageRecognitionDefaultsOnAndOnlyChangesNewImagesAfterReopen() = runBlocking {
+        val (root, records, store) = fixture()
+        fun original(kind: String, name: String) = CaptureInput(kind, "file", name = name) { name.byteInputStream() }
+        store.recover()
+        assertEquals(true, store.autoImageOcr.value)
+        store.capture(listOf(original("image", "already-queued.png")))
+        val queued = records.rows.values.single()
+
+        val synchronized = mutableListOf<File>()
+        val reopened = CaptureStore(root, records) { synchronized += it }
+        reopened.setAutoImageOcr(false)
+        assertEquals(listOf(root), synchronized)
+        assertEquals(false, reopened.autoImageOcr.value)
+        assertEquals(queued, records.rows.getValue(queued.id))
+
+        val retest = CaptureStore(root, records) {}
+        retest.recover()
+        assertEquals(false, retest.autoImageOcr.value)
+        retest.capture(listOf(original("image", "manual.png"), original("pdf", "automatic.pdf")))
+        val manual = records.rows.values.single { it.name == "manual.png" }
+        val pdf = records.rows.values.single { it.name == "automatic.pdf" }
+        assertEquals("idle", manual.ocrState)
+        assertNull(manual.ocrTicket)
+        assertEquals("queued", pdf.ocrState)
+        assertEquals(setOf(queued.id, pdf.id), retest.ocrQueueSnapshot().pending.map { it.id }.toSet())
+        retest.queueOcr(manual.id)
+        assertEquals("queued", records.rows.getValue(manual.id).ocrState)
+
+        retest.capture(listOf(original("image", "not-backfilled.png")))
+        retest.setAutoImageOcr(true)
+        val restarted = CaptureStore(root, records) {}
+        restarted.capture(listOf(original("image", "auto.png")))
+        assertEquals("idle", records.rows.values.single { it.name == "not-backfilled.png" }.ocrState)
+        assertEquals("queued", records.rows.values.single { it.name == "auto.png" }.ocrState)
+        assertEquals(1, restarted.queueUnprocessedOcr())
+    }
+
+    @Test fun ocrQueueUsesTheSamePendingRowsForCountAndListRegardlessOfSearch() = runBlocking {
+        val (_, records, store) = fixture()
+        store.capture(listOf(CaptureInput("text", "entry", text = "search result")))
+        fun image(name: String) = CaptureInput("image", "file", name = name) { name.byteInputStream() }
+        store.capture(listOf(image("pending"), image("cancelled"), image("failed"), image("trash"), image("excluded")))
+        assertEquals(1, store.list(false, "search result").size)
+        val imageRows = records.rows.values.filter(Capture::canRecognize).associateBy { it.name }
+        fun testImage(name: String) = checkNotNull(imageRows[name])
+        store.trash(testImage("trash").id, true)
+        store.saveReview(testImage("excluded"), """{"zone":"private"}""", excluded = true)
+        store.cancelOcr(testImage("cancelled").id)
+        testImage("failed").let { store.completeOcr(it.id, checkNotNull(it.ocrTicket), null) }
+        store.setAutoImageOcr(false)
+        store.capture(listOf(image("unprocessed")))
+
+        val queue = store.ocrQueueSnapshot()
+        assertEquals(1, queue.pendingCount)
+        assertEquals(listOf("pending"), queue.pending.map { it.title })
+        assertEquals(setOf("cancelled", "failed"), queue.failed.map { it.title }.toSet())
+        assertEquals(listOf("unprocessed"), queue.unprocessed.map { it.title })
+        assertEquals(setOf("cancelled", "failed"), queue.failed.map { it.ocrState }.toSet())
+    }
+
     @Test fun pausedRecognitionLetsInFlightWorkFinishAndPreservesTheQueueAcrossReopen() = runBlocking {
         val (root, records, store) = fixture()
         fun image(name: String) = CaptureInput("image", "photo", name = "$name.png") { name.byteInputStream() }

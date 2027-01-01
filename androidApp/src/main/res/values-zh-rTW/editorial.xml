@@ -21,7 +21,7 @@
     <string name="intro_apply_appearance">儲存設定並進入收件匣</string>
     <string name="intro_appearance_body">選擇收件匣的外觀。Enfold 不需要帳號，之後也可以到設定調整。</string>
     <string name="settings_processing">裝置端處理</string>
-    <string name="settings_processing_summary">辨識文字、檢視待確認行動、管理模型檔案</string>
+    <string name="settings_processing_summary">自動辨識文字、辨識佇列與快速擷取</string>
     <string name="settings_library">收藏庫與捷徑</string>
     <string name="settings_library_summary">易讀匯出、收件匣焦點、儲存空間與快速擷取</string>
     <string name="settings_privacy_connections">隱私與連接</string>

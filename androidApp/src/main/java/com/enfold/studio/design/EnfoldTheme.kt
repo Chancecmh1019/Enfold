@@ -1,5 +1,7 @@
 package com.enfold.studio.design
 
+import com.enfold.studio.LocalEnfoldPreferences
+
 import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -141,8 +143,9 @@ private fun ColorScheme.withNeutralDarkSurfaces(): ColorScheme {
 @Composable
 internal fun EnfoldTheme(dynamic: Boolean, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
-    val colors = if (dynamic && Build.VERSION.SDK_INT >= 31) {
+    val preferences = LocalEnfoldPreferences.current
+    val dark = preferences.theme.isDark(isSystemInDarkTheme())
+    val colors = if (Build.VERSION.SDK_INT >= 31 && dynamic && preferences.dynamic) {
         if (dark) dynamicDarkColorScheme(context).withNeutralDarkSurfaces() else dynamicLightColorScheme(context)
     } else if (dark) EnfoldDesign.dark else EnfoldDesign.light
     val canvas = androidx.compose.animation.animateColorAsState(colors.background, label = "Canvas")

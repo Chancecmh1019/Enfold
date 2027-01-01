@@ -1,0 +1,87 @@
+"""Host tests for the release-configuration packaging boundary."""
+
+import importlib.util
+from io import BytesIO
+from pathlib import Path
+import unittest
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+spec = importlib.util.spec_from_file_location("release_guard", Path(__file__).with_name("check-settings-release.py"))
+guard = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(guard)
+
+
+class GuardTest(unittest.TestCase):
+    def manifest(self):
+        a = guard.ANDROID
+        root = ET.Element("manifest", {"package": guard.APP, a + "versionCode": "1", a + "versionName": "0.0.1"})
+        ET.SubElement(root, "uses-sdk", {a + "minSdkVersion": "26", a + "targetSdkVersion": "36"})
+        for permission in guard.PERMISSIONS:
+            ET.SubElement(root, "uses-permission", {a + "name": permission})
+        ET.SubElement(root, "uses-feature", {a + "required": "false", a + "name": "android.hardware.microphone"})
+        ET.SubElement(root, "application", {a + "allowBackup": "false"})
+        return root
+
+    def fixture(self, extra=None, exclude=None):
+        entries = {f"lib/{abi}/{lib}" for abi in guard.FAMILIES for lib in guard.NATIVE_LIBS}
+        entries |= {"lib/armeabi/libjnidispatch.so", "assets/privacy.md", "assets/privacy.zh-TW.md",
+                    "assets/licenses/llama.cpp-MIT.txt", guard.OCR_PREFIX + "layout/model.tflite"}
+        if extra:
+            entries.add(extra)
+        if exclude:
+            entries.remove(exclude)
+        data = BytesIO()
+        with ZipFile(data, "w") as z:
+            for entry in entries:
+                z.writestr(entry, b"fixture")
+        return ZipFile(data)
+
+    def test_valid_apk_allows_ocr_legal_notices_and_legacy_jna_but_no_model(self):
+        with self.fixture() as archive:
+            ocr, natives = guard.check_entries(archive)
+        self.assertEqual(ocr, [guard.OCR_PREFIX + "layout/model.tflite"])
+        self.assertEqual(set(natives), set(guard.FAMILIES) | {"armeabi"})
+
+    def test_rejects_model_payloads_and_new_natives(self):
+        for extra in ("assets/checkpoint.gguf", "assets/vosk-model-small-cn-0.22.zip",
+                      guard.OCR_PREFIX + "encoder.onnx", "res/raw/another.tflite",
+                      "lib/arm64-v8a/libenfold_ai.so", "lib/x86_64/libggml-cpu.so",
+                      "lib/riscv64/libvosk.so", "../model"):
+            with self.subTest(extra=extra), self.fixture(extra=extra) as archive:
+                with self.assertRaises(ValueError):
+                    guard.check_entries(archive)
+
+    def test_rejects_missing_required_runtime_or_ocr(self):
+        for exclude in ("lib/arm64-v8a/libmlkit_google_ocr_pipeline.so",
+                        guard.OCR_PREFIX + "layout/model.tflite", "assets/privacy.zh-TW.md"):
+            with self.subTest(exclude=exclude), self.fixture(exclude=exclude) as archive:
+                with self.assertRaises(ValueError):
+                    guard.check_entries(archive)
+
+    def test_manifest_permissions_identity_and_hardware(self):
+        manifest = self.manifest()
+        self.assertEqual(guard.check_manifest(manifest), sorted(guard.PERMISSIONS))
+        a = guard.ANDROID
+        for permission in ("android.permission.INTERNET", "android.permission.CAMERA"):
+            manifest = self.manifest()
+            ET.SubElement(manifest, "uses-permission-sdk-23", {a + "name": permission})
+            with self.assertRaises(ValueError):
+                guard.check_manifest(manifest)
+        for attr, value in (("debuggable", "true"), ("resizeableActivity", "false"), ("screenOrientation", "portrait")):
+            manifest = self.manifest()
+            manifest.find("application").set(a + attr, value)
+            with self.assertRaises(ValueError):
+                guard.check_manifest(manifest)
+        manifest = self.manifest()
+        manifest.set(a + "versionCode", "2")
+        with self.assertRaises(ValueError):
+            guard.check_manifest(manifest)
+        manifest = self.manifest()
+        manifest.find("uses-feature").set(a + "required", "true")
+        with self.assertRaises(ValueError):
+            guard.check_manifest(manifest)
+
+
+if __name__ == "__main__":
+    unittest.main()

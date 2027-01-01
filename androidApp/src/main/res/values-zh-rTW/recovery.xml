@@ -20,7 +20,7 @@
     <string name="licenses_intro">以下列出這個版本使用的主要元件。只有隨應用程式提供的模型才會列在這裡。</string>
     <string name="license_fonts">字型</string>
     <string name="license_libraries">程式庫與開發套件</string>
-    <string name="license_models">本機模型與推論引擎</string>
+    <string name="license_models">離線模型與執行元件</string>
     <string name="license_public_domain">公有領域</string>
     <string name="license_supplier_terms">供應商使用條款</string>
     <string name="license_official_site">開啟官方網站</string>
@@ -75,7 +75,7 @@
     <string name="background_task_empty">這個分類目前沒有項目。</string>
     <string name="backup_restore_group">還原資料</string>
     <string name="backup_export_group">建立備份</string>
-    <string name="model_preview_delivery">模型已隨測試版安裝，推論在這部裝置上進行。</string>
+    <string name="model_preview_delivery">模型已隨測試版安裝，整理工作會在這部裝置上執行。</string>
     <string name="model_speech_installed">已內含離線華語語音模型</string>
     <string name="model_speech_unbundled">這個版本未內含華語語音模型</string>
     <string name="connection_privacy_heading">資料與權限</string>

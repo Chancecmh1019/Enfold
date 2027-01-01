@@ -2,7 +2,13 @@ package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldTheme
 import com.enfold.studio.design.appearancePreferences
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.view.WindowManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,6 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,6 +37,19 @@ internal const val ACTION_CAPTURE_MENU = "com.enfold.studio.action.CAPTURE_MENU"
 class MainActivity : ComponentActivity() {
     private val model: CaptureModel by viewModels()
     private val introPreferences by lazy { appearancePreferences(this) }
+    private var preferences by mutableStateOf(EnfoldPreferences())
+    private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        reloadPreferences()
+    }
+    private val preferenceActions = EnfoldPreferenceActions(
+        update = { change ->
+            val current = EnfoldPreferences.decode(introPreferences.all)
+            persistEnfoldPreferences(introPreferences, current, change(current))
+            reloadPreferences()
+        },
+        openLanguage = ::openLanguageSettings,
+        replayIntro = { introVisible = true },
+    )
     private var introVisible by mutableStateOf(false)
     private var pendingWebLink by mutableStateOf<String?>(null)
     private var captureMenuRequested by mutableStateOf(false)
@@ -43,6 +63,25 @@ class MainActivity : ComponentActivity() {
         introVisible = false
     }
 
+    private fun reloadPreferences() {
+        val loaded = EnfoldPreferences.decode(introPreferences.all)
+        if (loaded.secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!loaded.secure)
+        preferences = loaded
+    }
+
+    private fun openLanguageSettings() {
+        if (Build.VERSION.SDK_INT < 33) return
+        try {
+            startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } catch (_: ActivityNotFoundException) {
+            model.platformFailure(R.string.settings_app_language_unavailable)
+        } catch (_: SecurityException) {
+            model.platformFailure(R.string.settings_app_language_unavailable)
+        }
+    }
+
     private val cameraLauncher = registerForActivityResult(EnfoldTakePhoto()) { saved ->
         val output = pendingPhoto ?: return@registerForActivityResult
         pendingPhoto = null
@@ -53,6 +92,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        reloadPreferences()
+        introPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         captureMenuRequested = savedInstanceState?.getBoolean("captureMenuRequested") ?: false
         pendingWebLink = savedInstanceState?.getString(PENDING_WEB_LINK)
         pendingPhoto = restoredCameraOutput(this, savedInstanceState?.getString(PENDING_PHOTO))
@@ -63,7 +104,7 @@ class MainActivity : ComponentActivity() {
                 (intent.action == Intent.ACTION_MAIN || intent.action == null))
         enableEdgeToEdge()
         setContent {
-            val lightBars = !isSystemInDarkTheme()
+            val lightBars = !preferences.theme.isDark(isSystemInDarkTheme())
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = lightBars
@@ -76,28 +117,35 @@ class MainActivity : ComponentActivity() {
                 }
             }
             val fold by folds.collectAsState(initial = null)
-            if (introVisible) {
-                EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
-                    finishIntro()
-                    model.openDraft()
-                }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
-            } else {
-                EnfoldScreen(
-                    model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
-                    captureMenuRequested = captureMenuRequested,
-                    consumeCaptureMenu = { captureMenuRequested = false },
-                )
-            }
-            pendingWebLink?.let { url ->
-                EnfoldTheme(dynamic = true) {
-                    ConfirmWebLink(
-                        url = url,
-                        onCancel = { pendingWebLink = null },
-                        onSave = {
-                            pendingWebLink = null
-                            model.saveViewedLink(url)
-                        },
+            val capabilities = rememberReleaseCapabilities()
+            CompositionLocalProvider(
+                LocalReleaseCapabilities provides capabilities,
+                LocalEnfoldPreferences provides preferences,
+                LocalEnfoldPreferenceActions provides preferenceActions,
+            ) {
+                if (introVisible) {
+                    EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
+                        finishIntro()
+                        model.openDraft()
+                    }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
+                } else {
+                    EnfoldScreen(
+                        model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
+                        captureMenuRequested = captureMenuRequested,
+                        consumeCaptureMenu = { captureMenuRequested = false },
                     )
+                }
+                pendingWebLink?.let { url ->
+                    EnfoldTheme(dynamic = true) {
+                        ConfirmWebLink(
+                            url = url,
+                            onCancel = { pendingWebLink = null },
+                            onSave = {
+                                pendingWebLink = null
+                                model.saveViewedLink(url)
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -170,6 +218,11 @@ class MainActivity : ComponentActivity() {
             ) introVisible = false
             model.capture(incoming)
         }
+    }
+
+    override fun onDestroy() {
+        introPreferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+        super.onDestroy()
     }
 
     override fun onResume() {

@@ -1,0 +1,36 @@
+# Release settings cleanup
+
+Base: `4522e3a13d55285e0491012b6ad8d480dcbb50c7`. The [signed baseline APK](https://github.com/Chancecmh1019/Enfold/actions/runs/53117309337/artifacts/18393465816)
+was inspected before edits. Its APK SHA-256 is
+`1682250c0beb794bd98961509b1f374ace2e54713bff99edbe66238a245cf34e`.
+It packaged the OCR pipeline and ML Kit OCR weights, plus Vosk runtime
+libraries without a speech model. It did not package GGUF weights, speech
+model archives, or an Enfold/llama/ggml native LLM backend.
+
+## Release availability and data boundaries
+
+- Model settings, memory, and organization actions require usable local
+  capabilities. Previously saved results remain readable. Speech
+  recording and playback do not require an ASR model. Personally
+  authored or already recognized transcript text can still be edited.
+- Synthetic diagnostics, native model timing tests, test-model failure
+  presentations and the structured organization experiment are development
+  surfaces. Normal release navigation does not offer them. The experiment
+  is also guarded at execution and only runs in preview when supported.
+- The replacement Settings directory has separate Data, Capture, App
+  preferences and App information groups, with a conditional AI group.
+  The top header is compact and the Settings and Trash content bounds stop
+  above the dock. Appearance and privacy controls use device-local
+  preferences. Changing theme, glass or permissions does not rewrite data.
+- Automatic OCR defaults to on and applies only to new images. PDF behavior,
+  existing queued jobs and manual commands are unchanged. Both the queued
+  count and its visible list come from the same capture-store snapshot.
+- Item privacy is available independently of any model. Expiry uses a date
+  picker. The protected-screen preference also blocks screenshots; defaults
+  to off. Intro replay does not clear the library, drafts, or history.
+- Backup and export keeps its existing encryption and formats, moves
+  encrypted export to the primary action, and separates import from export.
+  Manual URL/contact capture still requires preview and confirmation.
+- This branch does not integrate the live roadmap prototype branch, change
+  the application identity, introduce permissions or dependencies, change
+  database or backup formats, or submit anything to Play.

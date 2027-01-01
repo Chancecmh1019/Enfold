@@ -94,6 +94,9 @@ internal class CaptureStore(
     private val staging = File(root, "staging")
     // Device-local setting, independent of the exported library and database schema.
     private val ocrPauseMarker = File(root, "ocr-paused")
+    private val imageOcrDisabledMarker = File(root, "new-image-ocr-disabled")
+    private val _autoImageOcr = MutableStateFlow<Boolean?>(null)
+    val autoImageOcr = _autoImageOcr.asStateFlow()
     private val _ocrPaused = MutableStateFlow<Boolean?>(null)
     val ocrPaused = _ocrPaused.asStateFlow()
 
@@ -116,6 +119,7 @@ internal class CaptureStore(
     private suspend fun recoverLocked() {
         if (recovered) return
         dirs()
+        readAutoImageOcrLocked()
         staging.listFiles().orEmpty().filter { it.isFile }.forEach { it.delete() }
         reclaim()
         recovered = true
@@ -178,6 +182,7 @@ internal class CaptureStore(
         require(inputs.isNotEmpty() && inputs.size <= 64)
         dirs()
         val temporary = mutableListOf<File>()
+        val autoRecognizeImages = readAutoImageOcrLocked()
         try {
             val staged = inputs.map { original ->
                 require(original.kind in KINDS && original.source in SOURCES)
@@ -197,7 +202,9 @@ internal class CaptureStore(
                 Capture(UUID.randomUUID().toString(), input.kind, input.source, System.currentTimeMillis(),
                     text?.lineSequence()?.first()?.take(120)?.ifBlank { null } ?: input.name?.take(255).orEmpty(),
                     "", input.text, input.name?.take(255), input.mime?.take(150), hash).let { row ->
-                    if (row.canRecognize()) row.queuedForOcr() else row
+                    if (row.kind == "pdf" || (row.kind == "image" && autoRecognizeImages)) {
+                        row.queuedForOcr()
+                    } else row
                 }
             }
             // Even if the optional derived-work journal cannot be written, preserve the original.
@@ -332,6 +339,29 @@ internal class CaptureStore(
     }
 
     private fun Capture.queuedForOcr() = copy(ocrState = "queued", ocrTicket = UUID.randomUUID().toString(), ocrAttempts = 0)
+
+    private fun readAutoImageOcrLocked(): Boolean =
+        (!imageOcrDisabledMarker.exists()).also { _autoImageOcr.value = it }
+
+    /** A device-local preference for future inputs only; never edits an existing queue entry. */
+    suspend fun setAutoImageOcr(enabled: Boolean) = lock.withLock {
+        if (readAutoImageOcrLocked() == enabled) return@withLock
+        if (enabled) {
+            check(imageOcrDisabledMarker.delete()) { "Could not enable automatic image recognition" }
+        } else {
+            dirs()
+            check(imageOcrDisabledMarker.createNewFile()) { "Could not disable automatic image recognition" }
+        }
+        try {
+            syncDirectory(root)
+        } finally {
+            readAutoImageOcrLocked()
+        }
+    }
+
+    suspend fun ocrQueueSnapshot(): OcrQueueSnapshot = lock.withLock {
+        summarizeOcrQueue(records.list(false))
+    }
 
     suspend fun setOcrPaused(paused: Boolean) = lock.withLock {
         val wasPaused = ocrPauseMarker.exists()

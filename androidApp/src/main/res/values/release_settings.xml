@@ -1,0 +1,27 @@
+<resources>
+    <string name="release_backup_and_export">Backup and export</string>
+    <string name="release_backup_summary">Restore a backup or save a copy of your library</string>
+    <string name="release_storage_summary">See space used by your library and files</string>
+    <string name="release_capture_recognition">Capture and recognition</string>
+    <string name="release_capture_summary">Automatic text recognition, its queue and shortcuts</string>
+    <string name="release_appearance">Appearance</string>
+    <string name="release_appearance_summary">Theme, device colors, glass and language</string>
+    <string name="release_privacy_permissions">Privacy and permissions</string>
+    <string name="release_privacy_summary">Microphone access, protected items and recent apps</string>
+    <string name="release_about_summary">Version, privacy policy, licenses and introduction</string>
+    <string name="release_group_data">Data</string>
+    <string name="release_group_capture">Capture</string>
+    <string name="release_group_personal">App preferences</string>
+    <string name="release_group_information">App information</string>
+    <string name="release_group_ai">On-device AI</string>
+    <string name="release_group_debug">Developer tools</string>
+    <string name="release_ocr_section">Text recognition</string>
+    <string name="release_auto_ocr">Automatically recognize new images</string>
+    <string name="release_auto_ocr_description">Applies to new images only. Existing jobs and PDFs are unchanged. You can still start recognition yourself.</string>
+    <string name="release_queue_unprocessed">Not started</string>
+    <string name="release_queue_recognize">Recognize text</string>
+    <string name="release_capture_shortcuts">Quick capture</string>
+    <string name="release_widget_help">Add the Enfold widget to your home screen for quick text and photo capture. It does not show your saved content.</string>
+    <string name="release_tile_help">To add the Quick Settings tile, swipe down twice, choose Edit, then move the Enfold tile into the active area.</string>
+    <string name="release_microphone">Microphone</string>
+</resources>

@@ -6,6 +6,9 @@ import com.enfold.studio.design.EnfoldTextButton
 import android.content.Intent
 import android.provider.CalendarContract
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -198,68 +201,144 @@ internal fun EditLine(value: String, label: Int, update: (String) -> Unit) {
 
 @Composable
 internal fun ToggleLine(label: Int, value: Boolean, enabled: Boolean = true, update: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .semantics(mergeDescendants = true) {}
+            .toggleable(value = value, enabled = enabled, role = Role.Switch, onValueChange = update),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+    ) {
         Text(stringResource(label), Modifier.weight(1f))
-        Switch(value, update, enabled = enabled)
+        Switch(checked = value, onCheckedChange = null, enabled = enabled)
     }
 }
 
-/** Memory and visibility are settings, not part of the capture's action form. */
+/** Search always uses the active library, not the inbox's filtered projection. */
 @Composable
-internal fun MemorySettings(rows: List<Capture>, model: CaptureModel, busy: Boolean) {
+internal fun MemorySettings(
+    rows: List<Capture>, model: CaptureModel, busy: Boolean, openItem: ((String) -> Unit)? = null,
+) {
     var query by rememberSaveable { mutableStateOf("") }
-    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
-    val active = remember(rows) { rows.filterNot(Capture::trashed) }
-    val selected = active.firstOrNull { it.id == selectedId }
-    Text(stringResource(R.string.memory_item_scope_help), style = MaterialTheme.typography.bodyMedium)
-    EditLine(query, R.string.editorial_search) { query = it; selectedId = null }
-    if (active.isEmpty()) {
-        Text(stringResource(R.string.wall_empty_title), style = MaterialTheme.typography.bodySmall)
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    var localEdit by rememberSaveable { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val today = LocalDate.now()
+    val all by produceState<List<Capture>?>(null, model, rows, busy, refresh) {
+        try {
+            value = model.activeCaptures()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            value = null
+            model.platformFailure(R.string.operation_error)
+        }
+    }
+    Text(stringResource(R.string.privacy_item_help), style = MaterialTheme.typography.bodyMedium)
+    EditLine(query, R.string.editorial_search) { query = it; page = 0 }
+    val library = all
+    if (library == null) {
+        WallAction(R.string.privacy_reload, { refresh++ }, !busy)
         return
     }
-    if (selected == null) {
-        if (query.isBlank()) return
-        val matches = remember(active, query) {
-            active.filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
-        }
-        if (matches.isEmpty()) Text(stringResource(R.string.no_matches))
-        matches.take(8).forEach { row ->
-            EnfoldTextButton(onClick = { selectedId = row.id }) {
-                Text(row.title.ifBlank { stringResource(R.string.untitled) }, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val matches = remember(library, query, today) { library.privacyMatches(query, today) }
+    if (query.isBlank()) Text(stringResource(R.string.privacy_affected_items), style = MaterialTheme.typography.titleMedium)
+    if (matches.isEmpty()) Text(stringResource(if (query.isBlank()) R.string.privacy_affected_empty else R.string.no_matches))
+    val lastPage = (matches.size - 1).coerceAtLeast(0) / 12
+    val visiblePage = page.coerceIn(0, lastPage)
+    matches.drop(visiblePage * 12).take(12).forEach { row ->
+        val title = row.title.ifBlank { row.name.orEmpty().ifBlank { stringResource(R.string.untitled) } }
+        Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+            EnfoldTextButton(onClick = {
+                if (openItem == null) localEdit = row.id else openItem(row.id)
+            }) {
+                Text(stringResource(R.string.privacy_open_detail, title), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+            val chips = row.privacyReasons(today).map { reason ->
+                stringResource(when (reason) {
+                    PrivacyReason.Private -> R.string.private_zone
+                    PrivacyReason.Excluded -> R.string.privacy_item_excluded
+                    PrivacyReason.SharedExcerpt -> R.string.privacy_excerpt_allowed
+                    PrivacyReason.Expired -> R.string.privacy_item_expired
+                })
+            }
+            if (chips.isNotEmpty()) Text(chips.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
         }
-    } else key(selected.id) {
-        val saved = remember(selected.review) { reviewData(selected.review) }
-        var zone by rememberSaveable { mutableStateOf(saved.optString("zone", "personal")) }
-        var disabled by rememberSaveable { mutableStateOf(selected.excluded) }
-        var pinned by rememberSaveable { mutableStateOf(saved.optBoolean("pin")) }
-        var mcp by rememberSaveable { mutableStateOf(saved.optBoolean("mcp")) }
-        var expiry by rememberSaveable { mutableStateOf(saved.optString("expires")) }
-        val excluded = disabled || zone == "private"
-        val dirty = zone != saved.optString("zone", "personal") || excluded != selected.excluded ||
-            (pinned && !excluded) != saved.optBoolean("pin") || (mcp && !excluded) != saved.optBoolean("mcp") ||
-            expiry != saved.optString("expires")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(selected.title.ifBlank { stringResource(R.string.untitled) }, Modifier.weight(1f),
-                style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (dirty) EnfoldButton(enabled = !busy && (expiry.isBlank() || runCatching { LocalDate.parse(expiry) }.isSuccess),
-                onClick = {
-                    val updated = JSONObject(selected.review).put("zone", zone).put("pin", pinned && !excluded)
-                        .put("mcp", mcp && !excluded).put("expires", expiry)
-                    model.review(selected, updated.toString(), excluded) { selectedId = null }
-                }) { Text(stringResource(R.string.save)) }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-            listOf("personal" to R.string.personal_zone, "work" to R.string.work_zone, "private" to R.string.private_zone)
-                .forEach { (id, label) ->
-                    FilterChip(selected = id == zone, onClick = { zone = id }, label = { Text(stringResource(label)) })
-                }
-        }
-        ToggleLine(R.string.exclude_item, excluded, zone != "private") { disabled = it }
-        ToggleLine(R.string.allow_mcp, mcp && !excluded, !excluded) { mcp = it }
-        ToggleLine(R.string.pin_memory, pinned && !excluded, !excluded) { pinned = it }
-        EditLine(expiry, R.string.expires_on) { expiry = it }
+    }
+    if (lastPage > 0) FlowRow {
+        if (visiblePage > 0) WallAction(R.string.previous_page, { page = visiblePage - 1 })
+        if (visiblePage < lastPage) WallAction(R.string.next_page, { page = visiblePage + 1 })
+    }
+    val selected = library.firstOrNull { it.id == localEdit }
+    if (selected != null) ScrollDialog(stringResource(R.string.privacy_item_title), { localEdit = null }) {
+        ItemPrivacyEditor(selected, model, busy) { localEdit = null }
+    }
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ItemPrivacyEditor(row: Capture, model: CaptureModel, busy: Boolean, onSaved: () -> Unit) {
+    val saved = remember(row.review) { reviewData(row.review) }
+    var zone by rememberSaveable(row.id) { mutableStateOf(saved.optString("zone", "personal")) }
+    var disabled by rememberSaveable(row.id) { mutableStateOf(row.excluded) }
+    var pinned by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("pin")) }
+    var mcp by rememberSaveable(row.id) { mutableStateOf(saved.optBoolean("mcp")) }
+    var expiry by rememberSaveable(row.id) { mutableStateOf(saved.optString("expires")) }
+    var picking by rememberSaveable(row.id) { mutableStateOf(false) }
+    val token = itemPrivacyToken(row)
+    val baseline = rememberSaveable(row.id) { token }
+    val stale = token != baseline
+    val excluded = disabled || zone == "private"
+    val dirty = zone != saved.optString("zone", "personal") || excluded != row.excluded ||
+        (pinned && !excluded) != saved.optBoolean("pin") || (mcp && !excluded) != saved.optBoolean("mcp") ||
+        expiry != saved.optString("expires")
+    val locale = LocalConfiguration.current.locales[0]
+    val formattedExpiry = remember(expiry, locale) {
+        runCatching { LocalDate.parse(expiry).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)) }
+            .getOrDefault(expiry)
+    }
+    Text(row.title.ifBlank { row.name.orEmpty().ifBlank { stringResource(R.string.untitled) } },
+        style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        listOf("personal" to R.string.personal_zone, "work" to R.string.work_zone, "private" to R.string.private_zone)
+            .forEach { (id, label) ->
+                FilterChip(selected = id == zone, onClick = { zone = id }, label = { Text(stringResource(label)) },
+                    enabled = !busy)
+            }
+    }
+    ToggleLine(R.string.privacy_exclude_control, excluded, !busy && zone != "private") { disabled = it }
+    ToggleLine(R.string.privacy_excerpt_control, mcp && !excluded, !busy && !excluded) { mcp = it }
+    ToggleLine(R.string.privacy_pin_control, pinned && !excluded, !busy && !excluded) { pinned = it }
+    Text(stringResource(R.string.privacy_expiry_help), style = MaterialTheme.typography.bodySmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+        EnfoldTextButton(enabled = !busy, onClick = { picking = true }) {
+            Text(if (expiry.isEmpty()) stringResource(R.string.privacy_choose_expiry)
+                else stringResource(R.string.privacy_expiry_value, formattedExpiry))
+        }
+        if (expiry.isNotEmpty()) EnfoldTextButton(enabled = !busy, onClick = { expiry = "" }) {
+            Text(stringResource(R.string.privacy_clear_expiry))
+        }
+    }
+    if (stale) Text(stringResource(R.string.privacy_changed))
+    EnfoldButton(enabled = !busy && dirty && !stale, onClick = {
+        val updated = JSONObject(row.review).put("zone", zone).put("pin", pinned && !excluded)
+            .put("mcp", mcp && !excluded).put("expires", expiry)
+        model.review(row, updated.toString(), excluded, onSaved)
+    }) { Text(stringResource(R.string.save)) }
+    if (picking) {
+        val millis = remember(expiry) { expiryPickerMillis(expiry) }
+        val year = millis?.let { LocalDate.parse(expiry).year } ?: LocalDate.now().year
+        val picker = rememberDatePickerState(initialSelectedDateMillis = millis,
+            yearRange = minOf(1900, year)..maxOf(2100, year))
+        DatePickerDialog(onDismissRequest = { picking = false },
+            confirmButton = {
+                EnfoldTextButton(enabled = picker.selectedDateMillis != null, onClick = {
+                    picker.selectedDateMillis?.let { expiry = expiryFromPickerMillis(it) }
+                    picking = false
+                }) { Text(stringResource(R.string.privacy_apply_date)) }
+            },
+            dismissButton = {
+                EnfoldTextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) }
+            },
+        ) { DatePicker(state = picker) }
     }
 }
