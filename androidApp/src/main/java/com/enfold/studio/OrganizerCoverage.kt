@@ -127,11 +127,9 @@ internal object CoverageOrganizer {
             "Output compact JSON with type, title and sections. Select each important nonblank ID once. Types: event, receipt, notice, chat, article, note, other. " +
             "Section h: time, place, todo, warning, cost, contact, key, other. Use only numbered IDs, never rewrite text. " +
             "Keep exclusions, conditions and corrections; do not resolve conflicting claims. Do not select app labels or fragments " +
-            "without meaning. A meaningful quotation or observation belongs under key. " +
-            (if (force) "The user explicitly requests organization. If even one line has meaning, include it under key. "
-             else "Use empty sections only for material with no meaningful content. ") +
-            "Only use an exact, short full source line for title, " +
-            "otherwise use Draft. Prefer $language; Chinese must be Taiwan Traditional Chinese. Context is not selectable."
+            "without meaning. Use an empty sections array when unnecessary. Only use an exact, short full source line for title, " +
+            "otherwise use Draft. Prefer $language; Chinese must be Taiwan Traditional Chinese. Context is not selectable." +
+            (if (force) " The user explicitly requests organization. If even one line has meaning, include it under key." else "")
         val user = buildString {
             window.before?.let { appendLine("Previous context: ${encode(it.raw)}") }
             window.core.forEachIndexed { index, slice -> appendLine("${index + 1}: ${encode(slice.raw)}") }
