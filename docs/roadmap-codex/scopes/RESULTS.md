@@ -37,3 +37,10 @@ No new permission, dependency, schema, backup format, signing or persistent app 
 - scripts/roadmap/scopes/projections.py
 - scripts/roadmap/scopes/test_projections.py
 - docs/roadmap-codex/scopes/RESULTS.md
+- docs/roadmap-codex/scopes/CLI.md
+- scripts/roadmap/scopes/test_lifecycle.py
+- scripts/roadmap/scopes/grant_scope.py
+
+## Grant follow-up
+
+MCP-01 and R14 local read-only proof is reachable through the adapter. The original grant command is still broken. See CLI.md. The default test_lifecycle.py passed on Windows and Ubuntu WSL including refusal, permitted search, write refusal, audit minimization and revocation. It also verified exclusive creation and, on Linux, owner-only file permissions. The --stock regression failed before approval output could be saved, as expected. Remote pairing, new operations and live revocation from a phone remain out of scope.
