@@ -35,7 +35,7 @@ internal object CoverageOrganizer {
     private const val CORE_BUDGET = 1_800
     private val continued = Regex("""[，、,：:（(]$""")
     private val negation = Regex(
-        """不得|不要|請勿|毋須|無須|不必|無需|不需|並非|不能|不可以|取消|除非|僅限|禁止|\b(?:no|not|never|unless|except|cancel(?:led|ed)?)\b""",
+        """不得|不要|請勿|毋須|無須|不必|不用|無需|不需|並非|不能|不可以|取消|除非|僅限|禁止|不要です|不要な|ないで|てはなら|てはいけ|必要(?:は|が)ありません|지[ \t]*(?:마십시오|마세요|말아|않)|필요[ \t]*없|금지|\b(?:no|not|never|unless|except|cancel(?:led|ed)?)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val qualifier = Regex(

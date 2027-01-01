@@ -47,6 +47,26 @@ class OrganizerCoverageTest {
         assertEquals(result, OrganizedDoc.decode(result.encode()))
     }
 
+    @Test fun multilingualProhibitionsCannotBecomeChecklistTasks() = runBlocking {
+        for ((sourceText, language) in listOf(
+            "不用附照片" to Locale.TAIWAN,
+            "写真を添付しないでください。" to Locale.JAPAN,
+            "사진을 첨부하지 마십시오." to Locale.KOREA,
+        )) {
+            val source = CoverageOrganizer.prepare(sourceText)
+            val result = CoverageOrganizer.run(source, "Draft", false, {}) { window ->
+                CoverageOrganizer.readWindow(output(indices = listOf(1), heading = "todo"), window, source, language)
+            }
+            assertEquals(sourceText, result.sections.single().items.single().text)
+            assertEquals(sourceText, "warning", result.sections.single().heading)
+        }
+        val affirmative = CoverageOrganizer.prepare("写真を添付してください。")
+        val accepted = CoverageOrganizer.run(affirmative, "Draft", false, {}) { window ->
+            CoverageOrganizer.readWindow(output(indices = listOf(1), heading = "todo"), window, affirmative, Locale.JAPAN)
+        }
+        assertEquals("todo", accepted.sections.single().heading)
+    }
+
     @Test fun noPartialPublicationAfterInvalidChunkOrCancellation() = runBlocking {
         val source = CoverageOrganizer.prepare((1..65).joinToString("\n") { "Evidence line $it." })
         assertTrue(source.windows.size > 2)
