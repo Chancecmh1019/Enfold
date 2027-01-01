@@ -124,8 +124,6 @@ def rewind():
 def capture(output, file, title, dark, scale, is_index=False):
     tree = ui.wait_labels(SETTINGS, ROUTES[0][1]) if is_index else page(title)
     reject_preview(tree)
-    if is_index and any(node.get("content-desc") == "關於" for node in ui.find_nodes(tree, ui.PACKAGE)):
-        raise RuntimeError("The Settings dock exposes the retired About action.")
     if is_index and BACK in labels(tree):
         raise RuntimeError("The Settings index still exposes a nested back control.")
     # Accessibility can be published just before the transition settles.
@@ -134,6 +132,13 @@ def capture(output, file, title, dark, scale, is_index=False):
     width, height = ui.png_dimensions(image)
     if width >= height:
         raise RuntimeError("Expected a portrait phone screenshot.")
+    if is_index:
+        dock = find_about_dock_action(tree)
+        if dock is None:
+            raise RuntimeError("Settings must expose one About action, in the dock only.")
+        dock_bounds = list(map(int, re.findall(r"\d+", dock.get("bounds", ""))))
+        if dock_bounds[1] < 0.70 * height:
+            raise RuntimeError("The About action is not in the bottom dock.")
     if is_index:
         bounds = [node.get("bounds", "") for node in ui.matching(tree, (title,), ui.PACKAGE)]
         if not any((m := re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bound))
