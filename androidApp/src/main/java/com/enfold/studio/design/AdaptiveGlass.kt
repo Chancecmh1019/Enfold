@@ -171,9 +171,11 @@ internal fun Modifier.enfoldGlass(
             if (fadeBackdropTowardBottom) {
                 // Protect the title and secondary line; reveal more of the cards below the chips.
                 drawRect(Brush.verticalGradient(
-                    0f to surface.copy(alpha = 0.96f),
-                    0.62f to surface.copy(alpha = if (darkFace) 0.88f else 0.90f),
-                    1f to surface.copy(alpha = if (darkFace) 0.46f else 0.54f),
+                    0f to surface.copy(alpha = 0.99f),
+                    0.35f to surface.copy(alpha = 0.97f),
+                    0.68f to surface.copy(alpha = if (darkFace) 0.93f else 0.94f),
+                    0.85f to surface.copy(alpha = if (darkFace) 0.75f else 0.80f),
+                    1f to surface.copy(alpha = if (darkFace) 0.38f else 0.48f),
                 ))
             } else {
                 drawRect(surface.copy(alpha = tint))

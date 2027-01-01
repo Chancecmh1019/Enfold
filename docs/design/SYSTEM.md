@@ -53,6 +53,11 @@ The text-capture composer floats above the keyboard, with a scrim, a rounded
 input surface, the existing voice entry, an accessible submit arrow and a
 separate Cancel action. It uses the existing draft and capture model.
 
+The pinned Inbox header lets the grid scroll underneath visually, but owns
+touches within its shape so taps cannot open a covered capture. Search, overflow
+and filter controls remain interactive. Its glass tint stays denser near the
+title and controls, then fades toward the bottom edge.
+
 Inbox starts with a concise review summary using existing action drafts, then
 provides type filters and the capture wall. Order is newest first with a stable
 tie-breaker. The wall uses variable-height cards, with locally stored previews

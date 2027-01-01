@@ -10,6 +10,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -103,7 +106,13 @@ internal fun EditorialHome(
             val layer = if (tier == GlassTier.Flat) frame.background(colors.surfaceContainer, headerShape)
                 else frame.enfoldGlass(colors.surfaceContainer, colors.outline, { 0f },
                     shape = headerShape, tintedControl = true, fadeBackdropTowardBottom = true)
-            Column(layer.padding(horizontal = Editorial.edge, vertical = EnfoldDesign.small),
+            Column(layer.clip(headerShape).pointerInput(Unit) {
+                // Join the top sibling's hit path even in blank regions. Leave events
+                // unconsumed so search, the menu and the chips keep their own gestures.
+                awaitPointerEventScope {
+                    while (true) awaitPointerEvent(PointerEventPass.Final)
+                }
+            }.padding(horizontal = Editorial.edge, vertical = EnfoldDesign.small),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                 Row(
                     Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
