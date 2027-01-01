@@ -26,8 +26,10 @@ OCR_SUFFIXES = frozenset((".tflite", ".fb", ".pb", ".binarypb", ".bincfg", ".con
 MODEL_SUFFIXES = frozenset((".gguf", ".ggml", ".onnx", ".ort", ".safetensors", ".task", ".pte", ".litertlm",
                             ".tflite", ".pt", ".pth", ".ptl", ".ckpt", ".mdl", ".ark", ".fst", ".mlmodel",
                             ".mlpackage", ".npz", ".keras", ".h5", ".pb", ".onnx_data"))
+POLICY_ASSET = "assets/privacy.json"
+POLICY_SOURCE = Path(__file__).resolve().parents[1] / "androidApp/src/main" / POLICY_ASSET
 RESOURCE_ASSETS = frozenset(("assets/dexopt/baseline.prof", "assets/dexopt/baseline.profm",
-                            "assets/privacy.md", "assets/privacy.zh-TW.md"))
+                            POLICY_ASSET))
 
 
 def require(condition, detail):
@@ -88,8 +90,8 @@ def check_entries(archive):
             require(path.suffix.lower() not in MODEL_SUFFIXES, f"Unexpected model payload: {name}")
     require(all(natives.get(abi) == NATIVE_LIBS for abi in FAMILIES), "Missing Android native family or runtime")
     require(any(name.endswith(".tflite") for name in ocr), "Bundled OCR assets were not found")
-    for policy in ("assets/privacy.md", "assets/privacy.zh-TW.md"):
-        require(policy in names, f"Missing offline policy: {policy}")
+    require(POLICY_ASSET in names, f"Missing offline policy: {POLICY_ASSET}")
+    require(archive.read(POLICY_ASSET) == POLICY_SOURCE.read_bytes(), "Packaged privacy policy differs")
     return sorted(ocr), {abi: sorted(libs) for abi, libs in sorted(natives.items())}
 
 

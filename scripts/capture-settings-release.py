@@ -73,12 +73,12 @@ def page(title):
     return tree
 
 
-def find_about_dock_action(tree):
+def find_about_dock_action(tree, about="關於"):
     # The compact design has no About row. Android may expose the dock action
     # as a caption, description, or a non-clickable child of a tappable surface.
     # Require one visible hit region and verify that tapping it opens the sheet.
     regions = {}
-    for node in ui.matching(tree, ("關於",), ui.PACKAGE):
+    for node in ui.matching(tree, (about,), ui.PACKAGE):
         bounds = node.get("bounds", "")
         if node.get("enabled") == "false":
             continue
@@ -91,16 +91,16 @@ def find_about_dock_action(tree):
     return next(iter(regions.values())) if len(regions) == 1 else None
 
 
-def open_about_from_dock():
+def open_about_from_dock(about="關於", policy="隱私政策", licenses="第三方授權"):
     def ready():
-        action = find_about_dock_action(ui.snapshot())
+        action = find_about_dock_action(ui.snapshot(), about)
         # An Element without children is falsey even if it is a valid action.
         return (action,) if action is not None else None
 
     (action,) = ui.poll("Settings dock About action", ready, seconds=20)
     if not ui.click_node(action):
         raise RuntimeError("Could not open About through the compact floating dock.")
-    ui.wait_labels("關於", "隱私政策", "第三方授權")
+    ui.wait_labels(about, policy, licenses)
 
 
 def settings_row_is_exposed(tree, node, height):
@@ -793,7 +793,61 @@ def exercise_privacy_save(output, shots, scale, fixture, zone):
     ui.wait_labels("收件匣", fixture)
 
 
-def review(apk, output, collections_only=False, trailing_actions_only=False):
+def exercise_official_privacy(output):
+    screens = {
+        "zh-TW": ("收件匣", "收藏集", "設定", "關於", "隱私政策", "第三方授權", "查看官方隱私權政策"),
+        "en": ("Inbox", "Collections", "Settings", "About", "Privacy policy", "Third-party licenses",
+               "View the official Privacy Policy"),
+        "ja": ("受信トレイ", "コレクション", "設定", "アプリについて", "プライバシーポリシー",
+               "サードパーティのライセンス", "公式プライバシーポリシーを開く"),
+        "ko": ("받은편지함", "컬렉션", "설정", "정보", "개인정보 처리방침", "서드파티 라이선스",
+               "공식 개인정보 처리방침 보기"),
+    }
+    source = Path(__file__).resolve().parents[1] / "androidApp/src/main/assets/privacy.json"
+    policies = json.loads(source.read_text(encoding="utf-8"))
+    for locale, (inbox, collections, settings, about, privacy, licenses, official) in screens.items():
+        ui.shell("am", "force-stop", ui.PACKAGE)
+        ui.shell("cmd", "locale", "set-app-locales", ui.PACKAGE, "--user", "0", "--locales", locale)
+        ui.start_app()
+
+        def ready():
+            tree = ui.snapshot()
+            for node in ui.matching(tree, ("略過",), ui.PACKAGE):
+                if ui.click_node(node):
+                    return None
+            return tree if ui.has_labels(tree, inbox, collections, settings) else None
+
+        ui.poll(f"{locale} Inbox with navigation", ready, seconds=70)
+        ui.tap_label(settings)
+        open_about_from_dock(about, privacy, licenses)
+        ui.tap_label(privacy)
+        document = policies[locale]
+        ui.wait_labels(document["title"], document["lead"])
+        (output / f"official-privacy-{locale}.png").write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
+
+        # Read every heading, paragraph and link label from the actual native screen.
+        # When text is long, Compose exposes the whole semantic value as it enters the viewport.
+        expected = {document["title"], document["lead"], document["revised"], official}
+        for section in document["sections"]:
+            expected.update([section["title"], *section["paragraphs"], *[pair[0] for pair in section.get("links", [])]])
+        observed = set()
+        for _ in range(21):
+            observed.update(labels(ui.snapshot()))
+            if expected <= observed:
+                break
+            ui.swipe_fraction(0.5, 0.77, 0.5, 0.36)
+        else:
+            raise RuntimeError(f"{locale} policy could not show all text: {sorted(expected - observed)!r}")
+        (output / f"official-privacy-{locale}.json").write_text(
+            json.dumps(dict(locale=locale, verifiedPolicyElements=len(expected), openedFrom="Settings > About",
+                            asset="Bundled offline privacy.json"), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait_labels(about, privacy, licenses)
+
+
+def review(apk, output, collections_only=False, trailing_actions_only=False, privacy_only=False):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
     ui.zh_tw()
@@ -801,6 +855,9 @@ def review(apk, output, collections_only=False, trailing_actions_only=False):
     root = ui.width_dp(ui.config())
     if root is None or not 320 <= root < 600:
         raise RuntimeError(f"Expected a compact AVD, got {root}dp.")
+    if privacy_only:
+        exercise_official_privacy(output)
+        return
     shots = []
     if collections_only or trailing_actions_only:
         ui.theme(False)
@@ -948,15 +1005,15 @@ def review(apk, output, collections_only=False, trailing_actions_only=False):
 
 def main():
     flags = sys.argv[3:]
-    if len(sys.argv) < 3 or flags not in ([], ["--collections-only"], ["--trailing-actions-only"]):
+    if len(sys.argv) < 3 or flags not in ([], ["--collections-only"], ["--trailing-actions-only"], ["--privacy-only"]):
         raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY "
-                         "[--collections-only|--trailing-actions-only]")
+                         "[--collections-only|--trailing-actions-only|--privacy-only]")
     apk = Path(sys.argv[1]).resolve(strict=True)
     output = Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
     try:
         review(apk, output, collections_only="--collections-only" in flags,
-               trailing_actions_only="--trailing-actions-only" in flags)
+               trailing_actions_only="--trailing-actions-only" in flags, privacy_only="--privacy-only" in flags)
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         try:

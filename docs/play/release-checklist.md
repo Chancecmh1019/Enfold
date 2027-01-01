@@ -77,10 +77,12 @@ make Google use that key for distribution.
   Provide a real monitored support email in Play Console. Check the account's
   requirements for release and for [Android developer verification](https://developer.android.com/developer-verification)
   when distributing outside Play.
-- [ ] Publish the complete [Enfold Privacy Policy](privacy.md) at a public,
+- [ ] Verify the [official Enfold Privacy Policy](https://enfoldone-official.pages.dev/privacy/) at a public,
   active, read-only, non-geofenced HTML URL with no login requirement.
   Verify it loads when signed out; add it in **App content** and confirm the
-  app includes the policy text or a working policy link. Do not use a PDF.
+  app includes the same policy text and a working policy link. Do not use a PDF.
+  Android packages the four-language website policy as an offline asset. See
+  [Privacy policy release procedure](privacy.md) to check content parity.
   See the [User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311).
 - [ ] Complete the [Data safety worksheet](data-safety.md) for the actual
   release, especially bundled ML Kit telemetry. Finish the applicable

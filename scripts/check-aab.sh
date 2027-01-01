@@ -18,7 +18,8 @@ grep -F PAGE_ALIGNMENT_16K <<< "$config"
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT
 java -jar "$tool" dump manifest --bundle="$aab" > "$manifest"
-python3 - "$manifest" "$aab" <<'PY'
+python3 - "$manifest" "$aab" "$root/../androidApp/src/main/assets/privacy.json" <<'PY'
+from pathlib import Path
 import sys
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -54,6 +55,7 @@ with ZipFile(sys.argv[2]) as bundle:
     native = {entry.split("/")[2] for entry in bundle.namelist()
               if entry.startswith("base/lib/") and entry.endswith(".so")}
     assert native == {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}, native
-    assert "base/assets/privacy.md" in bundle.namelist()
+    assert bundle.read("base/assets/privacy.json") == Path(sys.argv[3]).read_bytes(), "Offline privacy policy differs"
+    assert "base/assets/privacy.md" not in bundle.namelist() and "base/assets/privacy.zh-TW.md" not in bundle.namelist()
 print("AAB manifest, offline permissions, local privacy policy, and four ABIs verified.")
 PY

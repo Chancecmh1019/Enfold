@@ -24,9 +24,9 @@ class GuardTest(unittest.TestCase):
         ET.SubElement(root, "application", {a + "allowBackup": "false"})
         return root
 
-    def fixture(self, extra=None, exclude=None):
+    def fixture(self, extra=None, exclude=None, policy=None):
         entries = {f"lib/{abi}/{lib}" for abi in guard.FAMILIES for lib in guard.NATIVE_LIBS}
-        entries |= {"lib/armeabi/libjnidispatch.so", "assets/privacy.md", "assets/privacy.zh-TW.md",
+        entries |= {"lib/armeabi/libjnidispatch.so", guard.POLICY_ASSET,
                     "assets/licenses/llama.cpp-MIT.txt", guard.OCR_PREFIX + "layout/model.tflite"}
         if extra:
             entries.add(extra)
@@ -35,7 +35,8 @@ class GuardTest(unittest.TestCase):
         data = BytesIO()
         with ZipFile(data, "w") as z:
             for entry in entries:
-                z.writestr(entry, b"fixture")
+                value = (guard.POLICY_SOURCE.read_bytes() if policy is None else policy) if entry == guard.POLICY_ASSET else b"fixture"
+                z.writestr(entry, value)
         return ZipFile(data)
 
     def test_valid_apk_allows_ocr_legal_notices_and_legacy_jna_but_no_model(self):
@@ -55,10 +56,15 @@ class GuardTest(unittest.TestCase):
 
     def test_rejects_missing_required_runtime_or_ocr(self):
         for exclude in ("lib/arm64-v8a/libmlkit_google_ocr_pipeline.so",
-                        guard.OCR_PREFIX + "layout/model.tflite", "assets/privacy.zh-TW.md"):
+                        guard.OCR_PREFIX + "layout/model.tflite", guard.POLICY_ASSET):
             with self.subTest(exclude=exclude), self.fixture(exclude=exclude) as archive:
                 with self.assertRaises(ValueError):
                     guard.check_entries(archive)
+
+    def test_rejects_a_privacy_asset_that_differs_from_the_source(self):
+        with self.fixture(policy=b'{"en": {}}') as archive:
+            with self.assertRaisesRegex(ValueError, "Packaged privacy policy differs"):
+                guard.check_entries(archive)
 
     def test_manifest_permissions_identity_and_hardware(self):
         manifest = self.manifest()

@@ -233,36 +233,6 @@ tasks.withType<Test>().configureEach {
     systemProperty("enfold.schemas", layout.projectDirectory.dir("schemas").asFile.absolutePath)
 }
 
-abstract class PreparePrivacyAsset : DefaultTask() {
-    @get:InputFile
-    abstract val privacyFile: RegularFileProperty
-
-    @get:InputFile
-    abstract val privacyFileZhTw: RegularFileProperty
-
-    @get:OutputDirectory
-    abstract val outputDirectory: DirectoryProperty
-
-    @TaskAction
-    fun prepare() {
-        val directory = outputDirectory.get().asFile
-        directory.mkdirs()
-        privacyFile.get().asFile.copyTo(directory.resolve("privacy.md"), overwrite = true)
-        privacyFileZhTw.get().asFile.copyTo(directory.resolve("privacy.zh-TW.md"), overwrite = true)
-    }
-}
-
-val preparePrivacyAsset by tasks.registering(PreparePrivacyAsset::class) {
-    privacyFile.set(rootProject.layout.projectDirectory.file("docs/play/privacy.md"))
-    privacyFileZhTw.set(rootProject.layout.projectDirectory.file("docs/play/privacy.zh-TW.md"))
-    outputDirectory.set(layout.buildDirectory.dir("generated/privacy-assets"))
-}
-androidComponents {
-    onVariants { variant ->
-        variant.sources.assets?.addGeneratedSourceDirectory(preparePrivacyAsset, PreparePrivacyAsset::outputDirectory)
-    }
-}
-
 // Both variants export the same Room schema file. Avoid simultaneous KSP writes/reads.
 tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
     mustRunAfter("kspDebugKotlin")
