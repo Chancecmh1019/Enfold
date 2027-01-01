@@ -64,7 +64,6 @@ internal fun Detail(
     sharedPreview: Modifier = Modifier,
     addToCollection: (() -> Unit)? = null,
     inSheet: Boolean = false,
-    initialPrivacy: Boolean = false,
     sourceHits: List<EvidenceHit> = emptyList(),
 ) {
     var edit by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
@@ -77,7 +76,7 @@ internal fun Detail(
     val tableLanes = remember(row) {
         if (row.allowsOrganization()) reviewedTableLanes(row) else emptyList()
     }
-    var privacyEditor by rememberSaveable(row.id, initialPrivacy) { mutableStateOf(initialPrivacy) }
+    var privacyEditor by rememberSaveable(row.id) { mutableStateOf(false) }
     if (privacyEditor && !row.trashed) ScrollDialog(stringResource(R.string.privacy_item_title),
         { privacyEditor = false }, allowDismiss = { !state.busy }) {
         ItemPrivacyEditor(row, model, state.busy) { privacyEditor = false }

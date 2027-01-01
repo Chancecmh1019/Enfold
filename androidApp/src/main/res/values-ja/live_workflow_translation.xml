@@ -28,28 +28,6 @@
   <string name="memory_source_shared">Enfold に共有した内容</string>
   <string name="memory_source_photos">撮影した写真と選択した写真</string>
   <string name="memory_source_files">Enfold で選択したファイル</string>
-  <string name="local_rules_title">コレクションのルールを確認</string>
-  <string name="local_rules_summary">保存済みまたは期限切れの項目を追加する前に、内容を確認できます。</string>
-  <string name="local_rules_help">項目とコレクションを選択してください。確認するまで変更は適用されません。非公開と対象外の項目は表示されません。</string>
-  <string name="local_rules_loading">選択可能な項目を読み込み中…</string>
-  <string name="local_rules_create_collection">ルールを確認する前に、コレクションを作成してください。</string>
-  <string name="local_rules_saved_items">保存済みの項目</string>
-  <string name="local_rules_expired_items">期限切れの項目</string>
-  <string name="local_rules_find_item">タイトルで項目を検索</string>
-  <string name="local_rules_no_matches">条件に一致する項目はありません。別のタイトルか項目の種類を指定してください。</string>
-  <string name="local_rules_narrow">タイトルで検索すると、ほかの項目も選択できます。</string>
-  <string name="local_rules_pick_collection">コレクションを選択</string>
-  <string name="local_rules_preview">提案を確認</string>
-  <string name="local_rules_test">適用せずにプレビュー</string>
-  <string name="local_rules_proposal">「%1$s」を「%2$s」に追加します。</string>
-  <string name="local_rules_test_explainer">プレビューでは変更は適用されません。</string>
-  <string name="local_rules_confirm">内容を確認して追加</string>
-  <string name="local_rules_decline_action">提案を却下</string>
-  <string name="local_rules_applied">コレクションに追加しました。</string>
-  <string name="local_rules_declined">提案を却下しました。変更はありません。</string>
-  <string name="local_rules_duplicate">この提案は確認済みです。</string>
-  <string name="local_rules_changed">項目またはコレクションが変更されました。新しい提案を確認してください。</string>
-  <string name="local_rules_unavailable">提案を確認できません。項目を確認してから、もう一度お試しください。</string>
   <string name="table_create">出典付きの表</string>
   <string name="table_lane_original">元のテキスト</string>
   <string name="table_lane_ocr">認識されたテキスト</string>
@@ -71,5 +49,4 @@
   <string name="table_failed">表の操作を完了できませんでした。出典テキストは変更されていません。</string>
   <string name="table_reset">出典またはテンプレートを変更</string>
   <string name="table_discard_close">変更を破棄して閉じる</string>
-    <string name="local_rules_back_to_selection">項目の選択に戻る</string>
 </resources>

@@ -12,9 +12,6 @@
     <string name="settings_reminders_note">請允許通知，以便接收已排定的提醒。</string>
     <string name="settings_widgets_picker">您也可以從主畫面的小工具選單新增。</string>
     <string name="settings_tile_note">將擷取圖塊加入快速設定。</string>
-    <string name="settings_desktop_note">匯出至電腦前，請先確認要分享的摘錄。</string>
-    <string name="settings_rule_preview">預覽符合條件的項目</string>
-    <string name="settings_rule_note">預覽不會修改任何項目。</string>
     <string name="settings_one_model">一次只能使用一個整理模型。</string>
     <string name="settings_capture_entry">啟動方式</string>
 </resources>

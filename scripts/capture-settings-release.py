@@ -21,7 +21,6 @@ ROUTES = (
     ("backup", "備份與匯出"),
     ("storage", "儲存空間"),
     ("trash", "垃圾桶"),
-    ("desktop-excerpts", "桌面 MCP"),
     ("capture-ocr", "擷取與辨識"),
     ("shortcuts", "小工具與捷徑"),
     ("appearance", "外觀"),
@@ -52,7 +51,13 @@ def labels(tree):
     return {label for node in ui.find_nodes(tree, ui.PACKAGE) for label in ui.labels_of(node) if label}
 
 
+REMOVED_SETTINGS = ("審閱收藏集規則", "桌面 MCP", "需要核對的項目")
+
+
 def reject_preview(tree):
+    removed = sorted(labels(tree).intersection(REMOVED_SETTINGS))
+    if removed:
+        raise RuntimeError(f"Removed Settings rows are still reachable: {removed!r}")
     found = sorted(labels(tree).intersection(PREVIEW_ONLY))
     if found:
         raise RuntimeError(f"Preview-only controls visible in the release configuration: {found!r}")
@@ -561,7 +566,7 @@ def exercise_reminder(output, shots):
     )
 
 def exercise_live_offline_workflows(output, shots):
-    """Drive real restore, rule, reviewed CSV and exact-source controls."""
+    """Drive real restore, reviewed CSV and exact-source controls."""
     ui.shell("am", "force-stop", ui.PACKAGE)
     ui.theme(False)
     ui.set_font_scale("1.0")
@@ -569,7 +574,6 @@ def exercise_live_offline_workflows(output, shots):
     ui.wait_labels("收件匣", "收藏集", SETTINGS)
     ui.prepare_review_fixture(include_live_workflows=True)
     ui.tap_label(SETTINGS)
-    wait_title = "審閱收藏集規則"
     seek("備份與匯出")
     ui.select_review_archive(in_backup=True, wait_all_labels=False)
     ui.tap_reachable("還原")
@@ -580,24 +584,6 @@ def exercise_live_offline_workflows(output, shots):
     ui.shell("input", "keyevent", "KEYCODE_BACK")
     page("備份與匯出")
     back_to_index(on_screen=True)
-    seek(wait_title)
-    page(wait_title)
-    ui.tap_reachable("週六的行李")
-    ui.tap_reachable("選擇收藏集")
-    ui.tap_label(ui.COLLECTION_TITLE)
-    ui.tap_reachable("僅預覽，不套用")
-    ui.tap_reachable("這是預覽，不會套用變更。", tap=False)
-    if ui.matching(ui.snapshot(), ("確認並加入",), ui.PACKAGE):
-        raise RuntimeError("The dry-run proposal exposed an apply control.")
-    shots.append(screenshot_overlay(output, "rule-preview-only.png", ("這是預覽，不會套用變更。",)))
-    ui.tap_reachable("返回選擇項目")
-    ui.tap_reachable("查看建議")
-    ui.tap_reachable("確認並加入")
-    ui.tap_reachable("已加入收藏集。", tap=False)
-    shots.append(screenshot_overlay(output, "rule-confirmed.png", ("已加入收藏集。",)))
-    ui.tap_label("收藏集")
-    ui.tap_reachable(ui.COLLECTION_TITLE)
-    ui.tap_reachable("週六的行李", tap=False)
     ui.tap_label("收件匣")
     ui.tap_reachable("器材採購測試", direction="up")
     ui.tap_reachable("提醒")
@@ -833,6 +819,9 @@ def review(apk, output, collections_only=False, trailing_actions_only=False):
                                                 ("繁體中文", "日本語", "한국어")))
                 ui.shell("input", "keyevent", "KEYCODE_BACK")
                 page("外觀")
+            if key == "privacy-permissions":
+                ui.tap_reachable("保護畫面內容", tap=False)
+                reject_preview(ui.snapshot())
             if key == "shortcuts" and not dark and scale == 1.0:
                 ui.tap_reachable("只提供擷取捷徑，不會顯示收藏庫內容。", tap=False)
                 shots.append(screenshot_overlay(output, "widget-shortcuts.png",

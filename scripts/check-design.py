@@ -79,6 +79,14 @@ check("PrimaryHeaderLayout(R.string.settings" in settings and "AboutEnfoldSheet(
 settings_index = settings.partition("private enum class SettingsCategory")[2].partition("private enum class AboutPage")[0]
 check("R.string.privacy_policy" not in settings_index and "R.string.third_party_licenses" not in settings_index,
       "Privacy policy and licenses must only be reachable inside About")
+check("LocalRuleReviewPanel(" not in settings and "DesktopAccessSettings(" not in settings
+      and "val category = settingsCategory?.takeUnless { it.isRetired }" in settings
+      and "SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash)" in settings,
+      "Retired Settings pages must have no navigation entry or restored content")
+check("R.string.privacy_affected_items" not in settings and "MemorySettings(" not in settings
+      and "PrivacyWindowPreferencesControls(settingsPage = true)" in settings
+      and "R.string.privacy_item_title" in (SOURCE / "EnfoldDetail.kt").read_text(),
+      "The privacy overview is removed without removing screen protection or per-item privacy")
 check("LocalInboxHeaderVisible" not in settings and "LocalInboxHeaderVisible" not in (SOURCE / "EditorialHome.kt").read_text(),
       "Opening detail must not hide or resize the underlying inbox header")
 check(re.search(r"val bodyAboveDock = destination == Destination.Trash\s*\n", settings)

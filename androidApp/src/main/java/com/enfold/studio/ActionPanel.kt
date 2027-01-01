@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import com.enfold.studio.design.EnfoldDesign
-import com.enfold.studio.design.SettingsDetailRow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -215,65 +214,6 @@ internal fun ToggleLine(label: Int, value: Boolean, enabled: Boolean = true, upd
     ) {
         Text(stringResource(label), Modifier.weight(1f))
         Switch(checked = value, onCheckedChange = null, enabled = enabled)
-    }
-}
-
-/** Search always uses the active library, not the inbox's filtered projection. */
-@Composable
-internal fun MemorySettings(
-    rows: List<Capture>, model: CaptureModel, busy: Boolean, showHeading: Boolean = true, openItem: ((String) -> Unit)? = null,
-) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var page by rememberSaveable { mutableIntStateOf(0) }
-    var localEdit by rememberSaveable { mutableStateOf<String?>(null) }
-    var refresh by remember { mutableIntStateOf(0) }
-    val today = LocalDate.now()
-    val all by produceState<List<Capture>?>(null, model, rows, busy, refresh) {
-        try {
-            value = model.activeCaptures()
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            value = null
-            model.platformFailure(R.string.operation_error)
-        }
-    }
-    Text(stringResource(R.string.privacy_item_help), style = MaterialTheme.typography.bodyMedium)
-    EditLine(query, R.string.editorial_search) { query = it; page = 0 }
-    val library = all
-    if (library == null) {
-        WallAction(R.string.privacy_reload, { refresh++ }, !busy)
-        return
-    }
-    val matches = remember(library, query, today) { library.privacyMatches(query, today) }
-    if (showHeading && query.isBlank()) Text(stringResource(R.string.privacy_affected_items), style = MaterialTheme.typography.titleMedium)
-    if (matches.isEmpty()) Text(stringResource(if (query.isBlank()) R.string.privacy_affected_empty else R.string.no_matches))
-    val lastPage = (matches.size - 1).coerceAtLeast(0) / 12
-    val visiblePage = page.coerceIn(0, lastPage)
-    matches.drop(visiblePage * 12).take(12).forEach { row ->
-        val title = row.title.ifBlank { row.name.orEmpty().ifBlank { stringResource(R.string.untitled) } }
-        val statuses = row.privacyReasons(today).map { reason ->
-            stringResource(when (reason) {
-                PrivacyReason.Private -> R.string.private_zone
-                PrivacyReason.Excluded -> R.string.privacy_item_excluded
-                PrivacyReason.SharedExcerpt -> R.string.privacy_excerpt_allowed
-                PrivacyReason.Expired -> R.string.privacy_item_expired
-            })
-        }
-        SettingsDetailRow(
-            stringResource(R.string.privacy_open_detail, title), R.drawable.ic_settings_lock,
-            detail = statuses.takeIf { it.isNotEmpty() }?.joinToString(" · "), onClick = {
-                if (openItem == null) localEdit = row.id else openItem(row.id)
-            },
-        )
-    }
-    if (lastPage > 0) FlowRow {
-        if (visiblePage > 0) WallAction(R.string.previous_page, { page = visiblePage - 1 })
-        if (visiblePage < lastPage) WallAction(R.string.next_page, { page = visiblePage + 1 })
-    }
-    val selected = library.firstOrNull { it.id == localEdit }
-    if (selected != null) ScrollDialog(stringResource(R.string.privacy_item_title), { localEdit = null }) {
-        ItemPrivacyEditor(selected, model, busy) { localEdit = null }
     }
 }
 

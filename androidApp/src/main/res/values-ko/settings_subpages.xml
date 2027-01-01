@@ -12,9 +12,6 @@
     <string name="settings_reminders_note">예약한 미리 알림을 받으려면 알림을 허용해야 합니다.</string>
     <string name="settings_widgets_picker">홈 화면의 위젯 목록에서도 추가할 수 있습니다.</string>
     <string name="settings_tile_note">빠른 설정에 항목 추가 타일을 넣을 수 있습니다.</string>
-    <string name="settings_desktop_note">컴퓨터로 내보내기 전에 공유할 발췌 내용을 확인할 수 있습니다.</string>
-    <string name="settings_rule_preview">일치하는 항목 미리 보기</string>
-    <string name="settings_rule_note">미리 보기에서는 항목이 변경되지 않습니다.</string>
     <string name="settings_one_model">정리 모델은 한 번에 하나만 사용할 수 있습니다.</string>
     <string name="settings_capture_entry">실행 방법</string>
 </resources>

@@ -262,30 +262,6 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    suspend fun inspectDesktopExcerpts(collectionId: String): DesktopExcerptSnapshot =
-        withContext(Dispatchers.IO) { store.previewDesktopExcerpts(collectionId) }
-
-    private var approvedDesktopExport: DesktopExcerptSnapshot? = null
-
-    fun prepareDesktopExcerptExport(approved: DesktopExcerptSnapshot) {
-        approvedDesktopExport = approved.takeIf { it.items.isNotEmpty() }
-    }
-
-    fun completeDesktopExcerptExport(uri: Uri?) {
-        val approved = approvedDesktopExport
-        approvedDesktopExport = null
-        if (uri == null) return
-        if (approved == null) {
-            platformFailure(R.string.desktop_export_changed)
-            return
-        }
-        action(R.string.saved, failure = R.string.desktop_export_changed) {
-            store.writeDesktopExcerpts(approved) {
-                checkNotNull(resolver.openOutputStream(uri, "wt"))
-            }
-        }
-    }
-
     fun cameraPhoto(file: File) = action(R.string.saved) {
         try {
             require(file.isFile && file.length() in 1..MAX_ASSET)
@@ -314,13 +290,6 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
 
     fun addCollectionItems(collectionId: String, ids: Set<String>, onAdded: () -> Unit) =
         action(onSuccess = onAdded) { store.addCollectionItems(collectionId, ids) }
-
-    suspend fun previewCollectionRule(id: String, collectionId: String, signal: com.enfold.studio.roadmap.automation.Signal,
-        test: Boolean,
-    ) = withContext(Dispatchers.IO) { store.previewCollectionRule(id, collectionId, signal, test) }
-
-    suspend fun decideCollectionRule(shown: CollectionRulePreview, choice: com.enfold.studio.roadmap.automation.Choice) =
-        withContext(Dispatchers.IO) { store.decideCollectionRule(shown, choice) }
 
     suspend fun activeCaptures(): List<Capture> = withContext(Dispatchers.IO) { store.list(false, "") }
 
