@@ -28,3 +28,9 @@ The release emulator workflow checks both the Skip and explicit microphone
 grant paths, traverses all six pages, and captures the empty Search state.
 A synthetic Android permission dialog test is not physical microphone or
 launcher verification.
+
+
+The optional model-delivery branch adds a seventh stage. It explains included
+recognizers and the three approved-for-review text checkpoint choices.
+The release-emulator test deliberately uses the ordinary offline profile, so
+it exercises Skip and the truthful no-Play fallback, not a Play download.
