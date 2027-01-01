@@ -53,13 +53,15 @@ The text-capture composer floats above the keyboard, with a scrim, a rounded
 input surface, the existing voice entry, an accessible submit arrow and a
 separate Cancel action. It uses the existing draft and capture model.
 
-The pinned Inbox header lets the grid scroll underneath visually, but owns
-touches within its bounds so taps cannot open a covered capture. Search, overflow
-and filter controls remain interactive. Its glass tint stays denser near the
-title and controls, then fades toward the bottom edge.
+The Inbox opens directly on the capture wall, with a single canvas-colored
+utility row above it. Filters scroll horizontally; search and overflow stay
+fixed. Action review appears in overflow when there are pending actions.
+Long press replaces that same row with selection actions and a fixed close
+control. The toolbar and grid occupy separate layout space, so a tool or
+blank space above the grid cannot open a capture. Trash and other selection
+flows still use the bottom selection toolbar.
 
-Inbox starts with a concise review summary using existing action drafts, then
-provides type filters and the capture wall. Order is newest first with a stable
+Order is newest first with a stable
 tie-breaker. The wall uses variable-height cards, with locally stored previews
 above titles and notes or recognized text; items without local media do not gain
 placeholder illustrations or network thumbnails. At large font sizes and very
@@ -130,6 +132,6 @@ screens. Backup, processing, focus, models, privacy and Trash controls
 are visible in place. System pickers, authenticated backup confirmation
 and permanent deletion confirmation are distinct safety boundaries.
 
-Inbox and Trash share a fixed, full-width selection toolbar. Its 40 dp upper
+Trash uses a fixed, full-width bottom selection toolbar. Its 40 dp upper
 corners follow the sheet shape; the bottom edge stays flush with the window.
 The centered action row and its wrapping behavior do not change with the shape.

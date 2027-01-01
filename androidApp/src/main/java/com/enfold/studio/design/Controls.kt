@@ -8,6 +8,9 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TooltipBox
@@ -17,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +44,20 @@ internal fun WallIconAction(icon: Int, label: Int, action: () -> Unit) {
                 shape = CircleShape, interactionSource = interaction) {
                 Icon(painterResource(icon), contentDescription = description)
             }
+        }
+    }
+}
+
+@Composable
+internal fun InboxUtilityAction(icon: Int, label: Int, action: () -> Unit, enabled: Boolean = true, destructive: Boolean = false) {
+    val description = stringResource(label)
+    EnfoldTooltip(description) {
+        val colors = MaterialTheme.colorScheme
+        IconButton(
+            onClick = action, enabled = enabled, modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.iconButtonColors(contentColor = if (destructive) colors.error else colors.onSurface),
+        ) {
+            Icon(painterResource(icon), contentDescription = description)
         }
     }
 }
