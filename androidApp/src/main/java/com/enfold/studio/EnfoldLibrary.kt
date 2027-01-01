@@ -78,10 +78,12 @@ internal fun BackupPasswordDialog(
         Text(stringResource(if (exporting) R.string.backup_password_warning else R.string.backup_password_import))
         OutlinedTextField(password, { if (it.length <= 1024) password = it },
             label = { Text(stringResource(R.string.backup_password)) }, singleLine = true, enabled = !busy,
+            shape = EnfoldDesign.input,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
         if (exporting) OutlinedTextField(confirm, { if (it.length <= 1024) confirm = it },
             label = { Text(stringResource(R.string.backup_password_confirm)) }, singleLine = true, enabled = !busy,
+            shape = EnfoldDesign.input,
             visualTransformation = PasswordVisualTransformation(), isError = confirm.isNotEmpty() && confirm != password,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
         if (failure != null) Text(stringResource(failure), color = MaterialTheme.colorScheme.error)
