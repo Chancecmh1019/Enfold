@@ -1,0 +1,115 @@
+name: Enfold tablet store captures
+
+on:
+  push:
+    branches: [review/play-tablet-captures]
+    paths: ['.github/workflows/play-tablet-captures.yml', 'scripts/capture-play-tablet.py']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-settings-review:
+    if: github.ref == 'refs/heads/review/play-tablet-captures'
+    strategy:
+      fail-fast: false
+      matrix:
+        orientation: [land, port]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Assemble and verify the unsigned release configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset ENFOLD_RELEASE_STORE_FILE ENFOLD_KEYSTORE_PASSWORD ENFOLD_KEYSTORE_B64
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-pil
+          /usr/bin/python3 -c 'import PIL'
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$sdk/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
+          ./gradlew --no-daemon --max-workers=2 \
+            -PenfoldLocalAi=false -PenfoldReAlignedTest=false -PenfoldSpeechTest=false \
+            :androidApp:assembleRelease
+          apk=androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
+          test -s "$apk"
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          if "$tools/apksigner" verify "$apk" >/dev/null 2>&1; then
+            echo "::error::Expected an unsigned release APK."
+            exit 1
+          fi
+          badging=$("$tools/aapt" dump badging "$apk")
+          if grep -Eq '^uses-feature:|^uses-implied-feature:' <<< "$badging"; then
+            echo "::error::The APK requires hardware features."
+            exit 1
+          fi
+          bash scripts/check-apk.sh "$apk"
+          mkdir -p build/settings-release-review
+          "$sdk/apkanalyzer" manifest print "$apk" > "$RUNNER_TEMP/settings-release-manifest.xml"
+          python3 -B scripts/check-settings-release.py "$RUNNER_TEMP/settings-release-manifest.xml" "$apk" \
+            "$(git rev-parse HEAD)" > build/settings-release-review/package-verification.json
+      - name: Sign a temporary emulator copy with a disposable key
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/settings-test-signing.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          ENFOLD_SETTINGS_TEST_PASS=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+          export ENFOLD_SETTINGS_TEST_PASS
+          keytool -genkeypair -alias disposable-settings-review -keystore "$work/test.p12" \
+            -storetype PKCS12 -storepass:env ENFOLD_SETTINGS_TEST_PASS \
+            -dname 'CN=Disposable Settings Emulator' -keyalg RSA -keysize 2048 -validity 1
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$apksigner" sign --ks "$work/test.p12" --ks-key-alias disposable-settings-review \
+            --ks-pass env:ENFOLD_SETTINGS_TEST_PASS --key-pass env:ENFOLD_SETTINGS_TEST_PASS \
+            --v1-signing-enabled false --v4-signing-enabled false \
+            --out "$RUNNER_TEMP/enfold-settings-emulator.apk" \
+            androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
+          "$apksigner" verify --min-sdk-version 26 "$RUNNER_TEMP/enfold-settings-emulator.apk"
+      - name: Enable hardware virtualization
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Capture real zh-TW Enfold screens on a native AOSP tablet
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_c
+          ram-size: 3072M
+          cores: 2
+          emulator-boot-timeout: 420
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: false
+          script: >-
+            /usr/bin/python3 -B scripts/capture-play-tablet.py
+            "$RUNNER_TEMP/enfold-settings-emulator.apk"
+            build/settings-release-review
+            --orientation ${{ matrix.orientation }}
+      - name: Remove the emulator-only APK and temporary manifest
+        if: always()
+        shell: bash
+        run: rm -f -- "$RUNNER_TEMP/enfold-settings-emulator.apk" "$RUNNER_TEMP/settings-release-manifest.xml"
+      - name: Upload Settings validation evidence only
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Enfold-play-tablet-${{ matrix.orientation }}
+          path: build/settings-release-review/
+          if-no-files-found: warn
+          retention-days: 7
