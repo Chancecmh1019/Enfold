@@ -638,6 +638,15 @@ internal fun EnfoldScreen(
                                 .filter(Capture::canRecognize)
                             Text(stringResource(R.string.queue), style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(R.string.queue_hint, eligible.count { it.ocrState == "queued" }))
+                            val isPaused by model.ocrPaused.collectAsState()
+                            isPaused?.let { paused ->
+                                if (paused) Text(stringResource(R.string.ocr_queue_paused),
+                                    style = MaterialTheme.typography.bodySmall)
+                                EnfoldOutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
+                                    onClick = { model.setOcrPaused(!paused) }) {
+                                    Text(stringResource(if (paused) R.string.ocr_queue_resume else R.string.ocr_queue_pause))
+                                }
+                            }
                             var failedOnly by rememberSaveable { mutableStateOf(false) }
                             var taskPage by rememberSaveable { mutableIntStateOf(0) }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {

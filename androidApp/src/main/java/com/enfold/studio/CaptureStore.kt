@@ -92,6 +92,10 @@ internal class CaptureStore(
     private val ocrLayouts = File(root, "ocr-layouts")
     private val layoutId = Regex("[a-zA-Z0-9_-]{1,128}")
     private val staging = File(root, "staging")
+    // Device-local setting, independent of the exported library and database schema.
+    private val ocrPauseMarker = File(root, "ocr-paused")
+    private val _ocrPaused = MutableStateFlow<Boolean?>(null)
+    val ocrPaused = _ocrPaused.asStateFlow()
 
     private fun dirs() {
         if (!root.isDirectory) {
@@ -329,7 +333,29 @@ internal class CaptureStore(
 
     private fun Capture.queuedForOcr() = copy(ocrState = "queued", ocrTicket = UUID.randomUUID().toString(), ocrAttempts = 0)
 
+    suspend fun setOcrPaused(paused: Boolean) = lock.withLock {
+        val wasPaused = ocrPauseMarker.exists()
+        _ocrPaused.value = wasPaused
+        if (wasPaused == paused) return@withLock
+        if (paused) {
+            dirs()
+            check(ocrPauseMarker.createNewFile()) { "Could not pause text recognition" }
+        } else {
+            check(ocrPauseMarker.delete()) { "Could not resume text recognition" }
+        }
+        try {
+            syncDirectory(root)
+        } finally {
+            _ocrPaused.value = paused
+            // Resume must wake the worker even if no capture changed.
+            changed()
+        }
+    }
+
     suspend fun beginNextOcr(): Capture? = lock.withLock {
+        val paused = ocrPauseMarker.exists()
+        _ocrPaused.value = paused
+        if (paused) return@withLock null
         var candidate = records.nextOcr()
         while (candidate != null && candidate.ocrAttempts >= 2) {
             records.updateOcr(candidate.copy(ocrState = "failed", ocrTicket = null))

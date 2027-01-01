@@ -286,6 +286,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
             count = store.queueUnprocessedOcr()
         }
     }
+    val ocrPaused = store.ocrPaused
+    fun setOcrPaused(paused: Boolean) = action { store.setOcrPaused(paused) }
     fun queueOcr(id: String) = action { store.queueOcr(id) }
     fun cancelOcr(id: String) = action { store.cancelOcr(id) }
     fun asset(hash: String): File = store.asset(hash)

@@ -134,6 +134,9 @@
     <string name="read_evidence">來源證據 CSV</string>
     <string name="queue">辨識佇列</string>
     <string name="queue_hint">%1$d 筆待處理。重新開啟時會再試，中斷兩次後需手動重試。</string>
+    <string name="ocr_queue_pause">暫停文字辨識佇列</string>
+    <string name="ocr_queue_resume">繼續文字辨識佇列</string>
+    <string name="ocr_queue_paused">佇列已暫停。已開始的項目會完成，其餘項目會等你繼續後再辨識。</string>
     <string name="review_source">行動與記憶</string>
     <string name="stale">已過期，請核對來源。</string>
     <string name="was_confirmed">已確認交接，請到行事曆確認結果。</string>

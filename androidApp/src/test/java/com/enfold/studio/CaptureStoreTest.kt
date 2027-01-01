@@ -709,6 +709,41 @@ class CaptureStoreTest {
         assertTrue(copied.rows.getValue(job.id).ocrPartial)
     }
 
+    @Test fun pausedRecognitionLetsInFlightWorkFinishAndPreservesTheQueueAcrossReopen() = runBlocking {
+        val (root, records, store) = fixture()
+        fun image(name: String) = CaptureInput("image", "photo", name = "$name.png") { name.byteInputStream() }
+        store.capture(listOf(image("active")))
+        val active = checkNotNull(store.beginNextOcr())
+        val activeTicket = checkNotNull(active.ocrTicket)
+
+        store.setOcrPaused(true)
+        store.capture(listOf(image("waiting")))
+        val waiting = records.rows.values.single { it.id != active.id }
+        assertEquals(true, store.ocrPaused.value)
+        assertTrue(store.stillQueued(active.id, activeTicket))
+        store.completeOcr(active.id, activeTicket, "Recognized active item")
+        assertNull(store.beginNextOcr())
+
+        val syncedDirectories = mutableListOf<File>()
+        val reopened = CaptureStore(root, records) { syncedDirectories += it }
+        assertNull(reopened.beginNextOcr())
+        assertEquals(true, reopened.ocrPaused.value)
+        assertEquals(0, records.rows.getValue(waiting.id).ocrAttempts)
+        assertEquals(waiting.ocrTicket, records.rows.getValue(waiting.id).ocrTicket)
+        assertEquals("Recognized active item", records.rows.getValue(active.id).ocrText)
+        assertEquals("waiting", reopened.asset(checkNotNull(waiting.asset)).readText())
+
+        val priorRevision = reopened.changes.value
+        reopened.setOcrPaused(false)
+        assertEquals(listOf(root), syncedDirectories)
+        assertTrue(reopened.changes.value > priorRevision)
+        assertEquals(false, reopened.ocrPaused.value)
+        val resumed = checkNotNull(CaptureStore(root, records) {}.beginNextOcr())
+        assertEquals(waiting.id, resumed.id)
+        assertEquals(waiting.ocrTicket, resumed.ocrTicket)
+        assertEquals(1, resumed.ocrAttempts)
+    }
+
     @Test fun twoUnfinishedOcrAttemptsFailAndManualRetryResetsTheCounter() = runBlocking {
         val (root, records, store) = fixture()
         store.capture(listOf(CaptureInput("image", "photo", name = "sample.png") { "image".byteInputStream() }))

@@ -134,6 +134,9 @@
     <string name="read_evidence">Source evidence CSV</string>
     <string name="queue">Recognition queue</string>
     <string name="queue_hint">%1$d pending. Interrupted jobs retry on reopening. Two interrupted attempts require manual retry.</string>
+    <string name="ocr_queue_pause">Pause recognition queue</string>
+    <string name="ocr_queue_resume">Resume recognition queue</string>
+    <string name="ocr_queue_paused">Queue paused. The item already started can finish; pending items will wait until you resume.</string>
     <string name="review_source">Actions and memory</string>
     <string name="stale">Past expiry. Check the source.</string>
     <string name="was_confirmed">Handoff confirmed. Verify in Calendar.</string>
