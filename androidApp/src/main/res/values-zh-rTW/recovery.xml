@@ -39,6 +39,7 @@
     <string name="organizer_output_failed">整理結果無法與原文核對，未予顯示。</string>
     <string name="organizer_timeout">這次整理逾時。請再試一次。</string>
     <string name="organizer_draft">本機整理草稿</string>
+    <string name="organizer_partial_input">只將部分原文交給模型，以下整理可能不完整。</string>
     <string name="organizer_original_excerpt">原文摘錄</string>
     <string name="organizer_key_points">原文重點</string>
     <string name="organizer_again">重新整理</string>

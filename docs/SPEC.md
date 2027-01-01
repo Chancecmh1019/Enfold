@@ -286,3 +286,10 @@ when starting work, with no low-memory signal. Otherwise serialize heavy
 work. Allow only one text generation at a time; the second lane may extract
 text through OCR or speech recognition. Time limits count processing, not
 waiting to acquire a lane. Drafts and source excerpts are labeled separately.
+
+Scan up to 24,000 characters for source excerpts, but send only up to eight
+distinct excerpts or 720 source characters. Keep explicit deadlines and
+prohibitions ahead of general excerpts when selecting what fits, then emit
+the selected excerpts in source order. Mark the result partial whenever a
+cap omits unique source content. The model may still select only some
+highlights from its input, and the result is not proof of a missing deadline.

@@ -130,19 +130,19 @@ internal object LocalSummary {
     }
 
     suspend fun summarize(
-        context: Context, source: String, locale: Locale,
+        context: Context, excerpts: List<String>, locale: Locale,
         organizerContext: OrganizerContext = OrganizerContext(),
         phase: (OrganizerPhase) -> Unit,
     ): OrganizerDraft = withContext(Dispatchers.IO) {
         phase(OrganizerPhase.Preparing)
         inferenceLane.withLock {
-            if (organizerPipelineWidth(context) > 1) runInference(context, source, locale, organizerContext, phase)
-            else heavyJob.withLock { runInference(context, source, locale, organizerContext, phase) }
+            if (organizerPipelineWidth(context) > 1) runInference(context, excerpts, locale, organizerContext, phase)
+            else heavyJob.withLock { runInference(context, excerpts, locale, organizerContext, phase) }
         }
     }
 
     private suspend fun runInference(
-        context: Context, source: String, locale: Locale,
+        context: Context, excerpts: List<String>, locale: Locale,
         organizerContext: OrganizerContext, phase: (OrganizerPhase) -> Unit,
     ): OrganizerDraft = withTimeout(150_000L) {
         unavailable(context)?.let { throw OrganizerFailure(it) }
@@ -160,7 +160,6 @@ internal object LocalSummary {
         } catch (_: Exception) {
             throw OrganizerFailure(R.string.organizer_model_read_failed)
         }
-        val excerpts = RecoveredOrganizer.excerpts(source)
         require(excerpts.isNotEmpty())
         suspendCancellableCoroutine { result ->
             val cancelled = AtomicBoolean(false)
@@ -287,7 +286,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
                         }
                     }
                     if (job?.partial == true) {
-                        Text(stringResource(R.string.local_ai_excerpt, LocalSummary.inputLimit),
+                        Text(stringResource(R.string.organizer_partial_input),
                             style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                 }

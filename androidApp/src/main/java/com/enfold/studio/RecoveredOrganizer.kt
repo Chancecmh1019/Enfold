@@ -3,11 +3,18 @@ package com.enfold.studio
 import java.util.Locale
 import org.json.JSONObject
 
+internal data class OrganizerInput(val excerpts: List<String>, val partial: Boolean)
+
 internal data class OrganizerDraft(val title: String, val category: String, val evidence: List<String>)
 
 internal object RecoveredOrganizer {
     private val deadlineCue = Regex(
         """截止|期限|最後繳交|最晚|\bdeadline\b|\bdue\s+(?:on|by|before)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+    const val scanLimit = 24_000
+    private val priorityCue = Regex(
+        """截止|期限|最晚|最後[繳交報]|前(?:繳交|交稿|送出|提交|完成|送件|報名)|不要|請勿|不得|禁止|\b(?:by\s+\d|do not|must not|never)\b""",
         RegexOption.IGNORE_CASE,
     )
     private val categories = setOf("work", "study", "personal", "reference", "general")
@@ -16,15 +23,40 @@ internal object RecoveredOrganizer {
         if (userLocale.language == "zh") Locale.forLanguageTag("zh-TW") else userLocale
 
     // A short prose quotation often wraps across OCR lines; keep the whole thought.
-    fun excerpts(source: String): List<String> {
-        val bounded = source.take(LocalSummary.inputLimit)
-        val chunks = bounded.splitToSequence(Regex("(?<=[。！？；!?;])|\\n\\s*\\n"))
-        return chunks.flatMap { block ->
+    fun excerpts(source: String): List<String> = prepare(source).excerpts
+
+    fun prepare(source: String): OrganizerInput {
+        val bounded = source.take(scanLimit)
+        val chunks = bounded.splitToSequence(Regex("(?<=[。！？；])|\\n\\s*\\n"))
+        val candidates = chunks.flatMap { block ->
             val prose = block.trim()
             if (prose.length <= 160 && prose.any { it in "，。！？" } &&
                 prose.lineSequence().none { listMarker.containsMatchIn(it.trim()) }) sequenceOf(prose)
             else prose.lineSequence()
-        }.map(String::trim).filter(String::isNotBlank).distinct().take(8).toList()
+        }.map(String::trim).filter(String::isNotBlank).distinct().toList()
+        var remaining = LocalSummary.inputLimit
+        var partial = source.length > bounded.length
+        val selected = mutableListOf<IndexedValue<String>>()
+        val ordered = candidates.withIndex().sortedByDescending { priorityCue.containsMatchIn(it.value) }
+        for ((index, candidate) in ordered) {
+            if (selected.size == 8 || remaining == 0) {
+                partial = true
+                break
+            }
+            val allowance = if (ordered.size > 1) minOf(360, remaining) else remaining
+            val cue = priorityCue.find(candidate)?.range?.first ?: 0
+            var start = (cue - allowance / 2).coerceIn(0, (candidate.length - allowance).coerceAtLeast(0))
+            if (candidate[start].isLowSurrogate() && start > 0) start--
+            val clipped = candidate.substring(start).take(allowance).let { piece ->
+                if (piece.lastOrNull()?.isHighSurrogate() == true) piece.dropLast(1) else piece
+            }
+            if (clipped.length != candidate.length) partial = true
+            if (clipped.isNotBlank()) {
+                selected += IndexedValue(index, clipped)
+                remaining -= clipped.length
+            }
+        }
+        return OrganizerInput(selected.sortedBy { it.index }.map { it.value }, partial)
     }
 
     private val listMarker = Regex("""^(?:[-*•]\s|\d{1,3}[.)、]|[#|])""")

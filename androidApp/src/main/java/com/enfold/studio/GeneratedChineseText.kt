@@ -13,7 +13,7 @@ internal object GeneratedChineseText {
 
     // These are machine-readable literals, not Chinese punctuation.
     private val literal = Regex(
-        """`+[^`\n]+`+|https?://[^\s\p{IsHan}，。！？；：「」]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|(?<![A-Za-z0-9])\d+(?:[.:/]\d+)+""",
+        """`+[^`\n]+`+|https?://[^\s，。！？；：「」『』、（）【】《》]+|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|(?<![A-Za-z0-9])\d+(?:[.:/]\d+)+""",
     )
     private val asciiPunctuation = """!"#$%&'()*+,-./:;<=>?@[\]^_`{|}~"""
 

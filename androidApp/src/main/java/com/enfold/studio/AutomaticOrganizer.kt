@@ -222,7 +222,8 @@ internal class AutomaticOrganizer(
         val context = organizationContextFor(store, saved, row, source, job.skipMemory)
         val locale = RecoveredOrganizer.outputLocale(app.resources.configuration.locales[0])
         put(job.copy(status = "running"), job.ticket)
-        val draft = LocalSummary.summarize(app, source, locale, context) { phase ->
+        val input = RecoveredOrganizer.prepare(source)
+        val draft = LocalSummary.summarize(app, input.excerpts, locale, context) { phase ->
             active.update { it + (job.ticket to phase) }
             epoch.update { it + 1 }
         }
@@ -232,16 +233,16 @@ internal class AutomaticOrganizer(
         }
         return job.copy(status = "done", draft = draft, fingerprint = fingerprint(row),
             preferences = context.preferences.size, references = context.relatedTitles.size,
-            partial = source.length > LocalSummary.inputLimit)
+            partial = input.partial)
     }
 
     private fun organizationSource(row: Capture): String {
         val main = listOfNotNull(row.text, row.searchableOcr(), row.transcript())
-            .filter(String::isNotBlank).distinct().joinToString("\n").take(LocalSummary.inputLimit + 1)
+            .filter(String::isNotBlank).distinct().joinToString("\n").take(RecoveredOrganizer.scanLimit + 1)
         if (main.isNotBlank()) return main
         if (row.asset == null || !(row.mime?.startsWith("text/") == true || row.mime in STRUCTURED_TEXT)) return ""
         return store.asset(row.asset).bufferedReader().use { reader ->
-            val text = CharArray(LocalSummary.inputLimit + 1)
+            val text = CharArray(RecoveredOrganizer.scanLimit + 1)
             var used = 0
             while (used < text.size) {
                 val count = reader.read(text, used, text.size - used)
