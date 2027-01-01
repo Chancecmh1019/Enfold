@@ -55,8 +55,11 @@ separate Cancel action. It uses the existing draft and capture model.
 
 The pinned Inbox header lets the grid scroll underneath visually, but owns
 touches within its bounds so taps cannot open a covered capture. Search, overflow
-and filter controls remain interactive. Its glass tint stays denser near the
-title and controls, then fades toward the bottom edge.
+and filter controls remain interactive. The header is not a glass control:
+use the canvas color, no outline or refraction, and fade both the tint and
+blur at the curved lower edge. Unsupported devices and accessibility
+fallbacks use the solid canvas. See Apple's
+[soft scroll edge guidance](https://developer.apple.com/design/human-interface-guidelines/scroll-views).
 
 Inbox starts with a concise review summary using existing action drafts, then
 provides type filters and the capture wall. Order is newest first with a stable

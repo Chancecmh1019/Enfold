@@ -29,9 +29,11 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
@@ -124,7 +126,7 @@ internal fun GlassScene(tier: GlassTier, backdrop: @Composable () -> Unit,
 internal fun Modifier.enfoldGlass(
     surface: Color, edge: Color, movement: () -> Float, lightCenter: (() -> Offset)? = null,
     shape: Shape? = null, tintedControl: Boolean = false, backdropBlur: Dp = 8.dp,
-    fadeBackdropTowardBottom: Boolean = false,
+    softScrollEdge: Boolean = false,
 ): Modifier {
     val source = LocalGlassSource.current ?: return this
     val layer = rememberGraphicsLayer()
@@ -132,8 +134,9 @@ internal fun Modifier.enfoldGlass(
     val blurPx = with(LocalDensity.current) { backdropBlur.toPx() }
     val bendPx = with(LocalDensity.current) { 3.dp.toPx() }
     val frosted = remember(blurPx) { BlurEffect(blurPx, blurPx, TileMode.Clamp) }
-    val lens = remember(source.tier) {
-        if (source.tier == GlassTier.Liquid && Build.VERSION.SDK_INT >= 33) {
+    val maskPaint = remember { Paint() }
+    val lens = remember(source.tier, softScrollEdge) {
+        if (!softScrollEdge && source.tier == GlassTier.Liquid && Build.VERSION.SDK_INT >= 33) {
             runCatching { Lens() }.getOrNull()
         } else null
     }
@@ -148,6 +151,9 @@ internal fun Modifier.enfoldGlass(
             null -> Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), CornerRadius(radius))) }
         }
         clipPath(clip) {
+            // Fade the whole scroll edge, including the blur, into the real content.
+            // Isolate the mask so it never cuts holes in the underlying grid.
+            if (softScrollEdge) drawContext.canvas.saveLayer(Rect(Offset.Zero, size), maskPaint)
             if (origin != Offset.Unspecified && backdrop != Offset.Unspecified && source.layer.size.width > 0) {
                 val offset = origin - backdrop
                 val margin = 12.dp.toPx().roundToInt()
@@ -168,15 +174,24 @@ internal fun Modifier.enfoldGlass(
                 darkFace -> 0.56f
                 else -> 0.60f
             }
-            if (fadeBackdropTowardBottom) {
-                // Protect the title and secondary line; reveal more of the cards below the chips.
+            if (softScrollEdge) {
                 drawRect(Brush.verticalGradient(
                     0f to surface.copy(alpha = 0.99f),
-                    0.35f to surface.copy(alpha = 0.97f),
-                    0.68f to surface.copy(alpha = if (darkFace) 0.93f else 0.94f),
-                    0.85f to surface.copy(alpha = if (darkFace) 0.75f else 0.80f),
-                    1f to surface.copy(alpha = if (darkFace) 0.38f else 0.48f),
+                    0.37f to surface.copy(alpha = 0.98f),
+                    0.68f to surface.copy(alpha = 0.92f),
+                    0.88f to surface.copy(alpha = 0.79f),
+                    1f to surface.copy(alpha = 0.72f),
                 ))
+                drawRect(
+                    Brush.verticalGradient(
+                        0f to Color.Black,
+                        0.77f to Color.Black,
+                        0.92f to Color.Black.copy(alpha = 0.55f),
+                        1f to Color.Transparent,
+                    ),
+                    blendMode = BlendMode.DstIn,
+                )
+                drawContext.canvas.restore()
             } else {
                 drawRect(surface.copy(alpha = tint))
                 drawRect(Brush.verticalGradient(listOf(
@@ -193,7 +208,7 @@ internal fun Modifier.enfoldGlass(
                     radius = size.maxDimension.coerceIn(40.dp.toPx(), 180.dp.toPx()),
                 ))
             }
-            if (!fadeBackdropTowardBottom) {
+            if (!softScrollEdge) {
                 drawPath(clip,
                     brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = if (darkFace) 0.25f else 0.44f),
                         edge.copy(alpha = if (darkFace) 0.16f else 0.22f))),
