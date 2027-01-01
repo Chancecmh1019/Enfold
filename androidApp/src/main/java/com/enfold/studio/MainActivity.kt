@@ -76,6 +76,16 @@ class MainActivity : ComponentActivity() {
         introVisible = false
     }
 
+    private fun showFirstLauncherOpening(): Boolean {
+        if (introPreferences.getBoolean(INTRO_SEEN, false) ||
+            introPreferences.getBoolean(FIRST_LAUNCH_PLAYED, false)
+        ) return false
+        introVisible = true
+        launchScene = EnfoldLaunchScene.FirstRun
+        introPreferences.edit().putBoolean(FIRST_LAUNCH_PLAYED, true).apply()
+        return true
+    }
+
     private fun reloadPreferences() {
         val loaded = EnfoldPreferences.decode(introPreferences.all)
         if (loaded.secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -114,12 +124,7 @@ class MainActivity : ComponentActivity() {
         if (restoreFirstLaunch) {
             launchScene = EnfoldLaunchScene.FirstRun
         } else if (savedInstanceState == null && isEnfoldLauncherEntry(intent)) {
-            if (introVisible && !introPreferences.getBoolean(FIRST_LAUNCH_PLAYED, false)) {
-                launchScene = EnfoldLaunchScene.FirstRun
-                introPreferences.edit().putBoolean(FIRST_LAUNCH_PLAYED, true).apply()
-            } else if (launchMotionEnabled()) {
-                launchScene = EnfoldLaunchScene.Return
-            }
+            if (!showFirstLauncherOpening() && launchMotionEnabled()) launchScene = EnfoldLaunchScene.Return
         }
         if (Build.VERSION.SDK_INT >= 31 && launchScene != null) {
             // The native window owns cold-start readiness. The first app frame continues its exit.
@@ -326,7 +331,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (!isEnfoldLauncherEntry(intent)) launchScene = null
+        if (isEnfoldLauncherEntry(intent)) {
+            // The launcher can reuse the activity that first received a share.
+            if (showFirstLauncherOpening()) return
+        } else {
+            launchScene = null
+        }
         dispatchCapture(intent)
     }
 
