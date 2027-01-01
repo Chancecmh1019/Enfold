@@ -44,3 +44,18 @@ geometry is not proof of real camera/OCR behavior.
 The redesign must not rewrite originals. Model pack selection and distribution
 are separate and must not violate the no-INTERNET constraint or silently
 introduce any new manifest permission.
+
+## Deterministic preprocessing calibration
+
+On the 30 authored fixtures, the first gate skipped 1 of 4 interface-only
+captures and 0 of 26 useful inputs. Both the first and revised preprocessing
+retained all 86 annotated important lines. Revising exact compound UI labels
+and allowing an all-fragment screenshot to abstain increased the observed
+skip result to 4/4, still with 0/26 false skips. This is calibration on the
+same fixture set, not held-out accuracy. The separately frozen model
+comparison uses the initial gate; do not merge their counts into one result.
+
+Four standalone Kotlin/JUnit tests passed on the JVM (with the app source,
+real JSON and OpenCC dependencies and generated resource identifiers).
+The Android arm64 JNI translation unit compiled with the pinned NDK. Neither
+test executes ML Kit image recognition or the Compose screens.

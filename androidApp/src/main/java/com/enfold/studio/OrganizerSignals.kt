@@ -21,6 +21,8 @@ internal object OrganizerSignals {
     private val knownChrome = setOf(
         "收件匣", "設定", "收藏集", "新增", "加入", "搜尋", "全部", "圖片", "語音筆記", "筆記",
         "更多", "關閉", "返回", "此收藏集尚無項目", "目前沒有需要確認的事項",
+        "外觀", "跟隨系統", "儲存空間", "關於", "第三方授權", "隱私政策", "使用中", "取消", "確定",
+        "本週", "新增事件", "無項目", "更新", "行事曆", "系統導覽",
         "收件箱", "设置", "收藏夹", "语音笔记", "关闭", "搜索",
         "inbox", "settings", "collections", "search", "all", "photos", "notes", "add", "back",
     )
@@ -28,6 +30,8 @@ internal object OrganizerSignals {
         """^(?:圖片|照片|圖像|檔案|文件|PDF|連結|筆記|語音(?:筆記)?|image|photo|file|link|note)\s*(?:[·・•⋅|｜]\s*)?(?:今[天日]|合天|昨天|前天|明天|today|yesterday|\d+\s*(?:天前|days? ago)|(?:\d{4}[-/])?\d{1,2}[-/]\d{1,2})$""",
         RegexOption.IGNORE_CASE,
     )
+    private val chromeSpace = Regex("""[\s\p{Z}]+""")
+    private val calendarHeader = Regex("""^(?:週[一二三四五六日]|[0-9０-９]{1,2}\s*月)$""")
     private val bareRelative = Regex("""^(?:今天|今日|昨天|明天|後天|大後天|today|yesterday|tomorrow)$""",
         RegexOption.IGNORE_CASE)
     private val screenshotName = Regex("""(?:screenshot|screen[_ -]?shot|截圖|螢幕擷取)""", RegexOption.IGNORE_CASE)
@@ -42,8 +46,14 @@ internal object OrganizerSignals {
 
     fun isCardAge(text: String): Boolean = cardAge.matches(text.trim())
 
-    fun isInterfaceLine(text: String): Boolean =
-        isCardAge(text) || bareRelative.matches(text.trim()) || text.trim().trimEnd('。', '：', ':').lowercase() in knownChrome
+    fun isInterfaceLine(text: String): Boolean {
+        val line = text.trim().trimEnd('。', '：', ':')
+        fun label(part: String) = part.lowercase() in knownChrome || bareRelative.matches(part) ||
+            calendarHeader.matches(part)
+        if (isCardAge(line) || label(line)) return true
+        val tokens = line.split(chromeSpace).filter(String::isNotBlank)
+        return tokens.size >= 2 && tokens.all(::label)
+    }
 
     fun facts(text: String, reference: LocalDate): List<OrganizerFact> {
         if (isInterfaceLine(text)) return emptyList()
@@ -120,7 +130,9 @@ internal object OrganizerSignals {
         // A one-line date, URL or actionable note can still be worth organizing.
         val actionable = lines.any { dateCue.containsMatchIn(it.text) ||
             it.text.any { ch -> ch in "。；！？" } }
-        val abstain = lines.isEmpty() || (screen && mostlyChrome && substantive < 3 && !anyFact && !actionable)
+        val fragmentsOnly = lines.all { it.text.count(Char::isLetterOrDigit) <= 2 }
+        val abstain = lines.isEmpty() ||
+            (screen && !anyFact && !actionable && (fragmentsOnly || (mostlyChrome && substantive < 3)))
         return OrganizerSource(lines, partial, abstain)
     }
 
