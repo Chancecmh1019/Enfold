@@ -13,7 +13,7 @@
     <string name="release_group_capture">Capture</string>
     <string name="release_group_personal">App preferences</string>
     <string name="release_group_information">App information</string>
-    <string name="release_group_ai">On-device AI</string>
+    <string name="release_group_ai">Smart features</string>
     <string name="release_group_debug">Developer tools</string>
     <string name="release_ocr_section">Text recognition</string>
     <string name="release_auto_ocr">Automatically recognize new images</string>

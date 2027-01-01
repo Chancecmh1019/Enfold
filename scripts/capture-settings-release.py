@@ -26,7 +26,7 @@ ROUTES = (
 )
 ABOUT_CHILDREN = (("privacy-policy", "隱私政策"), ("licenses", "第三方授權"))
 PREVIEW_ONLY = ("離線模型", "診斷", "個人詞庫", "測試模型", "匯入語音模型", "下載模型",
-                "推論測試", "開發工具", "裝置端 AI")
+                "推論測試", "開發工具")
 
 
 def device_guard():
@@ -247,6 +247,10 @@ def exercise_first_run(output, shots, *, approve=False):
     stage("appearance", "外觀", "下一步")
     ui.tap_label("下一步")
     stage("models", "智慧模型", "略過")
+    ui.tap_reachable("應用程式內下載須使用提供模型套件的 Google Play 版本。這個安裝版本無法下載。", tap=False)
+    if "下載" in labels(ui.snapshot()):
+        raise RuntimeError("An offline APK offered a Play model download.")
+
     ui.tap_label("略過")
     stage("restore", "從備份還原", "下一步")
     ui.tap_label("下一步")
