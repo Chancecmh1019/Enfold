@@ -68,14 +68,21 @@ def page(title):
 
 
 def find_about_dock_action(tree):
-    # Compose exposes this icon-only control's spoken label on stock AOSP,
-    # even when its test tag is not promoted to a resource ID.
-    buttons = [
-        node for node in ui.matching(tree, ("關於",), ui.PACKAGE)
-        if node.get("content-desc") == "關於"
-        and node.get("clickable") == "true" and node.get("enabled") == "true"
-    ]
-    return buttons[0] if len(buttons) == 1 else None
+    # The compact design has no About row. Android may expose the dock action
+    # as a caption, description, or a non-clickable child of a tappable surface.
+    # Require one visible hit region and verify that tapping it opens the sheet.
+    regions = {}
+    for node in ui.matching(tree, ("關於",), ui.PACKAGE):
+        bounds = node.get("bounds", "")
+        if node.get("enabled") == "false":
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+        if not match:
+            continue
+        left, top, right, bottom = map(int, match.groups())
+        if right > left and bottom > top:
+            regions[bounds] = node
+    return next(iter(regions.values())) if len(regions) == 1 else None
 
 
 def open_about_from_dock():
@@ -613,6 +620,10 @@ def main():
             focused = ui.shell("dumpsys", "window", "windows")
             focus_lines = [line.strip() for line in focused.splitlines() if "mCurrentFocus=" in line]
             lines = [*focus_lines, f"App accessibility labels: {sorted(labels(tree))!r}"]
+            lines.append("About accessibility nodes: " + repr([
+                {key: node.get(key) for key in ("text", "content-desc", "resource-id", "enabled", "clickable", "bounds")}
+                for node in ui.matching(tree, ("關於",), ui.PACKAGE)
+            ]))
             (output / "failure-ui.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
             print("\n".join(lines), flush=True)
         except Exception as capture_error:

@@ -84,7 +84,7 @@ class GuardTest(unittest.TestCase):
 
 
 class DockAccessibilityTest(unittest.TestCase):
-    def test_about_uses_unique_enabled_spoken_button_without_resource_id(self):
+    def test_about_uses_unique_visible_region_even_without_button_metadata(self):
         spec = importlib.util.spec_from_file_location(
             "settings_screens", Path(__file__).with_name("capture-settings-release.py"))
         screens = importlib.util.module_from_spec(spec)
@@ -92,12 +92,15 @@ class DockAccessibilityTest(unittest.TestCase):
         tree = ET.fromstring(
             '<hierarchy><node package="com.enfold.studio" text="關於" clickable="true" enabled="true"/>'
             '<node package="com.enfold.studio" content-desc="關於" resource-id="" '
-            'clickable="true" enabled="true" bounds="[776,2076][928,2241]"/></hierarchy>')
+            'clickable="false" bounds="[776,2076][928,2241]"/></hierarchy>')
         action = screens.find_about_dock_action(tree)
         self.assertIsNotNone(action)
         self.assertEqual(action.get("bounds"), "[776,2076][928,2241]")
+        tree[1].set("text", "關於")
+        tree[1].attrib.pop("content-desc")
+        self.assertIsNotNone(screens.find_about_dock_action(tree))
         tree.append(ET.fromstring(
-            '<node package="com.enfold.studio" content-desc="關於" clickable="true" enabled="true"/>'))
+            '<node package="com.enfold.studio" content-desc="關於" bounds="[10,10][200,80]"/>'))
         self.assertIsNone(screens.find_about_dock_action(tree))
 
 
