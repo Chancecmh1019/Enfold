@@ -331,7 +331,7 @@ private fun DrawScope.drawWelcomeHorizon(palette: WelcomePalette, t: Float, lens
     val sweep = FastOutSlowInEasing.transform(segment(t, 0.04f, 0.51f))
     val reset = FastOutSlowInEasing.transform(settle)
     val offset = Offset((size.width - width) / 2 + width * 0.055f * (lens - reset),
-        size.height - height * (0.55f + 0.075f * lens - 0.29f * reset))
+        size.height - height * (0.55f + 0.075f * lens - 0.29f * reset) + 19.dp.toPx() * reset)
     val ellipse = Size(width, height)
     val light = offset + Offset(width * (0.19f + 0.61f * sweep), height * (0.10f + 0.08f * sweep))
     val opacity = 1f - 0.27f * reset
@@ -424,8 +424,6 @@ private fun DrawScope.drawWelcomeLens(
         val position = Offset(center.x, size.height * 0.47f)
         val radius = min(size.width * 0.074f, 38.dp.toPx())
         val arrival = segment(opened, 0.10f, 0.58f)
-        drawCircle(palette.paper.copy(alpha = 0.46f * arrival), radius, position)
-        drawCircle(palette.fill.copy(alpha = 0.56f * arrival), radius, position, style = Stroke(1.dp.toPx()))
         drawCurrentEnfoldIcon(icon, position, diameter = radius * 1.74f, opacity = arrival)
     }
 }
