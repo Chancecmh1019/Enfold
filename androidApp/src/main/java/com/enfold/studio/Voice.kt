@@ -25,6 +25,17 @@ internal fun wavHeader(length: Int): ByteArray =
         .putInt(16).putShort(1).putShort(1).putInt(16000).putInt(32000)
         .putShort(2).putShort(16).put("data".toByteArray()).putInt(length).array()
 
+/** Seek only when the saved voice asset is the supported, complete PCM WAV format. */
+internal fun voiceDurationMs(audio: File): Long? = runCatching {
+    val bytes = audio.length() - 44
+    require(bytes in 2..MAX_ASSET && bytes % 2 == 0L)
+    audio.inputStream().buffered().use { input ->
+        val header = ByteArray(44)
+        require(input.read(header) == header.size && header.contentEquals(wavHeader(bytes.toInt())))
+    }
+    (bytes / 32).takeIf { it > 0 }
+}.getOrNull()
+
 internal enum class VoiceCapturePhase { Idle, Starting, Saving, Saved, Failed }
 
 internal data class MicStatus(val recording: Boolean = false, val ms: Long = 0, val peak: Float = 0f)
@@ -142,27 +153,30 @@ internal suspend fun unpackModel(packageDir: File, temp: File): File {
     return temp.walkTopDown().single { File(it, "am/final.mdl").isFile && File(it, "conf/mfcc.conf").isFile }
 }
 
-internal suspend fun transcribe(audio: File, model: File, cache: File, budgetMs: Long? = null): String =
+internal suspend fun transcribe(audio: File, model: File, cache: File, budgetMs: Long? = null,
+    onSegment: suspend (String) -> Unit = {},
+): String =
     withContext(Dispatchers.IO) {
         heavyJob.withLock {
-            if (budgetMs == null) decodeSpeech(audio, model, cache)
-            else withTimeout(budgetMs) { decodeSpeech(audio, model, cache) }
+            if (budgetMs == null) decodeSpeech(audio, model, cache, onSegment)
+            else withTimeout(budgetMs) { decodeSpeech(audio, model, cache, onSegment) }
         }
     }
 
-private suspend fun decodeSpeech(audio: File, model: File, cache: File): String {
+private suspend fun decodeSpeech(audio: File, model: File, cache: File, onSegment: suspend (String) -> Unit): String {
     val stage = java.nio.file.Files.createTempDirectory(cache.toPath(), "speech-").toFile()
     return try {
         val root = unpackModel(model, stage)
         val lines = StringBuilder()
-        fun segment(json: String) {
+        suspend fun segment(json: String) {
             val data = JSONObject(json)
             val words = data.optJSONArray("result") ?: return
             if (words.length() == 0) return
             val start = (1000 * words.getJSONObject(0).getDouble("start")).toLong()
             val end = (1000 * words.getJSONObject(words.length()-1).getDouble("end")).toLong()
             lines.appendLine("[$start–$end ms] " + data.getString("text"))
-            require(lines.length <= 32768)
+            require(lines.length <= MAX_TEXT)
+            onSegment(lines.toString())
         }
         audio.inputStream().buffered().use { input ->
             val header = ByteArray(44)

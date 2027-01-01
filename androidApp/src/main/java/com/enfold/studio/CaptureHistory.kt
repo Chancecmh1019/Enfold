@@ -36,7 +36,7 @@ internal fun splitCaptureHistory(captureId: String, source: String): LegacyCaptu
     return LegacyCaptureHistory(normalized, versions, audit)
 }
 
-private val voiceReviewKeys = setOf("asr", "asrModel", "transcript")
+private val voiceReviewKeys = setOf("asr", "asrModel", "transcript", "transcriptRevisionLogged")
 
 /** Review controls have a separate write owner from voice, so one cannot clobber the other. */
 internal fun mergeReviewWithoutChangingVoice(source: String, latest: String, requested: String): String {
@@ -49,3 +49,14 @@ internal fun mergeReviewWithoutChangingVoice(source: String, latest: String, req
         for (key in voiceReviewKeys) if (latestValues.has(key)) put(key, latestValues.get(key))
     }.toString()
 }
+
+internal const val TRANSCRIPT_CORRECTION = "enfold.transcript.correction.v1"
+
+internal fun ReviewAudit.transcriptCorrection(): com.enfold.studio.roadmap.transcripts.Revision? =
+    runCatching {
+        val data = JSONObject(payload)
+        if (data.optString("kind") != TRANSCRIPT_CORRECTION) return null
+        val text = data.getString("text")
+        require(text.isNotBlank() && text.length <= MAX_TEXT)
+        com.enfold.studio.roadmap.transcripts.Revision(text, data.optLong("recordedAt", -1).takeIf { it >= 0 }, true)
+    }.getOrNull()

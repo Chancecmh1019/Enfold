@@ -2,6 +2,10 @@
 from uuid import UUID
 
 
+OPERATIONS = ("search", "list", "excerpt")
+PAGE_SIZE = 10
+
+
 def require(value):
     if not value:
         raise ValueError("Invalid scoped request")
@@ -19,11 +23,17 @@ def project(items, operation, arguments):
         require(type(item["span"]) is list and all(type(x) is int for x in item["span"]))
         require(item["span"] == [0, len(text)])
         allowed[key] = item
+    if operation == "search":
+        require(set(arguments) == {"query"})
+        query = arguments["query"]
+        require(type(query) is str and 1 <= len(query) <= 120 and query.strip())
+        folded = query.casefold()
+        return [item for item in items if folded in (item["title"] + " " + item["excerpt"]).casefold()][:PAGE_SIZE]
     if operation == "list":
         require(set(arguments) == {"offset"})
         offset = arguments["offset"]
         require(type(offset) is int and 0 <= offset <= len(items))
-        return [dict(id=i["id"], title=i["title"]) for i in items[offset:offset + 10]]
+        return [dict(id=i["id"], title=i["title"]) for i in items[offset:offset + PAGE_SIZE]]
     require(operation == "excerpt" and set(arguments) == {"id"})
     key = arguments["id"]
     require(type(key) is str and key in allowed)

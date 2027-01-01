@@ -38,6 +38,29 @@ jobs:
           stat --printf='Debug APK size: %s bytes\n' "$apk"
           unzip -lv "$apk" | grep -E 'font/.*ttf' || true
           bash scripts/check-apk.sh "$apk"
+      - name: Record verified debug dependency and APK inventory
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -B scripts/roadmap/supply/test_inventory.py
+          apk=androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          work=$(mktemp -d "$RUNNER_TEMP/enfold-debug-supply.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          analyzer="$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer"
+          test -x "$analyzer"
+          ./gradlew --offline --no-daemon --console=plain :androidApp:dependencies --configuration debugRuntimeClasspath > "$work/runtime.txt"
+          "$analyzer" manifest print "$apk" > "$work/manifest.xml"
+          mkdir -p build/debug-evidence
+          python3 -B scripts/roadmap/supply/inventory.py debug "$work/runtime.txt" "$work/manifest.xml" "$apk" \
+            --source-revision "$(git rev-parse HEAD)" > build/debug-evidence/inventory.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
+        with:
+          name: Enfold-debug-supply-evidence
+          path: build/debug-evidence/inventory.json
+          if-no-files-found: error
+          retention-days: 5
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always() && (github.ref == 'refs/heads/roadmap-complete' || github.ref == 'refs/heads/fix/p0-integrity')
         with:

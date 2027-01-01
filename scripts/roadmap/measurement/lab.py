@@ -89,7 +89,8 @@ def run(apk, revision, report):
     require(adb("emu", "avd", "name").splitlines()[0] == "EnfoldLab")
     require(shell("getprop sys.boot_completed") == "1" and shell("getprop ro.kernel.qemu") == "1")
     require(shell("getprop ro.build.version.sdk") == "35")
-    require(shell("wm density") == "Physical density: 420" and shell("wm user-rotation") == "free")
+    physical_density = shell("wm density")
+    require(re.fullmatch(r"Physical density: \d+", physical_density) and shell("wm user-rotation") == "free")
     require(shell("settings get system font_scale") == "1.0" and shell("cmd uimode night") == "Night mode: no")
     require(not shell("pm list packages -3"))
     checks["no_gms"] = not shell("pm list packages com.google.android.gms")
@@ -121,7 +122,7 @@ def run(apk, revision, report):
         shell("wm user-rotation free")
         shell("cmd uimode night no")
         shell("settings put system font_scale 1.0")
-    checks["restored"] = (shell("wm density") == "Physical density: 420" and shell("wm user-rotation") == "free"
+    checks["restored"] = (shell("wm density") == physical_density and shell("wm user-rotation") == "free"
                           and shell("cmd uimode night") == "Night mode: no"
                           and shell("settings get system font_scale") == "1.0")
     return dict(revision=revision, sha256=digest, checks=checks, low_ram=low_ram)

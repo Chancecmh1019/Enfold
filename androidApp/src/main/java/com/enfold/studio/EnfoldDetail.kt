@@ -62,6 +62,7 @@ internal fun Detail(
     sharedPreview: Modifier = Modifier,
     addToCollection: (() -> Unit)? = null,
     inSheet: Boolean = false,
+    sourceHits: List<EvidenceHit> = emptyList(),
 ) {
     var edit by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     val progress = captureTitleProgress(row, model)
@@ -169,7 +170,11 @@ internal fun Detail(
                                     Text(visibleTitle, Modifier.semantics { heading() },
                                         style = MaterialTheme.typography.headlineSmall)
                                 }
-                                if (row.allowsOrganization()) LocalSummaryPanel(row, model)
+                                if (sourceHits.isNotEmpty()) DetailSearchEvidence(sourceHits)
+                                if (row.allowsOrganization()) {
+                                    LocalSummaryPanel(row, model)
+                                    com.enfold.studio.roadmap.tables.LiveTableReview(row, model)
+                                }
                                 if (summaryAllowed) RecoveredEvidencePanel(row)
                                 if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
                                     VoicePanel(row, model)

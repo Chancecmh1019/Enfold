@@ -1,9 +1,23 @@
 package com.enfold.studio
 
+import java.time.LocalDate
 import java.util.Locale
+import com.enfold.studio.roadmap.eligibility.DefaultRule
+import com.enfold.studio.roadmap.eligibility.Purpose
+import com.enfold.studio.roadmap.eligibility.Verdict
+import com.enfold.studio.roadmap.eligibility.Zone
+import com.enfold.studio.roadmap.eligibility.eligibility
 
 internal const val MAX_SAVED_MEMORIES = 8
 internal const val MAX_MEMORY_CHARS = 120
+
+internal enum class MemorySource(val keys: Set<String>) {
+    Entered(setOf("entry")), Shared(setOf("share")), Photos(setOf("camera", "photo")), Files(setOf("file"));
+
+    companion object {
+        fun forKey(key: String): MemorySource? = entries.firstOrNull { key in it.keys }
+    }
+}
 
 internal data class SavedMemory(val id: String, val text: String)
 internal data class OrganizerMemory(
@@ -11,7 +25,32 @@ internal data class OrganizerMemory(
     val referencePinned: Boolean = false,
     val saved: List<SavedMemory> = emptyList(),
     val deadlinesFirst: Boolean = false,
+    val referenceSources: Set<MemorySource> = emptySet(),
 )
+
+/** Apply explicit local consent to cross-item prompts, never to ordinary library access. */
+internal fun mayReferenceForMemory(
+    memory: OrganizerMemory, subject: Capture, candidate: Capture, today: LocalDate = LocalDate.now(),
+): Boolean {
+    if (!memory.enabled || !memory.referencePinned || memory.referenceSources.isEmpty() ||
+        subject.id == candidate.id) return false
+    val subjectData = runCatching { reviewData(subject.review) }.getOrNull() ?: return false
+    val zone = when (subjectData.optString("zone", "personal")) {
+        "personal" -> Zone.Personal
+        "work" -> Zone.Work
+        else -> return false
+    }
+    if (eligibility(subject, zone, Purpose.Memory, today, listOf(
+            DefaultRule(Purpose.Memory, zone, true, captureId = subject.id),
+        )) != Verdict.Allowed) return false
+    val source = MemorySource.forKey(candidate.source) ?: return false
+    if (source !in memory.referenceSources) return false
+    val candidateData = runCatching { reviewData(candidate.review) }.getOrNull() ?: return false
+    return candidateData.optBoolean("pin") &&
+        eligibility(candidate, zone, Purpose.Memory, today, listOf(
+            DefaultRule(Purpose.Memory, zone, true, source = candidate.source),
+        )) == Verdict.Allowed
+}
 
 internal data class OrganizerReference(
     val id: String, val title: String, val zone: String, val pinned: Boolean,

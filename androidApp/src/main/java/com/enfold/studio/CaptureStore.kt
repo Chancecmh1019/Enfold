@@ -1,6 +1,13 @@
 package com.enfold.studio
 
 import com.enfold.studio.shared.SearchText
+import com.enfold.studio.roadmap.tables.Format
+import com.enfold.studio.roadmap.tables.SavedTables
+import com.enfold.studio.roadmap.tables.TableKey
+import com.enfold.studio.roadmap.tables.TableRow
+import com.enfold.studio.roadmap.tables.TableSession
+import com.enfold.studio.roadmap.transcripts.Revision
+import com.enfold.studio.roadmap.transcripts.TranscriptReview
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -43,11 +50,13 @@ internal sealed interface BackupScope {
 internal data class RestorePreview(
     val itemCount: Long,
     val collectionCount: Long,
-    val duplicateItemCount: Long,
+    val itemCollisions: RestoreCollisions,
     val duplicateCollectionCount: Long,
     val assetBytes: Long,
     val contentBytes: Long,
-)
+) {
+    val duplicateItemCount: Long get() = itemCollisions.total
+}
 
 /** A verified local snapshot. It can either be consumed once or abandoned. */
 internal class PreparedRestore(
@@ -92,7 +101,9 @@ internal class CaptureStore(
     private val ocrLayouts = File(root, "ocr-layouts")
     private val layoutId = Regex("[a-zA-Z0-9_-]{1,128}")
     private val staging = File(root, "staging")
+    private val savedTables = SavedTables(File(root, "reviewed-tables"), syncDirectory)
     // Device-local setting, independent of the exported library and database schema.
+    private val ocrCheckpoints = PdfOcrCheckpoints(root, staging, syncDirectory)
     private val ocrPauseMarker = File(root, "ocr-paused")
     private val _ocrPaused = MutableStateFlow<Boolean?>(null)
     val ocrPaused = _ocrPaused.asStateFlow()
@@ -117,6 +128,10 @@ internal class CaptureStore(
         if (recovered) return
         dirs()
         staging.listFiles().orEmpty().filter { it.isFile }.forEach { it.delete() }
+        for (id in ocrCheckpoints.storedIds()) {
+            val row = records.find(id)
+            if (row?.kind != "pdf" || !row.canRunOcr()) ocrCheckpoints.remove(id)
+        }
         reclaim()
         recovered = true
     }
@@ -270,22 +285,34 @@ internal class CaptureStore(
     }
 
     suspend fun trash(id: String, state: Boolean) = lock.withLock {
-        records.trash(id, state)
+        records.atomically { setTrashedLocked(id, state) }
+        if (state) ocrCheckpoints.remove(id)
         changed()
     }
 
     suspend fun trashSelected(ids: Set<String>) = lock.withLock {
         if (ids.isNotEmpty()) {
             records.atomically {
-                for (id in ids) records.trash(id, true)
+                for (id in ids) setTrashedLocked(id, true)
             }
+            ids.forEach(ocrCheckpoints::remove)
             changed()
         }
     }
 
+    private suspend fun setTrashedLocked(id: String, state: Boolean) {
+        val row = records.find(id) ?: return
+        if (row.trashed == state) return
+        // Restoring can resume with a fresh ticket, never with a previously claimed lease.
+        if (state && row.ocrState == "queued") records.updateOcr(row.queuedForOcr())
+        records.trash(id, state)
+    }
+
     suspend fun destroy(id: String) = lock.withLock {
         records.delete(id)
+        ocrCheckpoints.remove(id)
         removeLayout(id)
+        savedTables.delete(id)
         changed()
         reclaim()
     }
@@ -312,7 +339,11 @@ internal class CaptureStore(
             }
             hashes
         }
-        deleted.forEach(::removeLayout)
+        deleted.forEach { id ->
+            removeLayout(id)
+            savedTables.delete(id)
+            ocrCheckpoints.remove(id)
+        }
         changed()
         if (originals.isNotEmpty()) {
             val referenced = records.assetHashes().toHashSet()
@@ -357,8 +388,9 @@ internal class CaptureStore(
         _ocrPaused.value = paused
         if (paused) return@withLock null
         var candidate = records.nextOcr()
-        while (candidate != null && candidate.ocrAttempts >= 2) {
-            records.updateOcr(candidate.copy(ocrState = "failed", ocrTicket = null))
+        while (candidate != null && (!candidate.canRunOcr() || candidate.ocrAttempts >= 2)) {
+            records.updateOcr(candidate.copy(ocrState = if (candidate.canRunOcr()) "failed" else "cancelled", ocrTicket = null))
+            ocrCheckpoints.remove(candidate.id)
             changed()
             candidate = records.nextOcr()
         }
@@ -374,23 +406,51 @@ internal class CaptureStore(
         records.queueUnprocessedOcr(UUID.randomUUID().toString()).also { if (it > 0) changed() }
     }
 
+    private fun Capture.canRunOcr() =
+        canRecognize() && asset != null && ocrTicket != null && ocrState == "queued" &&
+            !trashed && !excluded &&
+            runCatching { reviewData(review).optString("zone") != "private" }.getOrDefault(false)
+
+    private fun Capture.matchesOcrLease(lease: Capture) =
+        canRunOcr() && id == lease.id && ocrTicket == lease.ocrTicket && asset == lease.asset &&
+            ocrAttempts > 0 && ocrAttempts == lease.ocrAttempts
+
     suspend fun stillQueued(id: String, ticket: String): Boolean = lock.withLock {
-        records.find(id)?.let { !it.trashed && it.ocrTicket == ticket && it.ocrState == "queued" } ?: false
+        records.find(id)?.let { it.canRunOcr() && it.ocrTicket == ticket } ?: false
     }
 
-    suspend fun queueOcr(id: String) = changeOcr(id) {
+    suspend fun ownsOcrLease(lease: Capture): Boolean = lock.withLock {
+        records.find(lease.id)?.matchesOcrLease(lease) == true
+    }
+
+    suspend fun resumePdfOcr(lease: Capture, pageCount: Int): PdfOcrCheckpoint? = lock.withLock {
+        val row = records.find(lease.id)
+        if (row?.kind == "pdf" && row.matchesOcrLease(lease)) ocrCheckpoints.read(row, pageCount) else null
+    }
+
+    suspend fun checkpointPdfOcr(lease: Capture, pageCount: Int, checkpoint: PdfOcrCheckpoint): Boolean = lock.withLock {
+        val row = records.find(lease.id)
+        if (row?.kind != "pdf" || !row.matchesOcrLease(lease)) return@withLock false
+        ocrCheckpoints.write(row, pageCount, checkpoint)
+        true
+    }
+
+    suspend fun queueOcr(id: String) = changeOcr(id, afterCommit = { ocrCheckpoints.remove(id) }) {
         if (it.canRecognize() && !it.excluded && !it.trashed && it.ocrState != "queued") it.queuedForOcr() else it
     }
 
-    suspend fun cancelOcr(id: String) = changeOcr(id) {
+    suspend fun cancelOcr(id: String) = changeOcr(id, afterCommit = { ocrCheckpoints.remove(id) }) {
         if (it.ocrState == "queued") it.copy(ocrState = "cancelled", ocrTicket = null) else it
     }
 
     suspend fun completeOcr(
         id: String, ticket: String, text: String?, partial: Boolean = false,
-        layout: List<OrganizerOcrLine>? = null,
-    ) = changeOcr(id, preserveRecognition = true, afterCommit = { reviseLayout(it, layout) }) {
-        if (it.ocrTicket != ticket || it.ocrState != "queued") it
+        layout: List<OrganizerOcrLine>? = null, expectedAttempt: Int? = null,
+    ) = changeOcr(id, preserveRecognition = true, afterCommit = {
+        ocrCheckpoints.remove(id)
+        reviseLayout(it, layout)
+    }) {
+        if (!it.canRunOcr() || it.ocrTicket != ticket || expectedAttempt != null && it.ocrAttempts != expectedAttempt) it
         else if (text == null) it.copy(ocrState = "failed", ocrTicket = null)
         else {
             require(text.length <= MAX_OCR)
@@ -510,9 +570,9 @@ internal class CaptureStore(
         afterCommit: (Capture) -> Unit = {},
         transform: (Capture) -> Capture,
     ) = lock.withLock {
-        val old = records.find(id) ?: return@withLock
+        val old = records.find(id) ?: return@withLock false
         val revised = transform(old)
-        if (old == revised) return@withLock
+        if (old == revised) return@withLock false
         records.atomically {
             val prior = when {
                 editSession != null && !records.hasOcrVersion(id, editSession) -> old.searchableOcr().orEmpty()
@@ -527,6 +587,7 @@ internal class CaptureStore(
         }
         afterCommit(revised)
         changed()
+        true
     }
 
     suspend fun saveReview(source: Capture, review: String, excluded: Boolean) = lock.withLock {
@@ -549,7 +610,10 @@ internal class CaptureStore(
             }
             records.writeReview(source.id, metadata, excluded)
         }
-        if (excluded) removeLayout(source.id)
+        if (excluded) {
+            removeLayout(source.id)
+            ocrCheckpoints.remove(source.id)
+        }
         changed()
     }
 
@@ -567,14 +631,52 @@ internal class CaptureStore(
         }
     }
 
-    suspend fun saveTranscript(id: String, text: String): Boolean {
-        require(text.length <= MAX_TEXT)
-        return patchVoiceReview(id) { data ->
-            if (!data.has("asr")) false else {
-                data.put("transcript", text)
+    suspend fun saveTranscript(id: String, text: String, expected: TranscriptReview, at: Long): Boolean =
+        lock.withLock {
+            val saved = records.atomically {
+                val current = records.find(id)
+                val reviewed = expected.edit(current, text, at) ?: return@atomically false
+                val revision = reviewed.history(current)?.lastOrNull() ?: return@atomically false
+                val row = requireNotNull(current)
+                val data = reviewData(row.review)
+                val existing = data.opt("transcript") as? String
+                var position = records.lastReviewAuditPosition(id)
+                val additions = buildList {
+                    fun append(value: String, time: Long?) {
+                        val payload = org.json.JSONObject().put("kind", TRANSCRIPT_CORRECTION).put("text", value)
+                        if (time != null) payload.put("recordedAt", time)
+                        add(ReviewAudit(id, ++position, payload.toString()))
+                    }
+                    if (!existing.isNullOrBlank() && !data.optBoolean("transcriptRevisionLogged")) append(existing, null)
+                    append(revision.text, revision.recordedAt)
+                }
+                data.put("transcript", revision.text).put("transcriptRevisionLogged", true)
+                records.putReviewAudit(additions)
+                records.writeReview(id, data.toString().also { require(it.length <= MAX_REVIEW) }, row.excluded)
                 true
             }
+            if (saved) changed()
+            saved
         }
+
+    suspend fun transcriptCorrections(id: String, skip: Int = 0): List<Revision> = lock.withLock {
+        require(skip >= 0)
+        if (records.find(id)?.allowsTranscription() != true) return@withLock emptyList()
+        val pageSize = 32
+        val answer = mutableListOf<Revision>()
+        var offset = 0
+        var remainingSkip = skip
+        while (answer.size < pageSize) {
+            val page = records.reviewAudit(id, offset, pageSize)
+            for (item in page) {
+                val revision = item.transcriptCorrection() ?: continue
+                if (remainingSkip > 0) remainingSkip-- else answer.add(revision)
+                if (answer.size == pageSize) break
+            }
+            if (page.size < pageSize) break
+            offset += page.size
+        }
+        answer
     }
 
     private suspend fun patchVoiceReview(
@@ -639,7 +741,46 @@ internal class CaptureStore(
         changed()
     }
 
+    suspend fun previewCollectionRule(id: String, collectionId: String, signal: com.enfold.studio.roadmap.automation.Signal,
+        test: Boolean, today: java.time.LocalDate = java.time.LocalDate.now(),
+    ): CollectionRulePreview? = lock.withLock {
+        val row = records.find(id) ?: return@withLock null
+        val collection = records.collections().firstOrNull { it.id == collectionId } ?: return@withLock null
+        collectionRulePreview(row, collection, signal, today, test)
+    }
+
+    suspend fun decideCollectionRule(shown: CollectionRulePreview, choice: com.enfold.studio.roadmap.automation.Choice,
+        today: java.time.LocalDate = java.time.LocalDate.now(),
+    ): com.enfold.studio.roadmap.automation.Reason = lock.withLock {
+        records.applyCollectionRule(shown, choice, today).also {
+            if (it == com.enfold.studio.roadmap.automation.Reason.Confirmed ||
+                it == com.enfold.studio.roadmap.automation.Reason.Vetoed) changed()
+        }
+    }
+
     suspend fun findCurrentForOrganizer(id: String): Capture? = lock.withLock { records.find(id) }
+
+    suspend fun loadTable(key: TableKey): TableSession? = lock.withLock {
+        savedTables.load(key, records.find(key.id))
+    }
+
+    suspend fun saveTable(session: TableSession, row: TableRow): TableSession = lock.withLock {
+        savedTables.save(session, row, records.find(session.key.id))
+    }
+
+    suspend fun resolveTableCitation(citation: com.enfold.studio.roadmap.tables.Citation): String? = lock.withLock {
+        citation.resolve(records.find(citation.source.id))
+    }
+
+    suspend fun exportTable(session: TableSession, format: Format, open: () -> OutputStream) = lock.withLock {
+        currentCoroutineContext().ensureActive()
+        savedTables.export(session, format, records.find(session.key.id), open)
+    }
+
+    /** Publish under the same lock as edits and revocation. Callback must not re-enter the store. */
+    suspend fun withCurrentOrganizerRow(id: String, publish: (Capture?) -> Unit) = lock.withLock {
+        publish(records.find(id))
+    }
 
     suspend fun addCollectionItems(collectionId: String, ids: Set<String>) = lock.withLock {
         records.atomically {
@@ -740,7 +881,7 @@ internal class CaptureStore(
         }
         try {
             var count = 0L
-            var duplicates = 0L
+            val collisions = RestoreCollisionCounter()
             var assetBytes = 0L
             var contentBytes = 0L
             val library = spool.outputStream().use { output ->
@@ -750,7 +891,8 @@ internal class CaptureStore(
                     val collectionBackup = Archive.read(input, checked, history, onRecord = { row ->
                         currentCoroutineContext().ensureActive()
                         count++
-                        if (records.exists(row.id)) duplicates++
+                        val local = records.find(row.id)
+                        if (local != null || records.exists(row.id)) collisions.add(row, local)
                     }, onEntrySize = { contentBytes = Math.addExact(contentBytes, it) }) { hash, stream, declared ->
                         if (declared >= 0) ensureSpace(declared)
                         val (tmp, actual) = stage(stream, MAX_ASSET, importing = true)
@@ -764,7 +906,7 @@ internal class CaptureStore(
                 }
             }
             val existingCollections = records.collections().mapTo(hashSetOf(), ManualCollection::id)
-            val preview = RestorePreview(count, library.collections.size.toLong(), duplicates,
+            val preview = RestorePreview(count, library.collections.size.toLong(), collisions.snapshot(),
                 library.collections.count { it.id in existingCollections }.toLong(), assetBytes,
                 contentBytes)
             return PreparedRestore(preview, this, ::cleanup) {

@@ -56,6 +56,13 @@ internal fun RestorePreviewDialog(preview: RestorePreview, busy: Boolean, dismis
         StorageLine(R.string.restore_items, stringResource(R.string.restore_count, preview.itemCount))
         StorageLine(R.string.restore_collections, stringResource(R.string.restore_count, preview.collectionCount))
         StorageLine(R.string.restore_duplicate_items, stringResource(R.string.restore_count, preview.duplicateItemCount))
+        if (preview.duplicateItemCount > 0) {
+            StorageLine(R.string.restore_items_identical, stringResource(R.string.restore_count, preview.itemCollisions.identical))
+            StorageLine(R.string.restore_original_conflicts, stringResource(R.string.restore_count, preview.itemCollisions.originalChanged))
+            StorageLine(R.string.restore_metadata_conflicts, stringResource(R.string.restore_count, preview.itemCollisions.metadataChanged))
+            StorageLine(R.string.restore_items_restricted, stringResource(R.string.restore_count, preview.itemCollisions.restricted))
+            Text(stringResource(R.string.restore_collision_note), style = MaterialTheme.typography.bodySmall)
+        }
         StorageLine(R.string.restore_duplicate_collections, stringResource(R.string.restore_count, preview.duplicateCollectionCount))
         StorageLine(R.string.restore_content_size, Formatter.formatFileSize(context, preview.contentBytes))
         StorageLine(R.string.storage_originals, Formatter.formatFileSize(context, preview.assetBytes))

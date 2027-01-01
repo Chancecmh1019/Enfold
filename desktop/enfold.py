@@ -3,16 +3,26 @@ import argparse
 import hashlib
 import hmac
 import json
+import math
 import os
 from pathlib import Path
 import secrets
 import sys
 import time
 from uuid import UUID
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
+
+from scope_projection import OPERATIONS, project
 
 VERSION = "2025-06-18"
 MAX_RECORD = 4_000_000
+MAX_SCOPE = 8 << 20
+SCOPE_VERSION = 1
+TOOL_SCHEMAS = {
+    "search": ("Find opted-in, untrusted title and excerpt pairs", "query", dict(type="string", maxLength=120)),
+    "list": ("List opted-in titles and identifiers only", "offset", dict(type="integer", minimum=0, maximum=1000)),
+    "excerpt": ("Read one opted-in untrusted excerpt with source offsets", "id", dict(type="string", maxLength=36)),
+}
 
 
 def unique(pairs):
@@ -86,11 +96,14 @@ def snapshot(file, collection):
             if data.get("zone") not in ("work", "personal") or data.get("mcp") is not True:
                 continue
             title = row["title"]
-            text = row.get("text") or row.get("ocrCorrection") or row.get("ocrText") or ""
+            original = row.get("text")
+            correction = row.get("ocrCorrection")
+            text = original if original is not None else correction if correction is not None else row.get("ocrText")
+            text = "" if text is None else text
             if type(text) is not str or type(title) is not str:
                 raise ValueError("Invalid source")
             items.append(dict(id=key, title=title[:160], excerpt=text[:240],
-                              field="text" if row.get("text") else "ocr", span=[0, min(240, len(text))]))
+                              field="text" if original is not None else "ocr", span=[0, min(240, len(text))]))
             if len(items) > 1000:
                 raise ValueError("Narrow the selection")
         if len(seen) != info["recordCount"] or not members <= seen:
@@ -98,48 +111,100 @@ def snapshot(file, collection):
         return items
 
 
-def grant(path, source, collection):
+def private_open(path, flags):
+    return os.open(path, flags, 0o600)
+
+
+def grant(path, source, collection, operations=("search",)):
+    if not operations or len(operations) != len(set(operations)) or not set(operations) <= set(OPERATIONS):
+        raise ValueError("Choose each allowed operation once")
     with source.open("rb") as stream:
         items = snapshot(stream, collection)
-        if not items:
-            raise ValueError("No opted-in items")
-        print("This local client may read the following untrusted snippets for one hour.")
-        for item in items:
-            print(json.dumps(item, ensure_ascii=False))
-        if input("Type ALLOW to grant this scope: ") != "ALLOW":
-            return
-        # Freeze only approved excerpts, never a path to a broader backup.
-        token = secrets.token_urlsafe(32)
-        data = dict(expires=int(time.time())+3600, proof=hashlib.sha256(token.encode()).hexdigest(),
-                    collection=collection, items=items)
-        with path.open("x", encoding="utf8", opener=lambda p, flags: os.open(p, flags, 0o600)) as out:
-            json.dump(data, out)
-        print("Set ENFOLD_TOKEN only for the intended local client process. Keep this value private.")
-        print(token)
+    if not items:
+        raise ValueError("No opted-in items")
+    # Store only fields required by the selected operations. Offsets for
+    # stored excerpts still refer to the prefix of the selected source field.
+    if "search" not in operations:
+        items = [
+            dict(id=item["id"], title=item["title"] if "list" in operations else "",
+                 excerpt=item["excerpt"] if "excerpt" in operations else "",
+                 field=item["field"] if "excerpt" in operations else "text",
+                 span=item["span"] if "excerpt" in operations else [0, 0])
+            for item in items
+        ]
+    print("This local grant lasts for one hour.")
+    print("Allowed operations: " + ", ".join(operations))
+    for item in items:
+        preview = {"id": item["id"]}
+        if "list" in operations or "search" in operations:
+            preview["title"] = item["title"]
+        if "excerpt" in operations or "search" in operations:
+            preview.update(excerpt=item["excerpt"], field=item["field"], span=item["span"])
+        print(json.dumps(preview, ensure_ascii=False))
+    if input("Type ALLOW to grant exactly these operations: ") != "ALLOW":
+        return
+    token = secrets.token_urlsafe(32)
+    data = dict(scopeVersion=SCOPE_VERSION, operations=list(operations), expires=int(time.time()) + 3600,
+                proof=hashlib.sha256(token.encode()).hexdigest(), collection=collection, items=items)
+    with open(path, "x", encoding="utf-8", opener=private_open) as out:
+        json.dump(data, out)
+    print("Set ENFOLD_TOKEN only for the intended local client process. Keep this value private.")
+    print(token)
+
+
+def read_scope(path, token):
+    if not token:
+        raise PermissionError("Missing scope token")
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(MAX_SCOPE + 1)
+        if len(raw) > MAX_SCOPE:
+            raise ValueError("Oversized scope")
+        data = decode(raw)
+        expires, proof, items = data["expires"], data["proof"], data["items"]
+        if (type(expires) not in (int, float) or not math.isfinite(expires) or expires <= time.time()
+                or type(proof) is not str or not hmac.compare_digest(proof, hashlib.sha256(token.encode()).hexdigest())
+                or type(items) is not list or len(items) > 1000):
+            raise ValueError("Invalid or expired scope")
+        # No legacy file can acquire extra operations. Ambiguous formats fail closed.
+        if "scopeVersion" not in data and "operations" not in data:
+            operations = ("search",)
+        else:
+            version = data.get("scopeVersion")
+            allowed = data.get("operations")
+            if (type(version) is not int or version != SCOPE_VERSION or type(allowed) is not list
+                    or not allowed or any(type(name) is not str or name not in OPERATIONS for name in allowed)
+                    or len(allowed) != len(set(allowed))):
+                raise ValueError("Unknown scope format")
+            operations = tuple(allowed)
+        return data, operations
+    except (OSError, ValueError, TypeError, KeyError, OverflowError, RecursionError):
+        raise PermissionError("Scope unavailable") from None
 
 
 def authorized(path, token):
-    if not token or path.stat().st_size > 8 << 20:
-        raise PermissionError()
-    data = decode(path.read_bytes())
-    if data["expires"] <= time.time() or not hmac.compare_digest(data["proof"], hashlib.sha256(token.encode()).hexdigest()):
-        raise PermissionError()
-    return data["items"]
+    return read_scope(path, token)[0]["items"]
+
+
+def tool_description(name):
+    description, key, value = TOOL_SCHEMAS[name]
+    schema = dict(type="object", properties={key: value}, required=[key], additionalProperties=False)
+    return dict(name=name, description=description, inputSchema=schema, annotations={"readOnlyHint": True})
 
 
 def serve(path):
     token = os.environ.pop("ENFOLD_TOKEN", "")
-    authorized(path, token)
+    initial_scope = read_scope(path, token)
     count, ready = 0, False
-    schema = dict(type="object", properties={"query": dict(type="string", maxLength=120)},
-                  required=["query"], additionalProperties=False)
     while line := sys.stdin.buffer.readline(16385):
         if len(line) > 16384 or count >= 120:
             return
         count += 1
         ident = None
         try:
-            items = authorized(path, token)
+            if read_scope(path, token) != initial_scope:
+                return
+            data, allowed = initial_scope
             req = decode(line)
             ident = req.get("id")
             if req.get("jsonrpc") != "2.0" or type(ident) not in (str, int, type(None)):
@@ -152,29 +217,29 @@ def serve(path):
                 result = dict(protocolVersion=VERSION, capabilities={"tools": {"listChanged": False}},
                               serverInfo=dict(name="enfold-local", version="0.0.1"))
             elif ready and method == "tools/list":
-                result = {"tools": [dict(name="search", description="Read opted-in, untrusted excerpts only",
-                                         inputSchema=schema, annotations={"readOnlyHint": True})]}
-            elif ready and method == "tools/call" and req["params"]["name"] == "search":
-                args = req["params"]["arguments"]
-                query = args["query"]
-                if set(args) != {"query"} or not isinstance(query, str) or not 1 <= len(query.strip()) <= 120:
+                result = {"tools": [tool_description(name) for name in allowed]}
+            elif ready and method == "tools/call":
+                name = req["params"]["name"]
+                if name not in allowed:
                     raise ValueError()
-                hits = [item for item in items if query.casefold() in
-                        (item["title"] + " " + item["excerpt"]).casefold()][:10]
-                with path.with_suffix(".audit.jsonl").open("a", encoding="utf8") as audit:
-                    audit.write(json.dumps(dict(at=int(time.time()), op="search", count=len(hits)))+"\n")
-                authorized(path, token)
+                hits = project(data["items"], name, req["params"]["arguments"])
+                with open(path.with_suffix(".audit.jsonl"), "a", encoding="utf-8", opener=private_open) as audit:
+                    audit.write(json.dumps(dict(at=int(time.time()), op=name, count=len(hits))) + "\n")
                 result = {"content": [dict(type="text", text=json.dumps(hits, ensure_ascii=False))]}
             elif method == "ping":
                 result = {}
             else:
                 raise ValueError()
             response = dict(jsonrpc="2.0", id=ident, result=result)
+            wire = json.dumps(response)
+            if read_scope(path, token) != initial_scope:
+                return
         except (PermissionError, OSError):
             return
         except (ValueError, KeyError, AttributeError, TypeError, RecursionError):
-            response = dict(jsonrpc="2.0", id=ident, error=dict(code=-32602, message="Unsupported request"))
-        print(json.dumps(response), flush=True)
+            wire = json.dumps(dict(jsonrpc="2.0", id=ident,
+                                   error=dict(code=-32602, message="Unsupported request")))
+        print(wire, flush=True)
 
 
 def main():
@@ -186,14 +251,19 @@ def main():
         if command == "grant":
             sub.add_argument("source", type=Path)
             sub.add_argument("collection")
+            sub.add_argument("--allow", action="append", choices=OPERATIONS,
+                             help="Repeat to allow additional operations; defaults to search only.")
     args = parser.parse_args()
-    if args.action == "grant":
-        grant(args.scope, args.source, args.collection)
-    elif args.action == "serve":
-        serve(args.scope)
-    else:
-        authorized(args.scope, os.environ.get("ENFOLD_TOKEN", ""))
-        args.scope.unlink()
+    try:
+        if args.action == "grant":
+            grant(args.scope, args.source, args.collection, tuple(args.allow or ("search",)))
+        elif args.action == "serve":
+            serve(args.scope)
+        else:
+            authorized(args.scope, os.environ.get("ENFOLD_TOKEN", ""))
+            args.scope.unlink()
+    except (OSError, ValueError, BadZipFile, AttributeError, KeyError, TypeError, RecursionError, EOFError):
+        sys.exit("Could not complete the local scope operation.")
 
 
 if __name__ == "__main__":

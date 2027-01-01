@@ -1,6 +1,7 @@
 package com.enfold.studio.roadmap.automation
 
 import com.enfold.studio.Capture
+import com.enfold.studio.MAX_COLLECTION_NAME
 import com.enfold.studio.reviewData
 import java.time.LocalDate
 
@@ -25,7 +26,7 @@ internal data class RuleDraft(
             is Proposal.SuggestCollection -> proposal.collection
         }
         return id.length in 1..128 && id.isNotBlank() && label.isNotBlank() &&
-            label.length <= 80 && label.none { it.isISOControl() }
+            label.length <= (if (proposal is Proposal.SuggestCollection) MAX_COLLECTION_NAME else 80) && label.none { it.isISOControl() }
     }
 }
 

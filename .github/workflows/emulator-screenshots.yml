@@ -11,6 +11,7 @@ on:
       - design/interaction-corrections
       - design/essential-expressive
       - ci/enfold-native-headers-*
+      - ci/enfold-live-device-*
   workflow_dispatch:
     inputs:
       inbox_only:
@@ -27,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON((inputs.inbox_only || github.ref_name == 'design/final-zip' || github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive') && '[{"device":"phone","profile":"pixel_6"}]' || '[{"device":"phone","profile":"pixel_6"},{"device":"tablet","profile":"pixel_c"}]') }}
+        include: ${{ fromJSON((startsWith(github.ref_name, 'ci/enfold-live-device-') || inputs.inbox_only || github.ref_name == 'design/final-zip' || github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive') && '[{"device":"phone","profile":"pixel_6"}]' || '[{"device":"phone","profile":"pixel_6"},{"device":"tablet","profile":"pixel_c"}]') }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -42,7 +43,11 @@ jobs:
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$sdkmanager"
           "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
-          ./gradlew --no-daemon --max-workers=2 :androidApp:assembleDebug
+          if [[ "$GITHUB_REF_NAME" == ci/enfold-live-device-* ]]; then
+            ./gradlew --no-daemon --max-workers=2 :androidApp:assembleDebug :androidApp:testDebugUnitTest
+          else
+            ./gradlew --no-daemon --max-workers=2 :androidApp:assembleDebug
+          fi
       - name: Enable hardware virtualization
         shell: bash
         run: |
@@ -60,6 +65,8 @@ jobs:
           target: default
           arch: x86_64
           profile: ${{ matrix.profile }}
+          avd-name: ${{ startsWith(github.ref_name, 'ci/enfold-live-device-') && 'EnfoldLab' || 'test' }}
+          emulator-port: ${{ startsWith(github.ref_name, 'ci/enfold-live-device-') && '5574' || '5554' }}
           ram-size: 3072M
           cores: 2
           emulator-boot-timeout: 420
@@ -67,13 +74,14 @@ jobs:
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
           disable-animations: false
           script: >-
+            LIVE_WORKFLOW_REVIEW=${{ startsWith(github.ref_name, 'ci/enfold-live-device-') }}
             PRIMARY_HEADER_REVIEW=${{ startsWith(github.ref_name, 'ci/enfold-native-headers-') }}
             ESSENTIAL_REVIEW=${{ github.ref_name == 'design/essential-expressive' }}
             INTERACTION_REVIEW=${{ github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive' }}
             FINAL_ZIP_REVIEW=${{ github.ref_name == 'design/final-zip' }}
             INBOX_ONLY=${{ inputs.inbox_only || false }} EDITORIAL_ONLY=${{ github.event_name == 'push' }}
             GLASS_REVIEW=${{ github.ref_name == 'design/adaptive-glass' || github.ref_name == 'design/settings-groups' }}
-            SETTINGS_REVIEW=${{ github.ref_name == 'design/settings-groups' || github.ref_name == 'design/mornye-parity' }} python3 scripts/capture-emulator-screenshots.py
+            SETTINGS_REVIEW=${{ github.ref_name == 'design/settings-groups' || github.ref_name == 'design/mornye-parity' }} bash scripts/run-emulator-review.sh
             androidApp/build/outputs/apk/debug/androidApp-debug.apk
             build/emulator-screenshots
             ${{ matrix.device }}
@@ -85,7 +93,7 @@ jobs:
           path: build/emulator-screenshots/
           if-no-files-found: error
       - name: Upload the same APK used for final design screenshots
-        if: github.ref_name == 'design/final-zip' || github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive'
+        if: startsWith(github.ref_name, 'ci/enfold-live-device-') || github.ref_name == 'design/final-zip' || github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Enfold-0.0.1-ui-review-debug

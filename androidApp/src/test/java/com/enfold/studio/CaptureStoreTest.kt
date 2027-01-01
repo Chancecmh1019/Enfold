@@ -658,7 +658,7 @@ class CaptureStoreTest {
             while (zip.nextEntry != null) total += zip.readBytes().size
             total
         }
-        assertEquals(RestorePreview(3, 2, 1, 1, expectedAssetBytes, expectedContentBytes), preview.preview)
+        assertEquals(RestorePreview(3, 2, RestoreCollisions(originalChanged = 1), 1, expectedAssetBytes, expectedContentBytes), preview.preview)
         assertEquals(mapOf(local.id to local), copied.rows)
         assertEquals(listOf(ManualCollection(collection, "Local collection name")), destination.library().collections)
         assertFalse(destination.asset(checkNotNull(second.asset)).exists())
@@ -684,6 +684,39 @@ class CaptureStoreTest {
             destination.library(),
         )
         assertTrue(staged.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun restorePreviewSeparatesCollisionKindsAndNeverOverwritesLiveRecords() = runBlocking {
+        val (_, sourceRecords, source) = fixture()
+        val (_, local, destination) = fixture()
+        source.capture((1..6).map { textInput("Source $it", "entry") })
+        val (same, changedOriginal, changedMetadata, restricted, lateDuplicate) = sourceRecords.rows.values.toList()
+        val newRow = sourceRecords.rows.values.last()
+        val originals = listOf(
+            same.copy(ocrAttempts = 2),
+            changedOriginal.copy(text = "Local original"),
+            changedMetadata.copy(note = "Local note"),
+            restricted.copy(review = """{"zone":"private"}""", excluded = true),
+        )
+        local.insert(originals)
+        val bytes = ByteArrayOutputStream().also { source.export(it) }.toByteArray()
+
+        destination.prepareRestore(bytes.inputStream()).use { prepared ->
+            assertEquals(6L, prepared.preview.itemCount)
+            assertEquals(4L, prepared.preview.duplicateItemCount)
+            assertEquals(RestoreCollisions(1, 1, 1, 1), prepared.preview.itemCollisions)
+            assertEquals(originals.associateBy(Capture::id), local.rows)
+
+            // Live state may change before the owner confirms; skipped IDs are checked again.
+            destination.edit(same.id, "Updated after preview", "Keep this edit")
+            val arrivedDuringPreview = lateDuplicate.copy(title = "Added locally while reviewing")
+            local.insert(listOf(arrivedDuringPreview))
+            assertEquals(ImportResult(1, 5), destination.importPrepared(prepared))
+            assertEquals("Keep this edit", local.rows.getValue(same.id).note)
+            originals.drop(1).forEach { assertEquals(it, local.rows.getValue(it.id)) }
+            assertEquals(arrivedDuringPreview, local.rows.getValue(lateDuplicate.id))
+            assertEquals(newRow, local.rows.getValue(newRow.id))
+        }
     }
 
     @Test fun recognizedTextIsSearchableAfterBackupRoundTrip() = runBlocking {
@@ -756,6 +789,82 @@ class CaptureStoreTest {
         destination.import(zip.toByteArray().inputStream())
         assertEquals(result.text, copied.rows.getValue(job.id).ocrText)
         assertTrue(copied.rows.getValue(job.id).ocrPartial)
+    }
+
+    @Test fun organizerPublicationReadsFreshSourceAndPrivacyUnderTheStoreLock() = runBlocking {
+        val (_, records, store) = fixture()
+        store.capture(listOf(CaptureInput("image", "photo", name = "capture.png") { "original".byteInputStream() }))
+        val captured = checkNotNull(store.beginNextOcr())
+        store.completeOcr(captured.id, checkNotNull(captured.ocrTicket), "recognized")
+        store.correctOcr(captured.id, "corrected")
+        store.saveReview(records.rows.getValue(captured.id), """{"zone":"private"}""", excluded = true)
+        store.withCurrentOrganizerRow(captured.id) { current ->
+            assertEquals("corrected", current?.searchableOcr())
+            assertEquals(true, current?.excluded)
+        }
+        store.trash(captured.id, true)
+        store.destroy(captured.id)
+        store.withCurrentOrganizerRow(captured.id) { current -> assertNull(current) }
+    }
+
+    @Test fun livePdfOcrResumesOnlyCompletedPagesAndRejectsThePreviousAttempt() = runBlocking {
+        val (root, records, store) = fixture()
+        store.capture(listOf(CaptureInput("pdf", "file", name = "sample.pdf") { "original".byteInputStream() }))
+        val lease = checkNotNull(store.beginNextOcr())
+        val visited = mutableListOf<Int>()
+        try {
+            recognizePdfPages(store, lease, 3) { page ->
+                visited += page
+                if (page == 2) throw kotlinx.coroutines.CancellationException("simulated process interruption")
+                "page $page"
+            }
+            fail("Expected an interruption")
+        } catch (_: kotlinx.coroutines.CancellationException) { }
+        assertEquals(listOf(0, 1, 2), visited)
+        assertNull(records.rows.getValue(lease.id).ocrText)
+        assertTrue(File(root, "ocr-checkpoints").list().orEmpty().isNotEmpty())
+
+        val reopened = CaptureStore(root, records) {}
+        val resumed = checkNotNull(reopened.beginNextOcr())
+        assertEquals(lease.ocrTicket, resumed.ocrTicket)
+        assertEquals(2, resumed.ocrAttempts)
+        assertFalse(reopened.checkpointPdfOcr(lease, 3, PdfOcrCheckpoint(3, OcrResult("stale", false))))
+        assertFalse(reopened.completeOcr(lease.id, checkNotNull(lease.ocrTicket), "stale", expectedAttempt = 1))
+        val result = checkNotNull(recognizePdfPages(reopened, resumed, 3) { page ->
+            assertEquals(2, page)
+            "page $page"
+        })
+        val ticket = checkNotNull(resumed.ocrTicket)
+        assertTrue(reopened.completeOcr(resumed.id, ticket, result.text, result.partial, expectedAttempt = 2))
+        assertFalse(reopened.completeOcr(resumed.id, ticket, "duplicate", expectedAttempt = 2))
+        assertEquals("page 0\n\npage 1\n\npage 2", records.rows.getValue(lease.id).ocrText)
+        assertTrue(File(root, "ocr-checkpoints").list().orEmpty().isEmpty())
+        assertEquals("original", reopened.asset(checkNotNull(lease.asset)).readText())
+    }
+
+    @Test fun trashAndReviewRevocationFenceLivePdfWorkAndDiscardCheckpoints() = runBlocking {
+        val (root, records, store) = fixture()
+        store.capture(listOf(CaptureInput("pdf", "file", name = "sample.pdf") { "original".byteInputStream() }))
+        val first = checkNotNull(store.beginNextOcr())
+        val stopped = recognizePdfPages(store, first, 2) { page ->
+            if (page == 1) {
+                store.trash(first.id, true)
+                store.restoreSelected(setOf(first.id))
+            }
+            "page $page"
+        }
+        assertNull(stopped)
+        assertFalse(store.completeOcr(first.id, checkNotNull(first.ocrTicket), "stale", expectedAttempt = first.ocrAttempts))
+        val restored = checkNotNull(store.beginNextOcr())
+        assertNotEquals(first.ocrTicket, restored.ocrTicket)
+        assertNull(store.resumePdfOcr(restored, 2))
+        assertTrue(store.checkpointPdfOcr(restored, 2, PdfOcrCheckpoint(1, OcrResult("new page", false))))
+        store.saveReview(records.rows.getValue(first.id), """{"zone":"private"}""", excluded = true)
+        assertFalse(store.ownsOcrLease(restored))
+        assertNull(store.resumePdfOcr(restored, 2))
+        assertTrue(File(root, "ocr-checkpoints").list().orEmpty().isEmpty())
+        assertNull(store.beginNextOcr())
+        assertNull(records.rows.getValue(first.id).ocrText)
     }
 
     @Test fun pausedRecognitionLetsInFlightWorkFinishAndPreservesTheQueueAcrossReopen() = runBlocking {

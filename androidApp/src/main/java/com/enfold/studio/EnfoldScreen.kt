@@ -87,6 +87,7 @@ private enum class Destination(val label: Int, val icon: Int) {
 }
 
 private enum class SettingsCategory(val title: Int, val icon: Int, val summary: Int) {
+    RuleReview(R.string.local_rules_title, R.drawable.ic_nav_collections, R.string.local_rules_summary),
     Backup(R.string.backups, R.drawable.ic_restore, R.string.backup_short_summary),
     Library(R.string.settings_library, R.drawable.ic_nav_collections, R.string.settings_library_summary),
     Processing(R.string.background_tasks, R.drawable.ic_editorial_document, R.string.settings_processing_summary),
@@ -228,7 +229,8 @@ internal fun EnfoldScreen(
         var lastSelectedRow by remember(selected, destination) { mutableStateOf<Capture?>(null) }
         val currentRow = visibleRows.firstOrNull { it.id == selected }
         SideEffect { if (currentRow != null) lastSelectedRow = currentRow }
-        val detailRow = currentRow ?: lastSelectedRow
+        // Source search cannot fall back to a row that is no longer eligible.
+        val detailRow = currentRow ?: lastSelectedRow.takeUnless { searching && state.sourcesOnly && !inTrash }
         val selectedRow = if (detailOpen) detailRow else null
 
         fun closeDetail() {
@@ -268,6 +270,7 @@ internal fun EnfoldScreen(
             searchFocus = false
             timeline = false
             inboxFilter = CaptureFilter.All
+            model.searchSources(false)
             model.query("")
         }
         fun startSelection(id: String?) {
@@ -455,6 +458,12 @@ internal fun EnfoldScreen(
                                     FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         FilterChip(selected = !timeline, onClick = { timeline = false }, label = { Text(stringResource(R.string.cards)) })
                                         FilterChip(selected = timeline, onClick = { timeline = true }, label = { Text(stringResource(R.string.timeline)) })
+                                        if (searching) FilterChip(
+                                            selected = state.sourcesOnly,
+                                            onClick = { closeDetail(); model.searchSources(!state.sourcesOnly) },
+                                            label = { Text(stringResource(R.string.evidence_sources_only)) },
+                                            modifier = Modifier.testTag("source-search-filter"),
+                                        )
                                         Box {
                                             var searchMenu by remember { mutableStateOf(false) }
                                             WallIconAction(R.drawable.ic_wall_more, R.string.more, { searchMenu = true })
@@ -506,11 +515,12 @@ internal fun EnfoldScreen(
                                     title = when {
                                         inCollections -> R.string.empty_collection
                                         filter != CaptureFilter.All && visibleRows.isNotEmpty() -> R.string.wall_no_filter_match
+                                        state.sourcesOnly && state.query.isBlank() -> R.string.evidence_enter_query
                                         state.query.isNotBlank() -> R.string.no_matches
                                         inTrash -> R.string.empty_trash
                                         else -> R.string.wall_empty_title
                                     },
-                                    capture = if (!inTrash && !inCollections && visibleRows.isEmpty() && state.query.isBlank())
+                                    capture = if (!inTrash && !inCollections && !state.sourcesOnly && visibleRows.isEmpty() && state.query.isBlank())
                                         ({ adding = true }) else null,
                                 )
                             }
@@ -591,6 +601,8 @@ internal fun EnfoldScreen(
                         }
                     }, onShare,
                         inSheet = inSheet,
+                        sourceHits = if (searching && !inTrash && state.sourcesOnly && currentRow?.id == detailRow.id)
+                            state.evidenceHits[detailRow.id].orEmpty() else emptyList(),
                         export = { exportChoice = BackupScope.Items(setOf(detailRow.id)) },
                         removeFromCollection = collection?.takeIf { inCollections }?.let { current ->
                             {
@@ -657,6 +669,7 @@ internal fun EnfoldScreen(
                                     if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
                                 }) { Text(stringResource(R.string.add_capture_widget)) }
                             }
+                            if (category == SettingsCategory.RuleReview) LocalRuleReviewPanel(model, state.library, state.busy)
                             if (category == SettingsCategory.Processing) SettingsContentCard(R.string.settings_processing, R.drawable.ic_editorial_document, showHeading = false) {
                                 EnfoldButton(enabled = !state.busy, onClick = model::recognizeAll,
                                     modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ocr_all)) }
@@ -756,7 +769,7 @@ internal fun EnfoldScreen(
                                     ) { openSettingsCategory(SettingsCategory.Models) }
                                     val library: @Composable () -> Unit = {
                                         SettingsCategories(R.string.settings_group_library, ::openSettingsCategory,
-                                            SettingsCategory.Library, SettingsCategory.Backup, SettingsCategory.Trash)
+                                            SettingsCategory.Library, SettingsCategory.Backup, SettingsCategory.Trash, SettingsCategory.RuleReview)
                                     }
                                     val device: @Composable () -> Unit = {
                                         SettingsCategories(R.string.settings_group_device, ::openSettingsCategory,

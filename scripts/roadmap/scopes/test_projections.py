@@ -7,10 +7,9 @@ import time
 import unittest
 from unittest.mock import Mock
 
-from projections import project, query
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "desktop"))
 from enfold import authorized
+from scope_projection import project, query
 
 
 class ProjectionTest(unittest.TestCase):

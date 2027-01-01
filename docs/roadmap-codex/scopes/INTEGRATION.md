@@ -1,9 +1,17 @@
-# Local-only scoped projections
+# Live scoped projections
 
-No server, client or open port added. In desktop/enfold.py serve, only after Dot implements a new explicit per-operation scope consent flow, keep the existing 120-request, request-size, expiry and local stdio gates. Never enlarge a previously granted search-only scope.
+`desktop/enfold.py` uses the production grant, serve and revoke paths, with
+`desktop/scope_projection.py` owning the projections. The default and legacy
+scopes are search-only; `list` or `excerpt` need separate explicit operation
+consent. The versioned local scope is immutable for a serving process.
+Every response is rechecked against the original unexpired scope. Audit only
+operation, count and time. Read [Desktop MCP](../../CONNECTIONS.md#desktop-mcp)
+for the consent and revocation commands.
 
-```diff
-+ hits = query(load_approved_operation, tool_name, args, write_minimal_audit)
-```
-
-load_approved_operation must check a fresh consent grant and call authorized each time. Use only snippets returned by snapshot after collection membership, opt-in, zone, exclusion and Trash checks. The adapter cannot re-read phone state or distinguish corrected and raw OCR in the existing desktop snippet field. Revoke the local scope on changes. The title-only list exposes at most ten entries. Excerpt offsets identify the selected prefix in Python code points and UTF-16 units. Never fetch originals, action details or memory without independent scope approval. Re-test expiry between projection and response, audit failure, client disconnect and immediate revoke.
+The production CLI regression uses synthetic plaintext ZIP 6 exports,
+supplementary Unicode, real child processes and private temporary scope
+files. It covers excluded, private and trashed captures, legacy restrictions,
+expiry, replacement, revocation, and audit failure without disclosure.
+ZIP 4–6 compatibility remains covered by the desktop reader tests.
+No live Android consent lookup, raw attachments, hosted MCP client, desktop
+window interaction or device approval is implied.

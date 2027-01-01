@@ -22,19 +22,33 @@ upload this file. Run the desktop viewer to find the collection ID. Use an
 access-controlled temporary folder. Quit any untrusted process with access.
 
     python desktop/enfold.py grant review.scope selected.zip COLLECTION_UUID
+    python desktop/enfold.py grant excerpts.scope selected.zip COLLECTION_UUID --allow list --allow excerpt
     python desktop/enfold.py serve review.scope
     python desktop/enfold.py revoke review.scope
 
-Preview every title and snippet before ALLOW. Configure the returned token
-only in the local stdio client environment as ENFOLD_TOKEN. Use the same
-environment for revoke. The scope is a plaintext snapshot, not a live link.
-Remove it when finished or when changing a source's privacy. Delete the ZIP
+Review the listed operations and projected content before typing ALLOW.
+A grant without `--allow`, including any pre-existing scope, permits only
+`search`. Each repeated `--allow` explicitly selects one operation. Use a
+separate scope and token per local client. Do not edit the scope file; revoke
+and create a new grant to change it. Configure the returned token only in the
+intended local stdio client's environment as ENFOLD_TOKEN. Use the same
+environment for revoke. A trusted local folder is required; the scope is a
+plaintext snapshot, not linked to Android or live consent. Revoke it when
+finished or when a source's privacy or eligibility changes. Delete the ZIP
 separately. Only a local, offline client should receive the stream. Do not
-connect an externally hosted assistant. Data returned earlier cannot be
-recalled. Expires after one hour or 120 messages per process. Search emits
-up to ten title/excerpt pairs with source identifiers. Only the timestamp,
-operation and result count are written to the adjacent audit log. No sockets,
-raw attachments, external transfers, mutation or automatic pairing.
+connect an externally hosted assistant. Returned data cannot be recalled.
+
+| Tool | Inputs | Output |
+|---|---|---|
+| `search` | `query` (1–120 characters) | At most ten approved title/excerpt pairs and source IDs. |
+| `list` | `offset` (zero-based nonnegative integer) | At most ten approved IDs and titles; no text. |
+| `excerpt` | `id` (a capture ID from this scope) | At most 240 code points from the approved source prefix, with exclusive-end ranges in code points and UTF-16 units. |
+
+Authorization expires after one hour; each process accepts at most 120
+messages. The process stops without disclosing results if the scope expires,
+is revoked or changes. Only the timestamp, operation and result count enter
+the adjacent audit log. No sockets, raw attachments, external transfers,
+mutation or automatic pairing.
 
 ## Desktop viewer and continuity
 

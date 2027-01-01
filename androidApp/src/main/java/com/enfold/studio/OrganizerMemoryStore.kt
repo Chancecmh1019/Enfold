@@ -41,6 +41,7 @@ internal class OrganizerMemoryStore(directory: File) {
             val json = JSONObject().put("version", 1).put("enabled", next.enabled)
                 .put("referencePinned", next.referencePinned)
                 .put("deadlinesFirst", next.deadlinesFirst)
+                .put("referenceSources", JSONArray(next.referenceSources.map { it.name }.sorted()))
                 .put("saved", JSONArray().apply {
                     next.saved.forEach { put(JSONObject().put("id", it.id).put("text", it.text)) }
                 })
@@ -72,7 +73,12 @@ internal class OrganizerMemoryStore(directory: File) {
                         }
                     }
                 }.also { require(it.map(SavedMemory::id).distinct().size == it.size) },
-                json.optBoolean("deadlinesFirst", false))
+                json.optBoolean("deadlinesFirst", false),
+                json.optJSONArray("referenceSources")?.let { list ->
+                    (0 until list.length().coerceAtMost(MemorySource.entries.size)).mapNotNull { i ->
+                        MemorySource.entries.find { source -> source.name == list.optString(i) }
+                    }.toSet()
+                }.orEmpty())
         } catch (_: FileNotFoundException) {
             OrganizerMemory()
         }

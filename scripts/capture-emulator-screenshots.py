@@ -251,6 +251,8 @@ def write_review_backup(path):
     def synthetic(file, title, ocr):
         add("image", title, payload=(Path(__file__).parent / "fixtures" / (file + ".png")).read_bytes(),
             name=file+".png", mime="image/png", ocr=ocr)
+    if os.getenv("LIVE_WORKFLOW_REVIEW") == "true":
+        add("text", "器材採購測試", value="商家：山線文具\n總計：NT$ 850\n數量：2 件")
     synthetic("ticket", IMAGE_TITLE, "台北到花蓮 2027/02/06 08:35 第 3 車 18 A")
     synthetic("poster", "河岸放映", "週末短片節 02.06 17:30 自由入場")
     add("text", "週六的行李", value="相機、充電線、兩卷底片。出門前先去市場買早餐。")
@@ -323,7 +325,7 @@ def select_review_archive():
 
     poll("Android document picker and fixture", choose_archive, seconds=50)
     poll("Enfold foreground after choosing fixture", where_is_app)
-    if any(os.getenv(mode) == "true" for mode in ("FINAL_ZIP_REVIEW", "INTERACTION_REVIEW", "PRIMARY_HEADER_REVIEW")):
+    if any(os.getenv(mode) == "true" for mode in ("FINAL_ZIP_REVIEW", "INTERACTION_REVIEW", "PRIMARY_HEADER_REVIEW", "LIVE_WORKFLOW_REVIEW")):
         wait_labels("還原預覽")
     else:
         wait_labels(*RESTORE_LABELS)
@@ -574,7 +576,91 @@ def review(apk, output, device):
                         swipe_fraction(.53, .78, .53, .35, 410)
                         save(f"{key}-after-scroll", title)
         return
+    if os.getenv("LIVE_WORKFLOW_REVIEW") == "true":
+        shell("pm", "clear", PACKAGE)
+        zh_tw()
+        start_app()
+        tap_label("略過")
+        tap_label("設定")
+        select_review_archive()
+        tap_reachable("還原")
+        select_review_archive()
+        tap_reachable("擷取紀錄相符", tap=False)
+        save("restore-collision-preview", "擷取紀錄相符", "原始內容不同")
+        shell("input", "keyevent", "KEYCODE_BACK")
+        tap_label("返回")
+        tap_reachable("審閱收藏集規則")
+        tap_reachable("週六的行李")
+        tap_reachable("選擇收藏集")
+        tap_label(COLLECTION_TITLE)
+        tap_reachable("僅預覽，不套用")
+        tap_reachable("這是預覽，不會套用變更。", tap=False)
+        if matching(snapshot(), ("確認並加入",), PACKAGE):
+            raise RuntimeError("A non-applying preview exposed an apply control")
+        save("rule-test-only", "這是預覽，不會套用變更。")
+        tap_reachable("返回選擇項目")
+        tap_reachable("查看建議")
+        tap_reachable("確認並加入")
+        tap_reachable("已加入收藏集。", tap=False)
+        save("rule-confirmed", "已加入收藏集。")
+        tap_label("收藏集")
+        tap_label(COLLECTION_TITLE)
+        wait_labels("週六的行李")
+        save("rule-member", "週六的行李")
+        tap_label("收件匣")
+        tap_reachable("器材採購測試", direction="up")
+        tap_reachable("審閱表格")
+        tap_reachable("開啟審閱")
+        tap_reachable("查看來源")
+        tap_reachable("原文引句，UTF-16 範圍 [", exact=False, tap=False)
+        for _ in range(3):
+            tap_reachable("確認原文")
+        tap_reachable("儲存")
+        tap_reachable("表格已儲存在這部裝置。", tap=False)
+        save("reviewed-table-saved", "表格已儲存在這部裝置。")
+        tap_reachable("確認匯出 CSV")
+        poll("DocumentsUI for table export", lambda: matching(snapshot(), ("Enfold-reviewed-table",), exact=False))
+        def save_control():
+            return [node for node in snapshot().iter("node")
+                    if node.get("package", "").endswith("documentsui")
+                    and node.get("enabled") != "false"
+                    and any(value.casefold() in {"save", "儲存"} for value in labels_of(node))]
+        if not any(click_node(node) for node in poll("DocumentsUI Save control", save_control)):
+            raise RuntimeError("The DocumentsUI Save control has no tappable bounds")
+        tap_reachable("已匯出審閱表格。", tap=False)
+        exported = shell("find", "/sdcard/Download", "-maxdepth", "1", "-type", "f", "-name", "Enfold-reviewed-table.csv")
+        if not exported:
+            raise RuntimeError("No reviewed CSV in the Downloads output selected by the test")
+        contents = shell("cat", exported)
+        if not all(text in contents for text in ("山線文具", "NT$ 850", "2 件", "Accepted")):
+            raise RuntimeError("The reviewed CSV did not contain the approved fields")
+        shell("input", "keyevent", "KEYCODE_BACK")
+        tap_reachable("關閉", direction="up")
+        tap_label("搜尋")
+        wait_labels("搜尋標題、內文、圖片裡的字", "只搜尋來源文字")
+        shell("input", "text", "02.06")
+        tap_label("只搜尋來源文字")
+        wait_labels("河岸放映")
+        tap_label("河岸放映")
+        tap_reachable("符合的來源文字", tap=False)
+        tap_reachable("UTF-16 範圍：6 到 11（不含終點）", tap=False)
+        save("source-search-detail", "符合的來源文字")
+        return
     initialize_library()
+    if os.getenv("SOURCE_SEARCH_REVIEW") == "true":
+        tap_label("搜尋")
+        wait_labels("搜尋標題、內文、圖片裡的字", "只搜尋來源文字")
+        shell("input", "text", "02.06")
+        tap_label("只搜尋來源文字")
+        wait_labels("河岸放映")
+        tap_label("河岸放映")
+        tap_reachable("符合的來源文字", tap=False)
+        tap_reachable("原始文字辨識結果", tap=False)
+        tap_reachable("UTF-16 範圍：6 到 11（不含終點）", tap=False)
+        digest = hashlib.sha256("週末短片節 02.06 17:30 自由入場".encode()).hexdigest()
+        tap_reachable(f"來源版本：{digest}", tap=False)
+        save("source-search-detail", "符合的來源文字")
+        return
     if interaction_review:
         def bounds(node):
             values = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))

@@ -597,3 +597,21 @@ localized labels are absent. Existing voice attachments and OCR revision
 history remain readable; this does not delete any saved content.
 The Processing page no longer previews pending-action titles. Manual review
 remains available from the Inbox and from the capture itself.
+
+## Live offline workflow integration
+
+These entry points replace isolated prototypes with reachable flows. Their
+verification scopes are independent; a host test or a debug emulator does
+not certify a release or a physical device.
+
+| Lane | Entry point and behavior | Remaining verification or scope |
+| --- | --- | --- |
+| Restore preview | Settings, Backup, Import backup. Existing IDs are classified as matching records, different originals, different capture data or not compared. Import rechecks IDs and never overwrites. | Power-loss and physical-device validation. Counts do not compare history or memberships. |
+| Memory consent | Settings, Memory and personalization. Pinned-source switches start off. The organizer rechecks current source permissions and never sends disallowed references into its prompt. | Direct single-item processing and manual capture review keep their own controls. No generalized provider, widget or account grant is introduced. |
+| Checkpoints | Existing OCR queue, including automatic jobs. Interrupted PDFs can resume after a durable page checkpoint; retries guard the current attempt. Organizer results require the same live source and job. | No physical process-kill or resource-budget claim; images do not have intermediate page checkpoints. |
+| Source search | Inbox, Search, Source text only. A result links to the exact stored lane, revision digest, excerpt and UTF-16 range. | It is lexical, not semantic. Ordinary metadata search remains separate. |
+| Reviewed tables | Capture detail, Reviewed table. Select a source and template, inspect source quotes, review fields, save, then export CSV or Markdown. | Reviewed tables are device-local and not in backups; no page/span inference is fabricated. |
+| Local rules | Settings, Review collection rules. Review a proposed collection addition for a selected saved or expired item. Preview-only is non-mutating; Confirm or Decline records one transaction-backed decision. | No unattended execution or external actions. |
+| Timed transcripts | Open saved audio, Transcribe offline. Original Vosk text and timing stay distinct from saved corrections, and tapping a timed excerpt seeks within the original. | Requires an installed model; real Taiwanese speech quality and device playback remain separate. |
+| Scoped desktop | Grant individual local stdio search/list/excerpt operations, with expiry, per-item opt-in and immediate revocation. Legacy search grants remain search-only. | Offline snapshot only; copied excerpts cannot be recalled from external clients. |
+| AOSP lab and supply | The dedicated device workflow checks the exact APK on a disposable AOSP instance; development CI generates an APK-linked dependency/notice inventory. | No Play Store submission or release-licensing determination. |

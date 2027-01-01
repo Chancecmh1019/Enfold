@@ -122,6 +122,11 @@
     <string name="restore_items">備份內的項目</string>
     <string name="restore_collections">備份內的收藏集</string>
     <string name="restore_duplicate_items">將略過的既有項目</string>
+    <string name="restore_items_identical">擷取紀錄相符</string>
+    <string name="restore_original_conflicts">原始內容不同</string>
+    <string name="restore_metadata_conflicts">擷取資料不同</string>
+    <string name="restore_items_restricted">未比對</string>
+    <string name="restore_collision_note">比對擷取紀錄時，不包含歷程或收藏集成員。私人、已排除、在垃圾桶中或無法讀取的紀錄不會比對。識別碼相同的項目一律略過。</string>
     <string name="restore_duplicate_collections">將略過的既有收藏集</string>
     <string name="restore_content_size">解壓縮後的資料大小</string>
     <string name="restore_count">%1$,d</string>
@@ -236,4 +241,23 @@
     <string name="selection_export">匯出</string>
     <string name="selection_trash">移至垃圾桶</string>
     <string name="selection_trash_confirmation">要將選取的 %1$d 筆項目移至垃圾桶嗎？之後仍可還原。</string>
+    <string name="evidence_sources_only">只搜尋來源文字</string>
+    <string name="evidence_matches">符合的來源文字</string>
+    <string name="evidence_original">原始文字</string>
+    <string name="evidence_attachment">原始文字檔</string>
+    <string name="evidence_ocr">原始文字辨識結果</string>
+    <string name="evidence_ocr_correction">修正後的辨識文字</string>
+    <string name="evidence_speech">原始語音轉錄</string>
+    <string name="evidence_speech_correction">修正後的逐字稿</string>
+    <string name="evidence_offsets">UTF-16 範圍：%1$d 到 %2$d（不含終點）</string>
+    <string name="evidence_revision">來源版本：%1$s</string>
+    <string name="evidence_enter_query">輸入文字，即可搜尋已儲存的來源。</string>
+    <string name="voice_transcribe">離線轉錄</string>
+    <string name="voice_original_asr">原始辨識結果</string>
+    <string name="voice_corrected">校訂稿</string>
+    <string name="voice_timed_quote">%1$d–%2$d 毫秒：%3$s</string>
+    <string name="voice_previous_quotes">上一頁</string>
+    <string name="voice_next_quotes">下一頁</string>
+    <string name="voice_discard_draft">捨棄未儲存的編輯</string>
+    <string name="voice_correction_history">已儲存的校訂稿</string>
 </resources>

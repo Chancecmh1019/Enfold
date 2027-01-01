@@ -60,7 +60,13 @@ def manifest(root):
         flag = item.get(ANDROID + "exported")
         require(flag in ("true", "false") or (flag is None and item.find("intent-filter") is None))
         if flag == "true":
-            exported.add((item.tag, item.get(ANDROID + "name"), item.get(ANDROID + "permission")))
+            name = item.get(ANDROID + "name")
+            require(name)
+            if name.startswith("."):
+                name = APP + name
+            elif "." not in name:
+                name = APP + "." + name
+            exported.add((item.tag, name, item.get(ANDROID + "permission")))
     require(exported == SURFACE)
     return sorted(permissions)
 
@@ -87,15 +93,20 @@ def main():
     parser.add_argument("report", type=Path)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("apk", type=Path)
+    parser.add_argument("--source-revision", help="Full Git revision of the APK checkout")
     args = parser.parse_args()
+    require(args.source_revision is None or re.fullmatch(r"[0-9a-f]{40}", args.source_revision))
     coordinates = graph(args.report.read_text(encoding="utf-8-sig"), args.variant)
     permissions = manifest(ET.parse(args.manifest).getroot())
     with ZipFile(args.apk) as apk:
         entries = inventory(apk)
     with args.apk.open("rb") as binary:
         identity = hashlib.file_digest(binary, "sha256").hexdigest()
-    print(json.dumps(dict(variant=args.variant, apkSha256=identity, dependencies=coordinates,
-                          permissions=permissions, entries=entries), indent=2, sort_keys=True))
+    result = dict(variant=args.variant, apkSha256=identity, dependencies=coordinates,
+                  permissions=permissions, entries=entries)
+    if args.source_revision is not None:
+        result["sourceRevision"] = args.source_revision
+    print(json.dumps(result, indent=2, sort_keys=True))
 
 
 if __name__ == "__main__":

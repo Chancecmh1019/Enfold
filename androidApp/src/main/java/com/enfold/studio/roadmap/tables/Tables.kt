@@ -3,6 +3,7 @@ package com.enfold.studio.roadmap.tables
 import com.enfold.studio.Capture
 import com.enfold.studio.csv
 import com.enfold.studio.hex
+import com.enfold.studio.expired
 import com.enfold.studio.reviewData
 import java.security.MessageDigest
 
@@ -20,7 +21,7 @@ internal enum class Template(vararg val fields: Field) {
 }
 
 internal data class Locator(val start: Int, val end: Int, val page: Int?, val span: String?)
-internal data class Source(val id: String, val lane: Lane, val sha256: String)
+internal data class Source(val id: String, val lane: Lane, val sha256: String, val asset: String? = null)
 internal data class Citation(val source: Source, val start: Int, val end: Int, val locator: Locator?) {
     fun resolve(row: Capture?): String? {
         val live = row?.snapshot(source.lane) ?: return null
@@ -37,7 +38,7 @@ private fun String.valid(a: Int, b: Int) =
 private data class Snapshot(val source: Source, val text: String)
 
 private fun Capture.snapshot(lane: Lane): Snapshot? {
-    if (trashed || excluded || id.isBlank()) return null
+    if (trashed || excluded || expired() || id.isBlank()) return null
     val data = runCatching { reviewData(review) }.getOrNull() ?: return null
     if (data.optString("zone") == "private") return null
     val value = when (lane) {
@@ -50,7 +51,12 @@ private fun Capture.snapshot(lane: Lane): Snapshot? {
     if (value.isBlank() || value.length > 65536) return null
     val bytes = value.encodeToByteArray()
     if (bytes.decodeToString() != value) return null
-    return Snapshot(Source(id, lane, MessageDigest.getInstance("SHA-256").digest(bytes).hex()), value)
+    val original = when (lane) {
+        Lane.Ocr, Lane.OcrCorrection -> asset
+        Lane.Asr, Lane.TranscriptCorrection -> voiceSource()
+        Lane.Original -> null
+    }
+    return Snapshot(Source(id, lane, MessageDigest.getInstance("SHA-256").digest(bytes).hex(), original), value)
 }
 
 internal enum class Review { Unknown, Suggested, Accepted, Corrected, Rejected }
@@ -98,6 +104,7 @@ internal class TableRow private constructor(val source: Source, val cells: List<
         TableRow(source, cells.map { if (it.field == field) transform(it) else it })
 
     fun edit(field: Field, value: String) = change(field) {
+        if (value.length > 512) return@change it
         it.copy(value = value, state = if (value.isBlank()) Review.Unknown else Review.Corrected)
     }
     fun reject(field: Field) = change(field) { it.copy(value = "", state = Review.Rejected) }
@@ -118,9 +125,11 @@ internal fun renderReviewed(rows: List<TableRow>, format: Format, latest: (Strin
     if (rows.isEmpty()) return null
     val lines = mutableListOf(listOf("Capture", "Lane", "Field", "Value", "Review", "Start", "End", "Page", "Span", "SHA256"))
     for (row in rows) {
-        if (!row.ready() || !row.current(latest(row.source.id))) return null
+        val capture = latest(row.source.id)
+        if (!row.ready() || !row.current(capture)) return null
         for (cell in row.cells) {
             val ref = cell.citation.takeIf { cell.state == Review.Accepted }
+            if (cell.state == Review.Accepted && ref?.resolve(capture) != cell.value) return null
             lines.add(listOf(row.source.id, row.source.lane.name, cell.field.name, cell.value, cell.state.name,
                 ref?.start?.toString().orEmpty(), ref?.end?.toString().orEmpty(),
                 ref?.locator?.page?.toString().orEmpty(), ref?.locator?.span.orEmpty(), row.source.sha256))
