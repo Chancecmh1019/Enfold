@@ -79,36 +79,40 @@ def raw_snapshot():
     return ET.fromstring(shell("cat", REMOTE_XML))
 
 
-def close_system_anr():
-    """Close only a known emulator system dialog; never suppress an Enfold ANR."""
+def close_system_anr(tree=None):
+    """Dismiss bounded AOSP launcher overlays, never an Enfold dialog."""
     global SYSTEM_ANR_REPAIRS
-    focus = shell("dumpsys", "window", "windows")
-    match = re.search(r"mCurrentFocus=.*Application Not Responding: ([\w.]+)", focus)
-    if not match:
+    if tree is None:
+        tree = raw_snapshot()
+    nodes = [node for node in tree.iter("node") if node.get("package") == "android"]
+    buttons = [node for node in nodes if node.get("resource-id") in {"android:id/aerr_close", "android:id/aerr_wait"}]
+    if not buttons:
         return False
-    package = match.group(1)
-    if package not in SYSTEM_ANR_CLOSABLE:
-        raise RuntimeError(f"Foreground ANR left visible for diagnosis: {package}")
+    focus = shell("dumpsys", "window")
+    match = re.search(r"Application Not Responding:\s*([\w.]+)", focus)
+    package = match.group(1) if match else None
+    # Some API 35 images omit focus records while the system overlay is open.
+    titles = {node.get("text", "").replace("’", "'") for node in nodes}
+    launcher_labels = {"Quickstep", "Pixel Launcher", "Launcher3", "System UI"}
+    if package is None:
+        package = next((title for title in launcher_labels if
+                        f"{title} isn't responding" in titles or f"{title} 沒有回應" in titles), None)
+    if package not in SYSTEM_ANR_CLOSABLE | launcher_labels:
+        raise RuntimeError(f"ANR left visible for diagnosis: {package or sorted(titles)}")
     if SYSTEM_ANR_REPAIRS >= MAX_SYSTEM_ANR_REPAIRS:
         raise RuntimeError(f"System ANR repeated after bounded recovery: {package}")
-    tree = raw_snapshot()
-    for node in tree.iter("node"):
-        resource = node.get("resource-id", "")
-        if node.get("package") == "android" and (
-            resource == "android:id/aerr_close"
-            or node.get("text", "") in {"Close app", "關閉應用程式"}
-        ):
-            if click_node(node):
-                SYSTEM_ANR_REPAIRS += 1
-                print(f"Closed system ANR for {package}", flush=True)
-                time.sleep(1)
-                return True
+    for node in buttons:
+        if node.get("resource-id") == "android:id/aerr_close" and click_node(node):
+            SYSTEM_ANR_REPAIRS += 1
+            print(f"Closed system ANR for {package}", flush=True)
+            time.sleep(1)
+            return True
     raise RuntimeError(f"System ANR has no recognized Android Close app control: {package}")
 
 
 def snapshot():
-    close_system_anr()
-    return raw_snapshot()
+    tree = raw_snapshot()
+    return raw_snapshot() if close_system_anr(tree) else tree
 
 
 def has_labels(tree, *labels):
