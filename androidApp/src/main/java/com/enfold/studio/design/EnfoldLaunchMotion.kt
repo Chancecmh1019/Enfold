@@ -30,11 +30,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -47,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
@@ -218,11 +220,12 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
             Modifier.fillMaxSize().background(colors.background).windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             val short = maxHeight < (if (largeType) 520.dp else 410.dp)
-            val t = if (short) 1f else progress.value
-            val opened = segment(t, 0.55f, 0.89f)
-            val copy = FastOutSlowInEasing.transform(segment(t, 0.64f, 0.86f))
-            val lensPass = segment(t, 0.20f, 0.66f)
-            val lensLight = sin(PI * lensPass).toFloat().coerceAtLeast(0f)
+            val wordmarkVisible by remember(progress, short) {
+                derivedStateOf { !short && openedFor(progress.value) < 0.99f }
+            }
+            val copyVisible by remember(progress, short) {
+                derivedStateOf { short || copyOpacity(progress.value) > 0.64f }
+            }
             Canvas(
                 Modifier.fillMaxSize().semantics { hideFromAccessibility() }
                     .pointerInput(progress) {
@@ -245,50 +248,58 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                     },
             ) {
                 if (!short) {
+                    // Keep per-frame reads in the draw phase. Only stage changes
+                    // recompose layout or update the accessibility tree.
+                    val t = progress.value
+                    val opened = openedFor(t)
+                    val lensPass = lensProgress(t)
+                    val lensLight = lensStrength(lensPass)
                     drawWelcomeHorizon(palette, t, lensLight, opened)
                     drawWelcomeLens(palette, icon, lensPass, lensLight, opened)
                     drawWelcomeFragments(palette.fill, palette.paper, palette.secondary, opened)
                     drawWelcomeHalo(palette.fill, opened)
                 }
             }
-            if (opened < 0.99f && !short) {
+            if (wordmarkVisible) {
                 Text(
                     text = stringResource(R.string.app_name),
                     color = colors.onBackground,
                     style = MaterialTheme.typography.displayLarge,
                     modifier = Modifier.align(Alignment.Center)
-                        .alpha((1f - opened) * (1f - 0.36f * lensLight))
+                        .graphicsLayer {
+                            val phase = progress.value
+                            alpha = (1f - openedFor(phase)) * (1f - 0.36f * lensStrength(lensProgress(phase)))
+                        }
                         .semantics { hideFromAccessibility() },
                 )
             }
-            if (copy > 0.22f) {
+            if (copyVisible) {
                 Column(
                     modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 380.dp)
                         .padding(horizontal = 24.dp, vertical = 20.dp)
-                        .verticalScroll(rememberScrollState()),
+                        .verticalScroll(rememberScrollState())
+                        .graphicsLayer { alpha = if (short) 1f else copyOpacity(progress.value) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         stringResource(R.string.launch_intro_title),
-                        modifier = Modifier.alpha(copy),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.headlineSmall,
                         color = colors.onBackground,
                     )
                     Text(
                         stringResource(R.string.launch_intro_message),
-                        modifier = Modifier.alpha(copy),
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.onBackground,
                     )
-                    Button(onClick = onContinue, modifier = Modifier.alpha(copy)) {
+                    Button(onClick = onContinue) {
                         Text(stringResource(R.string.launch_intro_continue))
                     }
                 }
             }
-            if (copy <= 0.22f) {
+            if (!copyVisible) {
                 TextButton(
                     onClick = onContinue,
                     modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
@@ -300,6 +311,11 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
 
 private fun segment(t: Float, start: Float, end: Float) =
     ((t - start) / (end - start)).coerceIn(0f, 1f)
+
+private fun openedFor(t: Float) = segment(t, 0.55f, 0.89f)
+private fun copyOpacity(t: Float) = FastOutSlowInEasing.transform(segment(t, 0.64f, 0.86f))
+private fun lensProgress(t: Float) = segment(t, 0.20f, 0.66f)
+private fun lensStrength(progress: Float) = sin(PI * progress).toFloat().coerceAtLeast(0f)
 
 private data class WelcomePalette(
     val fill: Color,

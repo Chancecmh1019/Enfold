@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+from xml.etree import ElementTree as ET
 
 SPEC = importlib.util.spec_from_file_location(
     "emulator_review", Path(__file__).with_name("capture-emulator-screenshots.py"))
@@ -22,9 +23,13 @@ def exact_labels(tree, package=ui.PACKAGE):
 
 def wait_exact(*labels):
     def ready():
-        tree = ui.snapshot()
+        ui.adb("shell", "rm", "-f", ui.REMOTE_XML, timeout=5)
+        ui.adb("shell", "uiautomator", "dump", ui.REMOTE_XML, timeout=10)
+        tree = ET.fromstring(ui.adb("shell", "cat", ui.REMOTE_XML, timeout=5))
+        if ui.close_system_anr(tree):
+            return None
         return tree if set(labels) <= exact_labels(tree) and ui.where_is_app() else None
-    return ui.poll(f"exact visible labels {labels!r}", ready, seconds=35)
+    return ui.poll(f"exact visible labels {labels!r}", ready, seconds=48)
 
 
 def launcher():
@@ -123,8 +128,11 @@ def main():
         ui.shell("settings", "put", "global", scale, "1")
     cold()
     launcher()
+    # Wait only in the harness, not the app. UI Automator requires an idle
+    # accessibility snapshot and must not compete with active first-run drawing.
+    time.sleep(4.2)
+    finished_frame(output, "first-launch-checkpoint")
     wait_exact("留存重要資訊", "繼續設定")
-    time.sleep(1.6)
     wallpaper_palette = capture_palette(output, "first-run-system-colors")
     ui.tap_label("繼續設定")
     wait_exact("選擇語言")
@@ -235,5 +243,24 @@ def main():
                      lambda: wait_exact("收件匣", "收藏集", "設定"))
 
 
+def write_failure_evidence(output):
+    probes = {
+        "failure-screen.png": ("exec-out", "screencap", "-p"),
+        "failure-crashes.txt": ("logcat", "-d", "-b", "crash", "-t", "150"),
+        "failure-activity.txt": ("shell", "dumpsys", "activity", "activities"),
+        "failure-focus.txt": ("shell", "dumpsys", "window", "windows"),
+    }
+    for name, command in probes.items():
+        try:
+            (output / name).write_bytes(ui.adb(*command, binary=True, timeout=7))
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as failure:
+            (output / (name + ".err")).write_text(str(failure) + "\n")
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception:
+        if len(sys.argv) == 3 and Path(sys.argv[2]).is_dir():
+            write_failure_evidence(Path(sys.argv[2]))
+        raise
