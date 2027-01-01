@@ -118,10 +118,10 @@ private object InboxHeaderOutline : Shape {
             quadraticTo(width, 0f, width, topCorner)
             lineTo(width, bottom - drop * 0.40f)
             quadraticTo(width, bottom, width - shoulder * 0.15f, bottom)
-            cubicTo(width - shoulder * 0.58f, bottom, width - shoulder * 0.48f, edge,
+            cubicTo(width - shoulder * 0.38f, bottom, width - shoulder * 0.62f, edge,
                 width - shoulder, edge)
             lineTo(shoulder, edge)
-            cubicTo(shoulder * 0.48f, edge, shoulder * 0.58f, bottom, shoulder * 0.15f, bottom)
+            cubicTo(shoulder * 0.62f, edge, shoulder * 0.38f, bottom, shoulder * 0.15f, bottom)
             quadraticTo(0f, bottom, 0f, bottom - drop * 0.40f)
             lineTo(0f, topCorner)
             quadraticTo(0f, 0f, topCorner, 0f)

@@ -2,8 +2,8 @@ package com.enfold.studio.design
 
 import kotlin.math.PI
 
-/** A full turn is the circumference of the inset 66 dp control face. */
-internal const val DOCK_ROLL_DIAMETER_DP = 62f
+/** A full turn is the circumference of the inset compact control face. */
+internal const val DOCK_ROLL_DIAMETER_DP = 68f
 
 internal fun dockRollAfterScroll(angle: Double, consumedDp: Double): Double {
     if (!angle.isFinite() || !consumedDp.isFinite()) return 0.0

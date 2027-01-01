@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -36,6 +37,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 internal val LocalControlGlass = staticCompositionLocalOf { GlassTier.Flat }
+internal val CompactDockActionSize = (DOCK_ROLL_DIAMETER_DP + 4f).dp
+
 internal val LocalCaptureRoll = staticCompositionLocalOf<() -> Float> { { 0f } }
 
 /** Transfer width only between immediate neighbors; the row and gutter keep their total width. */

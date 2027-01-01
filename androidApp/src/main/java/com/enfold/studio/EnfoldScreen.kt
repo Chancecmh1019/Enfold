@@ -1398,7 +1398,7 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
                     }
                 }
             }
-            AddButton(66.dp, add, enabled, addLabel, selected, glass)
+            AddButton(CompactDockActionSize, add, enabled, addLabel, selected, glass)
         }
     }
 }
