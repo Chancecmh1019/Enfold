@@ -103,8 +103,16 @@ def appearance_interactions(output, prefix, dark, scale):
     def switch_state(label):
         def find():
             tree = ui.snapshot()
-            return next((node for node in ui.matching(tree, (label,), ui.PACKAGE, exact=False)
-                         if node.get("checkable") == "true"), None)
+            labeled = [rect(node) for node in ui.matching(tree, (label,), ui.PACKAGE)]
+            for node in ui.find_nodes(tree, ui.PACKAGE):
+                if node.get("checkable") != "true" and node.get("class") != "android.widget.Switch":
+                    continue
+                bounds = rect(node)
+                if bounds and (label in ui.labels_of(node) or any(
+                    b and bounds[1] <= (b[1] + b[3]) / 2 <= bounds[3] for b in labeled
+                )):
+                    return node
+            return None
         return ui.poll(f"accessible switch {label!r}", find, seconds=20)
 
     initial = screens.labels(ui.wait_labels("外觀", "主題", "玻璃效果", "應用程式語言"))
@@ -216,9 +224,15 @@ if __name__ == "__main__":
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         try:
             (output / "failure-screen.png").write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
+            tree = ui.raw_snapshot()
             (output / "failure-labels.txt").write_text(
-                "\n".join(sorted(screens.labels(ui.raw_snapshot()))) + "\n", encoding="utf-8"
+                "\n".join(sorted(screens.labels(tree))) + "\n", encoding="utf-8"
             )
+            keys = ("text", "content-desc", "resource-id", "class", "clickable", "checkable", "checked", "bounds")
+            (output / "failure-accessibility.json").write_text(json.dumps(
+                [{key: node.get(key) for key in keys} for node in ui.find_nodes(tree, ui.PACKAGE)],
+                ensure_ascii=False, indent=2,
+            ) + "\n", encoding="utf-8")
         except Exception as capture_error:
             print(f"Failed to record emulator evidence: {capture_error!r}", flush=True)
         raise
