@@ -457,6 +457,7 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
                     }
                 }
             }
+        }
         if (!editable) return@Column
         TextField(corrected, { model.voice.edit(row, it) },
             label = { Text(stringResource(R.string.voice_corrected)) },
