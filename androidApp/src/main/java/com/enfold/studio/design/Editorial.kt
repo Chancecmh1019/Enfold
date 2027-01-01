@@ -10,12 +10,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.material3.ripple
@@ -36,9 +30,6 @@ internal object Editorial {
     const val featureMediaRatio = 1.6f
     val outer = 28.dp
     val inner = 6.dp
-    val inboxHeaderSideDrop = 12.dp
-    val inboxHeaderOffset = 12.dp
-    val inboxHeaderShape: Shape = InboxHeaderOutline
     val addShape = RoundedCornerShape(topStart = 23.dp, topEnd = 23.dp, bottomEnd = 10.dp, bottomStart = 23.dp)
     val pressedRadius = 14.dp
     val featureShape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp, bottomStart = 22.dp, bottomEnd = 22.dp)
@@ -99,33 +90,5 @@ private data class PressedCorner(
         val normal = base.toPx(shapeSize, density)
         val active = with(density) { Editorial.pressedRadius.toPx() }
         return normal + (active - normal) * progress.coerceIn(0f, 1f)
-    }
-}
-
-
-/** The pinned header has curved shoulders and one straight bottom center. */
-private object InboxHeaderOutline : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val width = size.width
-        val bottom = size.height
-        val topCorner = with(density) { 20.dp.toPx() }.coerceAtMost(minOf(width, bottom) / 4f)
-        val shoulder = with(density) { 58.dp.toPx() }.coerceAtMost(width * 0.23f)
-        val drop = with(density) { Editorial.inboxHeaderSideDrop.toPx() }.coerceAtMost(bottom * 0.20f)
-        val edge = bottom - drop
-        return Outline.Generic(Path().apply {
-            moveTo(topCorner, 0f)
-            lineTo(width - topCorner, 0f)
-            quadraticTo(width, 0f, width, topCorner)
-            lineTo(width, bottom - drop * 0.40f)
-            quadraticTo(width, bottom, width - shoulder * 0.15f, bottom)
-            cubicTo(width - shoulder * 0.38f, bottom, width - shoulder * 0.62f, edge,
-                width - shoulder, edge)
-            lineTo(shoulder, edge)
-            cubicTo(shoulder * 0.62f, edge, shoulder * 0.38f, bottom, shoulder * 0.15f, bottom)
-            quadraticTo(0f, bottom, 0f, bottom - drop * 0.40f)
-            lineTo(0f, topCorner)
-            quadraticTo(0f, 0f, topCorner, 0f)
-            close()
-        })
     }
 }

@@ -36,6 +36,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
@@ -329,14 +330,35 @@ internal fun EnfoldScreen(
                 else -> navigate(Destination.Inbox)
             }
         }
+        val selectionBar: (@Composable (Modifier, Boolean) -> Unit)? =
+            if (!selectingExport) null else { modifier, compact ->
+                val allSelected = matching.isNotEmpty() && matching.size == selectedItems.size
+                FixedSelectionBar(
+                    count = selectedItems.size, allSelected = allSelected, modifier = modifier,
+                    canSelect = matching.isNotEmpty() && !state.busy,
+                    canAct = selectedIds.isNotEmpty() && !state.busy, trash = inTrash, compact = compact,
+                    selectAll = { exportIds = if (allSelected) arrayListOf() else ArrayList(matching.map(Capture::id)) },
+                    export = { exportChoice = BackupScope.Items(selectedIds) },
+                    collect = { batchCollections = true },
+                    restore = { model.restoreSelected(selectedIds, ::endSelection) },
+                    delete = {
+                        if (inTrash) pendingDestroyIds = ArrayList(selectedIds)
+                        else pendingTrashIds = selectedIds
+                    },
+                    close = ::endSelection,
+                )
+            }
+        val selectionDock: (@Composable (Modifier) -> Unit)? =
+            if (homeActive || selectionBar == null) null else { modifier -> selectionBar(modifier, false) }
         val renderListing: @Composable (Int, Boolean, Boolean, ManualCollection?) -> Unit = listing@{ columns, short, showBrand, shownCollection ->
             if (homeActive) {
                 EditorialHome(
                     rows = visibleRows, model = model, grid = homeScroll, columns = columns,
-                    short = short, busy = state.busy, activeId = selectedRow?.id,
+                    busy = state.busy, activeId = selectedRow?.id,
                     kind = homeKind, changeKind = { homeKind = it }, selecting = selectingExport,
                     checked = selectedIds, toggle = ::toggleExport, open = ::select, selectForExport = ::startSelection, openSearch = ::beginSearch,
                     review = { center = true },
+                    selectionActions = if (selectionBar == null) null else ({ selectionBar(Modifier, true) }),
                 )
                 return@listing
             }
@@ -545,24 +567,6 @@ internal fun EnfoldScreen(
                 }
             } else renderListing(columns, short, showBrand, null)
         }
-        val selectionDock: (@Composable (Modifier) -> Unit)? =
-            if (!selectingExport) null else { modifier ->
-                val allSelected = matching.isNotEmpty() && matching.size == selectedItems.size
-                FixedSelectionBar(
-                    count = selectedItems.size, allSelected = allSelected, modifier = modifier,
-                    canSelect = matching.isNotEmpty() && !state.busy,
-                    canAct = selectedIds.isNotEmpty() && !state.busy, trash = inTrash,
-                    selectAll = { exportIds = if (allSelected) arrayListOf() else ArrayList(matching.map(Capture::id)) },
-                    export = { exportChoice = BackupScope.Items(selectedIds) },
-                    collect = { batchCollections = true },
-                    restore = { model.restoreSelected(selectedIds, ::endSelection) },
-                    delete = {
-                        if (inTrash) pendingDestroyIds = ArrayList(selectedIds)
-                        else pendingTrashIds = selectedIds
-                    },
-                    close = ::endSelection,
-                )
-            }
         val detail: @Composable (Boolean, Boolean, () -> Unit) -> Unit = { short, inSheet, dismissDetail ->
             if (detailRow != null) {
                 paneState.SaveableStateProvider("detail/$inTrash/${detailRow.id}") {
@@ -1068,11 +1072,32 @@ internal fun EnfoldScreen(
 
 @Composable
 private fun FixedSelectionBar(
-    count: Int, allSelected: Boolean, canSelect: Boolean, canAct: Boolean, trash: Boolean,
+    count: Int, allSelected: Boolean, canSelect: Boolean, canAct: Boolean, trash: Boolean, compact: Boolean,
     modifier: Modifier,
     selectAll: () -> Unit, export: () -> Unit, collect: () -> Unit,
     restore: () -> Unit, delete: () -> Unit, close: () -> Unit,
 ) {
+    if (compact) {
+        Row(
+            modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.medium),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(stringResource(R.string.selection_count, count), style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(end = EnfoldDesign.small), maxLines = 1)
+                InboxUtilityAction(R.drawable.ic_select_all,
+                    if (allSelected) R.string.deselect_all else R.string.select_all_items, selectAll, canSelect)
+                InboxUtilityAction(R.drawable.ic_export_items, R.string.selection_export, export, canAct)
+                InboxUtilityAction(R.drawable.ic_nav_collections, R.string.add_to_collection_recovery, collect, canAct)
+                InboxUtilityAction(R.drawable.ic_nav_trash, R.string.selection_trash, delete, canAct, destructive = true)
+            }
+            InboxUtilityAction(R.drawable.ic_wall_close, R.string.cancel, close)
+        }
+        return
+    }
     val colors = MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth(), shape = EnfoldDesign.sheet, color = colors.surfaceContainerHigh) {
         Column(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small),

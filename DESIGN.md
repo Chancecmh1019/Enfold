@@ -50,7 +50,8 @@ The inbox is a chronological reading surface. Use a stable newest-first list,
 grouped by date, with a visible type and time on every row. A capture appears
 once and retains the same visual treatment; do not promote the newest item to
 an oversized card. Use one whole-row tap to open; use long press for selection
-or the visible overflow action. Keep the page title fixed.
+or the visible overflow action. Keep the compact Inbox utility row fixed,
+without a decorative headline or panel.
 
 On phones use one adaptive pane; on wider devices keep the rail and do not
 reserve detail space before a selection. Bound wide reading surfaces, avoid
