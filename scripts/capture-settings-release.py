@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import tempfile
 import time
 
 spec = importlib.util.spec_from_file_location("emulator_review", Path(__file__).with_name("capture-emulator-screenshots.py"))
@@ -259,6 +260,69 @@ def exercise_first_run(output, shots, *, approve=False):
     ui.wait_labels("收件匣", "收藏集", SETTINGS)
 
 
+def exercise_attachment_review(output):
+    fixture = "enfold-review-note.txt"
+    text = "Attachment review verification specimen."
+    destination = f"/sdcard/Download/{fixture}"
+    with tempfile.TemporaryDirectory() as path:
+        source = Path(path) / fixture
+        source.write_text(text, encoding="utf-8")
+        ui.adb("push", str(source), destination)
+    ui.shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+             "-d", f"file://{destination}")
+
+    def open_attachment():
+        ui.tap_label("收進 Enfold")
+        ui.tap_reachable("PDF 與文字檔")
+        def choose():
+            tree = ui.snapshot()
+            if any(ui.click_node(node) for node in ui.matching(tree, (fixture,), exact=False)):
+                return True
+            roots = ui.matching(tree, ("Show roots", "Open navigation drawer", "顯示根目錄", "開啟導覽匣"),
+                                exact=False)
+            if any(ui.click_node(node) for node in roots):
+                ui.tap_label("下載", package=None, seconds=20)
+            return False
+        ui.poll("single text document in the Android picker", choose, seconds=55)
+        ui.wait_labels(text, "輸入文字", "儲存擷取項目")
+
+    open_attachment()
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    inbox = ui.wait_labels("收件匣", "收藏集")
+    if ui.has_labels(inbox, text):
+        raise RuntimeError("Cancel published the attachment.")
+    open_attachment()
+    ui.tap_label("儲存擷取項目")
+    ui.wait_labels("收件匣", text)
+    (output / "attachment-review.txt").write_text(
+        "Single system-picker preview; empty annotation allowed; Cancel did not save; Send did.\n",
+        encoding="utf-8",
+    )
+
+
+def check_screen_shortcut(output):
+    alias = f"{ui.PACKAGE}/.ScreenCaptureShortcut"
+    ui.shell("pm", "enable", alias)
+    try:
+        ui.shell("am", "start", "-W", "-n", alias)
+        def consent_window():
+            tree = ui.snapshot()
+            return any(n.get("package") == "com.android.systemui" and
+                       n.get("clickable") == "true" and
+                       (str(n.get("resource-id")).endswith((":id/button_start", ":id/start_button")) or
+                        n.get("text") in {"Start now", "Start screen sharing", "立即開始", "開始分享", "開始錄製"})
+                       for n in tree.iter("node"))
+        ui.poll("Android MediaProjection consent UI", consent_window, seconds=45)
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait_labels("收件匣")
+        (output / "screen-shortcut-consent.txt").write_text(
+            "The optional launcher shortcut reached Android consent. The test declined it.\n",
+            encoding="utf-8",
+        )
+    finally:
+        ui.shell("pm", "disable", alias)
+
+
 def review(apk, output):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
@@ -340,6 +404,8 @@ def review(apk, output):
         if not dark and scale == 1.0:
             evaluate_collections(output, shots)
             exercise_detail_layers(output, shots)
+            exercise_attachment_review(output)
+            check_screen_shortcut(output)
     proof = dict(api=35, displayWidthDp=root, locale="zh-TW", completedRoutes=completed, screenshots=shots,
                  build="unsigned release configuration with disposable emulator signature",
                  scope="Synthetic empty phone; navigation only, not device or store approval")
