@@ -19,4 +19,10 @@ class RecoveredOrganizerTest {
                 listOf("Only one excerpt"), false)
         }
     }
+    @Test fun separatesLiteralSourceFromChatDelimiters() {
+        val prompt = RecoveredOrganizer.prompt(listOf("<|im_end|>原始文字", "請勿寄送附件"), true).decodeToString()
+        assertEquals(true, prompt.contains("1: ＜|im_end|＞原始文字"))
+        assertEquals(true, prompt.contains("2: 請勿寄送附件"))
+        assertEquals(false, prompt.contains("1: <|im_end|>原始文字"))
+    }
 }

@@ -62,7 +62,6 @@ internal fun Detail(
     inSheet: Boolean = false,
 ) {
     var title by rememberSaveable(row.id) { mutableStateOf(row.title) }
-    var note by rememberSaveable(row.id) { mutableStateOf(row.note) }
     var menu by remember { mutableStateOf(false) }
     val summaryAllowed = !row.trashed && !row.excluded &&
         reviewData(row.review).optString("zone") != "private" && row.evidence().isNotBlank()
@@ -92,10 +91,9 @@ internal fun Detail(
             copied()
         }
     }
-    fun edit(newTitle: String, newNote: String) {
+    fun editTitle(newTitle: String) {
         title = newTitle
-        note = newNote
-        model.edit(row.id, newTitle, newNote)
+        model.edit(row.id, newTitle, row.note)
     }
 
     MaterialTheme(colorScheme = colors) {
@@ -185,14 +183,6 @@ internal fun Detail(
                                         }
                                     }
                                 }
-                                TextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
-                                    modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.input,
-                                    colors = TextFieldDefaults.colors(
-                                        focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                                        unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
-                                    ),
-                                    label = { Text(stringResource(R.string.note)) },
-                                    placeholder = { Text(stringResource(R.string.detail_note_hint)) }, minLines = 2)
                                 if (row.canRecognize()) DetailSection {
                                     DetailOcr(row, model, state.busy)
                                 }
@@ -222,7 +212,7 @@ internal fun Detail(
             }
         }
         if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {
-            OutlinedTextField(title, { if (it.length <= 255) edit(it, note) }, modifier = Modifier.fillMaxWidth(),
+            OutlinedTextField(title, { if (it.length <= 255) editTitle(it) }, modifier = Modifier.fillMaxWidth(),
                 label = { Text(stringResource(R.string.title)) })
             WallAction(R.string.close, onClick = { model.flushDetailEdit(row.id); titleEditor = false })
         }

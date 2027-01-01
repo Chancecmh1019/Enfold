@@ -30,4 +30,17 @@
     <string name="ocr_highlight_added">螢光標記：目前版本新增的文字。</string>
     <string name="ocr_highlight_removed">螢光標記：所選版本中後來刪除的文字。</string>
     <string name="ocr_highlight_approximate">變動較多，螢光標記顯示大致的差異範圍。</string>
+    <string name="organizer_preparing">等候裝置端處理</string>
+    <string name="organizer_reading">正在檢查並載入模型</string>
+    <string name="organizer_drafting">正在整理原文</string>
+    <string name="organizer_memory">目前記憶體不足。可先關閉其他應用程式，再試一次。</string>
+    <string name="organizer_model_read_failed">無法讀取模型。請確認有足夠的儲存空間，再試一次。</string>
+    <string name="organizer_engine_failed">本機模型沒有傳回結果。</string>
+    <string name="organizer_output_failed">整理結果無法與原文核對，未予顯示。</string>
+    <string name="organizer_timeout">這次整理逾時。請再試一次。</string>
+    <string name="organizer_draft">本機整理草稿</string>
+    <string name="organizer_key_points">原文重點</string>
+    <string name="organizer_again">重新整理</string>
+    <string name="organizer_retry">再試一次</string>
+    <string name="organizer_category">建議分類：%1$s</string>
 </resources>

@@ -30,4 +30,17 @@
     <string name="ocr_highlight_added">Highlight: added to the current text.</string>
     <string name="ocr_highlight_removed">Highlight: removed from the selected version.</string>
     <string name="ocr_highlight_approximate">For a large revision, the highlight shows the approximate changed region.</string>
+    <string name="organizer_preparing">Waiting for on-device processing</string>
+    <string name="organizer_reading">Checking and loading the model</string>
+    <string name="organizer_drafting">Organizing the source text</string>
+    <string name="organizer_memory">Not enough memory to organize right now. Close other apps and try again.</string>
+    <string name="organizer_model_read_failed">Could not read the model. Check available storage and try again.</string>
+    <string name="organizer_engine_failed">The on-device model did not return a result.</string>
+    <string name="organizer_output_failed">The model returned a draft that could not be verified against the source.</string>
+    <string name="organizer_timeout">Organization took too long. Please try again.</string>
+    <string name="organizer_draft">On-device draft</string>
+    <string name="organizer_key_points">Key points from the source</string>
+    <string name="organizer_again">Organize again</string>
+    <string name="organizer_retry">Retry</string>
+    <string name="organizer_category">Suggested category: %1$s</string>
 </resources>

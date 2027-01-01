@@ -14,7 +14,6 @@ constexpr const char *kDraftGrammar = R"gbnf(
 root ::= "{" ws "\"title\"" ws ":" ws "\"" title-char{1,64} "\"" ws "," ws "\"category\"" ws ":" ws category ws "," ws "\"highlights\"" ws ":" ws "[" ws index (ws "," ws index){0,3} ws "]" ws "}"
 title-char ::= [^"\\\x00-\x1f]
 category ::= "\"work\"" | "\"study\"" | "\"personal\"" | "\"reference\"" | "\"general\""
-index ::= [1-8]
 ws ::= [ \t\r\n]{0,8}
 )gbnf";
 std::once_flag backend;
@@ -41,11 +40,12 @@ struct Decode {
 
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_enfold_studio_LocalSummary_nativeSummarize(
-    JNIEnv *env, jobject, jstring path, jbyteArray prompt, jobject cancelled
+    JNIEnv *env, jobject, jstring path, jbyteArray prompt, jobject cancelled,
+    jint line_count, jobject model_ready
 ) {
     try {
         const jsize size = env->GetArrayLength(prompt);
-        if (size == 0 || size > 8000) return nullptr;
+        if (size == 0 || size > 8000 || line_count < 1 || line_count > 8 || !model_ready) return nullptr;
         const jclass cls = env->GetObjectClass(cancelled);
         if (cls == nullptr) return nullptr;
         const jmethodID check = env->GetMethodID(cls, "get", "()Z");
@@ -76,7 +76,13 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         config.n_threads_batch = 3;
         std::unique_ptr<llama_context, decltype(&llama_free)> context(
             llama_init_from_model(model.get(), config), llama_free);
-        if (!context) return nullptr;
+        if (!context || stop()) return nullptr;
+        const jclass ready_cls = env->GetObjectClass(model_ready);
+        if (!ready_cls) return nullptr;
+        const jmethodID run = env->GetMethodID(ready_cls, "run", "()V");
+        if (!run) return nullptr;
+        env->CallVoidMethod(model_ready, run);
+        if (stop()) return nullptr;
         Decode batch;
         for (int offset = 0; offset < count;) {
             const int chunk = std::min(count - offset, 128);
@@ -86,7 +92,11 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
             llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
         if (!sampler) return nullptr;
-        auto *grammar = llama_sampler_init_grammar(vocab, kDraftGrammar, "root");
+        const std::string index_rule = line_count == 1
+            ? "index ::= \"1\"\n"
+            : "index ::= [1-" + std::to_string(line_count) + "]\n";
+        const auto grammar_text = std::string(kDraftGrammar) + index_rule;
+        auto *grammar = llama_sampler_init_grammar(vocab, grammar_text.c_str(), "root");
         if (!grammar) return nullptr;
         llama_sampler_chain_add(sampler.get(), grammar);
         auto *greedy = llama_sampler_init_greedy();
