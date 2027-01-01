@@ -87,6 +87,10 @@ check("R.string.privacy_affected_items" not in settings and "MemorySettings(" no
       and "PrivacyWindowPreferencesControls(settingsPage = true)" in settings
       and "R.string.privacy_item_title" in (SOURCE / "EnfoldDetail.kt").read_text(),
       "The privacy overview is removed without removing screen protection or per-item privacy")
+navigation = settings.partition("fun navigate(next: Destination)")[2].partition("LaunchedEffect(destination)")[0]
+check(re.search(r"if \(next == Destination\.Collections\) \{\s*//[^\n]+\s*collectionId = null\s*"
+                r"collectionCaptureId = null\s*collectionDetail = false", navigation),
+      "Entering Collections from another tab must clear the folder and its selected item")
 check("LocalInboxHeaderVisible" not in settings and "LocalInboxHeaderVisible" not in (SOURCE / "EditorialHome.kt").read_text(),
       "Opening detail must not hide or resize the underlying inbox header")
 check(re.search(r"val bodyAboveDock = destination == Destination.Trash\s*\n", settings)

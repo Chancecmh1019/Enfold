@@ -110,7 +110,8 @@ Read `@docs/design/MORNYE-PARITY.md` before changing reference-derived
 controls and motion. Open the selected capture without a zoom or page slide. Keep navigation
 selection stationary and tap-driven. Inside Collections, slide content left to
 open a collection and right to return, without moving the dock or replaying the
-tab transition. Use the short visible “Add” label inside a collection, with a
+tab transition. Returning from Inbox or Settings always opens the Collections
+directory instead of the previously open collection. Use the short visible “Add” label inside a collection, with a
 descriptive accessible name. Use platform sheet motion and block a
 busy sheet from dismissing rather than hiding and reopening it. Glass is stationary and automatic on eligible windows. Do not override Android animation scale.
 

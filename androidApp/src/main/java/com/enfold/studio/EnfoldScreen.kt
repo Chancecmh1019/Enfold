@@ -353,7 +353,13 @@ internal fun EnfoldScreen(
                 if (destination == Destination.Inbox) closeSearch()
                 if (next == Destination.Trash || destination == Destination.Trash) model.query("")
             }
-            if (next != destination && (inCollections || next == Destination.Collections)) model.query("")
+            if (next == Destination.Collections) {
+                // Re-enter at the collection directory, not at a stale folder or item.
+                collectionId = null
+                collectionCaptureId = null
+                collectionDetail = false
+            }
+            if (inCollections || next == Destination.Collections) model.query("")
             destinationBackwards = next != Destination.Trash &&
                 (destination == Destination.Trash || next.ordinal < destination.ordinal)
             destination = next

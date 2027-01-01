@@ -276,7 +276,42 @@ def evaluate_collections(output, shots):
     create(first)
     create(second)
     names = ("收藏集", first, second)
-    before = ui.wait_labels(*names)
+
+    def overview():
+        tree = ui.wait_labels(*names, "選取收藏集", "新增收藏集")
+        if {BACK, "加入收藏集"} & labels(tree):
+            raise RuntimeError("Returning to Collections reopened a folder instead of the directory.")
+        return tree
+
+    def swipe_tab(direction):
+        def active_dock_rect():
+            for node in ui.find_nodes(ui.snapshot(), ui.PACKAGE):
+                tag = node.get("resource-id", "")
+                if tag.endswith(("enfold-chrome-glass", "enfold-chrome-flat")):
+                    rect = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+                    if len(rect) == 4 and rect[2] > rect[0] and rect[3] > rect[1]:
+                        return rect
+            return None
+
+        left, top, right, bottom = ui.poll("active tab swipe bounds", active_dock_rect, seconds=15)
+        x, y = (left + right) // 2, (top + bottom) // 2
+        target = x + direction * (right - left)
+        ui.shell("input", "swipe", str(x), str(y), str(target), str(y), "330")
+
+    ui.tap_label(first)
+    ui.wait_labels(first, BACK, "加入收藏集")
+    ui.tap_label("收件匣")
+    ui.wait_labels("搜尋", "收件匣")
+    ui.tap_label("收藏集")
+    overview()
+
+    ui.tap_label(second)
+    ui.wait_labels(second, BACK, "加入收藏集")
+    swipe_tab(1)
+    ui.wait_labels(SETTINGS, "備份與匯出")
+    swipe_tab(-1)
+    before = overview()
+    shots.append(screenshot_overlay(output, "collections-directory-after-tab-return.png", names))
     original_cards = [bounds(before, name) for name in (first, second)]
     if any(not position for position in original_cards):
         raise RuntimeError("The synthetic collections have no visible bounds.")
