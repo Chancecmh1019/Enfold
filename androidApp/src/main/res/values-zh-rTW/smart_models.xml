@@ -34,4 +34,8 @@
     <string name="smart_model_download_confirm">Google Play 將下載約 %1$s 的模型檔。Enfold 驗證檔案後才會使用。</string>
     <string name="smart_model_remove_confirm">從裝置移除 %1$s。已儲存的項目不受影響。</string>
     <string name="smart_model_problem_inference">這款模型未通過裝置端基本測試，不會用於整理。請確認可用記憶體，或選擇另一款模型。</string>
+    <string name="smart_model_sideload_note">側載版只會從 Hugging Face 下載您選擇的模型，不會上傳收錄內容；推論在裝置上離線進行。</string>
+    <string name="smart_model_sideload_confirm">將透過目前的網路連線從 Hugging Face 下載約 %1$s。Enfold 會驗證檔案並在裝置上測試，通過後才啟用。</string>
+    <string name="smart_model_sideload_error">模型未能下載完成或未通過驗證。請確認網路及剩餘空間後再試。</string>
+    <string name="smart_model_sideload_license">查看發布者與授權</string>
 </resources>

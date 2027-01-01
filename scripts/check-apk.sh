@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 apk=${1:?Supply an APK}
+mode=${2:-offline}
+case "$mode" in offline|sideload) ;; *) echo "Unknown APK check mode" >&2; exit 2 ;; esac
 tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/36.0.0"
 "$tools/zipalign" -c -P 16 -v 4 "$apk"
 work=$(mktemp -d)
@@ -18,8 +20,14 @@ while IFS= read -r -d '' lib; do
 done < <(find "$work" -name '*.so' -print0)
 permissions=$("$tools/aapt" dump permissions "$apk")
 printf '%s\n' "$permissions"
-if grep '^uses-permission' <<< "$permissions" | grep -Ev "name='(android\.permission\.(RECORD_AUDIO|FOREGROUND_SERVICE|FOREGROUND_SERVICE_MEDIA_PROJECTION)|com\.enfold\.studio\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'"; then
+expected='android\.permission\.(RECORD_AUDIO|FOREGROUND_SERVICE|FOREGROUND_SERVICE_MEDIA_PROJECTION)|com\.enfold\.studio\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+if [[ "$mode" == sideload ]]; then
+    expected+='|android\.permission\.INTERNET'
+    grep -F "uses-permission: name='android.permission.INTERNET'" <<< "$permissions"
+fi
+if grep '^uses-permission' <<< "$permissions" | grep -Ev "name='($expected)'"; then
     echo 'Unexpected permission' >&2
     exit 1
 fi
-if grep -Eq "android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CAMERA)" <<< "$permissions"; then exit 1; fi
+if grep -Eq "android\.permission\.(ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CAMERA)" <<< "$permissions"; then exit 1; fi
+if [[ "$mode" == offline ]] && grep -Fq "android.permission.INTERNET" <<< "$permissions"; then exit 1; fi

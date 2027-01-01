@@ -6,7 +6,7 @@ import org.junit.Test
 
 class EnfoldLanguageTest {
     @Test fun pickerNamesAreFixedEndonyms() {
-        assertEquals(listOf("系統預設", "繁體中文（臺灣）", "English", "日本語", "한국어"),
+        assertEquals(listOf("系統預設", "繁體中文", "English", "日本語", "한국어"),
             EnfoldLanguage.entries.map { it.label })
     }
 

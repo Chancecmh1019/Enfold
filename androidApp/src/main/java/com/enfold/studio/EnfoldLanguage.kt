@@ -5,7 +5,7 @@ import java.util.Locale
 /** These picker labels are endonyms, not translatable string resources. */
 internal enum class EnfoldLanguage(val tag: String?, val label: String) {
     System(null, "系統預設"),
-    TraditionalChinese("zh-TW", "繁體中文（臺灣）"),
+    TraditionalChinese("zh-TW", "繁體中文"),
     English("en", "English"),
     Japanese("ja", "日本語"),
     Korean("ko", "한국어");

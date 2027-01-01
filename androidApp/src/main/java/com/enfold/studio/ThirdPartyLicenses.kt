@@ -94,7 +94,8 @@ internal fun ThirdPartyLicenses(selectedId: String?, select: (String) -> Unit) {
         LinearProgressIndicator(Modifier.fillMaxWidth())
         return
     }
-    val available = entries.filter { it.modelAssets.isEmpty() || it.modelAssets.any(packaged::contains) }
+    val available = entries.filter { it.modelAssets.isEmpty() || it.modelAssets.any(packaged::contains) ||
+        (BuildConfig.SIDELOAD_AI_DELIVERY && it.id in setOf("llama", "realigned", "qwen")) }
     val selected = available.firstOrNull { it.id == selectedId }
     if (selected != null) {
         LicenseDocument(selected)

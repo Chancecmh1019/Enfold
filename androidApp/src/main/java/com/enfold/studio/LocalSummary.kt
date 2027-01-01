@@ -110,7 +110,7 @@ internal object LocalSummary {
     @StringRes
     fun unavailable(context: Context): Int? {
         if (Build.SUPPORTED_64_BIT_ABIS.isEmpty() || !hasEnoughMemory(context)) return R.string.local_ai_device
-        if (BuildConfig.PLAY_AI_DELIVERY) {
+        if (BuildConfig.PLAY_AI_DELIVERY || BuildConfig.SIDELOAD_AI_DELIVERY) {
             if (!LocalAiCpu.supported) return R.string.local_ai_cpu_unsupported
             if (!engine || SmartModelRuntime.get(context).installedFile() == null) return R.string.local_ai_not_packaged
             return null
@@ -236,7 +236,7 @@ internal object LocalSummary {
             throw OrganizerFailure(R.string.organizer_memory)
         }
         phase(OrganizerPhase.Reading)
-        val installed = if (BuildConfig.PLAY_AI_DELIVERY) SmartModelRuntime.get(context).installedFile()
+        val installed = if (BuildConfig.PLAY_AI_DELIVERY || BuildConfig.SIDELOAD_AI_DELIVERY) SmartModelRuntime.get(context).installedFile()
             ?: throw OrganizerFailure(R.string.local_ai_not_packaged) else null
         val format = installed?.model?.promptFormat() ?: OrganizerPromptFormat.Qwen
         val file = try {

@@ -213,12 +213,12 @@ def exercise_detail_layers(output, shots):
         raise RuntimeError(f"Inbox bounds changed on leaving selection: {before} -> {after_selection}")
     shots.append(screenshot_overlay(output, "inbox-after-selection.png", ("收件匣", text)))
 
-LANGUAGE_LABELS = ("系統預設", "繁體中文（臺灣）", "English", "日本語", "한국어")
+LANGUAGE_LABELS = ("系統預設", "繁體中文", "English", "日本語", "한국어")
 
 
 def exercise_language_picker(output, shots, prefix):
     for option, title in (("English", "Choose a language"), ("日本語", "言語を選択"),
-                          ("한국어", "언어 선택"), ("系統預設", "選擇語言"), ("繁體中文（臺灣）", "選擇語言")):
+                          ("한국어", "언어 선택"), ("系統預設", "選擇語言"), ("繁體中文", "選擇語言")):
         ui.tap_label(option)
         # Label values must not change even as the surrounding interface restarts in another locale.
         ui.wait_labels(title, *LANGUAGE_LABELS)
@@ -419,12 +419,12 @@ def review(apk, output):
             if language_enabled and key == "appearance" and not dark and scale == 1.0:
                 ui.tap_reachable("日本語")
                 ui.wait_labels("外観")
-                ui.tap_reachable("繁體中文（臺灣）")
+                ui.tap_reachable("繁體中文")
                 page("外觀")
                 ui.tap_reachable("選擇語言", tap=False)
                 ui.tap_reachable("한국어", tap=False)
                 shots.append(screenshot_overlay(output, "settings-language.png",
-                                                ("繁體中文（臺灣）", "日本語", "한국어")))
+                                                ("繁體中文", "日本語", "한국어")))
             if key == "about":
                 for nested_key, nested_title in ABOUT_CHILDREN:
                     seek(nested_title)
