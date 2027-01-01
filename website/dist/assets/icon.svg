@@ -1,8 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="512" height="512">
-  <rect width="108" height="108" rx="28" fill="#0B6B58"/>
-  <g fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M39 53V28H61L70 37V53M61 28V37H70M46 43H63"/>
-    <path d="M28 50H42L49 58H59L66 50H80V72Q80 80 72 80H36Q28 80 28 72Z"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="512" height="512">
+  <rect x="18" y="18" width="72" height="72" fill="#F2F2F2"/>
+  <path fill="#1C1C1C" d="M38,42a4,4 0,1 1,8,0a4,4 0,1 1,-8,0z"/>
+  <path fill="#1C1C1C" d="M50,42a4,4 0,1 1,8,0a4,4 0,1 1,-8,0z"/>
+  <path fill="#1C1C1C" d="M62,42a4,4 0,1 1,8,0a4,4 0,1 1,-8,0z"/>
+  <path fill="#1C1C1C" d="M38,54a4,4 0,1 1,8,0a4,4 0,1 1,-8,0z"/>
+  <path fill="#1C1C1C" d="M50,54a4,4 0,1 1,8,0a4,4 0,1 1,-8,0z"/>
+  <path fill="#1C1C1C" d="M62,54a4,4 0,1 1,8,0a4,4 0,1 1,-8,0z"/>
+  <path fill="#1C1C1C" d="M38,66a4,4 0,1 1,8,0a4,4 0,1 1,-8,0z"/>
+  <path fill="#1C1C1C" d="M50,66a4,4 0,1 1,8,0a4,4 0,1 1,-8,0z"/>
+  <path fill="#D71921" d="M62,66a4,4 0,1 1,8,0a4,4 0,1 1,-8,0z"/>
 </svg>
-
