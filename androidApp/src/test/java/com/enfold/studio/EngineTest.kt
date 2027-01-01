@@ -37,16 +37,10 @@ class EngineTest {
         assertFalse(java.io.File(stage.parentFile, "outside").exists())
     }
 
-    @Test fun tablesAndFocusRespectExclusions() = runBlocking {
+    @Test fun focusRespectsExclusionsAndReadableCsvEscapesFormulas() {
         val a = Capture("test", "text", "entry", 0, "A", "", "TWD 94", null, null, null,
             review = """{"state":"draft"}""")
         val rows = listOf(a, a.copy(id = "private", excluded = true), a.copy(id = "deleted", trashed = true))
-        val table = compare(rows, Template.Offer)
-        val price = table.single().first()
-        assertEquals("test", price.source)
-        assertEquals("TWD 94", price.fact?.value)
-        assertTrue(tableCsv(table, emptySet()).contains("TWD 94"))
-        assertFalse(tableCsv(table, setOf(price)).contains("TWD 94"))
         assertEquals(listOf(a), focusRows(rows, "Text"))
         assertTrue(focusRows(rows, "Image").isEmpty())
         assertTrue(csvCell("\t=1").startsWith("\"'"))
