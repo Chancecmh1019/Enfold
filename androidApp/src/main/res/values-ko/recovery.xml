@@ -88,7 +88,7 @@
     <string name="connection_offline_scope">연결된 외부 계정이 없습니다. 직접 공유하거나 내보내기 전까지는 라이브러리가 이 기기에만 보관됩니다.</string>
     <string name="connection_mic_granted">마이크: 허용됨</string>
     <string name="connection_mic_not_granted">마이크: 허용되지 않음</string>
-    <string name="connection_temporary_access">파일, 사진 및 연락처 선택 도구에서 고른 항목에만 Enfold가 접근할 수 있습니다.</string>
+    <string name="connection_temporary_access">파일 및 사진 선택 도구에서 고른 항목에만 Enfold가 접근할 수 있습니다.</string>
     <string name="connection_android_settings">Android에서 권한 관리</string>
     <string name="connection_capture_heading">콘텐츠 가져오기</string>
     <string name="connection_share_instructions">브라우저, 메일 또는 채팅 앱에서 공유를 탭하고 Enfold를 선택하십시오. 그 앱이 공유한 항목만 전달됩니다.</string>
@@ -96,9 +96,6 @@
     <string name="connection_url_label">웹 주소 붙여넣기</string>
     <string name="connection_preview_url">웹 주소 미리보기</string>
     <string name="connection_url_no_fetch">주소만 저장합니다. 웹페이지를 열거나 다운로드하지 않습니다.</string>
-    <string name="connection_contacts_heading">연락처</string>
-    <string name="connection_contact_scope">시스템 선택 도구에서 전화번호 하나를 선택하십시오. Enfold는 전체 주소록을 읽지 않습니다.</string>
-    <string name="connection_contact_confirm">확인한 후에만 이름과 번호가 이 기기에 저장됩니다.</string>
     <string name="memory_deadlines_first">마감일 강조 정보를 먼저 표시</string>
     <string name="organizer_queued">기기 내 정리 대기 중</string>
     <string name="organizer_waiting_ocr">텍스트 인식 대기 중</string>

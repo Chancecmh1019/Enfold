@@ -4,7 +4,6 @@
     <string name="backup_import_hint">可先預覽備份再還原。現有的項目與收藏集會保留。</string>
     <string name="backup_other_formats">其他格式</string>
     <string name="capture_add_url">新增網頁連結</string>
-    <string name="capture_add_contact">儲存聯絡電話</string>
     <string name="backup_settings_library_copy">收藏備份</string>
     <string name="backup_settings_library_help">備份項目與收藏集，日後可還原。匯入前可先預覽，現有內容會保留。</string>
     <string name="backup_settings_files">僅匯出檔案</string>

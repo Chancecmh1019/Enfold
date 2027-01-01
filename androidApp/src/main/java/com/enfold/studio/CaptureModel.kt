@@ -29,7 +29,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val services = CaptureService.get(app)
     private val store = services.store
     val automaticOrganizer = services.organizer
-    val organizerTextHistory = services.organizerTextHistory
+    val organizerTextUpdates = store.changes
     val webReading = services.webReading
     private val mutex = Mutex()
     private val drafts = DraftStore.get(app.filesDir)
@@ -404,19 +404,21 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
                 val deleted = store.destroySelected(ids)
                 LocalReminders.get(getApplication<Application>()).cancel(deleted.toSet())
                 automaticOrganizer.discard(deleted)
-                organizerTextHistory.discard(deleted)
+                services.organizerTextHistory.discard(deleted)
                 webReading?.discard(deleted)
             }
         }
     fun saveOrganizedText(id: String, expected: Long?, original: String, text: String, saved: () -> Unit) =
         action(R.string.saved, onSuccess = saved) {
             services.organizerHistoryGate.withLock {
-                check(store.findCurrentForOrganizer(id)?.allowsOrganization() == true) {
-                    "Organizer text is not available for this capture"
-                }
-                organizerTextHistory.save(id, expected, original, text)
+                store.saveOrganizedText(id, expected, original, text)
             }
         }
+
+    suspend fun organizedTextLatest(id: String) = withContext(Dispatchers.IO) { store.organizedTextLatest(id) }
+
+    suspend fun organizedTextPage(id: String, offset: Int, limit: Int) =
+        withContext(Dispatchers.IO) { store.organizedTextPage(id, offset, limit) }
 
     fun review(row: Capture, data: String, excluded: Boolean, saved: () -> Unit = {}) =
         action(R.string.saved, onSuccess = saved) { store.saveReview(row, data, excluded) }
@@ -479,9 +481,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun readable(uri: Uri, format: Readable) = action(R.string.read_done) {
         requireNotNull(resolver.openOutputStream(uri, "wt")).use { output ->
             store.readable(output, format) { row, emit ->
-                if (!organizerTextHistory.exportSections(row.id, emit)) {
-                    emit("Organized text", automaticOrganizer.markdownExportText(row.id))
-                }
+                emit("Organized text", automaticOrganizer.markdownExportText(row.id))
             }
         }
     }
@@ -689,6 +689,7 @@ private object CaptureService {
             organizer.stage(rows.filterNot { it.kind == "url" })
         }
         val organizerTextHistory = OrganizerTextHistory(File(app.noBackupFilesDir, "organizer-text-history"), ::sync)
+        store.legacyOrganizerHistory = organizerTextHistory
         return Services(store, memory, organizer, VoiceDraftFiles(app.filesDir, ::sync), organizerTextHistory, webReading).also {
             instance = it
             OfflineOcr(store).start()

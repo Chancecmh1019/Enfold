@@ -61,6 +61,20 @@ internal class OrganizerTextHistory(
         return true
     }
 
+    // The new store copies the immutable committed files within its DB transaction.
+    // No sidecar is removed by migration, including incomplete/orphaned folders.
+    @Synchronized
+    fun migrationSnapshot(id: String): Pair<String, Sequence<OrganizerTextRevision>>? {
+        val folder = itemDirectory(id)
+        val committed = entries(folder)
+        if (committed.isEmpty()) return null
+        val original = File(folder, "original.txt").readText()
+        return original to committed.asReversed().asSequence().map(::read)
+    }
+
+    @Synchronized
+    fun hasCommittedRevisions(id: String): Boolean = entries(itemDirectory(id)).isNotEmpty()
+
     /** Commit exactly one revision on explicit Save; regeneration does not write here. */
     @Synchronized
     fun save(id: String, expected: Long?, original: String, text: String): OrganizerTextRevision? {

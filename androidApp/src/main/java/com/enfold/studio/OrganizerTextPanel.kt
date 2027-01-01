@@ -25,17 +25,15 @@ import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldTextButton
 import com.enfold.studio.design.SettingsDestination
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 internal fun rememberOrganizerText(row: Capture, model: CaptureModel): State<Result<OrganizerTextRevision?>?> {
-    val store = model.organizerTextHistory
+    val updates = model.organizerTextUpdates
     val allowed = row.allowsOrganization()
-    return produceState<Result<OrganizerTextRevision?>?>(null, row.id, allowed, store) {
+    return produceState<Result<OrganizerTextRevision?>?>(null, row.id, allowed, model) {
         value = null
-        if (allowed) store.updates.collect {
-            value = withContext(Dispatchers.IO) { readOrganizerHistory { store.latest(row.id) } }
+        if (allowed) updates.collect {
+            value = readOrganizerHistory { model.organizedTextLatest(row.id) }
         }
     }
 }
@@ -120,20 +118,18 @@ internal fun OrganizerTextPanel(
         }
     }
     if (history && saved != null) {
-        OrganizerHistoryDialog(row.id, saved, model.organizerTextHistory) { history = false }
+        OrganizerHistoryDialog(row.id, saved, model) { history = false }
     }
 }
 
 @Composable
 private fun OrganizerHistoryDialog(
-    id: String, saved: OrganizerTextRevision, store: OrganizerTextHistory, dismiss: () -> Unit,
+    id: String, saved: OrganizerTextRevision, model: CaptureModel, dismiss: () -> Unit,
 ) {
     var offset by rememberSaveable(id) { mutableIntStateOf(0) }
     val page by produceState<Result<OrganizerTextPage>?>(null, id, saved.number, offset) {
         value = null
-        value = withContext(Dispatchers.IO) {
-            readOrganizerHistory { store.page(id, offset + 1, detailHistoryPageSize + 1) }
-        }
+        value = readOrganizerHistory { model.organizedTextPage(id, offset + 1, detailHistoryPageSize + 1) }
     }
     val result = page?.getOrNull()
     if (page?.isFailure == true) {

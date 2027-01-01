@@ -3,8 +3,6 @@
     <string name="permissions_mic_usage">音声メモを録音する場合にのみ使用します。</string>
     <string name="permissions_files">ファイル</string>
     <string name="permissions_files_body">Android のファイル選択画面では、選択したファイルにのみアクセスできます。Enfold はすべてのファイルへのアクセスを要求しません。</string>
-    <string name="permissions_contacts">連絡先</string>
-    <string name="permissions_contacts_body">Android の選択画面から取得するのは、選択した名前と電話番号のみです。保存前に内容を確認できます。Enfold が連絡先一覧を読み取ることはありません。</string>
     <string name="permissions_calendar">カレンダー</string>
     <string name="permissions_calendar_body">確認後にのみカレンダーアプリを開きます。予定を保存するかどうかは、カレンダーアプリで決まります。Enfold がカレンダーを直接読み取ったり変更したりすることはありません。</string>
     <string name="permissions_notifications">通知</string>

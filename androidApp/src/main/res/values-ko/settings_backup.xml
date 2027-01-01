@@ -5,7 +5,6 @@
     <string name="backup_import_hint">복원하기 전에 백업을 검토하십시오. 기존 항목과 컬렉션은 보존됩니다.</string>
     <string name="backup_other_formats">기타 형식</string>
     <string name="capture_add_url">웹 링크 추가</string>
-    <string name="capture_add_contact">연락처 번호 저장</string>
     <string name="backup_settings_library_copy">라이브러리 백업</string>
     <string name="backup_settings_library_help">항목과 컬렉션을 복원 가능한 백업으로 저장합니다. 가져오기 전에 내용을 확인할 수 있습니다.</string>
     <string name="backup_settings_files">파일만 내보내기</string>

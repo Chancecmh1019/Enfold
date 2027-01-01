@@ -39,7 +39,7 @@
     <string name="intro_access_camera">카메라</string>
     <string name="intro_access_camera_body">기기의 카메라 앱이 사진을 찍고 결과만 전달합니다. Enfold가 카메라 접근을 요청하지는 않습니다.</string>
     <string name="intro_access_other">파일 및 기타 앱</string>
-    <string name="intro_access_other_body">시스템은 선택한 파일이나 연락처만 공유합니다. 일정은 캘린더 앱에서 확인합니다.</string>
+    <string name="intro_access_other_body">시스템은 선택한 파일만 공유합니다. 일정은 캘린더 앱에서 확인합니다.</string>
     <string name="intro_allow_microphone">마이크 접근 허용</string>
     <string name="intro_microphone_allowed">마이크 접근이 허용되었습니다.</string>
     <string name="intro_restore">백업에서 복원</string>
@@ -48,6 +48,6 @@
     <string name="intro_ready_body">메모를 저장하거나 다른 앱에서 링크 또는 사진을 Enfold로 공유해 보십시오.</string>
     <string name="intro_next">다음</string>
     <string name="intro_system_access">추가 권한 불필요</string>
-    <string name="intro_system_files">Android 선택 도구를 통해 고른 사진, 파일 또는 연락처만 공유합니다.</string>
+    <string name="intro_system_files">Android 선택 도구를 통해 고른 사진이나 파일만 공유합니다.</string>
     <string name="intro_system_camera_calendar">시스템 카메라와 캘린더에서 각각 확인을 진행합니다.</string>
 </resources>

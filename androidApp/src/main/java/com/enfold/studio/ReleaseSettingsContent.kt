@@ -132,7 +132,6 @@ internal fun MicrophoneSettings(model: CaptureModel) {
         PermissionExplanation(R.string.intro_access_photos, R.string.intro_access_photos_body)
         PermissionExplanation(R.string.intro_access_camera, R.string.intro_access_camera_body)
         PermissionExplanation(R.string.permissions_files, R.string.permissions_files_body)
-        PermissionExplanation(R.string.permissions_contacts, R.string.permissions_contacts_body)
         PermissionExplanation(R.string.permissions_calendar, R.string.permissions_calendar_body)
         ReminderPreferences()
         PermissionExplanation(R.string.permissions_internet, when (network) {

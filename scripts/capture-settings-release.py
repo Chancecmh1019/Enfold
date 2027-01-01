@@ -560,8 +560,9 @@ def review(apk, output):
         ui.tap_label("收錄")
         ui.tap_reachable("文字、連結與語音", tap=False)
         shots.append(screenshot_overlay(output, f"{prefix}-capture-actions.png", ("文字、連結與語音",)))
-        ui.tap_reachable("儲存聯絡電話", tap=False)
-        shots.append(screenshot_overlay(output, f"{prefix}-capture-contact.png", ("儲存聯絡電話",)))
+        shown = labels(ui.snapshot())
+        if shown.intersection(("儲存聯絡電話", "儲存聯絡資訊")):
+            raise RuntimeError("The removed contact capture action is still visible.")
         ui.shell("input", "keyevent", "KEYCODE_BACK")
         ui.wait_labels("收件匣", "收藏集")
         ui.tap_label("收錄")

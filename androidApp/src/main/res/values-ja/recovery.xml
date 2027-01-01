@@ -87,7 +87,7 @@
     <string name="connection_offline_scope">外部アカウントには接続していません。共有または書き出しを選択しない限り、ライブラリはこの端末に残ります。</string>
     <string name="connection_mic_granted">マイク：許可済み</string>
     <string name="connection_mic_not_granted">マイク：未許可</string>
-    <string name="connection_temporary_access">ファイル、写真、連絡先の選択画面を使うと、選択した項目にのみ Enfold がアクセスできます。</string>
+    <string name="connection_temporary_access">ファイルと写真の選択画面を使うと、選択した項目にのみ Enfold がアクセスできます。</string>
     <string name="connection_android_settings">Android で権限を管理</string>
     <string name="connection_capture_heading">コンテンツの取り込み</string>
     <string name="connection_share_instructions">ブラウザ、メール、チャットの共有メニューで Enfold を選択してください。Enfold が受け取るのは、元のアプリが共有した項目だけです。</string>
@@ -95,9 +95,6 @@
     <string name="connection_url_label">ウェブアドレスを貼り付け</string>
     <string name="connection_preview_url">ウェブアドレスを確認</string>
     <string name="connection_url_no_fetch">保存するのはアドレスだけです。ウェブページは開かず、ダウンロードもしません。</string>
-    <string name="connection_contacts_heading">連絡先</string>
-    <string name="connection_contact_scope">システムの選択画面で電話番号を 1 件選択してください。Enfold は連絡先一覧を読み取りません。</string>
-    <string name="connection_contact_confirm">確認した後、名前と電話番号が端末に保存されます。</string>
     <string name="memory_deadlines_first">締め切りの要点を先に表示</string>
     <string name="organizer_queued">端末内での整理を待機中</string>
     <string name="organizer_waiting_ocr">文字認識を待機中</string>

@@ -201,8 +201,7 @@
     <string name="transcribe_with">Transcribe with %1$s</string>
     <string name="allow_mcp">Allow desktop MCP to preview title and 240 characters via selected ZIP</string>
     <string name="connections">Manual connections</string>
-    <string name="connections_help">Share from a browser, chat or mail app to capture only what it sends. Pick documents or encrypted backups using Files. A provider may sync its own files. Contacts require a preview before saving. No linked accounts. To remove local copies, delete them from Trash too.</string>
-    <string name="pick_number">Preview a contact number</string>
+    <string name="connections_help">Share from a browser, chat or mail app to capture only what it sends. Pick documents or encrypted backups using Files. A provider may sync its own files. No linked accounts. To remove local copies, delete them from Trash too.</string>
     <string name="map_check">Check address for Maps</string>
     <string name="map_query">Address or place</string>
     <string name="map_help">Only the displayed text goes to your maps app. It may use the network.</string>

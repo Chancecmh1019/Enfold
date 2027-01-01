@@ -80,7 +80,7 @@
     <string name="connection_offline_scope">目前未連結外部帳號。除非您主動分享或匯出，收藏內容只留在這部裝置。</string>
     <string name="connection_mic_granted">麥克風：已允許</string>
     <string name="connection_mic_not_granted">麥克風：尚未允許</string>
-    <string name="connection_temporary_access">系統檔案、照片和聯絡人選擇器只將您選取的項目交給 Enfold。</string>
+    <string name="connection_temporary_access">系統的檔案和照片選擇器只將您選取的項目交給 Enfold。</string>
     <string name="connection_android_settings">到 Android 管理權限</string>
     <string name="connection_capture_heading">匯入外部內容</string>
     <string name="connection_share_instructions">在瀏覽器、郵件或通訊軟體按「分享」，再選 Enfold。Enfold 只接收對方實際分享的那筆內容。</string>
@@ -88,9 +88,6 @@
     <string name="connection_url_label">貼上網址</string>
     <string name="connection_preview_url">預覽網址</string>
     <string name="connection_url_no_fetch">只儲存網址，不會開啟或下載網頁。</string>
-    <string name="connection_contacts_heading">聯絡人</string>
-    <string name="connection_contact_scope">用系統選擇器選一支電話。Enfold 不會讀取整本通訊錄。</string>
-    <string name="connection_contact_confirm">確認後才會將這筆姓名與電話儲存在本機。</string>
     <string name="memory_deadlines_first">截止提醒優先顯示</string>
     <string name="organizer_queued">等待在這部裝置上整理</string>
     <string name="organizer_waiting_ocr">等待辨識文字</string>

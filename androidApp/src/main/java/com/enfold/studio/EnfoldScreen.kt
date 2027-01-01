@@ -197,7 +197,6 @@ internal fun EnfoldScreen(
                 consumeCaptureMenu()
             }
         }
-        var capturingContact by rememberSaveable { mutableStateOf(false) }
         var pendingDestroyIds by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
         var center by rememberSaveable { mutableStateOf(false) }
         var searchFocus by remember { mutableStateOf(false) }
@@ -918,13 +917,11 @@ internal fun EnfoldScreen(
                                 }
                                 val file: () -> Unit = { adding = false; files.launch(readableDocumentMimeTypes) }
                                 val camera: () -> Unit = { adding = false; onTakePhoto() }
-                                val contact: () -> Unit = { adding = false; capturingContact = true }
                                 if (single) {
                                     AddTile(R.string.capture_composer_modes, Modifier.fillMaxWidth(), text)
                                     AddTile(R.string.capture_file, Modifier.fillMaxWidth(), file)
                                     AddTile(R.string.take_photo, Modifier.fillMaxWidth(), camera)
                                     AddTile(R.string.capture_photo, Modifier.fillMaxWidth(), photo)
-                                    AddTile(R.string.capture_add_contact, Modifier.fillMaxWidth(), contact)
                                 } else {
                                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                                         horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
@@ -939,10 +936,6 @@ internal fun EnfoldScreen(
                                         AddTile(R.string.take_photo, Modifier.weight(1f).fillMaxHeight(), camera)
                                         AddTile(R.string.capture_photo, Modifier.weight(1f).fillMaxHeight(), photo)
                                     }
-                                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                                        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                                        AddTile(R.string.capture_add_contact, Modifier.weight(1f).fillMaxHeight(), contact)
-                                    }
                                 }
                             }
                         }
@@ -950,7 +943,6 @@ internal fun EnfoldScreen(
                 }
             }
         }
-        if (capturingContact) ContactCaptureDialog(model, state.busy) { capturingContact = false }
         addingMembership?.let { captureId ->
             ScrollDialog(stringResource(R.string.collections), { addingMembership = null }) {
                 if (state.library.collections.isEmpty()) Text(stringResource(R.string.no_collections))
@@ -1624,7 +1616,6 @@ private fun AddTile(title: Int, modifier: Modifier, onClick: () -> Unit) {
         R.string.capture_photo -> R.drawable.ic_photo
         R.string.take_photo -> R.drawable.ic_take_photo
         R.string.capture_file -> R.drawable.ic_editorial_document
-        R.string.capture_add_contact -> R.drawable.ic_capture_contact
         else -> R.drawable.ic_widget_text
     }
     val colors = MaterialTheme.colorScheme

@@ -3,8 +3,6 @@
     <string name="permissions_mic_usage">Used only when you choose to record a voice note.</string>
     <string name="permissions_files">Files</string>
     <string name="permissions_files_body">The Android file picker grants access only to the files you select. Enfold does not request access to all files.</string>
-    <string name="permissions_contacts">Contacts</string>
-    <string name="permissions_contacts_body">The Android picker returns only the contact name and number you choose. You can review them before saving. Enfold does not read your address book.</string>
     <string name="permissions_calendar">Calendar</string>
     <string name="permissions_calendar_body">Enfold opens your calendar app only after you confirm the handoff. The calendar app decides whether to save the event. Enfold does not read or change your calendar directly.</string>
     <string name="permissions_notifications">Notifications</string>

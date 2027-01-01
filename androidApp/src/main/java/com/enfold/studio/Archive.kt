@@ -79,7 +79,9 @@ internal object Archive {
                 while (true) {
                     val entries = audit(row.id, historyPosition)
                     if (entries.isEmpty()) break
-                    entries.forEach { zip.line(it.encode()) }
+                    entries.forEach { entry ->
+                        if (JSONObject(entry.payload).optString("kind") != ORGANIZER_LEGACY_BLOCK_KIND) zip.line(entry.encode())
+                    }
                     historyPosition = entries.last().position
                 }
             }
@@ -121,6 +123,7 @@ internal object Archive {
         val collections = linkedMapOf<String, ManualCollection>()
         val versions = hashMapOf<String, Long>()
         val audit = hashMapOf<String, Long>()
+        val organizerHistory = hashMapOf<String, OrganizerArchiveSequence>()
         var embeddedHistoryFound = false
         var voiceReferenceFound = false
         fun writeHistory(kind: String, value: JSONObject, captureId: String, position: Long) {
@@ -129,6 +132,14 @@ internal object Archive {
             preceding[captureId] = position
             historySpool.write(value.put("stream", kind).toString().toByteArray(Charsets.UTF_8))
             historySpool.write('\n'.code)
+        }
+        fun stageAudit(row: ReviewAudit) {
+            val data = JSONObject(row.payload)
+            require(data.optString("kind") != ORGANIZER_LEGACY_BLOCK_KIND) { "Unexpected device-local history marker" }
+            data.organizerHistoryPart()?.let { part ->
+                organizerHistory.getOrPut(row.captureId, ::OrganizerArchiveSequence).accept(part)
+            }
+            writeHistory(REVIEW_AUDIT, row.encode(), row.captureId, row.position)
         }
         val items = linkedSetOf<CollectionItem>()
         var manifest: JSONObject? = null
@@ -151,7 +162,7 @@ internal object Archive {
                         val parts = splitCaptureHistory(row.id, row.review)
                         if (parts.review != row.review) embeddedHistoryFound = true
                         parts.versions.forEach { writeHistory(OCR_VERSIONS, it.encode(), it.captureId, it.position) }
-                        parts.audit.forEach { writeHistory(REVIEW_AUDIT, it.encode(), it.captureId, it.position) }
+                        parts.audit.forEach(::stageAudit)
                         val normalized = row.copy(review = parts.review)
                         onRecord(normalized)
                         spool.write(normalized.encode().toString().toByteArray(Charsets.UTF_8))
@@ -162,8 +173,7 @@ internal object Archive {
                         writeHistory(OCR_VERSIONS, row.encode(), row.captureId, row.position)
                     }
                     REVIEW_AUDIT -> forEachJson(zip, MAX_HISTORY_LINE) {
-                        val row = it.decodeAudit()
-                        writeHistory(REVIEW_AUDIT, row.encode(), row.captureId, row.position)
+                        stageAudit(it.decodeAudit())
                     }
                     COLLECTIONS -> forEachJson(zip, 2048) { value ->
                         val id = value.uuid("id")
@@ -196,6 +206,7 @@ internal object Archive {
         require(if (version >= 3) COLLECTIONS in seen && ITEMS in seen else COLLECTIONS !in seen && ITEMS !in seen)
         require(if (version >= 5) OCR_VERSIONS in seen && REVIEW_AUDIT in seen && !embeddedHistoryFound
             else OCR_VERSIONS !in seen && REVIEW_AUDIT !in seen)
+        organizerHistory.values.forEach(OrganizerArchiveSequence::finish)
         require(versions.keys.all { it in ids } && audit.keys.all { it in ids }) {
             "History refers to an absent capture"
         }

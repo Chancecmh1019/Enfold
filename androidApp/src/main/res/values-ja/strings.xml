@@ -196,8 +196,7 @@
     <string name="transcribe_with">%1$s で文字起こし</string>
     <string name="allow_mcp">選択した ZIP からデスクトップの MCP がタイトルと先頭 240 文字をプレビューすることを許可する</string>
     <string name="connections">外部アプリとの手動連携</string>
-    <string name="connections_help">ブラウザ、チャット、メールから共有すると、元のアプリが渡した内容だけが取り込まれます。ファイル選択画面で、文書や暗号化したバックアップを選べます。ファイル提供元が独自に同期する場合があります。連絡先は保存前に確認してください。連携済みのアカウントはありません。端末内のコピーを消すには、ゴミ箱からも削除してください。</string>
-    <string name="pick_number">連絡先の電話番号を確認</string>
+    <string name="connections_help">ブラウザ、チャット、メールから共有すると、元のアプリが渡した内容だけが取り込まれます。ファイル選択画面で、文書や暗号化したバックアップを選べます。ファイル提供元が独自に同期する場合があります。連携済みのアカウントはありません。端末内のコピーを消すには、ゴミ箱からも削除してください。</string>
     <string name="map_check">地図で開く住所を確認</string>
     <string name="map_query">住所または地名</string>
     <string name="map_help">表示中のテキストだけが地図アプリに送られます。地図アプリはインターネットに接続する場合があります。</string>

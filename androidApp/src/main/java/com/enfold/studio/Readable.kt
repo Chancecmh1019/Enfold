@@ -32,10 +32,10 @@ internal class ReadableWriter(private val output: OutputStream, private val form
             "Start UTF16", "End UTF16 Exclusive", "Text").csv().toByteArray())
     }
 
-    fun append(
+    suspend fun append(
         row: Capture,
         asset: (String) -> java.io.File,
-        organizerMarkdown: ((Capture, (String, String) -> Unit) -> Unit)? = null,
+        organizerMarkdown: (suspend (Capture, (String, String) -> Unit) -> Unit)? = null,
     ) {
         val date = java.time.Instant.ofEpochMilli(row.created).toString()
         if (format == Readable.Evidence) {

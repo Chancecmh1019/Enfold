@@ -28,6 +28,9 @@ assert {path.name for path in kotlin.rglob("*.kt")
 assert {path.name for path in kotlin.rglob("*.kt")
         if "service.schedule(row.id, time)" in path.read_text(encoding="utf-8")} == {"ReminderUi.kt"}
 assert "OrganizerReminderAction(row)" in (kotlin / "LocalSummary.kt").read_text(encoding="utf-8")
+assert not any(re.search(r"ContactsContract|ContactCaptureDialog|R\.string\.capture_add_contact",
+                         path.read_text(encoding="utf-8")) for path in kotlin.rglob("*.kt"))
+assert not (src / "res/drawable/ic_capture_contact.xml").exists()
 requested_permissions = {node.attrib[android + "name"] for node in manifest.findall("uses-permission")
                          if node.get("{http://schemas.android.com/tools}node") != "remove"}
 assert {"android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"} <= requested_permissions

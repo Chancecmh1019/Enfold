@@ -26,6 +26,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.security.MessageDigest
 import java.util.UUID
+import org.json.JSONObject
 
 internal const val MAX_ASSET = 64L * 1024 * 1024
 internal const val MAX_TEXT = 32_768
@@ -94,6 +95,7 @@ internal class CaptureStore(
 ) {
     private val lock = Mutex()
     internal var stageNewOrganization: (List<Capture>) -> Unit = {}
+    internal var legacyOrganizerHistory: OrganizerTextHistory? = null
     private val revision = MutableStateFlow(0L)
     val changes = revision.asStateFlow()
     private fun changed() { revision.value++ }
@@ -578,7 +580,7 @@ internal class CaptureStore(
 
     suspend fun reviewAudit(id: String, offset: Int, limit: Int): List<ReviewAudit> = lock.withLock {
         require(offset >= 0 && limit in 1..64)
-        records.reviewAudit(id, offset, limit)
+        records.actionAudit(id, offset, limit)
     }
 
     suspend fun hasCalendarHandoff(eventKey: String): Boolean = lock.withLock {
@@ -853,6 +855,129 @@ internal class CaptureStore(
         changed()
     }
 
+    suspend fun organizedTextLatest(id: String): OrganizerTextRevision? = lock.withLock {
+        if (records.find(id)?.allowsOrganization() != true) return@withLock null
+        migrateOrganizerHistoryLocked(id)
+        latestOrganizerRevisionLocked(id)
+    }
+
+    suspend fun organizedTextPage(id: String, offset: Int, limit: Int): OrganizerTextPage = lock.withLock {
+        require(offset >= 0 && limit in 1..64)
+        if (records.find(id)?.allowsOrganization() != true) return@withLock OrganizerTextPage(null, null, emptyList())
+        migrateOrganizerHistoryLocked(id)
+        val page = mutableListOf<OrganizerTextRevision>()
+        var current: OrganizerTextRevision? = null
+        var remainingSkip = offset
+        visitOrganizerRevisionsLocked(id) { value ->
+            if (current == null) current = value
+            if (remainingSkip > 0) remainingSkip-- else page += value
+            page.size < limit
+        }
+        OrganizerTextPage(organizerOriginalLocked(id), current, page)
+    }
+
+    suspend fun saveOrganizedText(id: String, expected: Long?, machine: String, text: String) = lock.withLock {
+        check(records.find(id)?.allowsOrganization() == true) { "Organizer review is unavailable for this capture" }
+        require(text.isNotBlank())
+        migrateOrganizerHistoryLocked(id)
+        val current = latestOrganizerRevisionLocked(id)
+        check(expected == current?.number) { "Organized text changed while editing" }
+        val previous = current?.text ?: machine
+        require(text.length <= maxOf(OrganizerTextHistory.MAX_EDIT, previous.length))
+        if (text == previous) return@withLock current
+        val next = OrganizerTextRevision(Math.addExact(current?.number ?: 0L, 1L), text,
+            java.time.Instant.now().toString())
+        records.atomically {
+            var audit = records.lastReviewAuditPosition(id)
+            if (current == null) audit = writeOrganizerParts(id, audit, 0L, null, machine)
+            writeOrganizerParts(id, audit, next.number, next.recordedAt, next.text)
+        }
+        changed()
+        next
+    }
+
+    /** The legacy sidecar is a read-only source; migration, including the original, is atomic. */
+    private suspend fun migrateOrganizerHistoryLocked(id: String) {
+        val legacy = legacyOrganizerHistory ?: return
+        if (!legacy.hasCommittedRevisions(id) ||
+            records.hasOrganizerHistory(id, includeLegacyBlock = true)
+        ) return
+        val (original, edits) = legacy.migrationSnapshot(id) ?: return
+        records.atomically {
+            var position = writeOrganizerParts(id, records.lastReviewAuditPosition(id), 0L, null, original)
+            var next = 1L
+            for (edit in edits) {
+                currentCoroutineContext().ensureActive()
+                require(edit.number == next++)
+                position = writeOrganizerParts(id, position, edit.number, edit.recordedAt, edit.text)
+            }
+        }
+    }
+
+    private suspend fun writeOrganizerParts(
+        id: String, previous: Long, number: Long, at: String?, text: String,
+    ): Long {
+        var cursor = previous
+        for (part in organizerHistoryParts(number, at, text)) {
+            cursor = Math.addExact(cursor, 1L)
+            require(cursor < Long.MAX_VALUE)
+            records.putReviewAudit(listOf(ReviewAudit(id, cursor, part.payload())))
+        }
+        return cursor
+    }
+
+    private suspend fun organizerOriginalLocked(id: String): String? = records.readOrganizerOriginal(id)
+
+    private suspend fun latestOrganizerRevisionLocked(id: String): OrganizerTextRevision? {
+        var latest: OrganizerTextRevision? = null
+        visitOrganizerRevisionsLocked(id) {
+            latest = it
+            false
+        }
+        return latest
+    }
+
+    private suspend fun visitOrganizerRevisionsLocked(id: String, visit: (OrganizerTextRevision) -> Boolean) {
+        val pieces = ArrayList<OrganizerHistoryPart>()
+        records.visitAuditNewest(id) { entry ->
+            val part = JSONObject(entry.payload).organizerHistoryPart() ?: return@visitAuditNewest true
+            if (part.number == 0L) {
+                check(pieces.isEmpty())
+                return@visitAuditNewest false
+            }
+            val group = pieces.firstOrNull()
+            check(group == null || part.number == group.number && part.total == group.total && part.recordedAt == group.recordedAt)
+            check(part.index == part.total - pieces.size - 1)
+            pieces += part
+            if (part.index == 0) {
+                val value = OrganizerTextRevision(part.number, pieces.asReversed().joinToString("") { it.text },
+                    checkNotNull(part.recordedAt))
+                pieces.clear()
+                visit(value)
+            } else true
+        }
+        check(pieces.isEmpty())
+    }
+
+    private suspend fun exportOrganizerSectionsLocked(id: String, emit: (String, String) -> Unit): Boolean {
+        migrateOrganizerHistoryLocked(id)
+        var first = true
+        visitOrganizerRevisionsLocked(id) { item ->
+            val title = if (first) "Organized text (current)" else
+                "Organized text revision ${item.number} (${item.recordedAt})"
+            first = false
+            emit(title, item.text)
+            true
+        }
+        if (!first) organizerOriginalLocked(id)?.let { emit("Organized text before editing", it) }
+        return !first
+    }
+
+    private suspend fun archiveAuditAfterLocked(id: String, position: Long): List<ReviewAudit> {
+        if (position == 0L) migrateOrganizerHistoryLocked(id)
+        return records.reviewAuditAfter(id, position)
+    }
+
     suspend fun readable(
         out: OutputStream,
         format: Readable,
@@ -864,7 +989,11 @@ internal class CaptureStore(
                 currentCoroutineContext().ensureActive()
                 val page = records.pageAfter(cursor)
                 if (page.isEmpty()) break
-                page.filterNot { it.trashed }.forEach { writer.append(it, ::asset, organizerMarkdown) }
+                page.filterNot { it.trashed }.forEach { row ->
+                    writer.append(row, ::asset) { item, emit ->
+                        if (!exportOrganizerSectionsLocked(item.id, emit)) organizerMarkdown?.invoke(item, emit)
+                    }
+                }
                 cursor = page.last().id
             }
         }
@@ -876,7 +1005,7 @@ internal class CaptureStore(
         if (scope == BackupScope.All) {
             Archive.write(out, records.count(), records::pageAfter, ::asset,
                 CollectionBackup(records.collections(), records.collectionItems()),
-                records::ocrVersionsAfter, records::reviewAuditAfter)
+                records::ocrVersionsAfter, ::archiveAuditAfterLocked)
             return@withLock
         }
 
@@ -906,7 +1035,7 @@ internal class CaptureStore(
             val found = ids.binarySearch(cursor)
             val start = if (found >= 0) found + 1 else -found - 1
             ids.subList(start, start + minOf(32, ids.size - start)).map { checkNotNull(records.find(it)) }
-        }, ::asset, scopedLibrary, records::ocrVersionsAfter, records::reviewAuditAfter)
+        }, ::asset, scopedLibrary, records::ocrVersionsAfter, ::archiveAuditAfterLocked)
     }
 
     suspend fun prepareRestore(input: InputStream, password: CharArray? = null): PreparedRestore = lock.withLock {
@@ -996,6 +1125,7 @@ internal class CaptureStore(
                 val batch = ArrayList<Capture>(32)
                 val published = hashSetOf<String>()
                 val importedIds = hashSetOf<String>()
+                val legacyCollisionIds = mutableSetOf<String>()
                 spool.inputStream().use { rows ->
                     Archive.forEachRecord(rows) { row ->
                         if (records.exists(row.id)) {
@@ -1015,6 +1145,7 @@ internal class CaptureStore(
                                 publish(tmp, hash)
                             }
                             importedIds += row.id
+                            if (legacyOrganizerHistory?.hasCommittedRevisions(row.id) == true) legacyCollisionIds += row.id
                             batch += row
                             imported++
                             if (batch.size == 32) {
@@ -1030,6 +1161,16 @@ internal class CaptureStore(
                         onVersion = { if (it.captureId in importedIds) records.putOcrVersion(it) },
                         onAudit = { if (it.captureId in importedIds) records.putReviewAudit(listOf(it)) },
                     )
+                }
+                // A sidecar left behind by an interrupted permanent deletion belongs to the
+                // deleted capture, not to a restored record with the same ID. Keep it intact.
+                for (id in legacyCollisionIds) {
+                    if (!records.hasOrganizerHistory(id)) {
+                        val position = Math.addExact(records.lastReviewAuditPosition(id), 1L)
+                        require(position < Long.MAX_VALUE)
+                        val payload = JSONObject().put("kind", ORGANIZER_LEGACY_BLOCK_KIND).toString()
+                        records.putReviewAudit(listOf(ReviewAudit(id, position, payload)))
+                    }
                 }
                 val existingCollections = records.collections().mapTo(hashSetOf()) { it.id }
                 val importedCollections = library.collections.filterNot { it.id in existingCollections }
