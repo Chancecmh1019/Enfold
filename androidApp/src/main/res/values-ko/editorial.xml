@@ -20,7 +20,7 @@
     <string name="intro_begin_setup">Enfold 설정</string>
     <string name="intro_setup_title">받은편지함 설정</string>
     <string name="intro_apply_appearance">환경설정을 저장하고 받은편지함 열기</string>
-    <string name="intro_appearance_body">받은편지함의 모양을 선택하세요. Enfold에는 계정이 필요하지 않으며, 나중에 이 설정을 바꿀 수 있습니다.</string>
+    <string name="intro_appearance_body">받은편지함의 모양을 선택하십시오. Enfold에는 계정이 필요하지 않으며, 나중에 이 설정을 바꿀 수 있습니다.</string>
     <string name="settings_processing">기기 내 처리</string>
     <string name="settings_processing_summary">자동 텍스트 인식, 인식 대기열 및 바로가기</string>
     <string name="settings_library">라이브러리 및 바로가기</string>
@@ -33,7 +33,7 @@
     <string name="intro_permissions">권한 및 접근</string>
     <string name="intro_permissions_body">마이크 접근은 선택 사항입니다. 음성 메모를 녹음할 때만 필요합니다.</string>
     <string name="intro_access_voice">마이크</string>
-    <string name="intro_access_voice_body">음성 메모를 녹음하려면 허용하세요. 허용하지 않고도 계속할 수 있습니다.</string>
+    <string name="intro_access_voice_body">음성 메모를 녹음하려면 허용하십시오. 허용하지 않고도 계속할 수 있습니다.</string>
     <string name="intro_access_photos">사진 보관함</string>
     <string name="intro_access_photos_body">Enfold는 Android 선택 도구에서 고른 이미지만 읽을 수 있습니다. 전체 사진 보관함에 대한 접근 권한은 요청하지 않습니다.</string>
     <string name="intro_access_camera">카메라</string>
@@ -45,7 +45,7 @@
     <string name="intro_restore">백업에서 복원</string>
     <string name="intro_restore_body">가져오기 전에 Enfold 백업을 미리 확인할 수 있습니다. 기존 항목은 그대로 유지됩니다.</string>
     <string name="intro_ready">받은편지함이 준비되었습니다</string>
-    <string name="intro_ready_body">메모를 저장하거나 다른 앱에서 링크 또는 사진을 Enfold로 공유해 보세요.</string>
+    <string name="intro_ready_body">메모를 저장하거나 다른 앱에서 링크 또는 사진을 Enfold로 공유해 보십시오.</string>
     <string name="intro_next">다음</string>
     <string name="intro_system_access">추가 권한 불필요</string>
     <string name="intro_system_files">Android 선택 도구를 통해 고른 사진, 파일 또는 연락처만 공유합니다.</string>

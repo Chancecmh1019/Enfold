@@ -9,8 +9,8 @@
     <string name="local_ai_device">로컬 AI를 사용하려면 지원되는 64비트 기기와 더 많은 메모리가 필요합니다.</string>
     <string name="local_ai_delivery">Google Play가 Enfold와 함께 모델을 설치합니다. 계정, 모델 파일 또는 체크섬을 직접 입력할 필요가 없습니다.</string>
     <string name="local_ai_excerpt">처음 %1$d자만 사용합니다.</string>
-    <string name="local_ai_error">요약하지 못했습니다. 메모리나 저장공간을 확보한 후 다시 시도하세요.</string>
-    <string name="local_ai_review">AI가 만든 초안입니다. 원본과 비교해 확인하세요.</string>
+    <string name="local_ai_error">요약하지 못했습니다. 메모리나 저장공간을 확보한 후 다시 시도하십시오.</string>
+    <string name="local_ai_review">AI가 만든 초안입니다. 원본과 비교해 확인하십시오.</string>
     <string name="storage_models">로컬 AI 캐시</string>
     <string name="local_ai_pack_size">설치된 모델: %1$s</string>
     <string name="local_ai_cache_size">준비된 모델 사본: %1$s</string>

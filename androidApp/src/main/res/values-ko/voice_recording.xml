@@ -9,6 +9,6 @@
     <string name="voice_discarding">녹음을 버리는 중…</string>
     <string name="voice_pause_preview">미리 듣기 일시중지</string>
     <string name="voice_preview_failed">이 녹음을 재생하지 못했습니다. 초안은 그대로 남아 있습니다.</string>
-    <string name="voice_review_failed">녹음이 아직 남아 있습니다. 다시 시도하거나 녹음을 버리세요.</string>
-    <string name="voice_consent">동의를 얻은 경우에만 녹음하세요. 녹음을 중지해도 자동으로 전송하지 않습니다.</string>
+    <string name="voice_review_failed">녹음이 아직 남아 있습니다. 다시 시도하거나 녹음을 폐기하십시오.</string>
+    <string name="voice_consent">동의를 얻은 경우에만 녹음하십시오. 녹음을 중지해도 자동으로 전송하지 않습니다.</string>
 </resources>

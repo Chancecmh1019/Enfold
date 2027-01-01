@@ -15,7 +15,7 @@
     <string name="inbox_no_actions">검토할 항목 없음</string>
     <string name="inbox_has_actions">검토할 항목 있음</string>
     <string name="inbox_action_empty">검토를 기다리는 작업이 없습니다.</string>
-    <string name="inbox_action_ready">저장한 항목에서 찾은 추천 작업을 검토하세요.</string>
+    <string name="inbox_action_ready">저장한 항목에서 찾은 추천 작업을 검토하십시오.</string>
     <string name="inbox_filter_notes">메모</string>
     <string name="inbox_review_heading">작업</string>
     <string name="search_empty_library">아직 검색할 항목이 없습니다</string>

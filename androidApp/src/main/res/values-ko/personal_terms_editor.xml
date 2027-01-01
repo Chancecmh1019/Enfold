@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="terms_editor_help">단어나 문구를 하나씩 추가하세요. 저장을 선택하기 전에는 변경사항이 이 편집기에만 남습니다.</string>
+    <string name="terms_editor_help">단어나 문구를 하나씩 추가하십시오. 저장을 선택하기 전에는 변경사항이 이 편집기에만 남습니다.</string>
     <string name="terms_editor_empty">아직 이 목록에 단어가 없습니다.</string>
     <string name="terms_discard_warning">저장하지 않은 개인 사전 변경사항이 있습니다.</string>
     <string name="terms_keep_editing">계속 편집</string>
     <string name="terms_discard_changes">변경사항 버리기</string>
-    <string name="terms_save_conflict">다른 화면에서 저장된 목록이 변경되었습니다. 최신 목록을 보려면 편집기를 닫았다가 다시 여세요.</string>
-    <string name="terms_invalid">쉼표나 줄바꿈 없이 새로운 문구를 입력하세요. 목록의 길이 제한도 확인하세요.</string>
+    <string name="terms_save_conflict">다른 화면에서 저장된 목록이 변경되었습니다. 최신 목록을 보려면 편집기를 닫았다가 다시 여십시오.</string>
+    <string name="terms_invalid">쉼표나 줄바꿈 없이 새로운 문구를 입력하십시오. 목록의 길이 제한도 확인하십시오.</string>
     <string name="terms_organizer_help">기기 내 정리 기능을 사용할 수 있으면 원문에서 찾은 저장된 단어를 제목의 표기에 참고합니다. 녹음 방식이나 음성 인식 결과는 바뀌지 않습니다.</string>
 </resources>

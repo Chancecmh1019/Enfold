@@ -38,6 +38,15 @@ for locale in ("values-zh-rTW", "values-ja", "values-ko"):
             assert all(t == base_formats.get(q, base_formats["other"]) for q, t in actual_formats.items()), (locale, key)
         else:
             assert tokens(entry) == tokens(base), (locale, key, tokens(entry), tokens(base))
+    # These checks catch clear register regressions, not all tone or translation issues.
+    for key, entry in localized.items():
+        value = "".join(entry.itertext())
+        if locale == "values-zh-rTW":
+            assert not re.search(r"你", value), (locale, key, "Use the formal pronoun.")
+        if locale == "values-ko":
+            assert not re.search(r"[가-힣](?:세요|어요|아요|해요|예요|이에요|돼요|나요)(?=[.?!]|\\n|$)", value), (
+                locale, key, "Use the formal Korean sentence ending."
+            )
     print(f"{locale}: {len(localized)} keys validated")
 
 locales = ET.parse(ROOT / "xml/locales_config.xml").getroot()

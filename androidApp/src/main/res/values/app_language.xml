@@ -2,5 +2,5 @@
 <resources>
     <string name="app_language_title">Choose a language</string>
     <string name="app_language_intro_body">Choose the language used for menus and the rest of setup. This does not change your saved content. You can switch later in Settings.</string>
-    <string name="app_language_change_failed">Could not change the app language. Try again.</string>
+    <string name="app_language_change_failed">The app language could not be changed. Please try again.</string>
 </resources>

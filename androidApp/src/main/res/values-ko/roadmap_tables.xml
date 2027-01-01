@@ -17,7 +17,7 @@
     <string name="roadmap_tables_accept">수락</string>
     <string name="roadmap_tables_reject">거부</string>
     <string name="roadmap_tables_source">원본 보기</string>
-    <string name="roadmap_tables_stale">원본이 바뀌었거나 사용할 수 없습니다. 표를 다시 만드세요.</string>
+    <string name="roadmap_tables_stale">원본이 바뀌었거나 사용할 수 없습니다. 표를 다시 만드십시오.</string>
     <string name="roadmap_tables_csv">CSV 내보내기 확인</string>
     <string name="roadmap_tables_markdown">Markdown 내보내기 확인</string>
 </resources>

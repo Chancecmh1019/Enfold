@@ -109,7 +109,7 @@
     <string name="manage_trash_items">選取項目</string>
     <string name="confirm_delete_selected">要從 Enfold 永久刪除這 %1$d 筆嗎？仍供其他項目使用的原檔會保留。此操作無法復原。</string>
     <string name="perf_diagnostics">診斷</string>
-    <string name="perf_explanation">使用內建範例測量耗時，不會讀取你儲存的內容。</string>
+    <string name="perf_explanation">使用內建範例測量耗時，不會讀取您儲存的內容。</string>
     <string name="perf_test_model">測試模型</string>
     <string name="perf_test_ocr">測試文字辨識</string>
     <string name="perf_testing">正在執行測試…</string>

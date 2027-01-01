@@ -26,7 +26,7 @@
     <string name="smart_model_replace">이 모델로 변경</string>
     <string name="smart_model_download">모델 다운로드</string>
     <string name="smart_model_checking">다운로드한 모델 파일을 확인하는 중…</string>
-    <string name="smart_model_problem_request">Google Play에서 다운로드를 시작하거나 완료하지 못했습니다. 다시 시도하세요.</string>
+    <string name="smart_model_problem_request">Google Play에서 다운로드를 시작하거나 완료하지 못했습니다. 다시 시도하십시오.</string>
     <string name="smart_model_space">모델을 저장할 공간이 부족합니다.</string>
     <string name="smart_model_problem_remove">이전 모델이 제거되지 않아 다른 모델을 다운로드하지 않았습니다.</string>
     <string name="smart_model_problem_integrity">다운로드한 파일이 검증된 모델과 일치하지 않아 사용하지 않습니다.</string>
@@ -34,9 +34,9 @@
     <string name="smart_model_replace_confirm">%1$s 모델을 다운로드하기 전에 이전 정리 모델을 제거합니다. 저장한 항목은 이 기기에 보관됩니다.</string>
     <string name="smart_model_download_confirm">Google Play가 약 %1$s의 모델 파일을 다운로드합니다. Enfold는 파일을 확인한 다음 사용합니다.</string>
     <string name="smart_model_remove_confirm">이 기기에서 %1$s 모델을 제거합니다. 저장한 항목은 영향을 받지 않습니다.</string>
-    <string name="smart_model_problem_inference">기기 내 기본 검사를 통과하지 못한 모델은 사용하지 않습니다. 여유 메모리를 확인하거나 다른 모델을 선택하세요.</string>
+    <string name="smart_model_problem_inference">기기 내 기본 검사를 통과하지 못한 모델은 사용하지 않습니다. 여유 메모리를 확인하거나 다른 모델을 선택하십시오.</string>
     <string name="smart_model_sideload_note">이 사이드로드 버전은 선택한 모델만 Hugging Face에서 다운로드합니다. 저장한 항목은 전송되지 않으며 추론은 기기에서 오프라인으로 실행됩니다.</string>
     <string name="smart_model_sideload_confirm">현재 연결을 사용해 Hugging Face에서 약 %1$s를 다운로드합니다. Enfold는 파일을 검증하고 기기 내 테스트를 통과한 뒤 모델을 활성화합니다.</string>
-    <string name="smart_model_sideload_error">모델을 다운로드하지 못했거나 검증에 실패했습니다. 연결과 남은 저장 공간을 확인한 후 다시 시도해 주세요.</string>
+    <string name="smart_model_sideload_error">모델을 다운로드하지 못했거나 검증에 실패했습니다. 연결과 남은 저장 공간을 확인한 후 다시 시도해 주십시오.</string>
     <string name="smart_model_sideload_license">게시자 및 라이선스 보기</string>
 </resources>
