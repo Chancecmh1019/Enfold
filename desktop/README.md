@@ -31,8 +31,13 @@ Reading lines retain a bounded width even when the window is maximized.
 
 ```sh
 python3 -B desktop/test_enfold.py
-xvfb-run -a --server-args="-screen 0 1440x900x24" python3 -B desktop/test_viewer.py
+python3 -B desktop/test_viewer.py  # Run in an active graphical session with a window manager.
 ```
+
+Linux CI runs the same test under Xvfb with Openbox. A bare X server has no
+window-manager focus policy when the pointer is outside a resized window, so
+it is not the supported keyboard-focus test environment. For the exact
+headless command, see [Desktop viewer review](../.github/workflows/desktop-adaptive.yml).
 
 The graphical check opens real synthetic JSON and ZIP exports with the local
 reader. It exercises windowed and maximized-like sizes, a narrow window,
