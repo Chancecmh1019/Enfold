@@ -1,0 +1,22 @@
+<resources>
+    <string name="roadmap_tables_vendor">Vendor</string>
+    <string name="roadmap_tables_total">Total</string>
+    <string name="roadmap_tables_quantity">Quantity</string>
+    <string name="roadmap_tables_event">Event</string>
+    <string name="roadmap_tables_date">Date</string>
+    <string name="roadmap_tables_place">Place</string>
+    <string name="roadmap_tables_task">Task</string>
+    <string name="roadmap_tables_deadline">Deadline</string>
+    <string name="roadmap_tables_status">Status</string>
+    <string name="roadmap_tables_unknown">Unknown</string>
+    <string name="roadmap_tables_suggested">Suggested</string>
+    <string name="roadmap_tables_accepted">Verified quote</string>
+    <string name="roadmap_tables_corrected">Human correction</string>
+    <string name="roadmap_tables_rejected">Rejected</string>
+    <string name="roadmap_tables_accept">Accept</string>
+    <string name="roadmap_tables_reject">Reject</string>
+    <string name="roadmap_tables_source">View source</string>
+    <string name="roadmap_tables_stale">Source changed or unavailable. Rebuild the table.</string>
+    <string name="roadmap_tables_csv">Confirm CSV export</string>
+    <string name="roadmap_tables_markdown">Confirm Markdown export</string>
+</resources>
