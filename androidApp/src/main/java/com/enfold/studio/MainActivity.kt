@@ -13,6 +13,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -54,6 +55,12 @@ class MainActivity : ComponentActivity() {
     private var pendingWebLink by mutableStateOf<String?>(null)
     private var captureMenuRequested by mutableStateOf(false)
     private var pendingPhoto: File? = null
+    private val widgetPhotos = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) {
+        if (it.isNotEmpty()) model.files(it, "photo")
+    }
+    private val widgetFiles = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
+        if (it.isNotEmpty()) model.files(it, "file")
+    }
     private val welcomeRestore = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) model.inspectBackup(uri)
     }
@@ -198,6 +205,21 @@ class MainActivity : ComponentActivity() {
 
     private fun dispatchCapture(incoming: Intent) {
         if (incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        if (incoming.action == ACTION_CHOOSE_CAPTURE_PHOTOS || incoming.action == ACTION_CHOOSE_CAPTURE_FILES) {
+            introVisible = false
+            try {
+                if (incoming.action == ACTION_CHOOSE_CAPTURE_PHOTOS) {
+                    widgetPhotos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                } else {
+                    widgetFiles.launch(arrayOf("*/*"))
+                }
+            } catch (_: ActivityNotFoundException) {
+                model.platformFailure(R.string.operation_error)
+            } catch (_: SecurityException) {
+                model.platformFailure(R.string.operation_error)
+            }
+            return
+        }
         if (incoming.action == ACTION_CAPTURE_MENU) {
             introVisible = false
             captureMenuRequested = true

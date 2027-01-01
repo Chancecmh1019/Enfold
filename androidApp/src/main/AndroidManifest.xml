@@ -43,12 +43,26 @@
                 <data android:scheme="https"/>
             </intent-filter>
         </activity>
-        <receiver android:name=".CaptureWidget" android:exported="false" android:label="@string/capture_widget_label">
+        <receiver android:name=".CaptureWidget" android:exported="false" android:label="@string/widget_small_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
                 <action android:name="android.intent.action.LOCALE_CHANGED"/>
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/capture_widget"/>
+        </receiver>
+        <receiver android:name=".CaptureWidgetMedium" android:exported="false" android:label="@string/widget_medium_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.LOCALE_CHANGED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/capture_widget_medium"/>
+        </receiver>
+        <receiver android:name=".CaptureWidgetLarge" android:exported="false" android:label="@string/widget_large_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.LOCALE_CHANGED"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/capture_widget_large"/>
         </receiver>
         <provider
             android:name=".CameraOutputProvider"

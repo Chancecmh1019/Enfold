@@ -31,7 +31,6 @@ internal fun SettingsSection(title: Int, content: @Composable ColumnScope.() -> 
 
 @Composable
 internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, termsAvailable: Boolean) {
-    val context = LocalContext.current
     val paused by model.ocrPaused.collectAsState()
     val automatic by model.autoImageOcr.collectAsState()
     val queue by model.ocrQueue.collectAsState()
@@ -40,12 +39,14 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
     SettingsSection(R.string.release_ocr_section) {
         ToggleLine(R.string.release_auto_ocr, automatic == true, automatic != null && !busy, model::setAutoImageOcr)
         Text(stringResource(R.string.release_auto_ocr_description), style = MaterialTheme.typography.bodySmall)
-        EnfoldOutlinedButton(onClick = model::recognizeAll, enabled = !busy,
+        EnfoldOutlinedButton(onClick = model::recognizeAll, enabled = !busy && queue.unprocessed.isNotEmpty(),
             modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.ocr_all)) }
     }
     HorizontalDivider()
     SettingsSection(R.string.queue) {
-        Text(stringResource(R.string.queue_hint, queue.pendingCount))
+        Text(stringResource(R.string.queue_hint, queue.pendingCount), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.recognition_queue_counts, queue.failed.size, queue.unprocessed.size),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         paused?.let { state ->
             if (state) Text(stringResource(R.string.ocr_queue_paused), style = MaterialTheme.typography.bodySmall)
             EnfoldOutlinedButton(onClick = { model.setOcrPaused(!state) }, enabled = !busy,
@@ -87,16 +88,6 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
                 Text(stringResource(R.string.next_page))
             }
         }
-    }
-    HorizontalDivider()
-    SettingsSection(R.string.release_capture_shortcuts) {
-        Text(stringResource(R.string.release_widget_help), style = MaterialTheme.typography.bodyMedium)
-        if (captureWidgetPinSupported(context)) {
-            EnfoldOutlinedButton(onClick = {
-                if (!requestCaptureWidgetPin(context)) model.platformFailure(R.string.widget_pin_unavailable)
-            }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.add_capture_widget)) }
-        }
-        Text(stringResource(R.string.release_tile_help), style = MaterialTheme.typography.bodyMedium)
     }
     if (termsAvailable) {
         HorizontalDivider()

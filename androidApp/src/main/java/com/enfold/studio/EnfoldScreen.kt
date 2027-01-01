@@ -92,6 +92,7 @@ private enum class SettingsCategory(val title: Int, val icon: Int, val summary: 
     Storage(R.string.storage_heading, R.drawable.ic_export_items, R.string.release_storage_summary),
     Trash(R.string.trash, R.drawable.ic_nav_trash, R.string.trash_settings_summary),
     Capture(R.string.release_capture_recognition, R.drawable.ic_take_photo, R.string.release_capture_summary),
+    Shortcuts(R.string.capture_shortcuts_title, R.drawable.ic_capture_tile, R.string.capture_shortcuts_summary),
     Appearance(R.string.release_appearance, R.drawable.ic_nav_settings, R.string.release_appearance_summary),
     Privacy(R.string.release_privacy_permissions, R.drawable.ic_settings_privacy, R.string.release_privacy_summary),
     About(R.string.about_action, R.drawable.ic_enfold_about, R.string.release_about_summary),
@@ -705,7 +706,8 @@ internal fun EnfoldScreen(
                                 null -> {
                                     SettingsCategories(R.string.release_group_data, ::openSettingsCategory,
                                         SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash)
-                                    SettingsCategories(R.string.release_group_capture, ::openSettingsCategory, SettingsCategory.Capture)
+                                    SettingsCategories(R.string.release_group_capture, ::openSettingsCategory,
+                                        SettingsCategory.Capture, SettingsCategory.Shortcuts)
                                     SettingsCategories(R.string.release_group_personal, ::openSettingsCategory,
                                         SettingsCategory.Appearance, SettingsCategory.Privacy)
                                     SettingsCategories(R.string.release_group_information, ::openSettingsCategory, SettingsCategory.About)
@@ -723,6 +725,7 @@ internal fun EnfoldScreen(
                                     importBackup = { importer.launch(arrayOf("application/zip", "application/octet-stream")) })
                                 SettingsCategory.Storage -> StoragePanel(model, state.rows, state.busy)
                                 SettingsCategory.Capture -> CaptureRecognitionSettings(model, state.busy, termsAvailable)
+                                SettingsCategory.Shortcuts -> CaptureShortcutsSettings(model)
                                 SettingsCategory.Appearance -> {
                                     AppearancePreferencesControls()
                                     AppLanguagePreference()

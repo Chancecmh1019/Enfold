@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -15,7 +16,7 @@ import com.enfold.studio.design.EnfoldButton
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldFilledTonalButton
 import com.enfold.studio.design.EnfoldOutlinedButton
-import com.enfold.studio.design.SettingsContentCard
+import com.enfold.studio.design.EnfoldTextButton
 
 @Composable
 internal fun BackupAndExportContent(
@@ -25,26 +26,31 @@ internal fun BackupAndExportContent(
     exportPlain: () -> Unit,
     importBackup: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-        SettingsContentCard(R.string.backup_export_group, R.drawable.ic_export_items) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
+        SettingsSection(R.string.backup_settings_library_copy) {
+            Text(stringResource(R.string.backup_settings_library_help),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             EnfoldButton(onClick = exportEncrypted, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.export_encrypted))
             }
-            Text(stringResource(R.string.backup_plain_warning), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            EnfoldOutlinedButton(onClick = exportPlain, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.backup_plain_zip))
-            }
-        }
-        SettingsContentCard(R.string.backup_restore_group, R.drawable.ic_restore) {
-            Text(stringResource(R.string.backup_import_hint), style = MaterialTheme.typography.bodyMedium)
             EnfoldFilledTonalButton(onClick = importBackup, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.import_zip))
             }
+            EnfoldTextButton(onClick = exportPlain, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.backup_plain_zip))
+            }
+            Text(stringResource(R.string.backup_plain_warning), style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant)
         }
-        SettingsContentCard(R.string.backup_other_formats, R.drawable.ic_editorial_document) {
-            Text(stringResource(R.string.read_hint), style = MaterialTheme.typography.bodyMedium)
-            listOf(Readable.Markdown, Readable.Csv, Readable.Evidence, Readable.Originals).forEach { format ->
+        HorizontalDivider(color = colors.outlineVariant)
+        SettingsSection(R.string.backup_settings_files) {
+            Text(stringResource(R.string.backup_settings_files_help),
+                style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            listOf(
+                Readable.Markdown to R.string.backup_settings_markdown,
+                Readable.Originals to R.string.backup_settings_originals,
+            ).forEach { (format, label) ->
                 key(format) {
                     val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(format.mime)) {
                         if (it != null) model.readable(it, format)
@@ -52,7 +58,7 @@ internal fun BackupAndExportContent(
                     EnfoldOutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
                         model.flushDetailEdits()
                         picker.launch("Enfold-${format.name}.${format.suffix}")
-                    }) { Text(stringResource(format.label)) }
+                    }) { Text(stringResource(label)) }
                 }
             }
         }
