@@ -99,12 +99,46 @@ def reach_above_dock(label, *, tap=False):
     raise RuntimeError(f"Settings action {label!r} could not scroll clear of the dock.")
 
 
+def index_flows_beneath_dock(output, prefix):
+    titles = {title for _, title, _ in ROUTES}
+    for _ in range(14):
+        tree = ui.snapshot()
+        nodes = ui.find_nodes(tree, ui.PACKAGE)
+        glass = [rect(node) for node in nodes if "enfold-chrome-glass" in node.get("resource-id", "")]
+        dock = next((bounds for bounds in glass if bounds), None)
+        if dock:
+            # Include the left edge of the same pill rather than only the active Settings segment.
+            left_tabs = ui.matching(tree, ("收件匣", "收藏集"), ui.PACKAGE)
+            left = min([dock[0], *(bounds[0] for node in left_tabs if (bounds := rect(node)))])
+            for node in nodes:
+                matched = titles.intersection(ui.labels_of(node))
+                bounds = rect(node)
+                if matched and bounds and max(left, bounds[0]) < min(dock[2], bounds[2]) and (
+                    max(dock[1], bounds[1]) < min(dock[3], bounds[3])
+                ):
+                    record = {"coveredLabel": sorted(matched)[0], "labelBounds": bounds,
+                              "dockHitBounds": (left, *dock[1:])}
+                    image = screens.screenshot_overlay(output, f"{prefix}-settings-index-under-glass.png", ("設定",))
+                    return image, record
+        ui.swipe_fraction(0.42, 0.65, 0.42, 0.56)
+        time.sleep(0.4)
+    raise RuntimeError("No Settings index label visibly intersects the glass dock while scrolling.")
+
+
 def appearance_interactions(output, prefix, dark, scale):
     def switch_state(label):
         def find():
             tree = ui.snapshot()
-            return next((node for node in ui.matching(tree, (label,), ui.PACKAGE, exact=False)
-                         if node.get("checkable") == "true"), None)
+            labeled = [rect(node) for node in ui.matching(tree, (label,), ui.PACKAGE)]
+            for node in ui.find_nodes(tree, ui.PACKAGE):
+                if node.get("checkable") != "true" and node.get("class") != "android.widget.Switch":
+                    continue
+                bounds = rect(node)
+                if bounds and (label in ui.labels_of(node) or any(
+                    b and bounds[1] <= (b[1] + b[3]) / 2 <= bounds[3] for b in labeled
+                )):
+                    return node
+            return None
         return ui.poll(f"accessible switch {label!r}", find, seconds=20)
 
     initial = screens.labels(ui.wait_labels("外觀", "主題", "玻璃效果", "應用程式語言"))
@@ -168,9 +202,23 @@ def review(apk, output, compact_only=False):
         ui.set_font_scale(str(scale))
         ui.start_app()
         ui.poll("app started past optional intro", dismiss_intro, seconds=90)
+        prefix = f"{'dark' if dark else 'light'}-{int(scale * 100)}"
+        if compact_only and dark and scale == 2.0:
+            ui.tap_label("收件匣")
+            ui.tap_label("收藏集")
         ui.tap_label("設定")
         ui.wait_labels("設定", "備份與匯出")
-        prefix = f"{'dark' if dark else 'light'}-{int(scale * 100)}"
+        if compact_only and dark and scale == 2.0:
+            shot, record = index_flows_beneath_dock(output, prefix)
+            report["screenshots"].append(shot)
+            report["interactionChecks"]["settings-index-under-dock"] = record
+            report["interactionChecks"]["settings-index-last-row-cleared"] = reach_above_dock("智慧模型", tap=True)
+            screens.page("智慧模型")
+            ui.tap_label("返回")
+            ui.poll("Settings index after last row", at_index, seconds=30)
+            # Return to the top for the rest of the independent Settings route pass.
+            for _ in range(4):
+                ui.swipe_fraction(0.52, 0.28, 0.52, 0.72, duration=230)
         routes = tuple(row for row in ROUTES if row[0] in {"appearance", "permissions", "models"}) if compact_only else ROUTES
         for index, (key, title, marker) in enumerate(routes):
             open_route(title, screen_height)
@@ -216,9 +264,15 @@ if __name__ == "__main__":
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         try:
             (output / "failure-screen.png").write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
+            tree = ui.raw_snapshot()
             (output / "failure-labels.txt").write_text(
-                "\n".join(sorted(screens.labels(ui.raw_snapshot()))) + "\n", encoding="utf-8"
+                "\n".join(sorted(screens.labels(tree))) + "\n", encoding="utf-8"
             )
+            keys = ("text", "content-desc", "resource-id", "class", "clickable", "checkable", "checked", "bounds")
+            (output / "failure-accessibility.json").write_text(json.dumps(
+                [{key: node.get(key) for key in keys} for node in ui.find_nodes(tree, ui.PACKAGE)],
+                ensure_ascii=False, indent=2,
+            ) + "\n", encoding="utf-8")
         except Exception as capture_error:
             print(f"Failed to record emulator evidence: {capture_error!r}", flush=True)
         raise
