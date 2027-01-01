@@ -20,7 +20,7 @@ original bytes remain available.
 Verification: host tests cover type resolution and byte checks. Android unit
 tests cover failed staged verification and Markdown content search. The AOSP
 release smoke uses a generated PDF via the real DocumentsUI picker and checks
-for recognized text in the Inbox. A test definition is not a passing run.
+for a search result matched on text recognized from the PDF. A test definition is not a passing run.
 
 Platform references: [document picker MIME types](https://developer.android.com/training/data-storage/shared/documents-files)
 and [PDF renderer and descriptor ownership](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer).

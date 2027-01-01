@@ -242,13 +242,13 @@ def exercise_readable_document(output, shots):
 
     ui.poll("PDF selected through a filtered Android picker", choose, seconds=55)
     ui.wait_labels("收件匣")
-    def recognized():
-        tree = ui.snapshot()
-        return any("footprints" in item.lower() for item in labels(tree))
-
-    # The Inbox reads the stored OCR text, not the PDF filename or a seeded row.
-    ui.poll("searchable text from the saved PDF", recognized, seconds=120)
-    shots.append(screenshot_overlay(output, "document-picker-pdf-inbox.png", ("收件匣",)))
+    ui.tap_label("搜尋")
+    ui.tap_label("搜尋標題、內文、圖片裡的字")
+    ui.shell("input", "text", "footprints")
+    match = "符合欄位 · 辨識文字"
+    # Only the indexed OCR result can match this token; the card hides preview text for PDFs.
+    ui.poll("PDF returned by its recognized text", lambda: ui.has_labels(ui.snapshot(), match), seconds=120)
+    shots.append(screenshot_overlay(output, "document-picker-pdf-search.png", (match,)))
 
 
 def review(apk, output):
