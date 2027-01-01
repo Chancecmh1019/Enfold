@@ -1,0 +1,8 @@
+<resources>
+    <string name="intro_access_web">網頁連結</string>
+    <string name="intro_access_web_body">可離線儲存網址和分享進來的文字。要讀取即時網頁時可選擇用瀏覽器開啟，Enfold 不會自行連網。</string>
+    <string name="detail_web_links">網頁連結</string>
+    <string name="detail_web_open">用瀏覽器開啟</string>
+    <string name="detail_web_open_host">用瀏覽器開啟 %1$s</string>
+    <string name="detail_web_unavailable">找不到可開啟這個連結的瀏覽器。</string>
+</resources>

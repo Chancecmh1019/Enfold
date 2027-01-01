@@ -71,3 +71,9 @@ asset, existing OCR, or a user correction. Machine-readable literals and
 independent non-Chinese sentences are preserved. Same-block soft wrapping
 requires aligned bounds and consistent vertical spacing. Without trustworthy
 layout, punctuation may be formatted but line breaks are preserved.
+
+First-run setup lists microphone, photo library, camera and other system
+access separately. The microphone is the only Enfold runtime permission
+prompt; it is optional. Photos, files and contacts use Android pickers,
+and an external camera can return a photo without app camera permission.
+No permission was added to the manifest.

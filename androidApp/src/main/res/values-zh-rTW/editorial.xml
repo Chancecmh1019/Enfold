@@ -31,6 +31,14 @@
     <string name="intro_progress">步驟 %1$d／%2$d</string>
     <string name="intro_permissions">權限與存取</string>
     <string name="intro_permissions_body">只有錄製語音筆記才需要麥克風權限。不錄音可直接按「下一步」。</string>
+    <string name="intro_access_voice">麥克風</string>
+    <string name="intro_access_voice_body">允許後才能錄製語音筆記。不錄音也可以直接繼續。</string>
+    <string name="intro_access_photos">相簿</string>
+    <string name="intro_access_photos_body">Enfold 只會讀取您在 Android 選取器選擇的照片，不會要求存取整個相簿。</string>
+    <string name="intro_access_camera">相機</string>
+    <string name="intro_access_camera_body">由系統相機拍照，Enfold 只接收拍好的照片，不會要求相機權限。</string>
+    <string name="intro_access_other">檔案與其他應用程式</string>
+    <string name="intro_access_other_body">只會收到您選取的檔案或聯絡人。新增行程時，由行事曆應用程式請您確認。</string>
     <string name="intro_allow_microphone">允許使用麥克風</string>
     <string name="intro_microphone_allowed">已允許使用麥克風。</string>
     <string name="intro_restore">從備份還原</string>

@@ -15,3 +15,22 @@ internal fun offlineLink(value: String): OfflineLink? {
     if (protocol !in setOf("http", "https") || uri.rawUserInfo != null || uri.port > 65535) return null
     return OfflineLink(text, host)
 }
+
+private val sharedAddresses = Regex(
+    """\bhttps?://[^\s<>"，。！？；：、「」『』（）【】《》]+""", RegexOption.IGNORE_CASE,
+)
+
+/** Select browser targets without changing the saved text or accessing the network. */
+internal fun sharedWebLinks(text: String, limit: Int = 5): List<OfflineLink> {
+    require(limit > 0)
+    offlineLink(text)?.let { return listOf(it) }
+    return sharedAddresses.findAll(text).mapNotNull { match ->
+        val candidate = match.value.trimEnd('.', ',', ';', '!', '?', '\'', '。')
+        val balanced = candidate.trimEnd(')').let { prefix ->
+            val closing = (candidate.length - prefix.length)
+                .coerceAtMost((prefix.count { it == '(' } - prefix.count { it == ')' }).coerceAtLeast(0))
+            prefix + ")".repeat(closing)
+        }
+        offlineLink(balanced)
+    }.distinctBy { it.value }.take(limit).toList()
+}

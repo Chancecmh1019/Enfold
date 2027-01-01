@@ -214,6 +214,19 @@ def review(apk, output):
         ui.theme(dark)
         ui.set_font_scale(str(scale))
         ui.start_app()
+        if not dark and scale == 1.0:
+            def started():
+                tree = ui.snapshot()
+                return tree if ui.has_labels(tree, "開始設定") or ui.has_labels(tree, SETTINGS, "收件匣") else None
+            initial = ui.poll("initial setup or the Inbox", started, seconds=60)
+            if ui.has_labels(initial, "開始設定"):
+                ui.tap_label("開始設定")
+                ui.wait_labels("權限與存取", "允許使用麥克風", "相簿", "相機")
+                shots.append(screenshot_overlay(output, "first-run-access.png", ("權限與存取", "允許使用麥克風")))
+                ui.tap_label("下一步")
+                ui.wait_labels("下一步")
+                ui.tap_label("下一步")
+                ui.tap_label("進入收件匣")
         def home():
             tree = ui.snapshot()
             shown = labels(tree)

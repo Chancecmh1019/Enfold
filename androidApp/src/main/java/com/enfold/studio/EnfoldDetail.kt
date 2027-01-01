@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
@@ -87,6 +88,8 @@ internal fun Detail(
     val saveOriginal = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri != null) row.asset?.let { model.saveOriginal(uri, it) }
     }
+    val context = LocalContext.current
+    val links = remember(row.text) { row.text?.let { sharedWebLinks(it) }.orEmpty() }
     val textActions = rememberDetailTextActions(row, model, shareOriginal = { share(row) }, copied = copied)
     fun editTitle(newTitle: String) {
         edit = newTitle
@@ -185,6 +188,24 @@ internal fun Detail(
                                     row, model, state.busy || !textActions.ready, textActions.hasCopy, textActions.copy, textActions.share,
                                     addToCollection, imageFirst = photo != null,
                                 )
+                                if (!row.trashed && links.isNotEmpty()) DetailSection {
+                                    DetailLabel(stringResource(R.string.detail_web_links))
+                                    for (link in links) {
+                                        EnfoldTextButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                                            val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(link.value))
+                                                .addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+                                            try {
+                                                context.startActivity(android.content.Intent.createChooser(
+                                                    intent, context.getString(R.string.detail_web_open)))
+                                            } catch (_: android.content.ActivityNotFoundException) {
+                                                model.platformFailure(R.string.detail_web_unavailable)
+                                            }
+                                        }) {
+                                            Text(stringResource(R.string.detail_web_open_host, link.host),
+                                                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                        }
+                                    }
+                                }
                                 if (photo != null) DetailMetadata(row, grouped = true)
                                 if (row.kind == "url" || row.isTextAttachment()) {
                                     DetailSection {

@@ -22,6 +22,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.*
 
+@Composable
+private fun IntroAccessRow(icon: Int, title: Int, body: Int) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+        verticalAlignment = Alignment.Top) {
+        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp),
+            tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
 private enum class IntroStage(val title: Int, val body: Int, val icon: Int) {
     Welcome(R.string.intro_headline, R.string.intro_body, R.drawable.ic_nav_inbox),
     Permissions(R.string.intro_permissions, R.string.intro_permissions_body, R.drawable.ic_mic),
@@ -88,14 +102,25 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                                         Text(stringResource(R.string.intro_begin_setup))
                                     }
                                     IntroStage.Permissions -> {
-                                        if (microphone) Text(stringResource(R.string.intro_microphone_allowed))
-                                        else EnfoldOutlinedButton(modifier = primary, onClick = {
-                                            permission.launch(Manifest.permission.RECORD_AUDIO)
-                                        }) { Text(stringResource(R.string.intro_allow_microphone)) }
-                                        Text(stringResource(R.string.intro_system_access),
-                                            style = MaterialTheme.typography.titleMedium)
-                                        Text(stringResource(R.string.intro_system_files))
-                                        Text(stringResource(R.string.intro_system_camera_calendar))
+                                        IntroAccessRow(R.drawable.ic_mic, R.string.intro_access_voice,
+                                            if (microphone) R.string.intro_microphone_allowed else R.string.intro_access_voice_body)
+                                        if (!microphone) {
+                                            EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                                                permission.launch(Manifest.permission.RECORD_AUDIO)
+                                            }) { Text(stringResource(R.string.intro_allow_microphone)) }
+                                        }
+                                        HorizontalDivider()
+                                        IntroAccessRow(R.drawable.ic_photo, R.string.intro_access_photos,
+                                            R.string.intro_access_photos_body)
+                                        HorizontalDivider()
+                                        IntroAccessRow(R.drawable.ic_take_photo, R.string.intro_access_camera,
+                                            R.string.intro_access_camera_body)
+                                        HorizontalDivider()
+                                        IntroAccessRow(R.drawable.ic_editorial_link, R.string.intro_access_web,
+                                            R.string.intro_access_web_body)
+                                        HorizontalDivider()
+                                        IntroAccessRow(R.drawable.ic_editorial_document, R.string.intro_access_other,
+                                            R.string.intro_access_other_body)
                                     }
                                     IntroStage.Restore -> {
                                         state.importResult?.let {
