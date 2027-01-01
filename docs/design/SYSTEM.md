@@ -54,7 +54,7 @@ input surface, the existing voice entry, an accessible submit arrow and a
 separate Cancel action. It uses the existing draft and capture model.
 
 The pinned Inbox header lets the grid scroll underneath visually, but owns
-touches within its shape so taps cannot open a covered capture. Search, overflow
+touches within its bounds so taps cannot open a covered capture. Search, overflow
 and filter controls remain interactive. Its glass tint stays denser near the
 title and controls, then fades toward the bottom edge.
 
