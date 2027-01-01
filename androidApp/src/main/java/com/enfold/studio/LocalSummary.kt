@@ -194,12 +194,13 @@ internal object LocalSummary {
         timing: InferenceTiming = InferenceTiming(),
         structure: List<OrganizerLine>? = null,
         coverage: Pair<CompleteOrganizerSource, OrganizerWindow>? = null,
+        force: Boolean = false,
         phase: (OrganizerPhase) -> Unit,
     ): OrganizerDraft = withContext(Dispatchers.IO) {
         val start = perfNow()
         suspend fun run(): OrganizerDraft {
             timing.queueMs = perfMs(start)
-            return runInference(context, excerpts, locale, organizerContext, phase, timing, structure, coverage)
+            return runInference(context, excerpts, locale, organizerContext, phase, timing, structure, coverage, force)
         }
         try {
             phase(OrganizerPhase.Preparing)
@@ -235,7 +236,7 @@ internal object LocalSummary {
     private suspend fun runInference(
         context: Context, excerpts: List<String>, locale: Locale,
         organizerContext: OrganizerContext, phase: (OrganizerPhase) -> Unit, timing: InferenceTiming,
-        structure: List<OrganizerLine>?, coverage: Pair<CompleteOrganizerSource, OrganizerWindow>?,
+        structure: List<OrganizerLine>?, coverage: Pair<CompleteOrganizerSource, OrganizerWindow>?, force: Boolean,
     ): OrganizerDraft = withTimeout(150_000L) {
         unavailable(context)?.let { throw OrganizerFailure(it) }
         if (!hasInferenceMemory(context)) throw OrganizerFailure(R.string.organizer_memory)
@@ -257,7 +258,7 @@ internal object LocalSummary {
             result.resumeWith(runCatching {
                 val started = android.os.SystemClock.elapsedRealtime()
                 val prompt = if (coverage != null)
-                    CoverageOrganizer.prompt(coverage.second, locale, organizerContext.preferences + organizerContext.spellings)
+                    CoverageOrganizer.prompt(coverage.second, locale, organizerContext.preferences + organizerContext.spellings, force)
                     else if (structure == null) RecoveredOrganizer.prompt(excerpts, locale, organizerContext)
                     else StructuredPrompt.build(structure, chineseInstructions = true,
                         preferences = organizerContext.preferences, spellings = organizerContext.spellings,

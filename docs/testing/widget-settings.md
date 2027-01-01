@@ -4,7 +4,12 @@ The launcher's previous picker showed a generic app tile because the widget
 provided neither a layout preview nor a legacy preview image. Android 12+
 uses the same action layout for the picker and the placed widget, with
 static light/dark fallbacks in all four supported interface languages for older launchers. Android 15+ also receives a generated preview without click
-intents. Preview support depends on the launcher.
+intents. Preview support depends on the launcher. The picker and placed
+widget use the device language, independently of the in-app override. The
+first refresh replaces any old per-app-language preview. Android 12+ uses
+wallpaper-derived system colors, with Material surface/ink pairs on Android
+14+; older launchers retain light and dark static fallbacks. Icons and their
+labels are centered together inside each touch target.
 
 | Widget | Target grid | Actions |
 | --- | --- | --- |
@@ -32,6 +37,12 @@ and samples their same curves for the legacy preview images. The action labels, 
 provided a reference for juxtaposing different silhouettes, not assets or
 code. Its configuration swatch transition is separate from the hosted
 widget.
+
+The upstream native [controls layout](https://github.com/mornyeapp/Mornye/blob/aa3a6c674ecab133d20a797e207d8a997dea9fa7/android/app/src/main/res/layout/widget_player_controls.xml)
+and [palette implementation](https://github.com/mornyeapp/Mornye/blob/aa3a6c674ecab133d20a797e207d8a997dea9fa7/android/app/src/main/kotlin/com/zarz/mornye/PlayerWidgetProvider.kt)
+inform the prominent first action, tonal secondary buttons, and the system
+corner-radius resource. Enfold uses its own capture layouts and resources; it
+does not distribute the LGPL player implementation or the player's assets.
 
 Enfold does not automatically rotate or morph its static action tiles.
 The launcher renders RemoteViews, and Android's

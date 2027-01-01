@@ -391,7 +391,7 @@ internal class AutomaticOrganizer(
             }
             val excerpts = window.core.map(OrganizerSlice::raw)
             requireNotNull(LocalSummary.summarize(app, excerpts, locale,
-                context.copy(spellings = organizerSpellings(terms, excerpts)), coverage = input to window) { phase ->
+                context.copy(spellings = organizerSpellings(terms, excerpts)), coverage = input to window, force = job.force) { phase ->
                 active.update { it + (job.ticket to phase) }
                 epoch.update { it + 1 }
             }.document)

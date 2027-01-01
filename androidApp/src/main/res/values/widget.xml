@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="widget_surface">#F3F4F1</color>
-    <color name="widget_action_surface">#D4E9DF</color>
+    <color name="widget_action_surface">#E2E6E2</color>
     <color name="widget_ink">#1B201E</color>
-    <color name="widget_action_ink">#184B3B</color>
+    <color name="widget_action_ink">#1B3025</color>
+    <color name="widget_accent_ink">#1B3025</color>
     <color name="widget_ripple">#291F5C4A</color>
     <color name="widget_accent_surface">#A8D7C1</color>
     <style name="CaptureWidgetAction">
@@ -11,9 +12,24 @@
         <item name="android:layout_height">match_parent</item>
         <item name="android:layout_weight">1</item>
         <item name="android:background">@drawable/widget_action</item>
+        <item name="android:orientation">vertical</item>
         <item name="android:gravity">center</item>
-        <item name="android:paddingHorizontal">2dp</item>
-        <item name="android:paddingVertical">3dp</item>
+        <item name="android:paddingHorizontal">3dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="CaptureWidgetIcon">
+        <item name="android:layout_width">20dp</item>
+        <item name="android:layout_height">20dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:tint">@color/widget_action_ink</item>
+        <item name="android:importantForAccessibility">no</item>
+    </style>
+    <style name="CaptureWidgetLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">20dp</item>
+        <item name="android:layout_marginTop">2dp</item>
+        <item name="android:gravity">center</item>
         <item name="android:includeFontPadding">false</item>
         <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
@@ -21,12 +37,9 @@
         <item name="android:autoSizeMinTextSize">9sp</item>
         <item name="android:autoSizeMaxTextSize">13sp</item>
         <item name="android:autoSizeStepGranularity">1sp</item>
-        <item name="android:minHeight">48dp</item>
         <item name="android:fontFamily">@font/widget_label_font</item>
-        <item name="android:drawablePadding">2dp</item>
-        <item name="android:drawableTint">@color/widget_action_ink</item>
         <item name="android:textColor">@color/widget_action_ink</item>
         <item name="android:textSize">13sp</item>
-        <item name="android:focusable">true</item>
+        <item name="android:importantForAccessibility">no</item>
     </style>
 </resources>

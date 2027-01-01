@@ -49,11 +49,19 @@ for suffix, provider, cells, dimensions in WIDGET_PARTS:
     assert field(spec, "updatePeriodMillis") == "0"
 
     layout = parse(f"res/layout/{base}.xml")
-    labels = {field(e, "id"): (field(e, "text"), field(e, "contentDescription")) for e in layout.iter("TextView")}
-    expected = {f"@+id/{view}": (f"@string/{label}", f"@string/{description}")
-                for view, label, description, _ in ACTIONS[:4 if suffix else 2]}
-    assert labels == expected, (base, labels)
-    assert {e.tag for e in layout.iter()} == {"LinearLayout", "TextView"}, (base, "unexpected content view")
+    assert field(layout, "id") == "@android:id/background"
+    expected = ACTIONS[:4 if suffix else 2]
+    controls = {field(e, "id"): e for e in layout.iter("LinearLayout") if ANDROID+"contentDescription" in e.attrib}
+    assert len(controls) == len(expected), base
+    for ident, label, description, _ in expected:
+        control = controls[f"@+id/{ident}"]
+        assert control.attrib["style"] == "@style/CaptureWidgetAction"
+        assert field(control, "contentDescription") == f"@string/{description}"
+        assert control.find("ImageView").attrib["style"] == "@style/CaptureWidgetIcon"
+        title = control.find("TextView")
+        assert field(title, "id") == f"@+id/{ident}_label"
+        assert field(title, "text") == f"@string/{label}"
+    assert {e.tag for e in layout.iter()} == {"LinearLayout", "TextView", "ImageView"}, base
     for qualifier in QUALIFIERS:
         for theme in ("", "-night"):
             png = ROOT / f"res/drawable{qualifier}{theme}-nodpi/{base}_preview.png"
@@ -65,10 +73,19 @@ for suffix, provider, cells, dimensions in WIDGET_PARTS:
 widget = (ROOT / "java/com/enfold/studio/CaptureWidget.kt").read_text()
 main = (ROOT / "java/com/enfold/studio/MainActivity.kt").read_text()
 for view, label, description, action in ACTIONS:
-    call = f"action(R.id.{view}, R.string.{label}, R.string.{description}, {action}, "
-    assert call in widget, action
+    call = f"action(R.id.{view}, R.id.{view}_label, R.string.{label}, R.string.{description}, {action}, "
+    assert call in " ".join(widget.split()), action
 assert "interactive = false" in widget and "if (interactive) setOnClickPendingIntent" in widget
-assert "EnfoldAppLanguages.wrap(context)" in widget
+assert "EnfoldAppLanguages.wrap(context)" not in widget
+assert "LocaleManager::class.java)?.systemLocales" in widget
+assert "EnfoldLanguage.effective(EnfoldLanguage.System" in widget
+assert "removeWidgetPreview(provider, category)" in widget
+for mode in ("", "-night"):
+    for sdk in (31, 34):
+        colors = {e.attrib["name"]: e.text for e in parse(f"res/values{mode}-v{sdk}/widget_colors.xml")}
+        for name in ("surface", "action_surface", "accent_surface", "action_ink", "accent_ink"):
+            assert colors[f"widget_{name}"].startswith("@android:color/system_")
+
 assert "ActivityResultContracts.PickVisualMedia()" in main
 assert "widgetFile.launch(readableDocumentMimeTypes)" in main
 assert 'if (uri != null) openAttachment { contentResolver.fileInput(uri, "photo") }' in main

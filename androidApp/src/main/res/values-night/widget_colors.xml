@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="widget_surface">#1D221F</color>
-    <color name="widget_action_surface">#27473B</color>
+    <color name="widget_action_surface">#333936</color>
     <color name="widget_ink">#ECEFEA</color>
-    <color name="widget_action_ink">#D2F0E2</color>
+    <color name="widget_action_ink">#E4EFE8</color>
+    <color name="widget_accent_ink">#E4EFE8</color>
     <color name="widget_ripple">#299FD8C2</color>
     <color name="widget_accent_surface">#396352</color>
 </resources>
