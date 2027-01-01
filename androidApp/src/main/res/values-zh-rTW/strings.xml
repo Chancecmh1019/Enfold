@@ -80,7 +80,9 @@
     <string name="capture_text_desc">輸入或貼上</string>
     <string name="capture_photo">相片</string>
     <string name="capture_photo_desc">從相片挑選</string>
-    <string name="capture_file">檔案</string>
+    <string name="capture_file">PDF 與文字檔</string>
+    <string name="capture_unsupported_document">不支援您選擇的檔案格式。可加入 PDF、TXT、Markdown，或使用相片與錄音入口。</string>
+    <string name="capture_unreadable_document">無法讀取這份檔案。請先確認裝置能開啟；PDF 不可加密，文字檔須為 UTF-8 格式。</string>
     <string name="capture_file_desc">PDF 與其他檔案</string>
     <string name="capture_import">匯入備份</string>
     <string name="capture_import_desc">Enfold ZIP</string>
@@ -236,4 +238,21 @@
     <string name="selection_export">匯出</string>
     <string name="selection_trash">移至垃圾桶</string>
     <string name="selection_trash_confirmation">要將選取的 %1$d 筆項目移至垃圾桶嗎？之後仍可還原。</string>
+    <string name="screen_capture_label">Enfold 螢幕擷取</string>
+    <string name="screen_capture_in_progress">正在擷取一張截圖</string>
+    <string name="screen_capture_failed">未能取得截圖。受保護的畫面無法擷取。</string>
+    <string name="screen_capture_preview">截圖預覽</string>
+    <string name="screen_capture_note">輸入文字</string>
+    <string name="screen_capture_save">儲存截圖</string>
+    <string name="screen_capture_setup">您可先加入快速設定圖塊，或使用手機支援的快捷入口。每次擷取前，Android 都會請您確認。錄音與文字皆可省略，不影響儲存截圖。</string>
+    <string name="screen_capture_add_tile">加入螢幕擷取圖塊</string>
+    <string name="screen_capture_tile_added">已加入螢幕擷取圖塊。</string>
+    <string name="screen_capture_tile_manual">請開啟快速設定，編輯圖塊，並加入「Enfold 螢幕擷取」。</string>
+    <string name="screen_capture_shortcut_setting">顯示獨立的螢幕擷取捷徑</string>
+    <string name="screen_capture_pixel">支援的 Pixel 可在「系統」的「手勢」開啟「快速輕觸」，選擇「開啟應用程式」。若清單有「Enfold 螢幕擷取」即可選用。Active Edge 無法由 Enfold 設定。</string>
+    <string name="screen_capture_samsung">支援的 Galaxy 可在「進階功能」的「側鍵」設定「按兩下」並開啟應用程式。若清單有「Enfold 螢幕擷取」即可選用。</string>
+    <string name="screen_capture_nothing">Enfold 無法變更 Nothing 的 Essential Key。如果手機未提供選擇第三方應用程式的功能，請改用快速設定圖塊。</string>
+    <string name="screen_capture_brand_fallback">如果您的手機可為按鍵或手勢指定應用程式，請在清單選擇「Enfold 螢幕擷取」。若未列出，請改用圖塊。Enfold 不會更改您原有的手勢。</string>
+    <string name="screen_capture_save_item">儲存擷取項目</string>
+    <string name="capture_one_attachment">請一次分享一個附件。這次沒有儲存任何附件。</string>
 </resources>

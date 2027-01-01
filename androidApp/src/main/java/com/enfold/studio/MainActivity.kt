@@ -28,9 +28,11 @@ import androidx.lifecycle.lifecycleScope
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal const val ACTION_CAPTURE_MENU = "com.enfold.studio.action.CAPTURE_MENU"
 
@@ -86,8 +88,9 @@ class MainActivity : ComponentActivity() {
         val output = pendingPhoto ?: return@registerForActivityResult
         pendingPhoto = null
         revokeCameraOutput(this, output)
-        if (saved) model.cameraPhoto(output)
-        else discardCameraOutput(output)
+        if (saved) openAttachment(cleanup = output) {
+            CaptureInput("image", "camera", name = output.name, mime = "image/jpeg", open = output::inputStream)
+        } else discardCameraOutput(output)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,6 +134,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     EnfoldScreen(
                         model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
+                        onPickAttachment = { uri, source -> openAttachment { contentResolver.fileInput(uri, source) } },
                         captureMenuRequested = captureMenuRequested,
                         consumeCaptureMenu = { captureMenuRequested = false },
                     )
@@ -158,6 +162,27 @@ class MainActivity : ComponentActivity() {
         outState.putString(PENDING_PHOTO, pendingPhoto?.name)
         outState.putBoolean(INTRO_VISIBLE, introVisible)
         super.onSaveInstanceState(outState)
+    }
+
+    private fun openAttachment(note: String = "", cleanup: File? = null, input: () -> CaptureInput) {
+        lifecycleScope.launch {
+            try {
+                val token = withContext(Dispatchers.IO) {
+                    AttachmentReviewHandoff.stage(applicationContext, input(), note)
+                }
+                startActivity(AttachmentReviewHandoff.intent(this@MainActivity, token))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: UnsupportedCaptureFile) {
+                model.platformFailure(R.string.capture_unsupported_document)
+            } catch (_: UnreadableCaptureFile) {
+                model.platformFailure(R.string.capture_unreadable_document)
+            } catch (_: Exception) {
+                model.platformFailure(R.string.operation_error)
+            } finally {
+                cleanup?.delete()
+            }
+        }
     }
 
     private fun takePhoto() {
@@ -216,7 +241,18 @@ class MainActivity : ComponentActivity() {
             if (incoming.action == ACTION_TEXT_CAPTURE || incoming.action == Intent.ACTION_SEND ||
                 incoming.action == Intent.ACTION_SEND_MULTIPLE
             ) introVisible = false
-            model.capture(incoming)
+            val incomingAttachments = if (incoming.action == Intent.ACTION_SEND || incoming.action == Intent.ACTION_SEND_MULTIPLE)
+                incoming.sharedUris() else emptyList()
+            when {
+                incomingAttachments.size > 1 -> model.platformFailure(R.string.capture_one_attachment)
+                incomingAttachments.size == 1 -> {
+                    val note = incoming.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+                    openAttachment(note = note) {
+                        contentResolver.fileInput(incomingAttachments.single(), "share", incoming.type)
+                    }
+                }
+                else -> model.capture(incoming)
+            }
         }
     }
 

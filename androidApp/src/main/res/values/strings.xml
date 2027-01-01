@@ -80,7 +80,9 @@
     <string name="capture_text_desc">Type or paste</string>
     <string name="capture_photo">Photos</string>
     <string name="capture_photo_desc">Pick from photos</string>
-    <string name="capture_file">Files</string>
+    <string name="capture_file">PDF and text</string>
+    <string name="capture_unsupported_document">This file type is not supported. You can add PDF, TXT and Markdown, or use the separate photo and audio capture options.</string>
+    <string name="capture_unreadable_document">This file could not be read. Check that it opens on your device. PDFs must be unlocked and text documents must use UTF-8.</string>
     <string name="capture_file_desc">PDF and other files</string>
     <string name="capture_import">Import backup</string>
     <string name="capture_import_desc">Enfold ZIP</string>
@@ -236,4 +238,21 @@
     <string name="selection_export">Export</string>
     <string name="selection_trash">Trash</string>
     <string name="selection_trash_confirmation">Move %1$d selected items to Trash? You can restore them later.</string>
+    <string name="screen_capture_label">Enfold screen capture</string>
+    <string name="screen_capture_in_progress">Capturing one screenshot</string>
+    <string name="screen_capture_failed">No screenshot is available. Protected screens cannot be captured.</string>
+    <string name="screen_capture_preview">Screenshot preview</string>
+    <string name="screen_capture_note">Enter text</string>
+    <string name="screen_capture_save">Save screenshot</string>
+    <string name="screen_capture_setup">Add the Quick Settings tile now, or configure a shortcut your phone offers. Android asks for screen capture consent each time. The microphone is optional; a screenshot can be saved without recording or typing.</string>
+    <string name="screen_capture_add_tile">Add screen capture tile</string>
+    <string name="screen_capture_tile_added">Screen capture tile added.</string>
+    <string name="screen_capture_tile_manual">Open Quick Settings, edit the tiles, then add Enfold screen capture.</string>
+    <string name="screen_capture_shortcut_setting">Show a separate screen capture shortcut</string>
+    <string name="screen_capture_pixel">On a supported Pixel, go to System, Gestures, Quick Tap, then Open app. Choose Enfold screen capture if listed. Active Edge is not an Enfold shortcut.</string>
+    <string name="screen_capture_samsung">On supported Galaxy phones, go to Advanced features, Side button, Double press, then Open app. Choose Enfold screen capture if listed.</string>
+    <string name="screen_capture_nothing">Nothing Essential Key cannot be assigned by Enfold. If your phone does not offer an app picker for that key, use the Quick Settings tile.</string>
+    <string name="screen_capture_brand_fallback">If your phone lets you assign an app to a gesture or key, choose Enfold screen capture when listed. Otherwise, use the tile. Enfold does not change your existing gestures.</string>
+    <string name="screen_capture_save_item">Save capture</string>
+    <string name="capture_one_attachment">Please share one attachment at a time. Nothing was saved.</string>
 </resources>

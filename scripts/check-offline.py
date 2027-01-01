@@ -15,7 +15,8 @@ android = "{http://schemas.android.com/apk/res/android}"
 for permission in manifest.findall("uses-permission"):
     if permission.get(android + "name") not in {
         "android.permission.RECORD_AUDIO", "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MICROPHONE", "android.permission.POST_NOTIFICATIONS"
+        "android.permission.FOREGROUND_SERVICE_MICROPHONE", "android.permission.POST_NOTIFICATIONS",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"
     }:
         assert permission.get("{http://schemas.android.com/tools}node") == "remove", permission.attrib
 

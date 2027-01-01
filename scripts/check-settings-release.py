@@ -12,7 +12,9 @@ from zipfile import ZipFile
 
 APP = "com.enfold.studio"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-PERMISSIONS = frozenset(("android.permission.RECORD_AUDIO", APP + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"))
+PERMISSIONS = frozenset(("android.permission.RECORD_AUDIO", "android.permission.FOREGROUND_SERVICE",
+                         "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+                         APP + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"))
 FAMILIES = frozenset(("arm64-v8a", "armeabi-v7a", "x86", "x86_64"))
 LEGACY_JNA = frozenset(("armeabi", "mips", "mips64"))
 NATIVE_LIBS = frozenset(("libandroidx.graphics.path.so", "libjnidispatch.so",

@@ -504,6 +504,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
                 throw cancelled
             } catch (e: Exception) {
                 val message = when (e) {
+                    is UnsupportedCaptureFile -> R.string.capture_unsupported_document
+                    is UnreadableCaptureFile -> R.string.capture_unreadable_document
                     is InsufficientImportSpace -> R.string.import_no_space
                     is EncryptedBackup.AuthenticationException -> R.string.backup_unlock_failed
                     else -> failure
@@ -529,6 +531,8 @@ internal data class InboxState(
     val encryptedImport: Uri? = null,
     val restorePreview: RestorePreview? = null,
 )
+
+internal fun sharedCaptureStore(app: Application): CaptureStore = CaptureService.get(app).store
 
 /** One database and one derived-work dispatcher for every activity in this process. */
 private object CaptureService {

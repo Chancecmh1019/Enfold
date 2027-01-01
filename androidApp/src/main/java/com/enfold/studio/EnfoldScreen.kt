@@ -1,5 +1,7 @@
 package com.enfold.studio
 
+import android.net.Uri
+
 import com.enfold.studio.design.*
 import android.os.Build
 import androidx.compose.foundation.lazy.staggeredgrid.*
@@ -112,6 +114,7 @@ private val PrimaryDestinations = listOf(Destination.Inbox, Destination.Collecti
 @Composable
 internal fun EnfoldScreen(
     model: CaptureModel, fold: FoldingFeature?, onTakePhoto: () -> Unit, onShare: (Capture) -> Unit,
+    onPickAttachment: (Uri, String) -> Unit,
     captureMenuRequested: Boolean, consumeCaptureMenu: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -328,11 +331,11 @@ internal fun EnfoldScreen(
             if (destination != Destination.Settings && state.trash != inTrash) model.showTrash(inTrash)
             if (inCollections && state.query.isNotEmpty()) model.query("")
         }
-        val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(20)) {
-            if (it.isNotEmpty()) model.files(it, "photo")
+        val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) onPickAttachment(uri, "photo")
         }
-        val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
-            if (it.isNotEmpty()) model.files(it, "file")
+        val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) onPickAttachment(uri, "file")
         }
         val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) {
             model.finishExport(it, encrypted = false)
@@ -734,6 +737,8 @@ internal fun EnfoldScreen(
                                     AppLanguagePreference()
                                 }
                                 SettingsCategory.Privacy -> {
+                                    ScreenLaunchControls()
+                                    HorizontalDivider()
                                     MicrophoneSettings(model)
                                     HorizontalDivider()
                                     PrivacyWindowPreferencesControls()
@@ -874,7 +879,7 @@ internal fun EnfoldScreen(
                                     adding = false
                                     photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                 }
-                                val file: () -> Unit = { adding = false; files.launch(arrayOf("*/*")) }
+                                val file: () -> Unit = { adding = false; files.launch(readableDocumentMimeTypes) }
                                 val camera: () -> Unit = { adding = false; onTakePhoto() }
                                 val contact: () -> Unit = { adding = false; capturingContact = true }
                                 if (single) {

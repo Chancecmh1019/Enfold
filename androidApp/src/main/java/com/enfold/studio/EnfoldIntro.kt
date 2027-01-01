@@ -112,6 +112,8 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                                         IntroAccessRow(R.drawable.ic_photo, R.string.intro_system_access, R.string.intro_system_files)
                                         IntroAccessRow(R.drawable.ic_take_photo, R.string.intro_stage_system_apps,
                                             R.string.intro_system_camera_calendar)
+                                        HorizontalDivider(color = colors.outlineVariant)
+                                        ScreenLaunchControls()
                                     }
                                     IntroStage.Appearance -> {
                                         AppearancePreferencesControls()

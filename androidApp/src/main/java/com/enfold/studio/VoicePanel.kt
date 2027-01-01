@@ -132,7 +132,7 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
 }
 
 @Composable
-private fun RecordingPreview(file: File, onDiscard: () -> Unit, onSend: () -> Unit) {
+internal fun RecordingPreview(file: File, onDiscard: () -> Unit, onSend: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     var player by remember(file) { mutableStateOf<MediaPlayer?>(null) }
@@ -250,7 +250,7 @@ private fun RecordingPreview(file: File, onDiscard: () -> Unit, onSend: () -> Un
                     style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
         }
-        EnfoldTooltip(send) {
+        if (onSend != null) EnfoldTooltip(send) {
             EnfoldFilledTonalIconButton(
                 onClick = { release(); onSend() },
                 modifier = Modifier.size(48.dp),
@@ -264,7 +264,7 @@ private fun RecordingPreview(file: File, onDiscard: () -> Unit, onSend: () -> Un
 }
 
 @Composable
-private fun RecordingWave(peaks: List<Float>, progress: Float, modifier: Modifier,
+internal fun RecordingWave(peaks: List<Float>, progress: Float, modifier: Modifier,
     accent: androidx.compose.ui.graphics.Color, alignEnd: Boolean = false) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
     Canvas(modifier) {

@@ -409,6 +409,53 @@ class CaptureStoreTest {
         assertTrue(File(root, "staging").listFiles().orEmpty().isEmpty())
     }
 
+    @Test fun reviewedAttachmentSavesNoteAndAudioInTheSameRecord() = runBlocking {
+        val (root, rows, store) = fixture()
+        val voice = File(root, "review.wav").apply { writeText("voice fixture") }
+        store.capture(listOf(CaptureInput("image", "entry", name = "Screenshot.png", mime = "image/png") {
+            "frame fixture".byteInputStream()
+        }), companionNote = "Capture annotation", companionVoice = voice)
+        val saved = rows.rows.values.single()
+        assertEquals("Capture annotation", saved.note)
+        assertEquals("frame fixture", store.asset(requireNotNull(saved.asset)).readText())
+        assertEquals("voice fixture", store.asset(requireNotNull(saved.voiceAsset)).readText())
+        assertTrue(saved.canRecognize())
+    }
+
+    @Test fun failedCompanionAudioDoesNotSaveHalfAnAttachment() = runBlocking {
+        val (root, rows, store) = fixture()
+        val missing = File(root, "missing.wav")
+        val attempt = runCatching {
+            store.capture(listOf(CaptureInput("image", "entry", name = "Screenshot.png", mime = "image/png") {
+                "frame fixture".byteInputStream()
+            }), companionVoice = missing)
+        }
+        assertTrue(attempt.isFailure)
+        assertTrue(rows.rows.isEmpty())
+        assertTrue(File(root, "assets").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun unreadableDocumentDoesNotPublishARecordOrAsset() = runBlocking {
+        val (root, records, store) = fixture()
+        val rejected = CaptureInput("pdf", "share", name = "renamed.pdf", mime = "application/pdf",
+            verifyStaged = { throw UnreadableCaptureFile() }) { "not a PDF".byteInputStream() }
+        assertTrue(runCatching { store.capture(listOf(rejected)) }.exceptionOrNull() is UnreadableCaptureFile)
+        assertTrue(records.rows.isEmpty())
+        assertTrue(File(root, "assets").listFiles().orEmpty().isEmpty())
+        assertTrue(File(root, "staging").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun markdownIsSearchableWithoutChangingItsBytes() = runBlocking {
+        val (_, records, store) = fixture()
+        val original = "# 行程\n\n抵達臺南"
+        store.capture(listOf(CaptureInput("file", "file", name = "travel.md", mime = "text/markdown") {
+            original.byteInputStream()
+        }))
+        val saved = records.rows.values.single()
+        assertEquals(listOf(saved.id), store.list(false, "臺南").map { it.id })
+        assertEquals(original, store.asset(requireNotNull(saved.asset)).readText())
+    }
+
     @Test fun interruptedSaveLeavesNoRecordOrPublishedAsset() = runBlocking {
         val (root, records, store) = fixture()
         val broken = CaptureInput("file", "file", name = "broken.txt") {

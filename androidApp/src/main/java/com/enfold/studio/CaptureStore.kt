@@ -31,6 +31,7 @@ internal val SOURCES = setOf("share", "entry", "photo", "camera", "file")
 internal data class CaptureInput(
     val kind: String, val source: String, val text: String? = null,
     val name: String? = null, val mime: String? = null,
+    val verifyStaged: ((File) -> Unit)? = null,
     val open: (() -> InputStream)? = null,
 )
 
@@ -178,7 +179,9 @@ internal class CaptureStore(
         syncDirectory(assets)
     }
 
-    suspend fun capture(inputs: List<CaptureInput>) = lock.withLock {
+    suspend fun capture(inputs: List<CaptureInput>, companionNote: String = "", companionVoice: File? = null) = lock.withLock {
+        require(companionNote.length <= MAX_TEXT)
+        require(companionNote.isEmpty() && companionVoice == null || inputs.singleOrNull()?.open != null)
         require(inputs.isNotEmpty() && inputs.size <= 64)
         dirs()
         val temporary = mutableListOf<File>()
@@ -196,12 +199,19 @@ internal class CaptureStore(
                 val hash = input.open?.invoke()?.use { stream ->
                     val (tmp, sha) = stage(stream, MAX_ASSET)
                     temporary += tmp
+                    input.verifyStaged?.invoke(tmp)
+                    publish(tmp, sha)
+                    sha
+                }
+                val voice = companionVoice?.inputStream()?.use { stream ->
+                    val (tmp, sha) = stage(stream, MAX_ASSET)
+                    temporary += tmp
                     publish(tmp, sha)
                     sha
                 }
                 Capture(UUID.randomUUID().toString(), input.kind, input.source, System.currentTimeMillis(),
                     text?.lineSequence()?.first()?.take(120)?.ifBlank { null } ?: input.name?.take(255).orEmpty(),
-                    "", input.text, input.name?.take(255), input.mime?.take(150), hash).let { row ->
+                    companionNote, input.text, input.name?.take(255), input.mime?.take(150), hash, voiceAsset = voice).let { row ->
                     if (row.kind == "pdf" || (row.kind == "image" && autoRecognizeImages)) {
                         row.queuedForOcr()
                     } else row
@@ -243,10 +253,11 @@ internal class CaptureStore(
         if (q.isEmpty()) return@withLock records.list(trash)
         val gram = SearchText.grams(q).firstOrNull()
         val candidates = gram?.let { records.match(trash, it) } ?: records.list(trash)
-        val textAttachments = if (gram == null) emptyList() else records.textAttachments(trash)
+        val textAttachments = if (gram == null) emptyList() else
+            records.list(trash).filter(Capture::isReadableTextDocument)
         (candidates + textAttachments).distinctBy(Capture::id).filter { row ->
             row.fields().any { q in SearchText.normalize(it) } ||
-                (row.isTextAttachment() && row.asset?.let { asset(it).containsText(q) } == true)
+                (row.isReadableTextDocument() && row.asset?.let { asset(it).containsText(q) } == true)
         }.sortedWith(compareByDescending<Capture> { it.rank(q) }.thenByDescending { it.created }.thenByDescending { it.id })
     }
 

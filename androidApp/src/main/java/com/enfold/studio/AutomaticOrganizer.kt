@@ -369,7 +369,7 @@ internal class AutomaticOrganizer(
     private fun Capture.needsOrganizerTranscript(): Boolean = voiceSource() != null && transcript().isNullOrBlank()
 
     private fun organizationSource(row: Capture): String {
-        val main = listOfNotNull(row.text, row.searchableOcr(), row.transcript())
+        val main = listOfNotNull(row.text, row.searchableOcr(), row.transcript(), row.note)
             .filter(String::isNotBlank).distinct().joinToString("\n").take(RecoveredOrganizer.scanLimit + 1)
         if (main.isNotBlank()) return main
         if (row.asset == null || !(row.mime?.startsWith("text/") == true || row.mime in STRUCTURED_TEXT)) return ""
@@ -386,7 +386,7 @@ internal class AutomaticOrganizer(
     }
 
     private fun fingerprint(row: Capture): String = MessageDigest.getInstance("SHA-256")
-        .digest(JSONArray(listOf(row.text, row.searchableOcr(), row.transcript(), row.asset, row.voiceSource()))
+        .digest(JSONArray(listOf(row.text, row.searchableOcr(), row.transcript(), row.asset, row.voiceSource(), row.note))
             .toString().encodeToByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
 
     private companion object {
