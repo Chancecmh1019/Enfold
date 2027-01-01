@@ -1,0 +1,4 @@
+
+# Archive original email patches byte-for-byte.
+docs/recovery/*.mbox -text -whitespace
+docs/recovery/*.patch -text -whitespace

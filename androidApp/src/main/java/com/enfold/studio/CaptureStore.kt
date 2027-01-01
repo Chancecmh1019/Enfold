@@ -458,14 +458,22 @@ internal class CaptureStore(
     }
 
     suspend fun createCollection(name: String): String = lock.withLock {
+        val clean = validatedName(name)
         val id = UUID.randomUUID().toString()
-        records.putCollection(ManualCollection(id, validatedName(name)))
+        records.atomically {
+            require(records.collections().none { it.name.trim().equals(clean, ignoreCase = true) })
+            records.putCollection(ManualCollection(id, clean))
+        }
         changed()
         id
     }
 
     suspend fun renameCollection(id: String, name: String) = lock.withLock {
-        records.renameCollection(id, validatedName(name))
+        val clean = validatedName(name)
+        records.atomically {
+            require(records.collections().none { it.id != id && it.name.trim().equals(clean, ignoreCase = true) })
+            records.renameCollection(id, clean)
+        }
         changed()
     }
 
@@ -479,6 +487,16 @@ internal class CaptureStore(
             if (records.find(captureId)?.trashed != false) return@withLock
             records.putCollectionItem(CollectionItem(collectionId, captureId))
         } else records.removeCollectionItem(collectionId, captureId)
+        changed()
+    }
+
+    suspend fun addCollectionItems(collectionId: String, ids: Set<String>) = lock.withLock {
+        records.atomically {
+            require(records.collections().any { it.id == collectionId })
+            ids.forEach { id ->
+                if (records.find(id)?.trashed == false) records.putCollectionItem(CollectionItem(collectionId, id))
+            }
+        }
         changed()
     }
 

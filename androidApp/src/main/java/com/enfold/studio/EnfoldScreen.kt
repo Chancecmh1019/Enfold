@@ -28,7 +28,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -137,6 +140,8 @@ internal fun EnfoldScreen(
         var settingsCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
         var destinationBackwards by rememberSaveable { mutableStateOf(false) }
         var deletingCollection by rememberSaveable { mutableStateOf(false) }
+        var aboutOpen by rememberSaveable { mutableStateOf(false) }
+        var batchCollections by rememberSaveable { mutableStateOf(false) }
         var pickingMembers by rememberSaveable { mutableStateOf(false) }
         var exportChoice by remember { mutableStateOf<BackupScope?>(null) }
         var encryptedScope by remember { mutableStateOf<BackupScope?>(null) }
@@ -364,11 +369,6 @@ internal fun EnfoldScreen(
                                     WallIconAction(R.drawable.ic_wall_back, R.string.back, ::closeCollection)
                                     Text(collection.name, Modifier.weight(1f),
                                         style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    EnfoldButton(onClick = { pickingMembers = true }, enabled = !state.busy) {
-                                        Text(stringResource(R.string.add_captures))
-                                    }
                                     Box {
                                         var menu by remember { mutableStateOf(false) }
                                         WallIconAction(R.drawable.ic_wall_more, R.string.more, { menu = true })
@@ -411,6 +411,11 @@ internal fun EnfoldScreen(
                                             EnfoldTextButton(enabled = selectedIds.isNotEmpty() && !state.busy, onClick = {
                                                 exportChoice = BackupScope.Items(selectedIds)
                                             }) { Text(stringResource(R.string.selection_export)) }
+                                            if (!inTrash && selectedIds.isNotEmpty()) {
+                                                EnfoldTextButton(enabled = !state.busy, onClick = { batchCollections = true }) {
+                                                    Text(stringResource(R.string.add_to_collection_recovery))
+                                                }
+                                            }
                                             if (allowCompare) EnfoldTextButton(enabled = !state.busy, onClick = { comparing = true }) {
                                                 Text(stringResource(R.string.selection_compare))
                                             }
@@ -680,8 +685,20 @@ internal fun EnfoldScreen(
             val panes: @Composable () -> Unit = {
                 AdaptivePanes(fold, destination, destinationBackwards, ::navigate, selectedRow?.id, listing, detail, settings,
                     listingRoute = Triple(searching, selectingExport, collection?.id), dismissDetail = ::closeDetail,
-                    add = { if (inCollections && collection == null) collectionEditor = "" else adding = true },
-                    addLabel = if (inCollections && collection == null) R.string.new_collection else R.string.capture_wall,
+                    add = {
+                        when {
+                            destination == Destination.Settings || inTrash -> aboutOpen = true
+                            inCollections && collection == null -> collectionEditor = ""
+                            inCollections -> pickingMembers = true
+                            else -> adding = true
+                        }
+                    },
+                    addLabel = when {
+                        destination == Destination.Settings || inTrash -> R.string.about_enfold
+                        inCollections && collection == null -> R.string.new_collection
+                        inCollections -> R.string.add_to_collection_recovery
+                        else -> R.string.capture_wall
+                    },
                     addEnabled = !state.busy, snackbar = snackbar)
             }
             panes()
@@ -850,8 +867,54 @@ internal fun EnfoldScreen(
             }
         }
         if (pickingMembers && collection != null) {
-            CollectionPicker(model, members, state.busy, { pickingMembers = false }) { row, checked ->
-                model.setCollectionItem(collection.id, row.id, checked)
+            CollectionPicker(model, members, state.busy, { pickingMembers = false }) { ids ->
+                model.addCollectionItems(collection.id, ids) { pickingMembers = false }
+            }
+        }
+        if (batchCollections && selectingExport) {
+            ScrollDialog(stringResource(R.string.add_to_collection_recovery), { batchCollections = false },
+                allowDismiss = { !state.busy }) {
+                if (state.library.collections.isEmpty()) Text(stringResource(R.string.no_collections))
+                state.library.collections.forEach { group ->
+                    val existing = state.library.items.asSequence().filter { it.collectionId == group.id }
+                        .map { it.captureId }.toSet()
+                    val missing = selectedIds - existing
+                    EnfoldOutlinedButton(enabled = missing.isNotEmpty() && !state.busy,
+                        onClick = {
+                            model.addCollectionItems(group.id, missing) {
+                                batchCollections = false
+                                endSelection()
+                            }
+                        }) {
+                        Text(if (missing.isEmpty()) stringResource(R.string.collection_all_added, group.name) else group.name)
+                    }
+                }
+                EnfoldTextButton(onClick = { batchCollections = false }, enabled = !state.busy) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        }
+        if (aboutOpen) {
+            val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
+            ScrollDialog(stringResource(R.string.about_enfold), { aboutOpen = false }) {
+                androidx.compose.foundation.Image(painterResource(R.drawable.ic_launcher_foreground),
+                    contentDescription = null, modifier = Modifier.size(72.dp))
+                val version = remember(context) {
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+                }
+                Text(stringResource(R.string.enfold_version, version))
+                EnfoldTextButton(onClick = {
+                    aboutOpen = false
+                    navigate(Destination.Settings)
+                    settingsCategory = SettingsCategory.Policy
+                }) { Text(stringResource(R.string.privacy_policy)) }
+                EnfoldTextButton(onClick = {
+                    try {
+                        uriHandler.openUri("https://github.com/Chancecmh1019/Enfold")
+                    } catch (_: IllegalArgumentException) {
+                        model.platformFailure(R.string.operation_error)
+                    }
+                }) { Text(stringResource(R.string.open_source_enfold)) }
             }
         }
         exportChoice?.let { selection ->
@@ -1158,7 +1221,7 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
                     }
                 }
             }
-            AddButton(66.dp, add, enabled, addLabel, glass)
+            AddButton(66.dp, add, enabled, addLabel, selected, glass)
         }
     }
 }
@@ -1171,7 +1234,7 @@ private fun DestinationRail(
     Column(Modifier.width(width).fillMaxHeight().selectableGroup().verticalScroll(rememberScrollState())
         .padding(horizontal = 4.dp, vertical = if (short) EnfoldDesign.small else EnfoldDesign.section),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-        AddButton(if (short) 48.dp else 56.dp, add, enabled, addLabel)
+        AddButton(if (short) 48.dp else 56.dp, add, enabled, addLabel, selected)
         PrimaryDestinations.forEach { destination ->
             DestinationItem(destination, destination == selected || (selected == Destination.Trash && destination == Destination.Settings), { navigate(destination) }, Modifier.fillMaxWidth())
         }
@@ -1202,29 +1265,59 @@ private fun DestinationItem(destination: Destination, selected: Boolean, onClick
 }
 
 @Composable
-private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, addLabel: Int, glass: Boolean = false) {
+private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, addLabel: Int,
+    destination: Destination, glass: Boolean = false) {
     val label = stringResource(addLabel)
     val angle = LocalCaptureRoll.current
     val roll = android.animation.ValueAnimator.areAnimatorsEnabled()
     val colors = MaterialTheme.colorScheme
     val fill = colors.primary
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val target = if (destination == Destination.Trash) Destination.Settings else destination
+    var displayed by remember { mutableStateOf(target) }
+    val spin = remember { Animatable(0f) }
+    LaunchedEffect(target, roll) {
+        if (!roll) {
+            displayed = target
+            spin.snapTo(0f)
+        } else if (displayed != target) {
+            val sign = if (target.ordinal > displayed.ordinal) 1f else -1f
+            spin.snapTo(0f)
+            spin.animateTo(sign * 180f, tween(90, easing = LinearEasing))
+            displayed = target
+            spin.animateTo(sign * 360f, tween(90, easing = LinearEasing))
+            spin.snapTo(0f)
+        } else if (spin.value != 0f) {
+            spin.snapTo(0f)
+        }
+    }
+    val icon = when (displayed) {
+        Destination.Settings, Destination.Trash -> R.drawable.ic_enfold_about
+        Destination.Collections -> R.drawable.ic_nav_collections
+        Destination.Inbox -> R.drawable.ic_wall_add
+    }
+    val caption = when (displayed) {
+        Destination.Settings, Destination.Trash -> R.string.about_enfold
+        else -> if (displayed == target && addLabel == R.string.add_to_collection_recovery) addLabel
+            else R.string.inbox_add_short
+    }
     EnfoldTooltip(label) {
         Surface(onClick = add, enabled = enabled,
             modifier = Modifier.size(size).semantics { contentDescription = label },
             interactionSource = interaction, shape = androidx.compose.ui.graphics.RectangleShape,
             color = Color.Transparent, contentColor = colors.onPrimary) {
             Box(contentAlignment = Alignment.Center) {
-                val shell = Modifier.matchParentSize().graphicsLayer {
-                    rotationZ = if (roll) angle() else 0f
+                val shell = Modifier.matchParentSize().padding(2.dp).graphicsLayer {
+                    val tilt = 10f * kotlin.math.sin((angle() * kotlin.math.PI / 180f).toFloat())
+                    rotationZ = if (roll) tilt + spin.value else 0f
                 }.clip(CaptureWheelShape)
                 val material = if (glass) shell.enfoldGlass(fill, colors.outline, { 0f }, shape = CaptureWheelShape, tintedControl = true)
                     else shell.background(fill)
                 Box(material)
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center) {
-                    Icon(painterResource(R.drawable.ic_wall_add), null, Modifier.size(24.dp))
-                    if (size >= 56.dp) Text(stringResource(R.string.inbox_add_short), style = navigationCaption(),
+                    Icon(painterResource(icon), null, Modifier.size(24.dp))
+                    if (size >= 56.dp) Text(stringResource(caption), style = navigationCaption(),
                         modifier = Modifier.clearAndSetSemantics { })
                 }
             }

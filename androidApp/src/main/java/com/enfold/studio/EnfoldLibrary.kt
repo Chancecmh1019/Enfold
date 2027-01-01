@@ -26,10 +26,11 @@ import androidx.compose.ui.window.Dialog
 @Composable
 internal fun CollectionPicker(
     model: CaptureModel, members: Set<String>, busy: Boolean,
-    dismiss: () -> Unit, change: (Capture, Boolean) -> Unit,
+    dismiss: () -> Unit, save: (Set<String>) -> Unit,
 ) {
     var failed by remember { mutableStateOf(false) }
     var rows by remember { mutableStateOf<List<Capture>?>(null) }
+    var chosen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     LaunchedEffect(model) {
         try {
             rows = model.activeCaptures()
@@ -39,35 +40,27 @@ internal fun CollectionPicker(
             failed = true
         }
     }
-    Dialog(onDismissRequest = dismiss) {
-        Surface(shape = EnfoldDesign.card) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).padding(EnfoldDesign.large),
+    ScrollDialog(stringResource(R.string.add_captures), dismiss, allowDismiss = { !busy }) {
+        val captures = rows?.filterNot { it.id in members }
+        when {
+            failed -> Text(stringResource(R.string.operation_error))
+            captures == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            captures.isEmpty() -> Text(stringResource(R.string.no_items_to_add))
+            else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 400.dp),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                Text(stringResource(R.string.add_captures), style = MaterialTheme.typography.titleLarge)
-                val captures = rows
-                when {
-                    failed -> Text(stringResource(R.string.operation_error))
-                    captures == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                    captures.isEmpty() -> Text(stringResource(R.string.wall_empty_title))
-                    else -> LazyColumn(Modifier.weight(1f, fill = false)) {
-                        items(captures, key = { it.id }) { row ->
-                            val checked = row.id in members
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                                    .toggleable(checked, enabled = !busy, role = Role.Checkbox) { change(row, it) },
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
-                            ) {
-                                Checkbox(checked, onCheckedChange = null, enabled = !busy)
-                                Text(row.title.ifBlank { stringResource(R.string.untitled) },
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
+                items(captures, key = { it.id }) { row ->
+                    CaptureCard(row, model, active = row.id in chosen, selecting = true, query = "",
+                        onClick = {
+                            if (!busy) chosen = ArrayList(
+                                if (row.id in chosen) chosen - row.id else chosen + row.id
+                            )
+                        })
                 }
-                EnfoldTextButton(onClick = dismiss, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.done)) }
             }
         }
+        val valid = captures.orEmpty().mapTo(mutableSetOf()) { it.id }.intersect(chosen.toSet())
+        EnfoldButton(onClick = { save(valid) }, enabled = valid.isNotEmpty() && !busy,
+            modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.save)) }
     }
 }
 
