@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -75,7 +76,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.random.Random
-import kotlinx.coroutines.delay
 
 internal fun isEnfoldLauncherEntry(intent: Intent): Boolean =
     intent.action == Intent.ACTION_MAIN &&
@@ -206,13 +206,11 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
     val animate = !settled && launchMotionEnabled()
     val icon = rememberCurrentEnfoldIcon()
     var entering by remember { mutableStateOf(false) }
-    val lift = remember { Animatable(0f) }
+    val sequence = remember { Animatable(if (animate) 0f else 1f) }
     val handoff = remember { Animatable(0f) }
     LaunchedEffect(animate, entering) {
         if (animate && !entering) {
-            lift.animateTo(1f, tween(880, easing = FastOutSlowInEasing))
-            delay(1470)
-            lift.animateTo(0f, tween(740, easing = FastOutSlowInEasing))
+            sequence.animateTo(1f, tween(3480, easing = LinearEasing))
         }
     }
     LaunchedEffect(entering) {
@@ -250,8 +248,9 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                 if (short) null else createGlassGrain(palette.diffuse, palette.shadow)
             }
             val contour = remember { Path() }
-            val phrasesVisible by remember(lift, short) {
-                derivedStateOf { !short && lift.value > 0.63f }
+            val glassMask = remember { Path() }
+            val phrasesVisible by remember(sequence, animate, short) {
+                derivedStateOf { animate && !short && sequence.value > 0.76f }
             }
             val canvasHeight = maxHeight
             Canvas(
@@ -259,14 +258,17 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                     .pointerInput(Unit) { detectTapGestures(onTap = {}) },
             ) {
                 if (grain != null) {
-                    val raised = lift.value
-                    val fragments = eased(raised, 0.26f, 0.97f)
-                    drawWelcomeHorizon(palette, raised * 0.56f, grain, contour)
-                    drawWelcomeLens(palette, raised)
-                    drawWelcomeFragments(palette.fill, palette.paper, palette.secondary, fragments)
-                    drawWelcomeHalo(palette.fill, fragments)
-                    drawCurrentEnfoldIcon(icon, Offset(center.x, size.height * 0.35f),
-                        min(size.width * 0.18f, 78.dp.toPx()), 1f - 0.18f * fragments)
+                    val phase = sequence.value
+                    val focal = Offset(center.x, size.height * 0.46f)
+                    val surface = drawWelcomeHorizon(palette, if (animate) phase else 0.31f, grain, contour)
+                    if (animate) {
+                        drawWelcomeLens(palette, surface, grain, contour, glassMask, focal, phase)
+                        drawWelcomeFragments(palette.fill, palette.paper, palette.secondary,
+                            focal, segment(phase, 0.66f, 1f))
+                    }
+                    drawCurrentEnfoldIcon(icon, if (animate) focal else Offset(center.x, size.height * 0.35f),
+                        min(size.width * 0.16f, 70.dp.toPx()),
+                        if (animate) eased(phase, 0.59f, 0.73f) else 1f)
                     if (entering) drawSetupHandoff(palette, handoff.value)
                 }
             }
@@ -276,16 +278,16 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                     color = colors.onBackground,
                     style = MaterialTheme.typography.displayLarge,
                     modifier = Modifier.align(Alignment.Center)
-                        .graphicsLayer { alpha = 1f - eased(lift.value, 0.06f, 0.52f) }
+                        .graphicsLayer { alpha = if (animate) 1f - eased(sequence.value, 0.38f, 0.62f) else 1f }
                         .semantics { hideFromAccessibility() },
                 )
             }
             if (phrasesVisible) {
                 Column(
                     modifier = Modifier.align(Alignment.Center)
-                        .padding(top = canvasHeight * 0.18f)
+                        .padding(top = canvasHeight * 0.25f)
                         .widthIn(max = 380.dp).padding(horizontal = 24.dp)
-                        .graphicsLayer { alpha = eased(lift.value, 0.59f, 0.92f) },
+                        .graphicsLayer { alpha = eased(sequence.value, 0.73f, 0.88f) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
@@ -380,45 +382,29 @@ private fun createGlassGrain(diffuse: Color, shadow: Color): ImageBitmap {
     return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888).asImageBitmap()
 }
 
+private data class WelcomeSurface(val origin: Offset, val extent: Size, val highlight: Offset)
+
 private fun DrawScope.drawWelcomeHorizon(
     palette: WelcomePalette,
     t: Float,
     grain: ImageBitmap,
     contour: Path,
-) {
+): WelcomeSurface {
     val width = min(size.width * 1.20f, size.height * 1.42f)
     val height = width * 0.88f
     val rise = min(height * 0.48f, size.height * 0.26f)
-    val crest = size.height - rise
-    val offset = Offset((size.width - width) / 2f, crest)
+    val offset = Offset((size.width - width) / 2f, size.height - rise)
     val ellipse = Size(width, height)
-    val sweep = eased(t, 0.02f, 0.56f)
-    val projection = Offset(width * (0.22f + 0.52f * sweep), height * (0.23f - 0.07f * sweep))
-    val gloss = offset + projection
-    val reflection = Brush.radialGradient(
-        0f to palette.diffuse,
-        0.25f to lerp(palette.diffuse, palette.fill, 0.38f),
-        0.58f to lerp(palette.fill, palette.shadow, 0.64f),
-        1f to palette.shadow,
-        center = gloss,
-        radius = width * 0.60f,
-    )
-    drawOval(reflection, topLeft = offset, size = ellipse)
+    val travel = eased(t, 0.08f, 0.31f) - 0.24f * eased(t, 0.32f, 0.46f)
+    val gloss = offset + Offset(width * (0.20f + 0.56f * travel), height * 0.17f)
+    val surface = WelcomeSurface(offset, ellipse, gloss)
     contour.reset()
     contour.addOval(Rect(offset, ellipse))
-    clipPath(contour) {
-        drawImage(
-            grain,
-            dstOffset = IntOffset(offset.x.roundToInt(), offset.y.roundToInt()),
-            dstSize = IntSize(width.roundToInt(), (height * 0.52f).roundToInt()),
-            alpha = 0.47f,
-            filterQuality = FilterQuality.Low,
-        )
-    }
+    clipPath(contour) { drawHorizonMaterial(palette, surface, grain, gloss) }
     drawArc(
         Brush.horizontalGradient(
             0f to Color.Transparent,
-            (0.20f + 0.52f * sweep) to palette.rim.copy(alpha = 0.72f),
+            (0.20f + 0.56f * travel) to palette.rim.copy(alpha = 0.72f),
             1f to Color.Transparent,
             startX = offset.x,
             endX = offset.x + width,
@@ -430,58 +416,96 @@ private fun DrawScope.drawWelcomeHorizon(
         size = ellipse,
         style = Stroke(0.78.dp.toPx()),
     )
+    return surface
 }
 
-private fun DrawScope.drawWelcomeLens(palette: WelcomePalette, t: Float) {
-    val visibility = 0.68f + 0.32f * eased(t, 0f, 0.42f)
-    val diameter = min(size.width * 0.98f, size.height * 0.62f)
-    val radius = diameter / 2f
-    // The separate circular lens rises above the low stationary body.
-    val top = size.height * (0.76f - 0.36f * t)
-    val glide = eased(t, 0.32f, 1f)
-    val position = Offset(size.width * (0.44f + 0.11f * glide), top + radius)
+private fun DrawScope.drawHorizonMaterial(
+    palette: WelcomePalette,
+    surface: WelcomeSurface,
+    grain: ImageBitmap,
+    gloss: Offset,
+    magnifyAbout: Offset? = null,
+) {
+    val width = surface.extent.width
+    val highlight = if (magnifyAbout != null) lerp(palette.diffuse, palette.paper, 0.36f) else palette.diffuse
+    val reflection = Brush.radialGradient(
+        0f to highlight,
+        0.25f to lerp(highlight, palette.fill, 0.38f),
+        0.58f to lerp(palette.fill, palette.shadow, 0.64f),
+        1f to palette.shadow,
+        center = gloss,
+        radius = width * (if (magnifyAbout != null) 0.47f else 0.60f),
+    )
+    drawRect(reflection, topLeft = surface.origin, size = surface.extent)
+    val imageOffset = IntOffset(surface.origin.x.roundToInt(), surface.origin.y.roundToInt())
+    val imageSize = IntSize(width.roundToInt(), (surface.extent.height * 0.52f).roundToInt())
+    if (magnifyAbout == null) {
+        drawImage(grain, dstOffset = imageOffset, dstSize = imageSize,
+            alpha = 0.47f, filterQuality = FilterQuality.Low)
+    } else {
+        scale(1.28f, 1.18f, pivot = magnifyAbout) {
+            drawImage(grain, dstOffset = imageOffset, dstSize = imageSize,
+                alpha = 0.65f, filterQuality = FilterQuality.Low)
+        }
+    }
+}
+
+private fun DrawScope.drawWelcomeLens(
+    palette: WelcomePalette,
+    surface: WelcomeSurface,
+    grain: ImageBitmap,
+    bodyContour: Path,
+    glassMask: Path,
+    focal: Offset,
+    t: Float,
+) {
+    if (t >= 0.79f) return
+    val sweep = eased(t, 0.10f, 0.32f)
+    val rebound = eased(t, 0.32f, 0.46f)
+    val ascent = eased(t, 0.44f, 0.66f)
+    val contract = eased(t, 0.44f, 0.62f)
+    val wideRadius = min(size.width * 0.39f, size.height * 0.205f)
+    val sealRadius = min(size.width * 0.082f, 36.dp.toPx())
+    val radius = wideRadius + (sealRadius - wideRadius) * contract
+    val lowCenter = Offset(
+        size.width * (0.25f + 0.49f * sweep - 0.13f * rebound),
+        surface.origin.y + wideRadius * (0.86f - 0.40f * sweep + 0.17f * rebound),
+    )
+    val position = lowCenter + (focal - lowCenter) * ascent
     val upperLeft = position - Offset(radius, radius)
-    val lens = Size(diameter, diameter)
+    val lens = Size(radius * 2f, radius * 2f)
+    val visibility = (0.32f + 0.68f * eased(t, 0.07f, 0.21f)) * (1f - eased(t, 0.64f, 0.79f))
+    glassMask.reset()
+    glassMask.addOval(Rect(upperLeft, lens))
+    // The clear part of the lens stays almost unpainted. Only where it crosses
+    // the body do we resample the same cached grain and displace the highlight.
+    clipPath(glassMask) {
+        clipPath(bodyContour) {
+            val shiftedGloss = surface.highlight * 0.55f +
+                (position - Offset(radius * 0.26f, radius * 0.49f)) * 0.45f
+            drawHorizonMaterial(palette, surface, grain, shiftedGloss, position)
+        }
+    }
     drawOval(
         Brush.verticalGradient(
-            0f to palette.diffuse.copy(alpha = 0.18f),
-            0.18f to palette.paper.copy(alpha = 0.10f),
-            0.62f to palette.diffuse.copy(alpha = 0.045f),
-            1f to palette.fill.copy(alpha = 0.025f),
-            startY = top, endY = top + diameter,
+            0f to palette.paper.copy(alpha = 0.14f),
+            0.30f to Color.Transparent,
+            1f to palette.diffuse.copy(alpha = 0.025f),
+            startY = upperLeft.y, endY = upperLeft.y + lens.height,
         ),
         topLeft = upperLeft, size = lens, alpha = visibility,
     )
     drawOval(
-        Brush.radialGradient(
-            0f to Color.Transparent,
-            0.82f to Color.Transparent,
-            0.969f to palette.diffuse.copy(alpha = 0.16f),
-            1f to palette.rim.copy(alpha = 0.32f),
-            center = position, radius = radius,
-        ),
-        topLeft = upperLeft, size = lens, alpha = visibility,
-    )
-    drawOval(
-        Brush.verticalGradient(
-            0f to palette.rim.copy(alpha = 0.82f),
-            0.46f to palette.diffuse.copy(alpha = 0.44f),
-            0.83f to Color.Transparent,
-            startY = top, endY = top + diameter,
+        Brush.linearGradient(
+            0f to palette.rim.copy(alpha = 0.91f),
+            0.47f to palette.diffuse.copy(alpha = 0.48f),
+            0.86f to Color.Transparent,
+            start = upperLeft,
+            end = upperLeft + Offset(lens.width * 0.72f, lens.height),
         ),
         topLeft = upperLeft, size = lens,
         alpha = visibility,
-        style = Stroke(0.88.dp.toPx()),
-    )
-}
-
-private fun DrawScope.drawWelcomeHalo(tint: Color, opened: Float) {
-    if (opened <= 0f) return
-    val edge = tint.copy(alpha = opened * 0.13f)
-    drawRect(
-        Brush.horizontalGradient(
-            0f to edge, 0.062f to Color.Transparent, 0.938f to Color.Transparent, 1f to edge,
-        ),
+        style = Stroke(0.95.dp.toPx()),
     )
 }
 
@@ -498,11 +522,12 @@ private val paperFragments = listOf(
     Fragment(0.16f, 0.04f, 41f, 0.66f),
 )
 
-private fun DrawScope.drawWelcomeFragments(ink: Color, soft: Color, secondary: Color, phase: Float) {
+private fun DrawScope.drawWelcomeFragments(
+    ink: Color, soft: Color, secondary: Color, origin: Offset, phase: Float,
+) {
     if (phase <= 0f) return
     val available = min(size.width, size.height * 0.82f)
-    val target = Offset(center.x, size.height * 0.39f)
-    val origin = Offset(center.x, size.height * 0.57f)
+    val target = Offset(center.x, size.height * 0.34f)
     paperFragments.forEachIndexed { index, fragment ->
         val individual = FastOutSlowInEasing.transform(((phase - index * 0.034f) / 0.76f).coerceIn(0f, 1f))
         if (individual == 0f) return@forEachIndexed
