@@ -37,3 +37,9 @@ No new permission, dependency, schema, backup format, signing or persistent app 
 - scripts/roadmap/measurement/lab.py
 - scripts/roadmap/measurement/test_lab.py
 - docs/roadmap-codex/measurement/RESULTS.md
+- docs/roadmap-codex/measurement/DRAFT.md
+- scripts/roadmap/measurement/draft.py
+
+## M21-A1 and G07 follow-up
+
+Partial. On the same synthetic AOSP profile and c0f80a7 debug APK, python3 -B scripts/roadmap/measurement/draft.py returned {"background_saved": true, "process_changed": true, "editor_restored": true}. Repeating it with the existing synthetic draft exited nonzero with ValueError as expected. The original behavior was exercised without changing DraftStore. See DRAFT.md for the remaining race and interruption cases.
