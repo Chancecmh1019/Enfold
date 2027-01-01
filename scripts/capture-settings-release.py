@@ -238,10 +238,10 @@ def exercise_first_run(output, shots, *, approve=False):
         choices = ui.poll("Android microphone permission dialog", foreground_permission, seconds=35)
         if not any(ui.click_node(n) for n in choices):
             raise RuntimeError("Could not accept microphone access in the system dialog.")
-        granted = ui.wait_labels("權限與存取", "下一步")
+        granted = ui.wait_labels("已允許使用麥克風。", "下一步")
         if "略過" in labels(granted):
             raise RuntimeError("Permissions retained Skip after microphone consent.")
-        stage("permission-granted", "權限與存取", "下一步")
+        stage("permission-granted", "已允許使用麥克風。", "下一步")
         ui.tap_label("下一步")
     else:
         ui.tap_label("略過")
