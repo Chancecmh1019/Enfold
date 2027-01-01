@@ -14,9 +14,11 @@ The reference is the actual mobile setup source at Mornye revision
 
 Enfold maps those layout relationships to original Compose code, not Flutter
 code or assets. It keeps its Noto Serif type and its Material 3 color roles.
-It intentionally drops the reference's illustration area and animated visuals:
-a small vector identifies the step, while real content and inputs have the rest
-of the space. Tablet text stays within a readable column. The footer stacks
+A small native vector still identifies every step. Seven optional framed vignettes
+use approved CC0 Open Peeps figures with original Enfold props; Language stays
+illustration-free. The art is bounded and static, and controls retain their own
+scroll region. See [artwork provenance](OPEN-PEEPS.md). Tablet text stays within
+a readable column. The footer stacks
 instead of shrinking type at large font scales and on narrow windows. Stage
 entry reuses the app's existing reduced-motion-aware transition. Stage order,
 optional permissions, models, and the Android document picker remain intact.

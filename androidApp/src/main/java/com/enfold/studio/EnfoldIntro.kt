@@ -92,6 +92,7 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large),
                         ) {
                             IntroHeading(stage, short || largeType)
+                            OnboardingPeep(stage, compact = short || largeType)
                             when (stage) {
                                 IntroStage.Language -> AppLanguagePreference(showTitle = false)
                                 IntroStage.Welcome, IntroStage.Ready -> Unit
