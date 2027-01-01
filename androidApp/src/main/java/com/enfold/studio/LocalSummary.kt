@@ -210,7 +210,7 @@ internal object LocalSummary {
                 val started = android.os.SystemClock.elapsedRealtime()
                 val prompt = if (structure == null) RecoveredOrganizer.prompt(excerpts, locale, organizerContext)
                     else StructuredPrompt.build(structure, chineseInstructions = true,
-                        preferences = organizerContext.preferences)
+                        preferences = organizerContext.preferences, spellings = organizerContext.spellings)
                 timing.buildInfo = nativeBuildInfo()
                 timing.invoked = true
                 val bytes = nativeSummarize(
@@ -224,7 +224,8 @@ internal object LocalSummary {
                     val output = bytes.decodeToString(throwOnInvalidSequence = true).trim()
                     if (structure == null) RecoveredOrganizer.read(output, excerpts, locale, organizerContext)
                     else OrganizedDoc.read(output, structure, locale, organizerContext.deadlinesFirst).let { doc ->
-                        OrganizerDraft(doc.title, "general", doc.evidence, doc)
+                        val titled = doc.copy(title = preferredTitleSpelling(doc.title, organizerContext.spellings))
+                        OrganizerDraft(titled.title, "general", titled.evidence, titled)
                     }
                 }
                     .getOrElse { throw OrganizerFailure(R.string.organizer_output_failed) }

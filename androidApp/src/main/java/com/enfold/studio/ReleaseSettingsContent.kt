@@ -100,7 +100,7 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
     }
     if (termsAvailable) {
         HorizontalDivider()
-        SettingsSection(R.string.personal_terms_title) { VoiceTermsSettings() }
+        PersonalTermsSettingsEntry()
     }
 }
 

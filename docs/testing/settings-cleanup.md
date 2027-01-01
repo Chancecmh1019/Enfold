@@ -77,3 +77,11 @@ access separately. The microphone is the only Enfold runtime permission
 prompt; it is optional. Photos, files and contacts use Android pickers,
 and an external camera can return a photo without app camera permission.
 No permission was added to the manifest.
+
+
+The Personal terms editor stages additions and removals until its top-bar
+Save action commits. The stored list still supplies transcript editing
+shortcuts. In a model-capable build, matched saved terms also enter the
+standard and structured native organizer prompts as spelling hints, not
+instructions or facts. Title casing can follow a matched term; original
+evidence, source text, and speech decoding are not rewritten.
