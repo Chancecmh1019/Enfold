@@ -34,3 +34,12 @@ internal fun sharedWebLinks(text: String, limit: Int = 5): List<OfflineLink> {
         offlineLink(balanced)
     }.distinctBy { it.value }.take(limit).toList()
 }
+
+
+/** A returned link, or a page with no prose, is not evidence for the local model. */
+internal fun downloadedWebContent(text: String?, requestedUrl: String): String? {
+    val readable = text?.trim()?.takeIf(String::isNotBlank) ?: return null
+    if (readable == requestedUrl || offlineLink(readable) != null) return null
+    val withoutUrls = sharedAddresses.replace(readable, "")
+    return readable.takeIf { withoutUrls.any(Char::isLetterOrDigit) }
+}

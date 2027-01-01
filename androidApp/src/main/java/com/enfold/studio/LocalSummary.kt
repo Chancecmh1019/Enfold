@@ -241,9 +241,9 @@ internal object LocalSummary {
 }
 
 @Composable
-internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
+internal fun LocalSummaryPanel(row: Capture, model: CaptureModel, allowSource: Boolean = true) {
     val capabilities = LocalReleaseCapabilities.current
-    val canGenerate = capabilities.mayGenerate(row)
+    val canGenerate = allowSource && capabilities.mayGenerate(row)
     val worker = model.automaticOrganizer
     val memory by model.organizerMemory.collectAsState()
     var sessionOptOut by androidx.compose.runtime.saveable.rememberSaveable(row.id) { mutableStateOf(false) }

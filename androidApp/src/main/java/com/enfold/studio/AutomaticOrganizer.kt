@@ -40,6 +40,7 @@ internal fun Capture.allowsOrganization() =
 /** Durable, device-local drafts. Neither queue state nor generated content changes the backup format. */
 internal class AutomaticOrganizer(
     private val app: Application, private val store: CaptureStore, private val memory: OrganizerMemoryStore,
+    private val webText: (Capture) -> String = { "" },
 ) {
     private val directory = File(app.noBackupFilesDir, "organizer-jobs")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -83,6 +84,7 @@ internal class AutomaticOrganizer(
             if (!capabilities.canOrganize && !capabilities.canTranscribe) return@launch
             for (id in ids) {
                 val row = store.findCurrentForOrganizer(id) ?: continue
+                if (row.kind == "url" && webText(row).isBlank()) continue
                 if (!row.allowsOrganization() || !capabilities.mayRunBackground(row.needsOrganizerTranscript())) continue
                 synchronized(disk) {
                     if (read(id) == null) put(OrganizationJob(id))
@@ -95,7 +97,8 @@ internal class AutomaticOrganizer(
     fun request(id: String, skipMemory: Boolean, force: Boolean = false) {
         scope.launch {
             val row = store.findCurrentForOrganizer(id)
-            if (row == null || !availableWork.await().mayGenerate(row)) return@launch
+            if (row == null || (row.kind == "url" && webText(row).isBlank()) ||
+                !availableWork.await().mayGenerate(row)) return@launch
             val old = read(id)
             // Never enqueue a second job for the same item.
             if (old?.status !in setOf("running", "queued", "transcribing")) {
@@ -237,6 +240,7 @@ internal class AutomaticOrganizer(
             remove(stored.id)
             return
         }
+        if (row.kind == "url" && webText(row).isBlank()) return
         if (!capabilities.mayRunBackground(row.needsOrganizerTranscript())) return
         val job = if (stored.status in setOf("done", "empty", "ocr_failed", "unsupported", "abstained") &&
             stored.fingerprint != null && stored.fingerprint != fingerprint(row)) {
@@ -364,6 +368,7 @@ internal class AutomaticOrganizer(
     private fun Capture.needsOrganizerTranscript(): Boolean = voiceSource() != null && transcript().isNullOrBlank()
 
     private fun organizationSource(row: Capture): String {
+        if (row.kind == "url") return webText(row).take(RecoveredOrganizer.scanLimit + 1)
         val main = listOfNotNull(row.text, row.searchableOcr(), row.transcript())
             .filter(String::isNotBlank).distinct().joinToString("\n").take(RecoveredOrganizer.scanLimit + 1)
         if (main.isNotBlank()) return main
@@ -381,7 +386,8 @@ internal class AutomaticOrganizer(
     }
 
     private fun fingerprint(row: Capture): String = MessageDigest.getInstance("SHA-256")
-        .digest(JSONArray(listOf(row.text, row.searchableOcr(), row.transcript(), row.asset, row.voiceSource()))
+        .digest(JSONArray(listOf(row.text, row.searchableOcr(), row.transcript(), row.asset, row.voiceSource()) +
+            if (row.kind == "url") listOf(webText(row)) else emptyList())
             .toString().encodeToByteArray()).joinToString("") { "%02x".format(it.toInt() and 255) }
 
     private companion object {

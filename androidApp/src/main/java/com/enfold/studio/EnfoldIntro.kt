@@ -118,6 +118,7 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                                         HorizontalDivider()
                                         IntroAccessRow(R.drawable.ic_editorial_link, R.string.intro_access_web,
                                             R.string.intro_access_web_body)
+                                        WebReadingPreference()
                                         HorizontalDivider()
                                         IntroAccessRow(R.drawable.ic_editorial_document, R.string.intro_access_other,
                                             R.string.intro_access_other_body)

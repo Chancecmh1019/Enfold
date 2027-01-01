@@ -90,6 +90,12 @@ internal fun Detail(
     }
     val context = LocalContext.current
     val links = remember(row.text) { row.text?.let { sharedWebLinks(it) }.orEmpty() }
+    val web by produceState<WebReading?>(null, row.id, row.kind, model.webReading) {
+        value = null
+        if (row.kind == "url") model.webReading.updates.collect {
+            value = withContext(Dispatchers.IO) { model.webReading.snapshot(row.id) }
+        }
+    }
     val textActions = rememberDetailTextActions(row, model, shareOriginal = { share(row) }, copied = copied)
     fun editTitle(newTitle: String) {
         edit = newTitle
@@ -168,7 +174,9 @@ internal fun Detail(
                                     Text(visibleTitle, Modifier.semantics { heading() },
                                         style = MaterialTheme.typography.headlineSmall)
                                 }
-                                if (row.allowsOrganization()) LocalSummaryPanel(row, model)
+                                if (!row.trashed && row.kind == "url") WebReadingPanel(row, web, model)
+                                if (row.allowsOrganization()) LocalSummaryPanel(row, model,
+                                    allowSource = row.kind != "url" || !web?.text.isNullOrBlank())
                                 if (summaryAllowed) RecoveredEvidencePanel(row)
                                 if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
                                     VoicePanel(row, model)

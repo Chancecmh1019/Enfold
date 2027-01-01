@@ -14,7 +14,20 @@ Enfold uses the system camera app and does not request camera permission.
 Text recognition uses
 a model included with the app and processes images and PDF pages on the device.
 The app has no account, developer-operated server, ads, or app-operated
-analytics, and does not request Internet access.
+analytics. Internet access is used for the optional web reading feature described below.
+
+## Optional web reading
+
+When you enable automatic web reading, saving a new public HTTPS link
+contacts that website and any permitted HTTPS redirect destination. The site
+sees the requested address (including any query in it) and the network
+connection information it would normally receive, such as your IP address.
+Do not use automatic web reading for personal or sensitive links. Enfold
+does not send other capture contents, cookies, or website credentials, and
+does not execute webpage scripts or retrieve embedded resources. Reading
+copies stay on your device, separate from capture backups. Turning off web
+reading stops new downloads; existing reading copies remain available.
+Permanently deleting a capture also removes its reading copy.
 
 ## Text recognition and Google
 
@@ -40,8 +53,8 @@ privacy practices apply once you choose it; Enfold does not run a backup
 or synchronization service.
 
 If you explicitly share a capture through Android's share menu, the receiving
-app can read the selected original text or file. Enfold does not include its
-notes or recognized text in that share. The receiving app may keep its own
+app can read the file or text you choose. If you choose recognized or
+organized text, the receiving app gets only that selected plain text. The receiving app may keep its own
 copy.
 
 Captures remain on the device until you delete them. Moving a capture to Trash

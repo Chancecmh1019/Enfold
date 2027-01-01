@@ -20,7 +20,7 @@ class GuardTest(unittest.TestCase):
         for permission in guard.PERMISSIONS:
             ET.SubElement(root, "uses-permission", {a + "name": permission})
         ET.SubElement(root, "uses-feature", {a + "required": "false", a + "name": "android.hardware.microphone"})
-        ET.SubElement(root, "application", {a + "allowBackup": "false"})
+        ET.SubElement(root, "application", {a + "allowBackup": "false", a + "usesCleartextTraffic": "false"})
         return root
 
     def fixture(self, extra=None, exclude=None):
@@ -63,7 +63,7 @@ class GuardTest(unittest.TestCase):
         manifest = self.manifest()
         self.assertEqual(guard.check_manifest(manifest), sorted(guard.PERMISSIONS))
         a = guard.ANDROID
-        for permission in ("android.permission.INTERNET", "android.permission.CAMERA"):
+        for permission in ("android.permission.ACCESS_NETWORK_STATE", "android.permission.CAMERA"):
             manifest = self.manifest()
             ET.SubElement(manifest, "uses-permission-sdk-23", {a + "name": permission})
             with self.assertRaises(ValueError):

@@ -1,0 +1,19 @@
+<resources>
+    <string name="web_reading_enabled">自動下載新連結的網頁文字</string>
+    <string name="web_reading_explained">預設關閉。開啟後，儲存公開 HTTPS 連結時會連到該網站，下載文字到這部裝置。其他擷取項目、筆記和錄音不會送出，也不會自動讀取舊連結。</string>
+    <string name="web_reading_copy">已儲存的網頁文字</string>
+    <string name="web_reading_partial">網頁超出讀取上限，部分文字可能未儲存。</string>
+    <string name="web_reading_open_copy">閱讀全部已儲存文字</string>
+    <string name="web_reading_pending">正在下載網頁文字…</string>
+    <string name="web_reading_https_required">只能下載公開的 HTTPS 網頁，原連結已保留。</string>
+    <string name="web_reading_unsafe">無法安全下載這個網址，原連結已保留。</string>
+    <string name="web_reading_timeout">網站回應逾時，原連結已保留。</string>
+    <string name="web_reading_denied">網站拒絕存取、需要登入或暫時無法使用，原連結已保留。</string>
+    <string name="web_reading_unsupported">網站未提供可讀取的網頁文字，原連結已保留。</string>
+    <string name="web_reading_empty">這個網頁沒有可讀文字，可能需要執行 JavaScript 或登入。</string>
+    <string name="web_reading_failed">無法下載網頁，原連結已保留。</string>
+    <string name="web_reading_not_saved">這個連結尚未儲存網頁文字。</string>
+    <string name="web_reading_turned_off">自動下載網頁文字已關閉。</string>
+    <string name="web_reading_retry">重新下載</string>
+    <string name="web_reading_fetch">下載網頁文字</string>
+</resources>

@@ -29,6 +29,7 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     private val services = CaptureService.get(app)
     private val store = services.store
     val automaticOrganizer = services.organizer
+    val webReading = services.webReading
     private val mutex = Mutex()
     private val drafts = DraftStore.get(app.filesDir)
     private val organizerMemoryStore = services.memory
@@ -336,7 +337,9 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         action(R.string.restored, onSuccess = saved) { store.restoreSelected(ids) }
     fun deleteSelected(ids: Set<String>, saved: () -> Unit = {}) =
         action(R.string.deleted, onSuccess = saved) {
-            automaticOrganizer.discard(store.destroySelected(ids))
+            val deleted = store.destroySelected(ids)
+            automaticOrganizer.discard(deleted)
+            webReading.discard(deleted)
         }
     fun review(row: Capture, data: String, excluded: Boolean, saved: () -> Unit = {}) =
         action(R.string.saved, onSuccess = saved) { store.saveReview(row, data, excluded) }
@@ -539,7 +542,7 @@ internal data class InboxState(
 private object CaptureService {
     data class Services(
         val store: CaptureStore, val memory: OrganizerMemoryStore, val organizer: AutomaticOrganizer,
-        val voiceDrafts: VoiceDraftFiles,
+        val voiceDrafts: VoiceDraftFiles, val webReading: WebReadingService,
     )
 
     private var instance: Services? = null
@@ -551,12 +554,20 @@ private object CaptureService {
         }
         val store = CaptureStore(File(app.filesDir, "inbox"), RoomRecords(CaptureDatabase.open(app)), ::sync)
         val memory = OrganizerMemoryStore(app.noBackupFilesDir)
-        val organizer = AutomaticOrganizer(app, store, memory)
-        store.stageNewOrganization = organizer::stage
-        return Services(store, memory, organizer, VoiceDraftFiles(app.filesDir, ::sync)).also {
+        lateinit var organizer: AutomaticOrganizer
+        val webReading = WebReadingService(File(app.noBackupFilesDir, "web-reading"), store, enabled = {
+            com.enfold.studio.design.appearancePreferences(app).getBoolean(EnfoldPreferences.WEB_READING, false)
+        }, ready = { row -> organizer.stage(listOf(row)) })
+        organizer = AutomaticOrganizer(app, store, memory) { row -> webReading.snapshot(row.id)?.text.orEmpty() }
+        store.stageNewOrganization = { rows ->
+            webReading.stage(rows.filter { it.kind == "url" })
+            organizer.stage(rows.filterNot { it.kind == "url" })
+        }
+        return Services(store, memory, organizer, VoiceDraftFiles(app.filesDir, ::sync), webReading).also {
             instance = it
             OfflineOcr(store).start()
             organizer.start()
+            webReading.start()
         }
     }
 }

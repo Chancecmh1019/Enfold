@@ -18,8 +18,9 @@ while IFS= read -r -d '' lib; do
 done < <(find "$work" -name '*.so' -print0)
 permissions=$("$tools/aapt" dump permissions "$apk")
 printf '%s\n' "$permissions"
-if grep '^uses-permission' <<< "$permissions" | grep -Ev "name='(android\.permission\.RECORD_AUDIO|com\.enfold\.studio\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'"; then
+if grep '^uses-permission' <<< "$permissions" | grep -Ev "name='(android\.permission\.(RECORD_AUDIO|INTERNET)|com\.enfold\.studio\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'"; then
     echo 'Unexpected permission' >&2
     exit 1
 fi
-if grep -Eq "android\.permission\.(INTERNET|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CAMERA)" <<< "$permissions"; then exit 1; fi
+if grep -Eq "android\.permission\.(ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE|CAMERA)" <<< "$permissions"; then exit 1; fi
+grep -Fxq "uses-permission: name='android.permission.INTERNET'" <<< "$permissions"

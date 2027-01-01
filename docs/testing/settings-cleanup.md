@@ -77,3 +77,17 @@ access separately. The microphone is the only Enfold runtime permission
 prompt; it is optional. Photos, files and contacts use Android pickers,
 and an external camera can return a photo without app camera permission.
 No permission was added to the manifest.
+
+
+## Separate web-reading follow-up
+
+The stacked web-reading change adds only the INTERNET permission and prevents
+cleartext connections. First-run settings and Capture and recognition offer a
+default-off consent switch. Only new single-link captures are automatically
+queued, and only when enabled. Existing links can be retrieved manually after
+opt-in. Requests use public HTTPS with hard time, redirect and body limits.
+HTML is read as text with no script execution or subresource loading. The
+original URL is never replaced; successful text copies are device-local and
+outside the existing backup format. A failed or empty download never stages
+a model job. Only existing, model-capable build configurations can organize
+the retrieved text. No Play disclosure has been submitted.

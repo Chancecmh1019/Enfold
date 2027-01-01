@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 APP = "com.enfold.studio"
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-PERMISSIONS = frozenset(("android.permission.RECORD_AUDIO", APP + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"))
+PERMISSIONS = frozenset(("android.permission.RECORD_AUDIO", "android.permission.INTERNET", APP + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"))
 FAMILIES = frozenset(("arm64-v8a", "armeabi-v7a", "x86", "x86_64"))
 LEGACY_JNA = frozenset(("armeabi", "mips", "mips64"))
 NATIVE_LIBS = frozenset(("libandroidx.graphics.path.so", "libjnidispatch.so",
@@ -43,6 +43,7 @@ def check_manifest(root):
     require(names == PERMISSIONS, f"Unexpected permissions: {sorted(str(n) for n in names)}")
     app = root.find("application")
     require(app is not None and app.get(ANDROID + "debuggable") in (None, "false"), "APK is debuggable")
+    require(app.get(ANDROID + "usesCleartextTraffic") == "false", "Cleartext traffic is not explicitly disabled")
     require(app.get(ANDROID + "allowBackup") == "false", "Unexpected platform backup state")
     for node in [app, *app.findall("activity"), *app.findall("activity-alias")]:
         require(node.get(ANDROID + "resizeableActivity") != "false", "APK prevents window resizing")

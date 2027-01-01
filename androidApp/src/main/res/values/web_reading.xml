@@ -1,0 +1,19 @@
+<resources>
+    <string name="web_reading_enabled">Download text for new web links</string>
+    <string name="web_reading_explained">Off by default. When on, saving a public HTTPS link contacts that website to download a local reading copy. Your other captures, notes and audio are not sent. Previously saved links are not fetched automatically.</string>
+    <string name="web_reading_copy">Saved web text</string>
+    <string name="web_reading_partial">The page exceeded the reading limit. Some text may be missing.</string>
+    <string name="web_reading_open_copy">Read all saved text</string>
+    <string name="web_reading_pending">Downloading webpage text…</string>
+    <string name="web_reading_https_required">Only public HTTPS pages can be downloaded. The original link is still saved.</string>
+    <string name="web_reading_unsafe">This address is not safe to download. The original link is still saved.</string>
+    <string name="web_reading_timeout">The website did not respond in time. The original link is still saved.</string>
+    <string name="web_reading_denied">The website refused the request, requires sign-in or is unavailable. The original link is still saved.</string>
+    <string name="web_reading_unsupported">This page did not return readable web text. The original link is still saved.</string>
+    <string name="web_reading_empty">No readable text was returned. The page may require JavaScript or sign-in.</string>
+    <string name="web_reading_failed">Could not download the page. The original link is still saved.</string>
+    <string name="web_reading_not_saved">No reading copy has been saved for this link.</string>
+    <string name="web_reading_turned_off">Automatic webpage download is off.</string>
+    <string name="web_reading_retry">Try downloading again</string>
+    <string name="web_reading_fetch">Download webpage text</string>
+</resources>

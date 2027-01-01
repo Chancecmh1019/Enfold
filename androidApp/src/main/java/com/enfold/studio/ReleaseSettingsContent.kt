@@ -89,6 +89,8 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
         }
     }
     HorizontalDivider()
+    SettingsSection(R.string.intro_access_web) { WebReadingPreference() }
+    HorizontalDivider()
     SettingsSection(R.string.release_capture_shortcuts) {
         Text(stringResource(R.string.release_widget_help), style = MaterialTheme.typography.bodyMedium)
         if (captureWidgetPinSupported(context)) {

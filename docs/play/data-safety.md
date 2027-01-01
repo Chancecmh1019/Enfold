@@ -1,5 +1,18 @@
 # Google Play Data safety worksheet
 
+## Opt-in web reading review
+
+A link request sends its address, query and connection metadata to the target
+site and eligible redirect destinations, not to an Enfold server. Reassess
+collection/sharing disclosures for this optional transfer on the final build;
+do not assume automatic follow-on requests qualify for the user-initiated
+exception. Do not file the historical offline answers for this variant.
+The new network permission also removes the old UID-level socket barrier for
+packaged SDKs. Compare actual traffic with web reading both disabled and
+enabled, and audit packaged SDK telemetry on Play-services devices before
+approval or submission. The [Play Data safety guide](https://support.google.com/googleplay/android-developer/answer/10787469)
+requires reviewing third-party library behavior as well as app code.
+
 Scope: Enfold M2.1, package `com.enfold.studio`. These are proposed answers and
 release checks, not a submitted declaration. Review the exact artifact and all
 active Play-distributed versions before filing.
