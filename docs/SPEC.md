@@ -266,3 +266,23 @@ are inclusive UTF-16 ranges. CSV includes the source ID. Only single matches
 are proposed. The user can clear ambiguous values before exporting.
 Daily focus checks on active library refresh using the local clock. It can
 show one count per day in the app with no notification permission.
+
+### On-device organizer pipeline
+
+Save the original first. Use captured text or a URL as-is for extraction,
+wait for OCR on images and PDFs, and wait for a transcript on supported
+audio. Read supported text attachments locally. Do not fetch page content
+or claim to analyze binary files without an installed extractor.
+Before inference, normalize the working copy of Chinese prose to Taiwanese
+Traditional Chinese and full-width punctuation; preserve URLs, email,
+inline code and numeric literals as machine-readable data. Original text,
+OCR, and transcript records remain untouched by this formatting step.
+Use the app language for the generated title. Original evidence is selected
+by index, not written by the model.
+
+Allow at most two concurrent jobs on devices with at least four logical
+cores, 5 GiB of system-reported total RAM, and 2 GiB of available RAM
+when starting work, with no low-memory signal. Otherwise serialize heavy
+work. Allow only one text generation at a time; the second lane may extract
+text through OCR or speech recognition. Time limits count processing, not
+waiting to acquire a lane. Drafts and source excerpts are labeled separately.

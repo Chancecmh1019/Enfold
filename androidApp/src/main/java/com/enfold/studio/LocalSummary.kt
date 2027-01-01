@@ -27,6 +27,7 @@ import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.Locale
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 internal enum class OrganizerPhase(@StringRes val label: Int) {
@@ -41,6 +42,7 @@ internal object LocalSummary {
     const val modelName = "Qwen3.5-0.8B Q4_0"
     const val inputLimit = 720
     private const val nativeBudgetMs = 120_000L
+    private val inferenceLane = Mutex()
     private data class Checkpoint(val asset: String, val bytes: Long, val sha: String)
     private const val asset = "Qwen3.5-0.8B-Q4_0.gguf"
     const val bytes = 563036064L
@@ -88,7 +90,7 @@ internal object LocalSummary {
     fun cacheBytes(context: Context): Long = cache(context, earlier).bytes() + cache(context, preview).bytes()
 
     suspend fun clearCache(context: Context): Boolean = withContext(Dispatchers.IO) {
-        heavyJob.withLock { listOf(earlier, preview).map { cache(context, it).clear() }.all { it } }
+        inferenceLane.withLock { listOf(earlier, preview).map { cache(context, it).clear() }.all { it } }
     }
 
     private suspend fun modelPath(context: Context, model: Checkpoint): File {
@@ -133,43 +135,51 @@ internal object LocalSummary {
         phase: (OrganizerPhase) -> Unit,
     ): OrganizerDraft = withContext(Dispatchers.IO) {
         phase(OrganizerPhase.Preparing)
-        heavyJob.withLock {
-            unavailable(context)?.let { throw OrganizerFailure(it) }
-            val memory = ActivityManager.MemoryInfo().also {
-                context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it)
-            }
-            if (memory.lowMemory || memory.availMem < (1200L shl 20)) {
-                throw OrganizerFailure(R.string.organizer_memory)
-            }
-            phase(OrganizerPhase.Reading)
-            val file = try {
-                modelPath(context, checkpoint(context) ?: earlier)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                throw OrganizerFailure(R.string.organizer_model_read_failed)
-            }
-            val excerpts = RecoveredOrganizer.excerpts(source)
-            require(excerpts.isNotEmpty())
-            suspendCancellableCoroutine { result ->
-                val cancelled = AtomicBoolean(false)
-                result.invokeOnCancellation { cancelled.set(true) }
-                result.resumeWith(runCatching {
-                    val started = android.os.SystemClock.elapsedRealtime()
-                    val bytes = nativeSummarize(
-                        file.path, RecoveredOrganizer.prompt(excerpts, locale, organizerContext), cancelled, excerpts.size,
-                        Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) }, nativeBudgetMs,
-                    ) ?: throw OrganizerFailure(
-                        if (android.os.SystemClock.elapsedRealtime() - started >= nativeBudgetMs)
-                            R.string.organizer_timeout else R.string.organizer_engine_failed,
-                    )
-                    runCatching {
-                        RecoveredOrganizer.read(bytes.decodeToString(throwOnInvalidSequence = true).trim(),
-                            excerpts, locale, organizerContext)
-                    }
-                        .getOrElse { throw OrganizerFailure(R.string.organizer_output_failed) }
-                })
-            }
+        inferenceLane.withLock {
+            if (organizerPipelineWidth(context) > 1) runInference(context, source, locale, organizerContext, phase)
+            else heavyJob.withLock { runInference(context, source, locale, organizerContext, phase) }
+        }
+    }
+
+    private suspend fun runInference(
+        context: Context, source: String, locale: Locale,
+        organizerContext: OrganizerContext, phase: (OrganizerPhase) -> Unit,
+    ): OrganizerDraft = withTimeout(150_000L) {
+        unavailable(context)?.let { throw OrganizerFailure(it) }
+        val memory = ActivityManager.MemoryInfo().also {
+            context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it)
+        }
+        if (memory.lowMemory || memory.availMem < (1200L shl 20)) {
+            throw OrganizerFailure(R.string.organizer_memory)
+        }
+        phase(OrganizerPhase.Reading)
+        val file = try {
+            modelPath(context, checkpoint(context) ?: earlier)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            throw OrganizerFailure(R.string.organizer_model_read_failed)
+        }
+        val excerpts = RecoveredOrganizer.excerpts(source)
+        require(excerpts.isNotEmpty())
+        suspendCancellableCoroutine { result ->
+            val cancelled = AtomicBoolean(false)
+            result.invokeOnCancellation { cancelled.set(true) }
+            result.resumeWith(runCatching {
+                val started = android.os.SystemClock.elapsedRealtime()
+                val bytes = nativeSummarize(
+                    file.path, RecoveredOrganizer.prompt(excerpts, locale, organizerContext), cancelled, excerpts.size,
+                    Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) }, nativeBudgetMs,
+                ) ?: throw OrganizerFailure(
+                    if (android.os.SystemClock.elapsedRealtime() - started >= nativeBudgetMs)
+                        R.string.organizer_timeout else R.string.organizer_engine_failed,
+                )
+                runCatching {
+                    RecoveredOrganizer.read(bytes.decodeToString(throwOnInvalidSequence = true).trim(),
+                        excerpts, locale, organizerContext)
+                }
+                    .getOrElse { throw OrganizerFailure(R.string.organizer_output_failed) }
+            })
         }
     }
 
@@ -270,7 +280,8 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
                             result.evidence.forEach { excerpt ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
                                     Text("•", color = colors.primary)
-                                    Text(excerpt, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                    val formatted = remember(excerpt) { GeneratedChineseText.organizerInput(excerpt) }
+                                    Text(formatted, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                                 }
                             }
                         }

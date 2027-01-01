@@ -1,6 +1,8 @@
 package com.enfold.studio
 
+import android.app.ActivityManager
 import android.app.Application
+import android.content.Context
 import android.util.AtomicFile
 import java.io.File
 import java.io.FileNotFoundException
@@ -10,6 +12,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -20,6 +23,13 @@ internal data class OrganizationJob(
     val preferences: Int = 0, val references: Int = 0, val partial: Boolean = false,
     val phase: OrganizerPhase? = null,
 )
+
+internal fun organizerPipelineWidth(context: Context): Int {
+    val manager = context.getSystemService(ActivityManager::class.java) ?: return 1
+    val memory = ActivityManager.MemoryInfo().also(manager::getMemoryInfo)
+    return organizerPipelineWidth(manager.isLowRamDevice || memory.lowMemory, memory.totalMem,
+        memory.availMem, Runtime.getRuntime().availableProcessors())
+}
 
 internal fun Capture.allowsOrganization() =
     !trashed && !excluded && !expired() && reviewData(review).optString("zone") != "private"
@@ -34,18 +44,19 @@ internal class AutomaticOrganizer(
     private val epoch = MutableStateFlow(0L)
     val updates = epoch.asStateFlow()
     private val disk = Any()
-    private val active = MutableStateFlow<Pair<String, OrganizerPhase>?>(null)
+    private val active = MutableStateFlow<Map<String, OrganizerPhase>>(emptyMap())
 
     fun start() {
         scope.launch { store.changes.collect { wake.trySend(Unit) } }
         scope.launch {
             for (signal in wake) {
                 try {
-                    directory.list().orEmpty().filter { it.endsWith(".json") }.sorted()
-                        .forEach { name ->
-                            val id = name.removeSuffix(".json")
-                            if (ID.matches(id)) read(id)?.let { process(it) }
-                        }
+                    val ids = directory.list().orEmpty()
+                        .filter { it.endsWith(".json") }.sorted()
+                        .map { it.removeSuffix(".json") }.filter(ID::matches)
+                    forEachOrganizerJob(ids, organizerPipelineWidth(app)) { id ->
+                        read(id)?.let { process(it) }
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -75,7 +86,7 @@ internal class AutomaticOrganizer(
     }
 
     suspend fun snapshot(id: String): OrganizationJob? = withContext(Dispatchers.IO) {
-        read(id)?.let { job -> job.copy(phase = active.value?.takeIf { it.first == job.ticket }?.second) }
+        read(id)?.let { job -> job.copy(phase = active.value[job.ticket]) }
     }
 
     private fun entry(id: String): AtomicFile {
@@ -117,7 +128,7 @@ internal class AutomaticOrganizer(
             file.failWrite(stream)
             throw failure
         }
-        epoch.value++
+        epoch.update { it + 1 }
         true
     }
 
@@ -125,7 +136,7 @@ internal class AutomaticOrganizer(
 
     private fun remove(id: String) = synchronized(disk) {
         entry(id).delete()
-        epoch.value++
+        epoch.update { it + 1 }
     }
 
     private suspend fun process(stored: OrganizationJob) {
@@ -158,7 +169,7 @@ internal class AutomaticOrganizer(
         )
         if (!put(running, job.ticket)) return
         val finished = try {
-            withTimeout(150_000) { organize(row, running) }
+            organize(row, running)
         } catch (_: TimeoutCancellationException) {
             running.copy(status = "timeout")
         } catch (cancelled: CancellationException) {
@@ -177,7 +188,7 @@ internal class AutomaticOrganizer(
         } catch (_: Exception) {
             running.copy(status = "failed")
         } finally {
-            active.value = null
+            active.update { it - job.ticket }
         }
         val current = store.findCurrentForOrganizer(job.id)
         if (current == null || !current.allowsOrganization()) remove(job.id)
@@ -194,7 +205,7 @@ internal class AutomaticOrganizer(
                 .firstOrNull { it.name == BundledVoicePreview.sha }
             val speech = installed ?: if (BundledVoicePreview.available(app)) BundledVoicePreview.prepare(app)
                 else return job.copy(status = "speech_model")
-            val text = GeneratedChineseText.mandarinTranscript(transcribe(store.asset(hash), speech, app.cacheDir))
+            val text = GeneratedChineseText.mandarinTranscript(transcribe(store.asset(hash), speech, app.cacheDir, budgetMs = 150_000L))
             if (text.isBlank()) return job.copy(status = "empty")
             store.saveRecognition(row.id, hash, text.take(MAX_TEXT), speech.name)
             row = store.findCurrentForOrganizer(row.id) ?: return job.copy(status = "empty")
@@ -212,8 +223,8 @@ internal class AutomaticOrganizer(
         val locale = RecoveredOrganizer.outputLocale(app.resources.configuration.locales[0])
         put(job.copy(status = "running"), job.ticket)
         val draft = LocalSummary.summarize(app, source, locale, context) { phase ->
-            active.value = job.ticket to phase
-            epoch.value++
+            active.update { it + (job.ticket to phase) }
+            epoch.update { it + 1 }
         }
         if (!job.skipMemory && saved != memory.state.value && memory.state.value != null) {
             wake.trySend(Unit)

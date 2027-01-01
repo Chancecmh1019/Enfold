@@ -36,7 +36,7 @@ internal object RecoveredOrganizer {
         context: OrganizerContext = OrganizerContext()): ByteArray {
         require(excerpts.size in 1..8)
         val numbered = excerpts.mapIndexed { index, line ->
-            (index + 1).toString() + ": " + safeContext(line)
+            (index + 1).toString() + ": " + GeneratedChineseText.organizerInput(safeContext(line))
         }.joinToString("\n")
         val locale = outputLocale(userLocale)
         val language = locale.getDisplayName(Locale.ENGLISH)
