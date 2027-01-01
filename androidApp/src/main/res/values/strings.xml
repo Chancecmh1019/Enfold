@@ -248,11 +248,16 @@
     <string name="screen_capture_add_tile">Add screen capture tile</string>
     <string name="screen_capture_tile_added">Screen capture tile added.</string>
     <string name="screen_capture_tile_manual">Open Quick Settings, edit the tiles, then add Enfold screen capture.</string>
-    <string name="screen_capture_shortcut_setting">Show a separate screen capture shortcut</string>
+    <string name="screen_capture_shortcut_setting">Hardware key or gesture</string>
     <string name="screen_capture_pixel">On a supported Pixel, go to System, Gestures, Quick Tap, then Open app. Choose Enfold screen capture if listed. Active Edge is not an Enfold shortcut.</string>
     <string name="screen_capture_samsung">On supported Galaxy phones, go to Advanced features, Side button, Double press, then Open app. Choose Enfold screen capture if listed.</string>
     <string name="screen_capture_nothing">Nothing Essential Key cannot be assigned by Enfold. If your phone does not offer an app picker for that key, use the Quick Settings tile.</string>
     <string name="screen_capture_brand_fallback">If your phone lets you assign an app to a gesture or key, choose Enfold screen capture when listed. Otherwise, use the tile. Enfold does not change your existing gestures.</string>
     <string name="screen_capture_save_item">Save capture</string>
     <string name="capture_one_attachment">Please share one attachment at a time. Nothing was saved.</string>
+    <string name="screen_capture_tile_choice">Quick Settings button</string>
+    <string name="screen_capture_shortcut_single">While a phone shortcut is selected, the Quick Settings button is inactive. If the phone does not list the shortcut, choose Quick Settings instead.</string>
+    <string name="screen_capture_entry_error">Could not switch capture shortcuts. Try again.</string>
+    <string name="screen_capture_asus">On supported ZenFone or ROG phones, choose an app in Smart Key or AirTriggers. Select Enfold screen capture if listed.</string>
+    <string name="screen_capture_htc">On supporting HTC phones, open Settings, Edge Sense, and choose the app to open on squeeze. Select Enfold screen capture if listed.</string>
 </resources>

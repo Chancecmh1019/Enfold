@@ -56,3 +56,10 @@ then save once without annotation. Repeat with text and review/discard audio.
 Check switching apps, app windows protected by FLAG_SECURE, rotation, keyboard,
 200% font, light/dark and tablet width. Confirm no duplicate asset on double tap.
 No OEM entry is considered verified without a physical-phone run.
+
+The manufacturer-specific setup presents mutually exclusive quick-entry
+options only for the documented app-chooser families: Google, Samsung, ASUS
+and HTC. Selecting hardware disables the Enfold capture tile and enables the
+optional launcher alias; selecting the tile reverses those states. The hardware
+choice does not configure the OS binding automatically. Other phones default
+to the same Quick Settings button, not a remapped power or volume button.

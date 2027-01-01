@@ -5,21 +5,26 @@ import android.app.PendingIntent
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.TileService
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.enfold.studio.design.EnfoldOutlinedButton
@@ -28,6 +33,7 @@ class ScreenCaptureTile : TileService() {
     @SuppressLint("StartActivityAndCollapseDeprecated")
     @Suppress("DEPRECATION")
     override fun onClick() {
+        if (shortcutEnabled(this)) return
         val launch = Runnable {
             val intent = Intent(this, ScreenCaptureActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (Build.VERSION.SDK_INT >= 34) {
@@ -38,54 +44,109 @@ class ScreenCaptureTile : TileService() {
     }
 }
 
-/** Always offer the tile. Only advertise an OEM binding as a choice the phone exposes. */
+private fun shortcutComponent(context: Context) =
+    ComponentName(context.packageName, "${context.packageName}.ScreenCaptureShortcut")
+
+private fun shortcutEnabled(context: Context): Boolean = context.packageManager
+    .getComponentEnabledSetting(shortcutComponent(context)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
+private fun setScreenEntry(context: Context, shortcut: Boolean) {
+    val manager = context.packageManager
+    val alias = shortcutComponent(context)
+    val tile = ComponentName(context, ScreenCaptureTile::class.java)
+    val on = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+    val off = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+    val flags = PackageManager.DONT_KILL_APP
+    if (Build.VERSION.SDK_INT >= 33) {
+        manager.setComponentEnabledSettings(listOf(
+            PackageManager.ComponentEnabledSetting(alias, if (shortcut) on else off, flags),
+            PackageManager.ComponentEnabledSetting(tile, if (shortcut) off else on, flags),
+        ))
+    } else {
+        val outgoing = if (shortcut) tile else alias
+        val incoming = if (shortcut) alias else tile
+        val previous = manager.getComponentEnabledSetting(outgoing)
+        manager.setComponentEnabledSetting(outgoing, off, flags)
+        try {
+            manager.setComponentEnabledSetting(incoming, on, flags)
+        } catch (failure: RuntimeException) {
+            manager.setComponentEnabledSetting(outgoing, previous, flags)
+            throw failure
+        }
+    }
+}
+
+/** Do not interpret a device brand as proof that a hardware key is already configured. */
 @Composable
 internal fun ScreenLaunchControls() {
     val context = LocalContext.current
-    val launcher = remember(context) { ComponentName(context.packageName, "${context.packageName}.ScreenCaptureShortcut") }
-    val manager = context.packageManager
-    var listed by remember(launcher) { mutableStateOf(manager.getComponentEnabledSetting(launcher) ==
-        PackageManager.COMPONENT_ENABLED_STATE_ENABLED) }
-    var tileState by remember { mutableStateOf<Int?>(null) }
-    val label = stringResource(R.string.screen_capture_label)
-    Text(label, style = MaterialTheme.typography.titleMedium)
-    Text(stringResource(R.string.screen_capture_setup), style = MaterialTheme.typography.bodySmall)
-    if (Build.VERSION.SDK_INT >= 33) {
-        EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
-            val status = context.getSystemService(StatusBarManager::class.java)
-            try {
-                status?.requestAddTileService(ComponentName(context, ScreenCaptureTile::class.java),
-                    label, Icon.createWithResource(context, R.drawable.ic_capture_tile),
-                    ContextCompat.getMainExecutor(context)) { code ->
-                    tileState = if (code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
-                        code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
-                        R.string.screen_capture_tile_added else R.string.screen_capture_tile_manual
-                } ?: run { tileState = R.string.screen_capture_tile_manual }
-            } catch (_: Exception) {
-                tileState = R.string.screen_capture_tile_manual
-            }
-        }) { Text(stringResource(R.string.screen_capture_add_tile)) }
-    }
-    (tileState ?: R.string.screen_capture_tile_manual.takeIf { Build.VERSION.SDK_INT < 33 })?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.screen_capture_shortcut_setting),
-            Modifier.weight(1f).padding(end = 12.dp), style = MaterialTheme.typography.bodyMedium)
-        Switch(listed, onCheckedChange = { enabled ->
-            try {
-                manager.setComponentEnabledSetting(launcher, if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
-                listed = enabled
-            } catch (_: Exception) {
-                tileState = R.string.screen_capture_tile_manual
-            }
-        })
-    }
     val maker = Build.MANUFACTURER.lowercase()
     val instructions = when {
         maker == "google" -> R.string.screen_capture_pixel
         maker == "samsung" -> R.string.screen_capture_samsung
-        "nothing" in maker || maker == "cmf" -> R.string.screen_capture_nothing
-        else -> R.string.screen_capture_brand_fallback
+        "asus" in maker -> R.string.screen_capture_asus
+        maker == "htc" -> R.string.screen_capture_htc
+        else -> null
     }
-    Text(stringResource(instructions), style = MaterialTheme.typography.bodySmall)
+    var useHardware by remember(context) { mutableStateOf(shortcutEnabled(context)) }
+    var feedback by remember { mutableStateOf<Int?>(null) }
+    fun choose(hardware: Boolean) {
+        if (hardware == useHardware) return
+        try {
+            setScreenEntry(context, hardware)
+            useHardware = hardware
+            feedback = null
+        } catch (_: RuntimeException) {
+            feedback = R.string.screen_capture_entry_error
+        }
+    }
+    val label = stringResource(R.string.screen_capture_label)
+    Text(label, style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.screen_capture_setup), style = MaterialTheme.typography.bodySmall)
+    if (instructions != null || useHardware) {
+        Column(Modifier.fillMaxWidth().selectableGroup()) {
+            ScreenEntryOption(R.string.screen_capture_tile_choice, !useHardware) { choose(false) }
+            if (instructions != null) {
+                ScreenEntryOption(R.string.screen_capture_shortcut_setting, useHardware) { choose(true) }
+            }
+        }
+    }
+    if (useHardware) {
+        Text(stringResource(instructions ?: R.string.screen_capture_brand_fallback),
+            style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.screen_capture_shortcut_single), style = MaterialTheme.typography.bodySmall)
+    } else {
+        if (Build.VERSION.SDK_INT >= 33) {
+            EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                val status = context.getSystemService(StatusBarManager::class.java)
+                try {
+                    status?.requestAddTileService(ComponentName(context, ScreenCaptureTile::class.java),
+                        label, Icon.createWithResource(context, R.drawable.ic_capture_tile),
+                        ContextCompat.getMainExecutor(context)) { code ->
+                        feedback = if (code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
+                            code == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED)
+                            R.string.screen_capture_tile_added else R.string.screen_capture_tile_manual
+                    } ?: run { feedback = R.string.screen_capture_tile_manual }
+                } catch (_: RuntimeException) {
+                    feedback = R.string.screen_capture_tile_manual
+                }
+            }) { Text(stringResource(R.string.screen_capture_add_tile)) }
+        }
+        if (feedback == null && Build.VERSION.SDK_INT < 33) {
+            Text(stringResource(R.string.screen_capture_tile_manual), style = MaterialTheme.typography.bodySmall)
+        }
+        if ("nothing" in maker || maker == "cmf") {
+            Text(stringResource(R.string.screen_capture_nothing), style = MaterialTheme.typography.bodySmall)
+        }
+    }
+    feedback?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+}
+
+@Composable
+private fun ScreenEntryOption(label: Int, selected: Boolean, choose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = choose)
+        .padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(selected, onClick = null)
+        Text(stringResource(label), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyMedium)
+    }
 }
