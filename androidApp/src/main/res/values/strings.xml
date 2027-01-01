@@ -261,7 +261,9 @@
     <string name="screen_capture_asus">On supported ZenFone or ROG phones, choose an app in Smart Key or AirTriggers. Select Enfold screen capture if listed.</string>
     <string name="screen_capture_htc">On supporting HTC phones, open Settings, Edge Sense, and choose the app to open on squeeze. Select Enfold screen capture if listed.</string>
     <string name="screen_capture_system_keys">You can also press Power and Volume Down together, then share the system screenshot to Enfold. Enfold never changes those buttons.</string>
-    <string name="screen_capture_verify_key_title">Check that the phone shortcut is free</string>
-    <string name="screen_capture_verify_key_body">Enfold cannot read your phone shortcut assignments. Continue only after checking in Android Settings that the press or gesture you intend to use is available. Keep the Quick Settings button if it is assigned or you are unsure.</string>
-    <string name="screen_capture_verify_key_confirm">I checked that it is free</string>
+    <string name="screen_capture_verify_key_title">Check the phone shortcut</string>
+    <string name="screen_capture_verify_key_body">Continue only if Android Settings offers an app picker for this gesture. A system-reserved button cannot be changed here. If the gesture already opens something else, leave it untouched unless you explicitly want to replace it in Android Settings. Enfold enables its launcher entry; it does not change the existing assignment.</string>
+    <string name="screen_capture_verify_key_confirm">Continue to setup</string>
+    <string name="screen_capture_motorola">On a supported Motorola phone, open Settings, Gestures, Quick Launch. If it offers an app picker, choose Enfold screen capture there after enabling the shortcut below.</string>
+    <string name="screen_capture_realme">On supported realme phones, open Quick Launch in Settings and use Edit to choose an app. This is the fingerprint launch gesture, not a power or volume key. If the picker does not list Enfold screen capture, keep the Quick Settings button.</string>
 </resources>

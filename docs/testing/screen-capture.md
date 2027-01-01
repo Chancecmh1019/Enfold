@@ -20,13 +20,14 @@ or infer support from only the device manufacturer.
 | Samsung Galaxy | [Side-button double press](https://www.samsung.com/my/support/mobile-devices/how-to-customise-the-side-button-with-new-features-on-your-galaxy-phone-and-tablet/) can open an app where offered. [RegiStar](https://galaxystore.samsung.com/detail/com.samsung.android.app.galaxyregistry?cntyCd=TWN) documents back tap on selected devices; availability and a direct Enfold binding are not assumed. |
 | Nothing / CMF | [Essential Key documentation](https://support.nothing.tech/hc/zh-tw/sections/32977167969041) describes Essential Space actions, not an Enfold-facing API. Use the tile unless your firmware independently offers an app picker. |
 | Xiaomi / Redmi / POCO | [Gesture shortcuts](https://www.mi.com/global/support/faq/details/KA-728047/) include back-cover options on some models; the vendor does not establish every model or arbitrary third-party app binding. Use the tile if no app chooser is present. |
-| Motorola | [Edge+ guide](https://en-us.support.motorola.com/ci/fattach/get/81157891/1684158682/redirect/1/filename/motorola%2Bedge%2B%2B2023.US%2BRetail.UG.en.US.SSC8D92060-A.pdf#page=19) documents back-tap Quick launch, camera twist and three-finger screenshots. Its listed back-tap choices do not establish arbitrary app launch. |
-| OPPO / OnePlus / realme | [OPPO screen-off gestures](https://support.oppo.com/ph/answer/?aid=neu1319) are model/OS dependent. Launching from a sleeping screen is not capture of an unlocked previous app. Do not assume Plus Key, Alert Slider or other OEM hardware buttons support third-party binding. |
+| Motorola | [Edge+ guide](https://en-us.support.motorola.com/ci/fattach/get/81157891/1684158682/redirect/1/filename/motorola%2Bedge%2B%2B2023.US%2BRetail.UG.en.US.SSC8D92060-A.pdf#page=19) documents back-tap Quick launch, camera twist and three-finger screenshots. The Edge+ guide does not list an arbitrary app choice, but [razr fold with Android 16](https://help.motorola.com/hc/5536/16/global/en-us/T0943956357.html) and [ThinkPhone with Android 14](https://help.motorola.com/hc/6100/14/global/en-gb/T0943956357.html) explicitly offer an app choice under Quick Launch. Verify the exact phone and firmware. |
+| OPPO / OnePlus | [ColorOS 16 Snap Key](https://sgp-sow-cms.oppo.com/oppo-api/officialWebsiteEquipmentUserManual/v1/getFile?id=2009145735005122563#page=34) documents specific supported actions; it does not establish an arbitrary app picker. [Screen-off gestures](https://support.oppo.com/ph/answer/?aid=neu1319) are model/OS dependent. OnePlus Plus Key or Alert Slider is not assumed to support Enfold. |
+| realme | [Fingerprint Quick Launch](https://www.realme.com/in/support/kw/doc/2071404) documents editing the target apps on supported realme UI editions. This is a fingerprint gesture, not OEM hardware-key interception, and waking the phone is not proof of capturing the previously visible app. |
 | HTC | [HTC U11 life Edge Sense](https://www.htc.com/us/support/htc-u11-life/howto/customize-squeeze-action.html) can assign the squeeze gesture to launch an app; [HTC U11](https://www.htc.com/mm/support/htc-u11/howto/what-is-edge-sense.html) also documents launching installed apps. The optional entry is usable only if it appears in the device chooser. |
 | ASUS / ROG | [ZenFone 7 Smart Key](https://www.asus.com/support/faq/1043756/) documents opening apps and shortcuts. [ROG AirTriggers](https://www.asus.com/support/faq/1050619/) document launching specified apps on supported models. Choose the optional entry if listed. |
 | Sony Xperia | [Side Sense](https://www.sony.com/electronics/support/articles/SX676901) provides a configurable app menu on some models; no direct Enfold trigger is claimed. |
 | vivo / iQOO | [vivo's guide](https://asia-exstatic-vivofs.vivo.com/PSee2l50xoirPK7y/1727431071157/fb56ca15e5ae5423a2189aeb59ec6359.pdf#page=89) describes Smart Motion and Quick action, with device-specific availability; use only an exposed app picker. |
-| HONOR / Huawei and other brands | [HONOR](https://www.honor.com/uk/knowledge/how-to-take-a-screenshot-on-android/) and [Huawei](https://consumer.huawei.com/en/support/content/en-us00919194/) document native screenshot gestures, which are not evidence of arbitrary app binding. Use the tile on supported Android devices, or share a system screenshot. No claim is made for HarmonyOS NEXT, unknown OEM firmware, or phones without Android Quick Settings. |
+| HONOR / Huawei and other brands | [HONOR MagicOS 10](https://www.honor.com/cn/support/content/zh-cn15887706/) documents a list of quick actions, not an arbitrary app picker. [HONOR screenshots](https://www.honor.com/uk/knowledge/how-to-take-a-screenshot-on-android/) and [Huawei](https://consumer.huawei.com/en/support/content/en-us00919194/) document native screenshot gestures, which are not evidence of arbitrary app binding. Use the tile on supported Android devices, or share a system screenshot. No claim is made for HarmonyOS NEXT, unknown OEM firmware, or phones without Android Quick Settings. |
 
 ## Permission and acceptance boundaries
 
@@ -59,7 +60,7 @@ No OEM entry is considered verified without a physical-phone run.
 
 The manufacturer-specific setup presents mutually exclusive quick-entry
 options only for the documented app-chooser families: Google, Samsung, ASUS
-and HTC. Selecting hardware disables the Enfold capture tile and enables the
+HTC, Motorola and realme (fingerprint gesture only). Selecting hardware or a gesture disables the Enfold capture tile and enables the
 optional launcher alias; selecting the tile reverses those states. The hardware
 choice does not configure the OS binding automatically. Other phones default
 to the same Quick Settings button, not a remapped power or volume button.
@@ -69,5 +70,6 @@ The standard [Power + Volume Down screenshot](https://support.google.com/android
 remains an Android system action; select Share and then Enfold to open the common
 review. An ordinary app has no public cross-OEM query for other shortcut
 assignments. The hardware entry is not enabled without an explicit check by
-the user in the phone's settings. Enfold does not filter global key events or
-modify assignments.
+the user in the phone's settings. Only an owner-selected replacement in the
+manufacturer's chooser changes an existing configurable assignment. Enfold
+cannot perform or verify that replacement and does not filter global keys.

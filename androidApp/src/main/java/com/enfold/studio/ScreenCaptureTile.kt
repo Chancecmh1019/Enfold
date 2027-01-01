@@ -89,6 +89,8 @@ internal fun ScreenLaunchControls() {
         maker == "samsung" -> R.string.screen_capture_samsung
         "asus" in maker -> R.string.screen_capture_asus
         maker == "htc" -> R.string.screen_capture_htc
+        "motorola" in maker -> R.string.screen_capture_motorola
+        "realme" in maker -> R.string.screen_capture_realme
         else -> null
     }
     var useHardware by remember(context) { mutableStateOf(shortcutEnabled(context)) }
@@ -148,7 +150,12 @@ internal fun ScreenLaunchControls() {
     if (needsCheck) {
         AlertDialog(onDismissRequest = { needsCheck = false },
             title = { Text(stringResource(R.string.screen_capture_verify_key_title)) },
-            text = { Text(stringResource(R.string.screen_capture_verify_key_body)) },
+            text = {
+                Column {
+                    instructions?.let { Text(stringResource(it), Modifier.padding(bottom = 12.dp)) }
+                    Text(stringResource(R.string.screen_capture_verify_key_body))
+                }
+            },
             confirmButton = {
                 EnfoldTextButton(onClick = { needsCheck = false; choose(true) }) {
                     Text(stringResource(R.string.screen_capture_verify_key_confirm))
