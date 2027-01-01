@@ -85,6 +85,22 @@ class GuardTest(unittest.TestCase):
 
 
 class DockAccessibilityTest(unittest.TestCase):
+    def test_settings_tap_rejects_rows_visible_beneath_the_glass_dock(self):
+        spec = importlib.util.spec_from_file_location(
+            "settings_screens", Path(__file__).with_name("capture-settings-release.py"))
+        screens = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(screens)
+        tree = ET.fromstring(
+            '<hierarchy><node package="com.enfold.studio" text="擷取與辨識" bounds="[33,1230][880,1400]"/>'
+            '<node package="com.enfold.studio" text="擷取與辨識" bounds="[33,2060][880,2180]"/>'
+            '<node package="com.enfold.studio" resource-id="enfold-chrome-settings" bounds="[490,2058][710,2240]"/>'
+            '<node package="com.enfold.studio" text="擷取與辨識" bounds="[33,92][880,162]"/>'
+            '</hierarchy>')
+        self.assertTrue(screens.settings_row_is_exposed(tree, tree[0], 2400))
+        self.assertFalse(screens.settings_row_is_exposed(tree, tree[1], 2400))
+        self.assertFalse(screens.settings_row_is_exposed(tree, tree[3], 2400))
+
+
     def test_settings_heading_must_precede_categories_not_be_a_dock_label(self):
         spec = importlib.util.spec_from_file_location(
             "settings_screens", Path(__file__).with_name("capture-settings-release.py"))

@@ -98,23 +98,47 @@ def open_about_from_dock():
     ui.wait_labels("關於", "隱私政策", "第三方授權")
 
 
+def settings_row_is_exposed(tree, node, height):
+    def vertical_bounds(element):
+        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", element.get("bounds", ""))
+        if bounds:
+            left, top, right, bottom = map(int, bounds.groups())
+            if right > left and bottom > top:
+                return top, bottom
+        return None
+
+    candidate = vertical_bounds(node)
+    if not candidate:
+        return False
+    anchors = [
+        bounds[0] for control in ui.find_nodes(tree, ui.PACKAGE)
+        if "enfold-chrome-" in control.get("resource-id", "")
+        and (bounds := vertical_bounds(control)) and bounds[0] >= 0.75 * height
+    ]
+    dock_top = min(anchors, default=0.84 * height)
+    center_y = sum(candidate) / 2
+    return 0.11 * height <= center_y < min(0.81 * height, dock_top)
+
+
 def seek(label):
-    for attempt in range(13):
+    _, height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
+    for attempt in range(16):
         tree = ui.snapshot()
         reject_preview(tree)
         candidates = sorted(
             (node for node in ui.matching(tree, (label,), ui.PACKAGE)
-             if not node.get("resource-id", "").endswith("enfold-dock-action")),
+             if not node.get("resource-id", "").endswith("enfold-dock-action")
+             and settings_row_is_exposed(tree, node, height)),
             key=lambda node: node.get("clickable") != "true",
         )
         if any(ui.click_node(node) for node in candidates):
             return
-        if attempt < 6:
-            ui.swipe_fraction(0.52, 0.78, 0.52, 0.40)
+        if attempt < 8:
+            ui.swipe_fraction(0.52, 0.73, 0.52, 0.32)
         else:
-            ui.swipe_fraction(0.52, 0.37, 0.52, 0.82)
+            ui.swipe_fraction(0.52, 0.32, 0.52, 0.73)
         time.sleep(0.4)
-    raise RuntimeError(f"No reachable Settings row for {label!r}.")
+    raise RuntimeError(f"No Settings row for {label!r} was reachable above the dock.")
 
 
 def rewind():
