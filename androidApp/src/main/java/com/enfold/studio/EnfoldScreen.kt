@@ -632,14 +632,12 @@ internal fun EnfoldScreen(
                             MemorySettings(state.rows, model, state.busy)
                         }
                         if (category == SettingsCategory.Models) SettingsContentCard(R.string.models, R.drawable.ic_editorial_document, showHeading = false) { ModelPanel() }
-                        if (category == SettingsCategory.Privacy) SettingsContentCard(R.string.settings_privacy_connections, R.drawable.ic_nav_settings, showHeading = false) {
-                            Connections(model)
-                            EnfoldOutlinedButton(onClick = {
+                        if (category == SettingsCategory.Privacy) {
+                            Connections(model, state.busy, openItems = {
                                 scopeReturn = SettingsCategory.Privacy
                                 settingsCategory = SettingsCategory.Scope
-                            }, modifier = Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.memory_item_scope))
-                            }
+                            }, openFiles = { files.launch(arrayOf("*/*")) },
+                                openPolicy = { settingsCategory = SettingsCategory.Policy })
                         }
                         if (category == SettingsCategory.Policy) {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { PolicyText() }

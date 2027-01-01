@@ -75,4 +75,19 @@
     <string name="model_preview_delivery">This model is included in the test APK. Inference stays on the device.</string>
     <string name="model_speech_installed">Offline Mandarin model included</string>
     <string name="model_speech_unbundled">No bundled Mandarin speech model in this build</string>
+    <string name="connection_privacy_heading">Privacy and permissions</string>
+    <string name="connection_offline_scope">No external accounts are connected. Your library stays on this device unless you choose to share or export it.</string>
+    <string name="connection_mic_granted">Microphone: allowed</string>
+    <string name="connection_mic_not_granted">Microphone: not allowed</string>
+    <string name="connection_temporary_access">File, photo and contact pickers give Enfold access only to the items you select.</string>
+    <string name="connection_android_settings">Manage permissions in Android</string>
+    <string name="connection_capture_heading">Bring in content</string>
+    <string name="connection_share_instructions">From a browser, mail app or chat, tap Share and choose Enfold. Enfold receives only the item the other app shares.</string>
+    <string name="connection_select_files">Choose files</string>
+    <string name="connection_url_label">Paste a web address</string>
+    <string name="connection_preview_url">Preview web address</string>
+    <string name="connection_url_no_fetch">Only the address is saved. No web page is opened or downloaded.</string>
+    <string name="connection_contacts_heading">Contacts</string>
+    <string name="connection_contact_scope">Choose one phone number in the system picker. Enfold does not read your full address book.</string>
+    <string name="connection_contact_confirm">The name and number will be saved locally only after you confirm.</string>
 </resources>
