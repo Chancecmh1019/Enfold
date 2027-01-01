@@ -90,12 +90,12 @@ class OrganizerCoverageTest {
         }
     }
 
-    @Test fun exactReferencesRejectDuplicatesNewFactsAndAmbiguousDocumentTitles() = runBlocking {
+    @Test fun exactReferencesDeduplicateAndRejectNewFactsAndAmbiguousDocumentTitles() = runBlocking {
         val source = CoverageOrganizer.prepare((listOf("金額不超過 NT$100。") +
             List(40) { "其餘原文，不另解讀。" } + "後續通知：金額調整為 NT$150。").joinToString("\n"))
-        assertTrue(runCatching {
-            CoverageOrganizer.readWindow(output(indices = listOf(1, 1)), source.windows.first(), source, locale)
-        }.isFailure)
+        val repeated = CoverageOrganizer.readWindow(output(indices = listOf(1, 1)),
+            source.windows.first(), source, locale)
+        assertEquals(listOf(source.lines.first()), repeated.evidence)
         assertTrue(runCatching {
             CoverageOrganizer.readWindow(output(indices = listOf(1)) + " unexpected", source.windows.first(), source, locale)
         }.isFailure)
@@ -112,6 +112,34 @@ class OrganizerCoverageTest {
         assertEquals(listOf("金額不超過 NT$100。", "後續通知：金額調整為 NT$150。"), merged.evidence)
         assertEquals(source.windows.size, progress.last().completed)
         assertEquals(merged, OrganizedDoc.decode(merged.encode()))
+    }
+
+    @Test fun blankOcrLinesRemainInThePromptButAreNeverSelectable() {
+        val raw = "開館時間\n\n平日上午八點。\n"
+        val source = CoverageOrganizer.prepare(raw)
+        val window = source.windows.single()
+        assertEquals(raw, window.core.joinToString("") { it.raw })
+        assertEquals(0b0101, CoverageOrganizer.selectableMask(window))
+        assertTrue(runCatching {
+            CoverageOrganizer.readWindow(output(indices = listOf(2)), window, source, locale)
+        }.isFailure)
+    }
+
+    @Test fun conflictingSectionsKeepTheEvidenceButCannotCreateATask() {
+        val line = "如果天氣許可，請帶文件。"
+        val input = CoverageOrganizer.prepare(line)
+        val output = """{"type":"note","title":"Draft","sections":[{"h":"todo","ids":[1]},{"h":"other","ids":[1,1]}]}"""
+        val doc = CoverageOrganizer.readWindow(output, input.windows.single(), input, locale)
+        assertEquals("key", doc.sections.single().heading)
+        assertEquals(listOf(line), doc.evidence)
+    }
+
+    @Test fun truncatedOutputNeverPublishesADraft() {
+        val input = CoverageOrganizer.prepare("原文。")
+        assertTrue(runCatching {
+            CoverageOrganizer.readWindow(output(indices = listOf(1)).dropLast(1),
+                input.windows.single(), input, locale)
+        }.isFailure)
     }
 
     @Test fun chatDelimitersStayDataAndAbstentionIsValid() = runBlocking {

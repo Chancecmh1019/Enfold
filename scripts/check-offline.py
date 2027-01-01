@@ -27,7 +27,8 @@ assert {path.name for path in kotlin.rglob("*.kt")
         if "ReminderRequest.parse(" in path.read_text(encoding="utf-8")} == {"ReminderUi.kt"}
 assert {path.name for path in kotlin.rglob("*.kt")
         if "service.schedule(row.id, time)" in path.read_text(encoding="utf-8")} == {"ReminderUi.kt"}
-assert "OrganizerReminderAction(row)" in (kotlin / "LocalSummary.kt").read_text(encoding="utf-8")
+detail = (kotlin / "EnfoldDetail.kt").read_text(encoding="utf-8")
+assert "DetailReminderDialog(row)" in detail and "DetailAction(R.string.reminder_setup_title" in detail
 assert not any(re.search(r"ContactsContract|ContactCaptureDialog|R\.string\.capture_add_contact",
                          path.read_text(encoding="utf-8")) for path in kotlin.rglob("*.kt"))
 assert not (src / "res/drawable/ic_capture_contact.xml").exists()

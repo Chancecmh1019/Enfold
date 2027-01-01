@@ -12,7 +12,6 @@
     <string name="settings_reminders_note">Allow notifications so scheduled reminders can appear.</string>
     <string name="settings_widgets_picker">You can also add widgets from your launcher\'s widget picker.</string>
     <string name="settings_tile_note">Add a capture tile to Quick Settings.</string>
-    <string name="settings_launcher_note">Touch and hold the Enfold icon for capture shortcuts.</string>
     <string name="settings_desktop_note">Preview the excerpts before exporting them to your computer.</string>
     <string name="settings_rule_preview">Preview matches</string>
     <string name="settings_rule_note">This preview does not change any items.</string>

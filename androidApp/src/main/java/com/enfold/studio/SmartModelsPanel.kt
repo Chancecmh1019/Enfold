@@ -1,14 +1,13 @@
 package com.enfold.studio
 
-import com.enfold.studio.design.SettingsDetailRow
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,6 +20,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -28,11 +28,13 @@ import androidx.compose.ui.res.stringResource
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldOutlinedButton
 import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.design.SettingsDetailRow
+import com.enfold.studio.design.SettingsGlyph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun ModelPanel() {
+internal fun ModelPanel(inOnboarding: Boolean = false) {
     val context = LocalContext.current
     val sideload = BuildConfig.SIDELOAD_AI_DELIVERY
     val linkHandler = LocalUriHandler.current
@@ -44,6 +46,7 @@ internal fun ModelPanel() {
     val verified by runtime.verified.collectAsState()
     val busy by runtime.busy.collectAsState()
     val problem by runtime.problem.collectAsState()
+    val checking by runtime.checkingModel.collectAsState()
     val supported by produceState<Boolean?>(null, context, runtime.play.available) {
         value = if (runtime.play.available) withContext(Dispatchers.IO) { LocalSummary.supportsSmartModel(context) } else null
     }
@@ -63,6 +66,9 @@ internal fun ModelPanel() {
         }
         SettingsSection(R.string.smart_model_downloads, R.drawable.ic_settings_download) {
             Text(stringResource(R.string.settings_one_model), style = MaterialTheme.typography.bodySmall)
+            if (inOnboarding && runtime.play.available) {
+                Text(stringResource(R.string.smart_model_intro_background), style = MaterialTheme.typography.bodySmall)
+            }
             if (sideload) Text(stringResource(R.string.smart_model_sideload_note), style = MaterialTheme.typography.bodySmall)
             if (!runtime.play.available) Text(stringResource(R.string.smart_model_nonplay), style = MaterialTheme.typography.bodySmall)
             else if (filteredLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -75,16 +81,45 @@ internal fun ModelPanel() {
                 val active = verified?.model == model
                 val selectedHere = selected == model
                 val installing = busy && selectedHere || pack?.phase in runningSmartDownload
-                Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
-                    color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) {
-                    Column(Modifier.padding(EnfoldDesign.medium),
-                        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                        SettingsDetailRow(model.label, R.drawable.ic_settings_chip,
-                            detail = Formatter.formatFileSize(context, model.bytes) + " · " + model.license)
-                        Text(stringResource(model.detail), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = EnfoldDesign.medium))
-                        if (active) Text(stringResource(R.string.smart_model_active), style = MaterialTheme.typography.labelLarge)
+                val awaitingCheck = selectedHere && !active && pack?.phase == PlayPackPhase.Completed
+                val colors = MaterialTheme.colorScheme
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = EnfoldDesign.card,
+                    color = colors.surfaceContainer,
+                    contentColor = colors.onSurface,
+                ) {
+                    Column(
+                        Modifier.padding(EnfoldDesign.large),
+                        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+                        ) {
+                            SettingsGlyph(if (active) R.drawable.ic_ocr_confirm else R.drawable.ic_settings_chip)
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny),
+                            ) {
+                                Text(model.label, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    Formatter.formatFileSize(context, model.bytes) + " · " + model.license,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.onSurfaceVariant,
+                                )
+                                if (active) Text(
+                                    stringResource(R.string.smart_model_active),
+                                    color = colors.primary,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                        Text(
+                            stringResource(model.detail),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
                         if (installing) {
                             val progress = pack?.takeIf { it.totalBytes > 0 && it.phase == PlayPackPhase.Downloading }
                             if (progress != null) LinearProgressIndicator(progress = {
@@ -103,21 +138,40 @@ internal fun ModelPanel() {
                             EnfoldTextButton(enabled = !busy, onClick = { runtime.cancel(model) }) {
                                 Text(stringResource(R.string.cancel))
                             }
+                        } else if (awaitingCheck) {
+                            if (problem == null || checking == model) {
+                                LinearProgressIndicator(Modifier.fillMaxWidth())
+                                Text(stringResource(R.string.smart_model_checking),
+                                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            } else if (problem in setOf(SmartModelProblem.Memory, SmartModelProblem.Inference)) {
+                                EnfoldOutlinedButton(enabled = !busy, onClick = { runtime.recheckInstalled(model) },
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.smart_model_recheck))
+                                }
+                            } else if (problem == SmartModelProblem.Integrity) {
+                                EnfoldOutlinedButton(enabled = !busy, onClick = { pendingDownload = model },
+                                    modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.smart_model_retry))
+                                }
+                            }
+                            if (problem in setOf(SmartModelProblem.Memory, SmartModelProblem.Inference, SmartModelProblem.Integrity)) {
+                                EnfoldTextButton(enabled = !busy && checking == null,
+                                    onClick = { pendingRemoval = model }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.smart_model_remove))
+                                }
+                            }
                         } else if (canInstall) {
-                            if (active) EnfoldTextButton(enabled = !busy, onClick = { pendingRemoval = model }) {
+                            if (active) EnfoldOutlinedButton(
+                                enabled = !busy,
+                                onClick = { pendingRemoval = model },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 Text(stringResource(R.string.smart_model_remove))
                             } else EnfoldOutlinedButton(enabled = !busy, onClick = { pendingDownload = model },
                                 modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(if (pack?.phase == PlayPackPhase.Failed) R.string.smart_model_retry
                                     else if (selected != null && !selectedHere) R.string.smart_model_replace
                                     else R.string.smart_model_download))
-                            }
-                        }
-                        if (selectedHere && !active && pack?.phase == PlayPackPhase.Completed) {
-                            if (problem == null) Text(stringResource(R.string.smart_model_checking),
-                                style = MaterialTheme.typography.bodySmall)
-                            else if (sideload) EnfoldTextButton(enabled = !busy, onClick = { pendingRemoval = model }) {
-                                Text(stringResource(R.string.smart_model_remove))
                             }
                         }
                         if (selectedHere && pack?.phase == PlayPackPhase.Failed) {
@@ -133,6 +187,7 @@ internal fun ModelPanel() {
                     SmartModelProblem.Remove -> R.string.smart_model_problem_remove
                     SmartModelProblem.Request -> requestProblem
                     SmartModelProblem.Integrity -> R.string.smart_model_problem_integrity
+                    SmartModelProblem.Memory -> R.string.smart_model_problem_memory
                     SmartModelProblem.Inference -> R.string.smart_model_problem_inference
                 }), color = MaterialTheme.colorScheme.error)
             }

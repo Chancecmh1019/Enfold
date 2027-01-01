@@ -14,7 +14,7 @@
     <string name="smart_model_granite_detail">문서 요약과 구조화 텍스트 생성에 쓰는 소형 IBM 지시 모델입니다. 파일 크기가 가장 크며 모바일 속도와 번체 중국어 결과는 추가 검증이 필요합니다.</string>
     <string name="smart_model_realigned_detail">다운로드 용량이 가장 작습니다. 다국어 입력을 위한 Qwen의 커뮤니티 개조 모델이며, 이전 Enfold 미리보기 버전에서 사용했습니다. 중립성과 원문 충실성을 보장하지 않습니다.</string>
     <string name="smart_model_size_format">모델 파일: %1$s</string>
-    <string name="smart_model_active">선택한 기기 내 모델</string>
+    <string name="smart_model_active">사용 중</string>
     <string name="smart_model_not_selected">선택한 정리 모델이 없습니다.</string>
     <string name="smart_model_unavailable">이 설치본에서는 사용할 수 없습니다.</string>
     <string name="smart_model_device">이 기기에서는 호환되는 모델 실행 환경을 사용할 수 없습니다.</string>
@@ -39,4 +39,7 @@
     <string name="smart_model_sideload_confirm">현재 연결을 사용해 Hugging Face에서 약 %1$s를 다운로드합니다. Enfold는 파일을 검증하고 기기 내 테스트를 통과한 뒤 모델을 활성화합니다.</string>
     <string name="smart_model_sideload_error">모델을 다운로드하지 못했거나 검증에 실패했습니다. 연결과 남은 저장 공간을 확인한 후 다시 시도해 주십시오.</string>
     <string name="smart_model_sideload_license">게시자 및 라이선스 보기</string>
+    <string name="smart_model_intro_background">다운로드 중에도 설정을 계속할 수 있습니다. 진행 상태는 설정에서 확인하십시오.</string>
+    <string name="smart_model_recheck">다시 확인</string>
+    <string name="smart_model_problem_memory">다운로드를 완료했습니다. 여유 메모리가 부족하여 아직 확인할 수 없습니다. 파일은 보관되어 있습니다.</string>
 </resources>

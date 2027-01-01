@@ -12,7 +12,6 @@
     <string name="settings_reminders_note">設定したリマインダーを受け取るには、通知を許可してください。</string>
     <string name="settings_widgets_picker">ホーム画面のウィジェット一覧からも追加できます。</string>
     <string name="settings_tile_note">クイック設定に追加用のタイルを配置できます。</string>
-    <string name="settings_launcher_note">Enfold のアイコンを長押しすると、追加のショートカットが表示されます。</string>
     <string name="settings_desktop_note">パソコンに書き出す前に、共有する抜粋を確認してください。</string>
     <string name="settings_rule_preview">該当する項目のプレビュー</string>
     <string name="settings_rule_note">プレビューで項目が変更されることはありません。</string>

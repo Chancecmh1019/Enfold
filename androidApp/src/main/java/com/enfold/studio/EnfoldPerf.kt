@@ -22,7 +22,7 @@ internal class InferenceTiming {
 
     fun report(): String {
         val nativeResult = listOf("ok", "input", "load", "tokenize", "context",
-            "prefill", "grammar", "decode", "timeout", "cancelled")
+            "prefill", "grammar", "decode", "timeout", "cancelled", "incomplete_output")
         return "LLM result=$result queue_ms=$queueMs copied=$copied copy_ms=$copyMs total_ms=$totalMs" +
             if (!invoked) "" else
                 " optimized=${native[0] == 1L} backend=${if (native[1] == 1L) "CPU" else "unknown"}" +
