@@ -103,10 +103,12 @@ def select_pdf(output):
 
     def fixture_listing():
         tree = ui.snapshot()
-        matches = picker_nodes(tree, (PDF,), exact=False)
+        # DocumentsUI also exposes a separate "Preview the file ..." affordance.
+        # Match the exact file title so the tap returns the URI to the app.
+        matches = picker_nodes(tree, (PDF,))
         if not usable(matches):
             return None
-        installers = picker_nodes(tree, (APK,), exact=False)
+        installers = picker_nodes(tree, (APK,))
         if usable(installers):
             raise RuntimeError("The real APK was enabled in the PDF and text picker.")
         return matches, "disabled" if installers else "filtered-out"
