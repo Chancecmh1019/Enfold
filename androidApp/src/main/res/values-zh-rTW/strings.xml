@@ -81,8 +81,8 @@
     <string name="capture_photo">相片</string>
     <string name="capture_photo_desc">從相片挑選</string>
     <string name="capture_file">PDF 與文字檔</string>
-    <string name="capture_unsupported_document">請選擇 PDF、TXT 或 Markdown；不支援您選擇的檔案格式。</string>
-    <string name="capture_unreadable_document">無法讀取這份文件。請選擇未加密且可開啟的 PDF，或有內容的 UTF-8 文字檔。</string>
+    <string name="capture_unsupported_document">不支援您選擇的檔案格式。可加入 PDF、TXT、Markdown，或使用相片與錄音入口。</string>
+    <string name="capture_unreadable_document">無法讀取這份檔案。請先確認裝置能開啟；PDF 不可加密，文字檔須為 UTF-8 格式。</string>
     <string name="capture_file_desc">PDF 與其他檔案</string>
     <string name="capture_import">匯入備份</string>
     <string name="capture_import_desc">Enfold ZIP</string>

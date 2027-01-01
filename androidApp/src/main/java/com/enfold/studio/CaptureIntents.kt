@@ -3,7 +3,10 @@ package com.enfold.studio
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.os.ParcelFileDescriptor
 import android.os.Build
 import android.provider.OpenableColumns
@@ -38,15 +41,38 @@ internal fun ContentResolver.fileInput(uri: Uri, source: String, mimeHint: Strin
         format != null -> format.kind to format.mime
         else -> throw UnsupportedCaptureFile()
     }
-    val verify: ((File) -> Unit)? = when (storedMime) {
-        "application/pdf" -> ::verifyReadablePdf
-        "text/plain", "text/markdown" -> { file ->
+    val verify: ((File) -> Unit)? = when {
+        kind == "pdf" -> ::verifyReadablePdf
+        kind == "image" -> ::verifyReadableImage
+        storedMime?.startsWith("audio/") == true -> ::verifyReadableAudio
+        storedMime == "text/plain" || storedMime == "text/markdown" -> { file ->
             if (!isReadableUtf8(file.inputStream())) throw UnreadableCaptureFile()
         }
         else -> null
     }
     return CaptureInput(kind, source, name = name ?: "attachment", mime = storedMime, verifyStaged = verify) {
         openInputStream(uri) ?: throw FileNotFoundException()
+    }
+}
+
+private fun verifyReadableImage(file: File) {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, options)
+    if (options.outWidth < 1 || options.outHeight < 1) throw UnreadableCaptureFile()
+}
+
+private fun verifyReadableAudio(file: File) {
+    val reader = MediaExtractor()
+    try {
+        file.inputStream().use { input -> reader.setDataSource(input.fd) }
+        val tracks = (0 until reader.trackCount).map { reader.getTrackFormat(it).getString(MediaFormat.KEY_MIME) }
+        if (tracks.none { it?.startsWith("audio/") == true } || tracks.any { it?.startsWith("video/") == true }) {
+            throw UnreadableCaptureFile()
+        }
+    } catch (_: Exception) {
+        throw UnreadableCaptureFile()
+    } finally {
+        reader.release()
     }
 }
 

@@ -3,7 +3,8 @@
 General file capture offers PDF, UTF-8 plain text and Markdown. The Android
 document picker filters by MIME type; a shared attachment is checked by the
 same document rules before it can become a capture. Photos and existing audio
-sharing use their separate supported media types. Package files, archives,
+sharing also check that Android can read the image dimensions or find an
+audio track without video. Package files, archives,
 other unsupported formats, unreadable PDFs and invalid text are rejected.
 Backups still use their separate import flow; existing records and originals
 are not rewritten.
