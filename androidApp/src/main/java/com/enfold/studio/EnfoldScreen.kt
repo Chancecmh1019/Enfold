@@ -1089,7 +1089,8 @@ internal fun EnfoldScreen(
                 if (ids.size > 1) Text(stringResource(R.string.selection_count, ids.size))
                 Text(stringResource(R.string.delete_collection_note))
                 val available = ids.isNotEmpty() && ids.all { id -> id in collectionOverviewIds }
-                CenteredConfirmation(R.string.delete_collection, available && !state.busy, { deletingCollectionIds = null }) {
+                CenteredConfirmation(R.string.delete_collection, available && !state.busy, { deletingCollectionIds = null },
+                    confirmTag = "collection-delete-confirm") {
                     deletingCollectionIds = null
                     if (collectionId?.let { it in ids } == true) closeCollection()
                     model.deleteCollections(ids.toSet(), ::endCollectionSelection)
@@ -1270,10 +1271,14 @@ private fun SelectionAction(icon: Int, text: Int, enabled: Boolean, click: () ->
 }
 
 @Composable
-internal fun CenteredConfirmation(label: Int, enabled: Boolean, cancel: () -> Unit, confirm: () -> Unit) {
+internal fun CenteredConfirmation(
+    label: Int, enabled: Boolean, cancel: () -> Unit, confirmTag: String? = null, confirm: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
+    val target = if (confirmTag == null) Modifier else
+        Modifier.testTag(confirmTag).semantics { testTagsAsResourceId = true }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        EnfoldButton(onClick = confirm, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+        EnfoldButton(onClick = confirm, enabled = enabled, modifier = Modifier.fillMaxWidth().then(target),
             colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
             Text(stringResource(label), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }

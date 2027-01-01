@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import shlex
+import struct
 from pathlib import Path
 import subprocess
 import sys
@@ -58,16 +59,29 @@ def record(output, name, trigger):
         raise RuntimeError(f"Empty launch recording: {name}")
 
 
+def horizon_sample(raw):
+    # AOSP screencap writes uint32 width, height, pixel format, and data space,
+    # followed by tightly packed rows. RGB888, RGBX8888 and RGBA8888 start RGB.
+    if len(raw) < 16:
+        raise RuntimeError("Missing AOSP screencap header")
+    width, height, pixel_format, _ = struct.unpack_from("<IIII", raw)
+    bpp = {1: 4, 2: 4, 3: 3}.get(pixel_format)
+    if not bpp or width < 240 or height < 360 or len(raw) != 16 + width * height * bpp:
+        raise RuntimeError(f"Unexpected AOSP frame geometry: {width}×{height}, format {pixel_format}")
+    sample = bytearray()
+    for row in range(18):
+        y = int(height * (0.80 + 0.15 * (row + 0.5) / 18))
+        for column in range(48):
+            x = int(width * (0.10 + 0.80 * (column + 0.5) / 48))
+            start = 16 + (y * width + x) * bpp
+            sample.extend(raw[start:start + 3])
+    return sample
+
+
 def capture_palette(output, name):
     png = ui.adb("exec-out", "screencap", "-p", binary=True)
     (output / f"{name}.png").write_bytes(png)
-    # Compare the settled horizon, not the Android bars or the system launcher.
-    return subprocess.run(
-        ["ffmpeg", "-v", "error", "-f", "image2pipe", "-i", "pipe:",
-         "-vf", "crop=iw*0.8:ih*0.15:iw*0.1:ih*0.80,scale=48:18",
-         "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-threads", "1", "pipe:"],
-        input=png, capture_output=True, check=True, timeout=15,
-    ).stdout
+    return horizon_sample(ui.adb("exec-out", "screencap", binary=True))
 
 
 def install_brand_color_fixture():
