@@ -218,10 +218,14 @@ LANGUAGE_LABELS = ("系統預設", "繁體中文", "English", "日本語", "한�
 
 def exercise_language_picker(output, shots, prefix):
     for option, title in (("English", "Choose a language"), ("日本語", "言語を選択"),
-                          ("한국어", "언어 선택"), ("系統預設", "選擇語言"), ("繁體中文", "選擇語言")):
+                          ("한국어", "언어 선택"), ("系統預設", "Choose a language"), ("繁體中文", "選擇語言")):
         ui.tap_label(option)
         # Label values must not change even as the surrounding interface restarts in another locale.
         ui.wait_labels(title, *LANGUAGE_LABELS)
+        if option == "系統預設":
+            selected = ui.shell("cmd", "locale", "get-app-locales", ui.PACKAGE, "--user", "0").strip()
+            if not re.search(r"\[\s*\]\s*$", selected):
+                raise RuntimeError(f"System default retained an explicit locale: {selected!r}")
         shots.append(screenshot_overlay(output, f"{prefix}-language-{LANGUAGE_LABELS.index(option)}.png",
                                         (title, *LANGUAGE_LABELS)))
 
