@@ -205,14 +205,6 @@ class CaptureStoreTest {
         assertTrue(store.list(false, "").any { it.id == attachment.id })
     }
 
-    @Test fun comparisonRequiresTwoToFiftyEligibleSelectedItems() {
-        assertFalse(canCompareSelection(1, 1))
-        assertFalse(canCompareSelection(2, 1))
-        assertFalse(canCompareSelection(51, 51))
-        assertTrue(canCompareSelection(2, 2))
-        assertTrue(canCompareSelection(50, 50))
-    }
-
     @Test fun readableExportPagesAndEscapesCellsWithoutChangingOriginals() = runBlocking {
         val (_, records, store) = fixture()
         repeat(4) { page ->

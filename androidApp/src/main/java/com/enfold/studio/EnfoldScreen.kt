@@ -149,12 +149,10 @@ internal fun EnfoldScreen(
         var pickingMembers by rememberSaveable { mutableStateOf(false) }
         var exportChoice by remember { mutableStateOf<BackupScope?>(null) }
         var encryptedScope by remember { mutableStateOf<BackupScope?>(null) }
-        var comparing by rememberSaveable { mutableStateOf(false) }
         var selectingExport by rememberSaveable { mutableStateOf(false) }
         var exportIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
         var pendingTrashIds by remember { mutableStateOf<Set<String>?>(null) }
         fun endSelection() {
-            comparing = false
             selectingExport = false
             exportIds = arrayListOf()
         }
@@ -214,10 +212,6 @@ internal fun EnfoldScreen(
             matching.filter { it.id in requested }
         }
         val selectedIds = remember(selectedItems) { selectedItems.mapTo(linkedSetOf(), Capture::id) }
-        val allowCompare = remember(selectedItems) {
-            canCompareSelection(selectedItems.size,
-                selectedItems.count { !it.trashed && !it.excluded && reviewData(it.review).optString("zone") != "private" })
-        }
         val grouped = remember(matching, zone, timeline, destination) {
             if (!timeline || destination != Destination.Inbox) emptyMap() else matching.groupBy { Instant.ofEpochMilli(it.created).atZone(zone).toLocalDate() }
         }
@@ -351,193 +345,161 @@ internal fun EnfoldScreen(
                     searchFocus = false
                 }
             }
-            LazyVerticalStaggeredGrid(
-                columns = StaggeredGridCells.Fixed(if (groupedMode) 1 else columns),
-                state = scrollState,
-                contentPadding = PaddingValues(
-                    start = EnfoldDesign.large, end = EnfoldDesign.large,
-                    top = if (short) EnfoldDesign.tiny else EnfoldDesign.section,
-                    bottom = EnfoldDesign.section + LocalFloatingChromeInset.current,
-                ),
-                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-                verticalItemSpacing = EnfoldDesign.medium,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                item("header", span = StaggeredGridItemSpan.FullLine) {
-                    Column(verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else EnfoldDesign.medium)) {
-                        if (inCollections) {
-                            if (collection == null) {
-                                PaneTitle(R.string.collections, short)
-                            } else {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    WallIconAction(R.drawable.ic_wall_back, R.string.back, ::closeCollection)
-                                    Text(collection.name, Modifier.weight(1f),
-                                        style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Box {
-                                        var menu by remember { mutableStateOf(false) }
-                                        WallIconAction(R.drawable.ic_wall_more, R.string.more, { menu = true })
-                                        DropdownMenu(menu, { menu = false }) {
-                                            DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, enabled = !state.busy,
-                                                onClick = { menu = false; collectionEditor = collection.id })
-                                            DropdownMenuItem(text = { Text(stringResource(R.string.export_collection)) }, enabled = !state.busy,
-                                                onClick = { menu = false; exportChoice = BackupScope.Collection(collection.id) })
-                                            DropdownMenuItem(text = { Text(stringResource(R.string.delete_collection), color = MaterialTheme.colorScheme.error) },
-                                                enabled = !state.busy, onClick = { menu = false; deletingCollection = true })
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            if (inTrash || searching) Row(verticalAlignment = Alignment.CenterVertically) {
-                                WallIconAction(R.drawable.ic_wall_back, R.string.back,
-                                    { if (inTrash) navigate(Destination.Settings) else closeSearch() })
-                                PaneTitle(if (inTrash) R.string.trash else R.string.editorial_search, short)
-                            } else if (showBrand && !short) PaneTitle(R.string.inbox, short)
-                            if (inTrash || searching) {
-                                SearchPill(state.query, model::query, Modifier.focusRequester(requester))
-                                WallFilters(filter, filter == CaptureFilter.File || visibleRows.any(CaptureFilter.File::accepts)) {
-                                    if (inTrash) trashFilter = it else inboxFilter = it
-                                }
-                            }
-                            if (inTrash && (matching.isNotEmpty() || selectingExport)) {
-                                if (selectingExport) {
-                                    val allSelected = matching.isNotEmpty() && matching.size == selectedItems.size
-                                    Text(stringResource(R.string.selection_count, selectedItems.size),
-                                        style = MaterialTheme.typography.labelLarge)
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                                        EnfoldTextButton(enabled = !state.busy, onClick = {
-                                            exportIds = if (allSelected) arrayListOf() else ArrayList(matching.map(Capture::id))
-                                        }) {
-                                            Text(stringResource(if (allSelected) R.string.deselect_all else R.string.select_all_items))
-                                        }
-                                        EnfoldTextButton(enabled = !state.busy && selectedIds.isNotEmpty(), onClick = {
-                                            model.restoreSelected(selectedIds, ::endSelection)
-                                        }) { Text(stringResource(R.string.restore)) }
-                                        EnfoldTextButton(enabled = !state.busy && selectedIds.isNotEmpty(),
-                                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                            onClick = { pendingDestroyIds = ArrayList(selectedIds) }) {
-                                            Text(stringResource(R.string.delete_forever))
-                                        }
-                                        EnfoldTextButton(onClick = ::endSelection) { Text(stringResource(R.string.cancel)) }
-                                    }
+            Column(Modifier.fillMaxSize()) {
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Fixed(if (groupedMode) 1 else columns),
+                    state = scrollState,
+                    contentPadding = PaddingValues(
+                        start = EnfoldDesign.large, end = EnfoldDesign.large,
+                        top = if (short) EnfoldDesign.tiny else EnfoldDesign.section,
+                        bottom = EnfoldDesign.section + LocalFloatingChromeInset.current,
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+                    verticalItemSpacing = EnfoldDesign.medium,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) {
+                    item("header", span = StaggeredGridItemSpan.FullLine) {
+                        Column(verticalArrangement = Arrangement.spacedBy(if (short) 4.dp else EnfoldDesign.medium)) {
+                            if (inCollections) {
+                                if (collection == null) {
+                                    PaneTitle(R.string.collections, short)
                                 } else {
-                                    EnfoldTextButton(enabled = !state.busy, onClick = { startSelection(null) }) {
-                                        Text(stringResource(R.string.manage_trash_items))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        WallIconAction(R.drawable.ic_wall_back, R.string.back, ::closeCollection)
+                                        Text(collection.name, Modifier.weight(1f),
+                                            style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                        Box {
+                                            var menu by remember { mutableStateOf(false) }
+                                            WallIconAction(R.drawable.ic_wall_more, R.string.more, { menu = true })
+                                            DropdownMenu(menu, { menu = false }) {
+                                                DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, enabled = !state.busy,
+                                                    onClick = { menu = false; collectionEditor = collection.id })
+                                                DropdownMenuItem(text = { Text(stringResource(R.string.export_collection)) }, enabled = !state.busy,
+                                                    onClick = { menu = false; exportChoice = BackupScope.Collection(collection.id) })
+                                                DropdownMenuItem(text = { Text(stringResource(R.string.delete_collection), color = MaterialTheme.colorScheme.error) },
+                                                    enabled = !state.busy, onClick = { menu = false; deletingCollection = true })
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                if (inTrash || searching) Row(verticalAlignment = Alignment.CenterVertically) {
+                                    WallIconAction(R.drawable.ic_wall_back, R.string.back,
+                                        { if (inTrash) navigate(Destination.Settings) else closeSearch() })
+                                    PaneTitle(if (inTrash) R.string.trash else R.string.editorial_search, short)
+                                } else if (showBrand && !short) PaneTitle(R.string.inbox, short)
+                                if (inTrash || searching) {
+                                    SearchPill(state.query, model::query, Modifier.focusRequester(requester))
+                                    WallFilters(filter, filter == CaptureFilter.File || visibleRows.any(CaptureFilter.File::accepts)) {
+                                        if (inTrash) trashFilter = it else inboxFilter = it
+                                    }
+                                }
+                                if (inTrash && matching.isNotEmpty() && !selectingExport) {
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                                        EnfoldTextButton(enabled = !state.busy, onClick = { startSelection(null) }) {
+                                            Text(stringResource(R.string.manage_trash_items))
+                                        }
+                                    }
+                                }
+                                if (!inTrash && !selectingExport) {
+                                    FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(selected = !timeline, onClick = { timeline = false }, label = { Text(stringResource(R.string.cards)) })
+                                        FilterChip(selected = timeline, onClick = { timeline = true }, label = { Text(stringResource(R.string.timeline)) })
+                                        Box {
+                                            var searchMenu by remember { mutableStateOf(false) }
+                                            WallIconAction(R.drawable.ic_wall_more, R.string.more, { searchMenu = true })
+                                            DropdownMenu(searchMenu, { searchMenu = false }) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.select_for_export)) },
+                                                    enabled = matching.isNotEmpty() && !state.busy,
+                                                    onClick = { searchMenu = false; startSelection(null) },
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
-                            if (!inTrash) {
-                                if (selectingExport) {
-                                    val allSelected = matching.isNotEmpty() && matching.size == selectedItems.size
-                                    Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                                        Text(stringResource(R.string.selection_count, selectedItems.size),
-                                            style = MaterialTheme.typography.labelLarge)
-                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                                            EnfoldTextButton(enabled = matching.isNotEmpty() && !state.busy, onClick = {
-                                                exportIds = if (allSelected) arrayListOf()
-                                                else ArrayList(matching.map(Capture::id))
-                                            }) {
-                                                Text(stringResource(if (allSelected) R.string.deselect_all else R.string.select_all_items))
-                                            }
-                                            EnfoldTextButton(enabled = selectedIds.isNotEmpty() && !state.busy, onClick = {
-                                                exportChoice = BackupScope.Items(selectedIds)
-                                            }) { Text(stringResource(R.string.selection_export)) }
-                                            if (!inTrash && selectedIds.isNotEmpty()) {
-                                                EnfoldTextButton(enabled = !state.busy, onClick = { batchCollections = true }) {
-                                                    Text(stringResource(R.string.add_to_collection_recovery))
-                                                }
-                                            }
-                                            if (allowCompare) EnfoldTextButton(enabled = !state.busy, onClick = { comparing = true }) {
-                                                Text(stringResource(R.string.selection_compare))
-                                            }
-                                            EnfoldTextButton(enabled = selectedIds.isNotEmpty() && !state.busy,
-                                                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                                                onClick = { pendingTrashIds = selectedIds }) {
-                                                Text(stringResource(R.string.selection_trash))
-                                            }
-                                            EnfoldTextButton(onClick = ::endSelection) { Text(stringResource(R.string.cancel)) }
-                                        }
+                            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
+                    }
+                    if (inCollections && collection == null) {
+                        if (state.library.collections.isEmpty() && !state.busy) {
+                            item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections, null) }
+                        }
+                        items(state.library.collections, key = { "collection/" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { entry ->
+                            Surface(onClick = { collectionId = entry.id; collectionDetail = false; collectionCaptureId = null },
+                                shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(EnfoldDesign.large),
+                                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
+                                    verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(painterResource(R.drawable.ic_nav_collections), null, Modifier.size(24.dp),
+                                        tint = MaterialTheme.colorScheme.primary)
+                                    Column(Modifier.weight(1f)) {
+                                        Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis)
+                                        Text(stringResource(R.string.members_count, state.library.items.count { link ->
+                                            link.collectionId == entry.id && visibleRows.any { it.id == link.captureId }
+                                        }), style = MaterialTheme.typography.bodySmall)
                                     }
-                                } else FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(selected = !timeline, onClick = { timeline = false }, label = { Text(stringResource(R.string.cards)) })
-                                    FilterChip(selected = timeline, onClick = { timeline = true }, label = { Text(stringResource(R.string.timeline)) })
-                                    Box {
-                                        var searchMenu by remember { mutableStateOf(false) }
-                                        WallIconAction(R.drawable.ic_wall_more, R.string.more, { searchMenu = true })
-                                        DropdownMenu(searchMenu, { searchMenu = false }) {
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.select_for_export)) },
-                                                enabled = matching.isNotEmpty() && !state.busy,
-                                                onClick = { searchMenu = false; startSelection(null) },
-                                            )
-                                        }
-                                    }
+                                    Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(16.dp))
                                 }
                             }
                         }
-                        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else {
+                        if (matching.isEmpty() && !state.busy) {
+                            item("empty", span = StaggeredGridItemSpan.FullLine) {
+                                WallEmpty(
+                                    title = when {
+                                        inCollections -> R.string.empty_collection
+                                        filter != CaptureFilter.All && visibleRows.isNotEmpty() -> R.string.wall_no_filter_match
+                                        state.query.isNotBlank() -> R.string.no_matches
+                                        inTrash -> R.string.empty_trash
+                                        else -> R.string.wall_empty_title
+                                    },
+                                    capture = if (!inTrash && !inCollections && visibleRows.isEmpty() && state.query.isBlank())
+                                        ({ adding = true }) else null,
+                                )
+                            }
+                        }
+                        if (groupedMode) grouped.forEach { (day, rows) ->
+                            item("day/$day", span = StaggeredGridItemSpan.FullLine) {
+                                Text(dayStyle.format(day), style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 4.dp)
+                                        .semantics { heading() })
+                            }
+                            items(rows, key = { it.id }, contentType = { it.kind }) { row ->
+                                CaptureCard(row, model,
+                                    if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
+                                    selecting = selectingExport, query = state.query, onClick = {
+                                        if (selectingExport) toggleExport(row.id) else select(row.id)
+                                    })
+                            }
+                        } else items(matching, key = { it.id }, contentType = { it.kind }) { row ->
+                            CaptureCard(row, model,
+                                    if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
+                                    selecting = selectingExport, query = state.query, onClick = {
+                                        if (selectingExport) toggleExport(row.id) else select(row.id)
+                                    })
+                        }
                     }
                 }
-                if (inCollections && collection == null) {
-                    if (state.library.collections.isEmpty() && !state.busy) {
-                        item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections, null) }
-                    }
-                    items(state.library.collections, key = { "collection/" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { entry ->
-                        Surface(onClick = { collectionId = entry.id; collectionDetail = false; collectionCaptureId = null },
-                            shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.fillMaxWidth()) {
-                            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(EnfoldDesign.large),
-                                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Icon(painterResource(R.drawable.ic_nav_collections), null, Modifier.size(24.dp),
-                                    tint = MaterialTheme.colorScheme.primary)
-                                Column(Modifier.weight(1f)) {
-                                    Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis)
-                                    Text(stringResource(R.string.members_count, state.library.items.count { link ->
-                                        link.collectionId == entry.id && visibleRows.any { it.id == link.captureId }
-                                    }), style = MaterialTheme.typography.bodySmall)
-                                }
-                                Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(16.dp))
-                            }
-                        }
-                    }
-                } else {
-                    if (matching.isEmpty() && !state.busy) {
-                        item("empty", span = StaggeredGridItemSpan.FullLine) {
-                            WallEmpty(
-                                title = when {
-                                    inCollections -> R.string.empty_collection
-                                    filter != CaptureFilter.All && visibleRows.isNotEmpty() -> R.string.wall_no_filter_match
-                                    state.query.isNotBlank() -> R.string.no_matches
-                                    inTrash -> R.string.empty_trash
-                                    else -> R.string.wall_empty_title
-                                },
-                                capture = if (!inTrash && !inCollections && visibleRows.isEmpty() && state.query.isBlank())
-                                    ({ adding = true }) else null,
-                            )
-                        }
-                    }
-                    if (groupedMode) grouped.forEach { (day, rows) ->
-                        item("day/$day", span = StaggeredGridItemSpan.FullLine) {
-                            Text(dayStyle.format(day), style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(vertical = 4.dp)
-                                    .semantics { heading() })
-                        }
-                        items(rows, key = { it.id }, contentType = { it.kind }) { row ->
-                            CaptureCard(row, model,
-                                if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
-                                selecting = selectingExport, query = state.query, onClick = {
-                                    if (selectingExport) toggleExport(row.id) else select(row.id)
-                                })
-                        }
-                    } else items(matching, key = { it.id }, contentType = { it.kind }) { row ->
-                        CaptureCard(row, model,
-                                if (selectingExport) row.id in exportIds else selectedRow?.id == row.id,
-                                selecting = selectingExport, query = state.query, onClick = {
-                                    if (selectingExport) toggleExport(row.id) else select(row.id)
-                                })
-                    }
+                if (selectingExport) {
+                    val allSelected = matching.isNotEmpty() && matching.size == selectedItems.size
+                    FixedSelectionBar(
+                        count = selectedItems.size, allSelected = allSelected,
+                        canSelect = matching.isNotEmpty() && !state.busy,
+                        canAct = selectedIds.isNotEmpty() && !state.busy, trash = inTrash,
+                        selectAll = { exportIds = if (allSelected) arrayListOf() else ArrayList(matching.map(Capture::id)) },
+                        export = { exportChoice = BackupScope.Items(selectedIds) },
+                        collect = { batchCollections = true },
+                        restore = { model.restoreSelected(selectedIds, ::endSelection) },
+                        delete = {
+                            if (inTrash) pendingDestroyIds = ArrayList(selectedIds)
+                            else pendingTrashIds = selectedIds
+                        },
+                        close = ::endSelection,
+                    )
                 }
             }
         }
@@ -777,21 +739,12 @@ internal fun EnfoldScreen(
             }
             panes()
         }
-        if (comparing && allowCompare) Comparison(selectedItems, model, { comparing = false }) {
-            endSelection()
-            select(it)
-        }
         pendingTrashIds?.let { requested ->
             ScrollDialog(stringResource(R.string.move_to_trash), { pendingTrashIds = null }) {
                 Text(stringResource(R.string.selection_trash_confirmation, requested.size))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                    EnfoldButton(enabled = !state.busy,
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError), onClick = {
-                            pendingTrashIds = null
-                            model.trashSelected(requested, ::endSelection)
-                        }) { Text(stringResource(R.string.move_to_trash)) }
-                    EnfoldTextButton(onClick = { pendingTrashIds = null }) { Text(stringResource(R.string.cancel)) }
+                CenteredConfirmation(R.string.move_to_trash, !state.busy, { pendingTrashIds = null }) {
+                    pendingTrashIds = null
+                    model.trashSelected(requested, ::endSelection)
                 }
             }
         }
@@ -929,14 +882,10 @@ internal fun EnfoldScreen(
         if (deletingCollection && collection != null) {
             ScrollDialog(stringResource(R.string.delete_collection), { deletingCollection = false }) {
                 Text(stringResource(R.string.delete_collection_note))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EnfoldButton(colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError), onClick = {
-                        deletingCollection = false
-                        closeCollection()
-                        model.deleteCollection(collection.id)
-                    }) { Text(stringResource(R.string.delete_collection)) }
-                    EnfoldTextButton(onClick = { deletingCollection = false }) { Text(stringResource(R.string.cancel)) }
+                CenteredConfirmation(R.string.delete_collection, !state.busy, { deletingCollection = false }) {
+                    deletingCollection = false
+                    closeCollection()
+                    model.deleteCollection(collection.id)
                 }
             }
         }
@@ -986,17 +935,19 @@ internal fun EnfoldScreen(
                     is BackupScope.Collection -> R.string.export_collection_summary
                     else -> R.string.export_items_summary
                 }))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EnfoldOutlinedButton(enabled = !state.busy, onClick = {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                    EnfoldOutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
                         exportChoice = null
                         exportPlain(selection)
                         endSelection()
-                    }) { Text(stringResource(R.string.export_zip)) }
-                    EnfoldOutlinedButton(enabled = !state.busy, onClick = {
+                    }) { Text(stringResource(R.string.export_zip), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                    EnfoldOutlinedButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(), onClick = {
                         exportChoice = null
                         encryptedScope = selection
-                    }) { Text(stringResource(R.string.export_encrypted)) }
-                    EnfoldTextButton(onClick = { exportChoice = null }) { Text(stringResource(R.string.cancel)) }
+                    }) { Text(stringResource(R.string.export_encrypted), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+                    EnfoldTextButton(onClick = { exportChoice = null }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.cancel))
+                    }
                 }
             }
         }
@@ -1032,21 +983,74 @@ internal fun EnfoldScreen(
         pendingDestroyIds?.let { ids ->
             ScrollDialog(stringResource(R.string.delete_forever), { pendingDestroyIds = null }) {
                 Text(stringResource(R.string.confirm_delete_selected, ids.size))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                    EnfoldButton(enabled = !state.busy, colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-                        onClick = {
-                            pendingDestroyIds = null
-                            model.deleteSelected(ids.toSet()) {
-                                ids.forEach { paneState.removeState("detail/true/$it") }
-                                endSelection()
-                            }
-                        }) { Text(stringResource(R.string.delete_forever)) }
-                    EnfoldTextButton(onClick = { pendingDestroyIds = null }) { Text(stringResource(R.string.cancel)) }
+                CenteredConfirmation(R.string.delete_forever, !state.busy, { pendingDestroyIds = null }) {
+                    pendingDestroyIds = null
+                    model.deleteSelected(ids.toSet()) {
+                        ids.forEach { paneState.removeState("detail/true/$it") }
+                        endSelection()
+                    }
                 }
             }
         }
 
+    }
+}
+
+@Composable
+private fun FixedSelectionBar(
+    count: Int, allSelected: Boolean, canSelect: Boolean, canAct: Boolean, trash: Boolean,
+    selectAll: () -> Unit, export: () -> Unit, collect: () -> Unit,
+    restore: () -> Unit, delete: () -> Unit, close: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), color = colors.surfaceContainerHigh) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+            Text(stringResource(R.string.selection_count, count), style = MaterialTheme.typography.labelLarge)
+            FlowRow(Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+                SelectionAction(R.drawable.ic_select_all,
+                    if (allSelected) R.string.deselect_all else R.string.select_all_items, canSelect, selectAll)
+                if (trash) SelectionAction(R.drawable.ic_restore, R.string.restore, canAct, restore)
+                else {
+                    SelectionAction(R.drawable.ic_export_items, R.string.selection_export, canAct, export)
+                    SelectionAction(R.drawable.ic_nav_collections, R.string.add_to_collection_recovery, canAct, collect)
+                }
+                SelectionAction(R.drawable.ic_nav_trash,
+                    if (trash) R.string.delete_forever else R.string.selection_trash, canAct, delete, destructive = true)
+                SelectionAction(R.drawable.ic_wall_close, R.string.cancel, true, close)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionAction(icon: Int, text: Int, enabled: Boolean, click: () -> Unit, destructive: Boolean = false) {
+    val label = stringResource(text)
+    val colors = MaterialTheme.colorScheme
+    EnfoldTooltip(label) {
+        EnfoldFilledTonalIconButton(onClick = click, enabled = enabled, modifier = Modifier.size(48.dp),
+            colors = if (destructive) IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = colors.errorContainer, contentColor = colors.onErrorContainer)
+            else IconButtonDefaults.filledTonalIconButtonColors()) {
+            Icon(painterResource(icon), contentDescription = label)
+        }
+    }
+}
+
+@Composable
+internal fun CenteredConfirmation(label: Int, enabled: Boolean, cancel: () -> Unit, confirm: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        EnfoldButton(onClick = confirm, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
+            Text(stringResource(label), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        EnfoldTextButton(onClick = cancel, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.cancel), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
     }
 }
 
@@ -1187,7 +1191,7 @@ private fun AdaptivePanes(
                     val tier = glassTier(!vertical && !horizontal)
                     if (tier != GlassTier.Flat) {
                         var barHeight by remember { mutableIntStateOf(0) }
-                        val bottom = if (listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
+                        val bottom = if (listingRoute.second || listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
                         val background = MaterialTheme.colorScheme.background
                         GlassScene(tier, backdrop = {
                             Box(Modifier.fillMaxSize().background(background)) {
@@ -1196,7 +1200,7 @@ private fun AdaptivePanes(
                         }) {
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                                 .padding(start = EnfoldDesign.large, end = EnfoldDesign.large, bottom = bottom))
-                            if (!listDetail || !hasSelection || destination == Destination.Settings) {
+                            if (!listingRoute.second && (!listDetail || !hasSelection || destination == Destination.Settings)) {
                                 val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
                                 CompositionLocalProvider(LocalCaptureRoll provides { rotation }) {
                                     DestinationBar(destination, navigate, add, addEnabled, addLabel, modifier = barModifier, glass = true)
@@ -1205,12 +1209,12 @@ private fun AdaptivePanes(
                         }
                     } else {
                         var barHeight by remember { mutableIntStateOf(0) }
-                        val inset = if (listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
+                        val inset = if (listingRoute.second || listDetail && hasSelection) 0.dp else with(density) { barHeight.toDp() }
                         Box(Modifier.fillMaxSize()) {
                             CompositionLocalProvider(LocalFloatingChromeInset provides inset) { movingBody() }
                             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter)
                                 .padding(horizontal = EnfoldDesign.large).padding(bottom = inset))
-                            if (!listDetail || !hasSelection || destination == Destination.Settings) {
+                            if (!listingRoute.second && (!listDetail || !hasSelection || destination == Destination.Settings)) {
                                 val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
                                 CompositionLocalProvider(LocalCaptureRoll provides { rotation }) {
                                     DestinationBar(destination, navigate, add, addEnabled, addLabel, modifier = barModifier)

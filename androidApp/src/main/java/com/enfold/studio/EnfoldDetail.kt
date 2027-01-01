@@ -171,12 +171,12 @@ internal fun Detail(
                                     VoicePanel(row, model)
                                 }
                                 if (row.trashed) {
-                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                                        com.enfold.studio.design.EnfoldButton(enabled = !state.busy,
+                                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                                        com.enfold.studio.design.EnfoldButton(enabled = !state.busy, modifier = Modifier.fillMaxWidth(),
                                             onClick = { model.restore(row.id, back) }) {
                                             Text(stringResource(R.string.restore))
                                         }
-                                        EnfoldTextButton(enabled = !state.busy, onClick = confirm,
+                                        EnfoldTextButton(enabled = !state.busy, onClick = confirm, modifier = Modifier.fillMaxWidth(),
                                             colors = ButtonDefaults.textButtonColors(contentColor = colors.error)) {
                                             Text(stringResource(R.string.delete_forever))
                                         }

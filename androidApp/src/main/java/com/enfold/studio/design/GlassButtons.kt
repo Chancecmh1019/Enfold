@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -122,11 +124,12 @@ internal fun EnfoldFilledTonalIconButton(
     enabled: Boolean = true,
     shape: Shape = CircleShape,
     interactionSource: MutableInteractionSource? = null,
+    colors: IconButtonColors = IconButtonDefaults.filledTonalIconButtonColors(),
     content: @Composable () -> Unit,
 ) {
     val interactions = interactionSource ?: remember { MutableInteractionSource() }
     androidx.compose.material3.FilledTonalIconButton(
         onClick = onClick, modifier = modifier,
-        enabled = enabled, shape = shape, interactionSource = interactions, content = content,
+        enabled = enabled, shape = shape, colors = colors, interactionSource = interactions, content = content,
     )
 }

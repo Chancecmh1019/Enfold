@@ -120,17 +120,11 @@ internal fun MemoryPersonalization(model: CaptureModel, busy: Boolean, openItemA
         ScrollDialog(stringResource(if (all) R.string.memory_forget_all else R.string.memory_forget),
             { pendingDelete = null }, allowDismiss = { !busy }) {
             Text(stringResource(if (all) R.string.memory_confirm_all else R.string.memory_confirm_one))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                EnfoldTextButton(enabled = !busy, onClick = { pendingDelete = null }) {
-                    Text(stringResource(R.string.cancel))
+            CenteredConfirmation(if (all) R.string.memory_forget_all else R.string.memory_forget,
+                !busy, { pendingDelete = null }) {
+                model.changeOrganizerMemory(onSaved = { pendingDelete = null }) { memory ->
+                    memory.copy(saved = if (all) emptyList() else memory.saved.filterNot { it.id == id })
                 }
-                EnfoldButton(enabled = !busy,
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError),
-                    onClick = {
-                        model.changeOrganizerMemory(onSaved = { pendingDelete = null }) { memory ->
-                            memory.copy(saved = if (all) emptyList() else memory.saved.filterNot { it.id == id })
-                        }
-                    }) { Text(stringResource(R.string.memory_forget)) }
             }
         }
     }

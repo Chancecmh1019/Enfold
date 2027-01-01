@@ -16,7 +16,7 @@ Owner authorized continuous A–H implementation on roadmap-complete. The tables
 
 * F. Confirmed manual contacts/maps, integration boundaries and local scoped stdio MCP. See CONNECTIONS. No remote integrations or additional permissions.
 
-* G. Daily in-app draft count with test/disable and last execution, three comparison templates with source links and CSV, desktop snapshot viewer. Manual SAF recovery only. No new permissions or schema.
+* G. Daily in-app draft count with test/disable and last execution, and the desktop snapshot viewer. Capture-to-capture comparison is deferred; its app screen and CSV action have been removed. Standard readable exports and OCR version differences are unchanged. Manual SAF recovery only. No new permissions or schema.
 
 * H. No Later rollout conditions met. See BLOCKED and the per-ID checklist for engineering gaps, evidence and owner decisions.
 

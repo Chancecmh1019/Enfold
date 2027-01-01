@@ -196,8 +196,6 @@
     <string name="map_query">地址或地點</string>
     <string name="map_help">只有上方文字會傳送給地圖應用程式。該應用程式可能使用網路。</string>
     <string name="map_send">傳送至地圖</string>
-    <string name="compare">比較所選項目</string>
-    <string name="compare_help">最多比較 50 筆未排除的項目。點選草稿值以核對來源。無法判定的欄位匯出 CSV 時留空。</string>
     <string name="ticket">票券</string>
     <string name="offer">報價</string>
     <string name="meeting">會議</string>
@@ -240,7 +238,6 @@
     <string name="select_all_items">全選</string>
     <string name="deselect_all">取消全選</string>
     <string name="selection_export">匯出</string>
-    <string name="selection_compare">比較</string>
     <string name="selection_trash">移至垃圾桶</string>
     <string name="selection_trash_confirmation">要將選取的 %1$d 筆項目移至垃圾桶嗎？之後仍可還原。</string>
 </resources>

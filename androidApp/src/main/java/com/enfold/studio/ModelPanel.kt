@@ -90,24 +90,21 @@ internal fun ModelPanel() {
     }
     if (confirm) ScrollDialog(stringResource(R.string.local_ai_cache_clear), { confirm = false }) {
         Text(stringResource(R.string.local_ai_cache_warning))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WallAction(R.string.local_ai_cache_clear, {
-                confirm = false
-                clearing = true
-                scope.launch {
-                    try {
-                        failed = !LocalSummary.clearCache(context.applicationContext)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        failed = true
-                    } finally {
-                        revision++
-                        clearing = false
-                    }
+        CenteredConfirmation(R.string.local_ai_cache_clear, !clearing, { confirm = false }) {
+            confirm = false
+            clearing = true
+            scope.launch {
+                try {
+                    failed = !LocalSummary.clearCache(context.applicationContext)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    failed = true
+                } finally {
+                    revision++
+                    clearing = false
                 }
-            })
-            WallAction(R.string.cancel, { confirm = false })
+            }
         }
     }
 

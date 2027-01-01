@@ -196,8 +196,6 @@
     <string name="map_query">Address or place</string>
     <string name="map_help">Only the displayed text goes to your maps app. It may use the network.</string>
     <string name="map_send">Send to Maps</string>
-    <string name="compare">Compare selected</string>
-    <string name="compare_help">Drafts for up to 50 active, non-private sources. Tap any value to check its source. Ambiguous fields stay empty in CSV.</string>
     <string name="ticket">Ticket</string>
     <string name="offer">Offer</string>
     <string name="meeting">Meeting</string>
@@ -240,7 +238,6 @@
     <string name="select_all_items">Select all</string>
     <string name="deselect_all">Deselect all</string>
     <string name="selection_export">Export</string>
-    <string name="selection_compare">Compare</string>
     <string name="selection_trash">Trash</string>
     <string name="selection_trash_confirmation">Move %1$d selected items to Trash? You can restore them later.</string>
 </resources>
