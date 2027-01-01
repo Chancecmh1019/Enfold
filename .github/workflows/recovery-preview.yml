@@ -1,7 +1,7 @@
 name: Enfold recovery preview
 on:
   push:
-    branches: [recovery/preview-build-5532117]
+    branches: [recovery/preview-build-b023302]
 permissions:
   contents: read
 jobs:
@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 55321177ce2f26f805354c99540cd1e38bd87c17
+          ref: b0233023310daf1fb6236271b5bbd721b2435bd1
           path: source
           persist-credentials: false
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
@@ -25,8 +25,8 @@ jobs:
       - name: Prepare pinned build inputs
         working-directory: source
         run: |
-          test "$(git rev-parse HEAD)" = 55321177ce2f26f805354c99540cd1e38bd87c17
-          test "$(git rev-parse HEAD^{tree})" = 2ce135179c9bd54d0498df2af295c2fcea16e551
+          test "$(git rev-parse HEAD)" = b0233023310daf1fb6236271b5bbd721b2435bd1
+          test "$(git rev-parse HEAD^{tree})" = 0a5ba607a69d07b48887252a349293938429f245
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
           bash scripts/prepare-local-ai.sh --realigned
           bash scripts/prepare-test-speech.sh
@@ -40,13 +40,18 @@ jobs:
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.enfold.studio' versionCode='1' versionName='0.0.1'"
           bash scripts/check-apk.sh "$APK"
           python3 ../workflow/scripts/recovery-preview-package.py "$APK"
-      - name: Deliver verified ZIP privately
+      - name: Stage the verified APK for one-step extraction
         working-directory: source
         run: |
-          python3 ../workflow/scripts/recovery-preview-delivery.py Enfold-0.0.1-5532117-ARM64.zip > "$RUNNER_TEMP/enfold-delivery.json"
-          python3 -c 'import json,sys; from pathlib import Path; d=json.load(open(sys.argv[1])); Path(sys.argv[2]).write_text(d["url"]); print("ZIP-ready", d["size"], d["sha256"], d["expires_at"])' "$RUNNER_TEMP/enfold-delivery.json" "$RUNNER_TEMP/enfold-url.txt"
-          echo 'BEGIN_ENFOLD_RECOVERY_DELIVERY'
-          openssl pkeyutl -encrypt -pubin -inkey ../workflow/docs/recovery/preview-delivery-public.pem -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -in "$RUNNER_TEMP/enfold-url.txt" | base64 -w 0
-          echo
-          echo 'END_ENFOLD_RECOVERY_DELIVERY'
-          rm -f "$RUNNER_TEMP/enfold-delivery.json" "$RUNNER_TEMP/enfold-url.txt"
+          mkdir -p verified-download
+          cp androidApp/build/outputs/apk/debug/androidApp-debug.apk verified-download/Enfold-0.0.1-b023302-ARM64.apk
+          cp <(sha256sum verified-download/*.apk | cut -d' ' -f1) verified-download/APK-SHA256.txt
+          test "$(cat verified-download/APK-SHA256.txt)" = "$(sha256sum androidApp/build/outputs/apk/debug/androidApp-debug.apk | cut -d' ' -f1)"
+      - name: Publish downloadable GitHub Actions artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Enfold-0.0.1-b023302-ARM64
+          path: source/verified-download/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

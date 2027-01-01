@@ -15,11 +15,11 @@ with zipfile.ZipFile(apk) as source:
             assert hashlib.file_digest(f, 'sha256').hexdigest() == expected, name
 with apk.open('rb') as f:
     expected_apk = hashlib.file_digest(f, 'sha256').hexdigest()
-name = 'Enfold-0.0.1-5532117-ARM64'
+name = 'Enfold-0.0.1-b023302-ARM64'
 with zipfile.ZipFile(name + '.zip', 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=3) as output:
     output.write(apk, name + '.apk')
     output.writestr('README.txt', 'Enfold recovery preview, version 0.0.1 (1).\n'
-        'Source: 55321177ce2f26f805354c99540cd1e38bd87c17\n'
+        'Source: b0233023310daf1fb6236271b5bbd721b2435bd1\n'
         'This debug-signed package is not a production update. Do not uninstall your current app if the signatures differ.\n'
         'The build has not been tested on a phone.\nAPK SHA-256: ' + expected_apk + '\n')
 with zipfile.ZipFile(name + '.zip') as packed:
