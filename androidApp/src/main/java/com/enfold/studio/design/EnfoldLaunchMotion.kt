@@ -9,23 +9,29 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +42,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -57,15 +65,22 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -253,71 +268,129 @@ private fun FirstLaunchArtwork(settled: Boolean, onContinue: () -> Unit) {
                 derivedStateOf { animate && !short && sequence.value > 0.76f }
             }
             val canvasHeight = maxHeight
-            Canvas(
-                Modifier.fillMaxSize().semantics { hideFromAccessibility() }
-                    .pointerInput(Unit) { detectTapGestures(onTap = {}) },
-            ) {
-                if (grain != null) {
-                    val phase = sequence.value
-                    val focal = Offset(center.x, size.height * 0.46f)
-                    val surface = drawWelcomeHorizon(palette, if (animate) phase else 0.31f, grain, contour)
-                    if (animate) {
-                        drawWelcomeLens(palette, surface, grain, contour, glassMask, focal, phase)
-                        drawWelcomeFragments(palette.fill, palette.paper, palette.secondary,
-                            focal, segment(phase, 0.66f, 1f))
-                    }
-                    drawCurrentEnfoldIcon(icon, if (animate) focal else Offset(center.x, size.height * 0.35f),
-                        min(size.width * 0.16f, 70.dp.toPx()),
-                        if (animate) eased(phase, 0.59f, 0.73f) else 1f)
-                    if (entering) drawSetupHandoff(palette, handoff.value)
-                }
-            }
-            if (!short) {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    color = colors.onBackground,
-                    style = MaterialTheme.typography.displayLarge,
-                    modifier = Modifier.align(Alignment.Center)
-                        .graphicsLayer { alpha = if (animate) 1f - eased(sequence.value, 0.38f, 0.62f) else 1f }
-                        .semantics { hideFromAccessibility() },
-                )
-            }
-            if (phrasesVisible) {
-                Column(
-                    modifier = Modifier.align(Alignment.Center)
-                        .padding(top = canvasHeight * 0.25f)
-                        .widthIn(max = 380.dp).padding(horizontal = 24.dp)
-                        .graphicsLayer { alpha = eased(sequence.value, 0.73f, 0.88f) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
+            val tier = glassTier(launchMotionEnabled())
+            val artwork: @Composable () -> Unit = {
+                Canvas(
+                    Modifier.fillMaxSize().semantics { hideFromAccessibility() }
+                        .pointerInput(Unit) { detectTapGestures(onTap = {}) },
                 ) {
-                    listOf(R.string.launch_intro_label_capture, R.string.launch_intro_label_find,
-                        R.string.launch_intro_label_local).forEach { phrase ->
-                        Text(stringResource(phrase), textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+                    drawRect(colors.background)
+                    if (grain != null) {
+                        val phase = sequence.value
+                        val focal = Offset(center.x, size.height * 0.46f)
+                        val surface = drawWelcomeHorizon(palette, if (animate) phase else 0.31f, grain, contour)
+                        if (animate) {
+                            drawWelcomeLens(palette, surface, grain, contour, glassMask, focal, phase)
+                            drawWelcomeFragments(palette.fill, palette.paper, palette.secondary,
+                                focal, segment(phase, 0.66f, 1f))
+                        }
+                        drawCurrentEnfoldIcon(icon, if (animate) focal else Offset(center.x, size.height * 0.35f),
+                            min(size.width * 0.16f, 70.dp.toPx()),
+                            if (animate) eased(phase, 0.59f, 0.73f) else 1f)
+                        if (entering) drawSetupHandoff(palette, handoff.value)
                     }
                 }
             }
-            Column(
-                modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 380.dp)
-                    .padding(horizontal = 24.dp, vertical = 20.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (short) {
-                    Text(stringResource(R.string.launch_intro_title),
-                        textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
+            val foreground: @Composable BoxScope.() -> Unit = {
+                if (!short) {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        color = colors.onBackground,
+                        style = MaterialTheme.typography.displayLarge,
+                        modifier = Modifier.align(Alignment.Center)
+                            .graphicsLayer { alpha = if (animate) 1f - eased(sequence.value, 0.38f, 0.62f) else 1f }
+                            .semantics { hideFromAccessibility() },
+                    )
                 }
-                Button(
-                    onClick = {
+                if (phrasesVisible) {
+                    Column(
+                        modifier = Modifier.align(Alignment.Center)
+                            .padding(top = canvasHeight * 0.25f)
+                            .widthIn(max = 380.dp).padding(horizontal = 24.dp)
+                            .graphicsLayer { alpha = eased(sequence.value, 0.73f, 0.88f) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        listOf(R.string.launch_intro_label_capture, R.string.launch_intro_label_find,
+                            R.string.launch_intro_label_local).forEach { phrase ->
+                            Text(stringResource(phrase), textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.titleMedium, color = colors.onBackground)
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 380.dp)
+                        .padding(horizontal = 24.dp, vertical = 20.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (short) {
+                        Text(stringResource(R.string.launch_intro_title),
+                            textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
+                    }
+                    LaunchStartButton(tier = tier, largeType = largeType) {
                         if (!entering) {
                             if (!launchMotionEnabled() || short) onContinue()
                             else entering = true
                         }
-                    },
-                ) { Text(stringResource(R.string.launch_intro_continue)) }
+                    }
+                }
             }
+            if (tier == GlassTier.Flat) {
+                artwork()
+                foreground()
+            } else {
+                GlassScene(tier, backdrop = artwork, overlay = foreground)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LaunchStartButton(tier: GlassTier, largeType: Boolean, onClick: () -> Unit) {
+    val color = MaterialTheme.colorScheme
+    val shape = EnfoldDesign.pill
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val requester = remember { FocusRequester() }
+    val inputMode = LocalInputModeManager.current.inputMode
+    LaunchedEffect(inputMode) {
+        if (inputMode == InputMode.Keyboard) requester.requestFocus()
+    }
+    val glass = tier != GlassTier.Flat
+    val fill = if (glass) Color.Transparent else color.surfaceContainerHigh
+    val border = when {
+        focused -> BorderStroke(2.dp, color.primary)
+        glass -> null
+        else -> BorderStroke(1.dp, color.outlineVariant)
+    }
+    // Match the dock: sample the local art, not the main screen beneath this
+    // cover, with sharp foreground text drawn after the glass render pass.
+    val material = if (glass) Modifier.enfoldGlass(color.surface, color.outline, { 0f }, shape = shape)
+        else Modifier
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .widthIn(max = if (largeType) 264.dp else 208.dp).fillMaxWidth()
+            .testTag(if (glass) "enfold-launch-start-glass" else "enfold-launch-start-flat")
+            .semantics { role = Role.Button; testTagsAsResourceId = true }
+            .focusRequester(requester),
+        interactionSource = interaction,
+        shape = shape,
+        color = fill,
+        contentColor = color.onSurface,
+        border = border,
+        shadowElevation = if (glass) 0.dp else 2.dp,
+    ) {
+        Box(
+            Modifier.fillMaxWidth().then(material).heightIn(min = 64.dp)
+                .padding(horizontal = EnfoldDesign.section, vertical = EnfoldDesign.small),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.launch_intro_continue),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold))
         }
     }
 }

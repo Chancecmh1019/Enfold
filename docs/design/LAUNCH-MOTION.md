@@ -13,7 +13,13 @@ from that focal point and leave the copy on an unobstructed reading surface.
 Continue to setup is visible, stationary and tappable throughout. It can
 interrupt the sequence immediately, sweeping a circular rim upward to
 dissolve the cover into the existing language screen. System Back enters
-setup directly.
+setup directly. The larger Start capsule uses the same stationary backdrop
+capture, refraction, frost and contrast safeguards as the floating dock.
+It samples the artwork alone; the semibold Noto Serif label remains sharp.
+When glass is unavailable, motion is disabled or battery saving is enabled,
+the action uses the same solid tonal control finish. The larger label may
+wrap at increased font sizes without shortening the active surface. Keyboard
+focus gives the capsule a visible outline.
 
 An original two-layer Blender lighting study informed the persistent body,
 circular lens and directional diffuse highlight. The higher-density fine
@@ -47,7 +53,8 @@ The API 35 launch review retains the phone layout at 720 × 1600 to limit
 software-renderer pressure. It checks the CTA during the visible introductory
 phrases and after the scene has settled, verifies the actual language screen
 after tapping, normal reopening, direct capture, animators disabled, dark
-mode at 200 percent, first genuine launcher visit
+mode at 200 percent with keyboard focus and Enter, the visible glass/solid
+difference under battery saver, first genuine launcher visit
 after a successful share, and profile-dependent wallpaper/brand contrast.
 Functional stills and palette comparison are saved before guest
 [Android Debug Bridge recording](https://developer.android.com/tools/adb#screenrecord)

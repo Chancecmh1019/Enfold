@@ -2,6 +2,7 @@
 """Record the real launcher handoff and verify the capture entry remains direct."""
 import importlib.util
 import json
+import re
 import shlex
 import struct
 from pathlib import Path
@@ -136,6 +137,32 @@ INTRO_PHRASE = "留存重要資訊。"
 LANGUAGE_LABEL = "選擇語言"
 
 
+def find_start_button(tree, material, require_focus=False):
+    tag = f"enfold-launch-start-{material}"
+    return next((node for node in ui.find_nodes(tree, ui.PACKAGE)
+                 if node.get("resource-id", "").endswith(tag)
+                 and node.get("clickable") == "true"
+                 and (not require_focus or node.get("focused") == "true")), None)
+
+
+def assert_start_material(material, require_focus=False):
+    node = ui.poll(f"{material} start capsule (keyboard focus: {require_focus})",
+                   lambda: find_start_button(ui.snapshot(), material, require_focus), seconds=20)
+    bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if not bounds:
+        raise RuntimeError(f"Missing Start button bounds: {node.attrib!r}")
+    left, top, right, bottom = map(int, bounds.groups())
+    # The review provisions 280 dpi; this asserts real target dimensions, not
+    # the text glyph bounds. Leave one px of rounding for density conversion.
+    if right - left < 310 or bottom - top < 111 or not (0 <= left < right <= 720 and 0 <= top < bottom <= 1600):
+        raise RuntimeError(f"Start button is undersized or clipped: {bounds.group()}")
+    return [right - left, bottom - top]
+
+
+def sample_start():
+    return sample_colors(ui.adb("exec-out", "screencap", binary=True), (0.27, 0.73), (0.877, 0.945))
+
+
 def tap_enter():
     ui.tap_label(ENTER_LABEL)
     wait_exact(LANGUAGE_LABEL)
@@ -190,7 +217,22 @@ def main():
     launcher()
     wait_exact(ENTER_LABEL)
     time.sleep(3.3)
+    light_start_size = assert_start_material("glass")
     wallpaper_palette = capture_palette(output, "first-run-system-colors")
+    cta_glass = sample_start()
+    ui.shell("dumpsys", "battery", "unplug")
+    try:
+        ui.poll("simulated battery undocked", lambda: "mIsPowered=false" in ui.shell("dumpsys", "power"))
+        ui.shell("cmd", "power", "set-mode", "1")
+        assert_start_material("flat")
+        finished_frame(output, "first-run-start-power-saver")
+        glass_delta = mean_rgb_change(cta_glass, sample_start())
+        if glass_delta < 1.0:
+            raise RuntimeError(f"Glass and solid CTA are visually indistinguishable: delta {glass_delta:.3f}")
+    finally:
+        ui.shell("cmd", "power", "set-mode", "0")
+        ui.shell("dumpsys", "battery", "reset")
+    assert_start_material("glass")
     tap_enter()
     finished_frame(output, "first-run-language-after-tap")
     ui.tap_label("略過")
@@ -233,6 +275,7 @@ def main():
     tree = wait_exact(ENTER_LABEL)
     if INTRO_PHRASE in exact_labels(tree):
         raise RuntimeError("Reduced motion must present the static opening")
+    assert_start_material("flat")
     finished_frame(output, "first-run-reduced-motion")
     tap_enter()
     ui.shell("pm", "clear", ui.PACKAGE)
@@ -245,8 +288,13 @@ def main():
     launcher()
     wait_exact(ENTER_LABEL)
     time.sleep(3.3)
+    dark_start_size = assert_start_material("glass")
     finished_frame(output, "first-run-dark-font200")
-    tap_enter()
+    ui.shell("input", "keyevent", "KEYCODE_TAB")
+    assert_start_material("glass", require_focus=True)
+    finished_frame(output, "first-run-dark-font200-keyboard-focus")
+    ui.shell("input", "keyevent", "KEYCODE_ENTER")
+    wait_exact(LANGUAGE_LABEL)
     ui.shell("pm", "clear", ui.PACKAGE)
     ui.zh_tw()
     ui.theme(False)
@@ -285,12 +333,17 @@ def main():
         "locale": "zh-TW",
         "settledHorizonMeanRgbAbsoluteDifference": round(palette_delta, 3),
         "movingPaperMeanRgbAbsoluteDifferenceBeforeEarlyTap": round(paper_movement, 3),
+        "startCapsulePixelsLight": light_start_size,
+        "startCapsulePixelsDarkFont200": dark_start_size,
+        "startGlassVsPowerSaverMeanRgbAbsoluteDifference": round(glass_delta, 3),
         "verified": ["single CTA opens language while the illustration is active",
                      "single CTA opens language after the illustration settles",
                      "next cold launch enters inbox",
                      "capture intent opens capture sheet", "zero animation scale enters inbox",
                      "zero animation scale first-run artwork continues to language",
-                     "dark 200 percent first-run artwork continues to language",
+                     "dark 200 percent Start gains keyboard focus and Enter opens language",
+                     "light Start uses dock glass, falls back in battery saver, and recovers",
+                     "zero animation scale uses the same solid fallback",
                      "share before first launcher visit keeps the capture and first use runs only once",
                      "stock wallpaper and brand-colored launch render differently"],
         "visual_evidence": "Verified stills and routes; recorded motion is supplied separately.",
