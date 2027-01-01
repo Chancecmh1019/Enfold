@@ -5,7 +5,9 @@ import org.json.JSONObject
 
 internal data class OrganizerInput(val excerpts: List<String>, val partial: Boolean)
 
-internal data class OrganizerDraft(val title: String, val category: String, val evidence: List<String>)
+internal data class OrganizerDraft(
+    val title: String, val category: String, val evidence: List<String>, val document: OrganizedDoc? = null,
+)
 
 internal object RecoveredOrganizer {
     private val deadlineCue = Regex(

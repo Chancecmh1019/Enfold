@@ -1249,7 +1249,9 @@ private fun AdaptivePanes(
                     }
                 }
                 val movingBody: @Composable () -> Unit = {
-                    Box(Modifier.fillMaxSize().nestedScroll(contentRoll).then(tabMotion)) { body() }
+                    Box(Modifier.fillMaxSize().nestedScroll(contentRoll).then(tabMotion)) {
+                        CompositionLocalProvider(LocalInboxHeaderVisible provides (listDetail || !hasSelection)) { body() }
+                    }
                 }
                 if (useRail) {
                     Row(Modifier.fillMaxSize()) {

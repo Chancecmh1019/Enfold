@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions
@@ -61,7 +62,7 @@ internal class OfflineOcr(private val store: CaptureStore) {
                 recognize(capture, timing) { store.stillQueued(capture.id, ticket) }
             }
             val dbStart = perfNow()
-            store.completeOcr(capture.id, ticket, result.text, result.partial)
+            store.completeOcr(capture.id, ticket, result.text, result.partial, result.layout)
             timing.databaseMs = perfMs(dbStart)
             timing.result = when {
                 result.text.isBlank() -> "empty"
@@ -125,36 +126,68 @@ internal class OfflineOcr(private val store: CaptureStore) {
                             }
                         }
                         timing.decodeMs += perfMs(decodeStart)
-                        if (!result.appendPage(client.read(bitmap, timing))) break
+                        if (!result.appendPage(client.read(bitmap, timing, includeLayout = false).text)) break
                     }
                     result.result()
                 }
             } else {
                 val decodeStart = perfNow()
                 val bitmap = try { decodeImage(file, timing) } finally { timing.decodeMs += perfMs(decodeStart) }
-                BoundedOcrText().apply { appendPage(client.read(bitmap, timing)) }.result()
+                val recognized = client.read(bitmap, timing, includeLayout = true)
+                val bounded = BoundedOcrText().apply { appendPage(recognized.text) }.result()
+                if (bounded.partial) bounded else bounded.copy(layout = recognized.layout)
             }
         } finally {
             client.close()
         }
     }
 
-    private suspend fun TextRecognizer.read(bitmap: Bitmap, timing: OcrTiming): String {
+    private data class RecognizedPage(val text: String, val layout: List<OrganizerOcrLine>?)
+
+    private suspend fun TextRecognizer.read(
+        bitmap: Bitmap, timing: OcrTiming, includeLayout: Boolean,
+    ): RecognizedPage {
         val started = perfNow()
         timing.tileCount++
         timing.decodedSize = "${bitmap.width}x${bitmap.height}"
         return try {
             // Keep the bitmap alive until the native task completes, including after a UI cancel.
-            suspendCoroutine { continuation ->
+            val result = suspendCoroutine<Text> { continuation ->
                 process(InputImage.fromBitmap(bitmap, 0)).addOnCompleteListener { task ->
-                    if (task.isSuccessful) continuation.resume(task.result.text)
+                    if (task.isSuccessful) continuation.resume(task.result)
                     else continuation.resumeWithException(task.exception ?: IllegalStateException("Recognition stopped"))
                 }
             }
+            val text = result.text
+            val layout = if (includeLayout && text.length <= MAX_OCR) {
+                imageLayout(result, bitmap.width, bitmap.height)
+            } else null
+            RecognizedPage(text, layout)
         } finally {
             timing.recognizeMs += perfMs(started)
             bitmap.recycle()
         }
+    }
+
+    private fun imageLayout(
+        result: Text, width: Int, height: Int,
+    ): List<OrganizerOcrLine>? {
+        fun normalized(value: Int, dimension: Int): Int =
+            ((value.coerceIn(0, dimension).toLong() * 1000) / dimension).toInt()
+        val lines = mutableListOf<OrganizerOcrLine>()
+        for ((blockIndex, block) in result.textBlocks.withIndex()) {
+            for (line in block.lines) {
+                if (line.text.isBlank()) continue
+                if (lines.size == OrganizerOcrLayout.maxLines || blockIndex > OrganizerOcrLayout.maxLines) return null
+                val bounds = line.boundingBox
+                lines += OrganizerOcrLine(
+                    line.text, blockIndex, lines.size, bounds?.let { normalized(it.left, width) },
+                    bounds?.let { normalized(it.top, height) }, bounds?.let { normalized(it.right, width) },
+                    bounds?.let { normalized(it.bottom, height) },
+                )
+            }
+        }
+        return lines.takeIf { it.isNotEmpty() }
     }
 
     private fun decodeImage(file: File, timing: OcrTiming): Bitmap {

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="organized_view_cards">Cards</string>
+    <string name="organized_view_checklist">Checklist</string>
+    <string name="organized_view_timeline">Timeline</string>
+    <string name="organized_view_table">Table</string>
+    <string name="organized_view_map">Mind map</string>
+    <string name="organized_view_outline">Outline</string>
+    <string name="organized_view_export">Export Markdown</string>
+    <string name="organized_view_edit">Edit organization</string>
+    <string name="organized_view_source_line">Source lines: %1$s</string>
+    <string name="organized_view_empty">There are no important lines to show.</string>
+    <string name="organized_view_item">Source item</string>
+    <string name="organized_view_amount">Amount</string>
+    <string name="organized_view_map_help">Drag to move, pinch to zoom, or switch to the outline to read one section at a time.</string>
+    <string name="organized_view_map_fit">Fit map</string>
+    <string name="organized_view_map_open">Collapse %1$s</string>
+    <string name="organized_view_map_closed">Expand %1$s</string>
+    <string name="organized_view_type">Content type</string>
+    <string name="organized_view_title">Title</string>
+    <string name="organized_view_title_limit">1 to 24 characters.</string>
+    <string name="organized_view_edit_scope">These changes do not affect the original capture.</string>
+    <string name="organized_view_edit_item">Item actions</string>
+    <string name="organized_view_move_earlier">Move up</string>
+    <string name="organized_view_move_later">Move down</string>
+    <string name="organized_view_move_to">Move to %1$s</string>
+    <string name="organized_view_delete_item">Remove from organization</string>
+    <string name="organized_view_edit_conflict">The organization changed while you were editing. Close and reopen the editor to avoid replacing the latest result.</string>
+</resources>

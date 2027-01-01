@@ -26,7 +26,8 @@ internal data class RecoveredEvidence(
             val dates = clauses.mapNotNull { quote ->
                 val parsed = LocaleParser.parse(quote, reference)
                 val hasCutoff = cutoff.containsMatchIn(quote)
-                if (parsed.date == null && parsed.time == null && !parsed.ambiguous && !hasCutoff) null
+                if (OrganizerSignals.isInterfaceLine(quote)) null
+                else if (parsed.date == null && parsed.time == null && !parsed.ambiguous && !hasCutoff) null
                 else EvidenceDate(quote, parsed.requiresYearConfirmation || parsed.ambiguous || parsed.date == null ||
                     hasCutoff || range.containsMatchIn(quote))
             }.distinct().take(6)

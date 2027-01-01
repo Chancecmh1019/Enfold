@@ -1,6 +1,8 @@
 package com.enfold.studio
 
 import android.app.ActivityManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Context
 import android.os.Build
 import androidx.annotation.StringRes
@@ -140,12 +142,13 @@ internal object LocalSummary {
         context: Context, excerpts: List<String>, locale: Locale,
         organizerContext: OrganizerContext = OrganizerContext(),
         timing: InferenceTiming = InferenceTiming(),
+        structure: List<OrganizerLine>? = null,
         phase: (OrganizerPhase) -> Unit,
     ): OrganizerDraft = withContext(Dispatchers.IO) {
         val start = perfNow()
         suspend fun run(): OrganizerDraft {
             timing.queueMs = perfMs(start)
-            return runInference(context, excerpts, locale, organizerContext, phase, timing)
+            return runInference(context, excerpts, locale, organizerContext, phase, timing, structure)
         }
         try {
             phase(OrganizerPhase.Preparing)
@@ -181,6 +184,7 @@ internal object LocalSummary {
     private suspend fun runInference(
         context: Context, excerpts: List<String>, locale: Locale,
         organizerContext: OrganizerContext, phase: (OrganizerPhase) -> Unit, timing: InferenceTiming,
+        structure: List<OrganizerLine>?,
     ): OrganizerDraft = withTimeout(150_000L) {
         unavailable(context)?.let { throw OrganizerFailure(it) }
         val memory = ActivityManager.MemoryInfo().also {
@@ -203,19 +207,24 @@ internal object LocalSummary {
             result.invokeOnCancellation { cancelled.set(true) }
             result.resumeWith(runCatching {
                 val started = android.os.SystemClock.elapsedRealtime()
-                val prompt = RecoveredOrganizer.prompt(excerpts, locale, organizerContext)
+                val prompt = if (structure == null) RecoveredOrganizer.prompt(excerpts, locale, organizerContext)
+                    else StructuredPrompt.build(structure, chineseInstructions = true,
+                        preferences = organizerContext.preferences)
                 timing.buildInfo = nativeBuildInfo()
                 timing.invoked = true
                 val bytes = nativeSummarize(
-                    file.path, prompt, cancelled, excerpts.size,
+                    file.path, prompt, cancelled, structure?.size ?: excerpts.size, structure != null,
                     Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) }, nativeBudgetMs, timing.native,
                 ) ?: throw OrganizerFailure(
                     if (android.os.SystemClock.elapsedRealtime() - started >= nativeBudgetMs)
                         R.string.organizer_timeout else R.string.organizer_engine_failed,
                 )
                 runCatching {
-                    RecoveredOrganizer.read(bytes.decodeToString(throwOnInvalidSequence = true).trim(),
-                        excerpts, locale, organizerContext)
+                    val output = bytes.decodeToString(throwOnInvalidSequence = true).trim()
+                    if (structure == null) RecoveredOrganizer.read(output, excerpts, locale, organizerContext)
+                    else OrganizedDoc.read(output, structure, locale, organizerContext.deadlinesFirst).let { doc ->
+                        OrganizerDraft(doc.title, "general", doc.evidence, doc)
+                    }
                 }
                     .getOrElse { throw OrganizerFailure(R.string.organizer_output_failed) }
             })
@@ -225,7 +234,8 @@ internal object LocalSummary {
     private external fun nativeBuildInfo(): String?
 
     private external fun nativeSummarize(
-        path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int, modelReady: Runnable, budgetMs: Long, telemetry: LongArray,
+        path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int, structured: Boolean,
+        modelReady: Runnable, budgetMs: Long, telemetry: LongArray,
     ): ByteArray?
 }
 
@@ -240,6 +250,22 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
     }
     val job = resultState?.takeIf { it.id == row.id }
     val result = job?.draft
+    val document = job?.edited ?: result?.document
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val exportScope = rememberCoroutineScope()
+    var pendingMarkdown by remember(row.id) { mutableStateOf<String?>(null) }
+    var replaceDocument by rememberSaveable(row.id) { mutableStateOf(false) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/markdown")) { uri ->
+        val markdown = pendingMarkdown.also { pendingMarkdown = null }
+        if (uri != null && markdown != null) exportScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(markdown.encodeToByteArray()) }
+                }.isSuccess
+            }
+            if (!saved) model.platformFailure(R.string.operation_error)
+        }
+    }
     val isWorking = job?.status in setOf("loading", "queued", "running", "transcribing")
     val rawExcerpt = remember(row.text, row.searchableOcr(), row.transcript()) {
         listOfNotNull(row.text, row.searchableOcr(), row.transcript()).firstOrNull(String::isNotBlank)
@@ -256,6 +282,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
         "ocr_failed" -> R.string.organizer_waiting_ocr_failed
         "empty" -> R.string.organizer_no_text
         "unsupported" -> R.string.organizer_unsupported_file
+        "abstained" -> R.string.organizer_nothing_worth
         "memory" -> R.string.organizer_memory
         "timeout" -> R.string.organizer_timeout
         "model_read_failed" -> R.string.organizer_model_read_failed
@@ -264,7 +291,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
         "failed" -> R.string.local_ai_error
         else -> null
     }
-    fun organize() = worker.request(row.id, sessionOptOut)
+    fun organize() = worker.request(row.id, sessionOptOut, force = job?.status == "abstained")
     val colors = MaterialTheme.colorScheme
     if (!isWorking && memory?.enabled == true) {
         ToggleLine(R.string.memory_skip_once, sessionOptOut) { sessionOptOut = it }
@@ -277,7 +304,41 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
             SelectionContainer { Text(rawExcerpt, style = MaterialTheme.typography.bodyLarge) }
         }
     }
+    if (document == null && BuildConfig.BUILD_TYPE == "preview") OrganizerImmediateFacts(row, worker)
     when {
+        document != null && job != null -> {
+            val reference = java.time.Instant.ofEpochMilli(row.created)
+                .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+            val sectionLabels = OrganizedHeading.entries.associate { it.token to stringResource(it.label) }
+            OrganizedCards(document, checked = job.checked, onChecked = { id, checked ->
+                if (!isWorking) worker.checkDocumentItem(row.id, job.ticket, id, checked)
+            }, onEdit = if (isWorking) null else ({ worker.editDocument(row.id, job.ticket, it) }),
+                onExport = {
+                    pendingMarkdown = document.toMarkdown(sectionLabels)
+                    exporter.launch("Enfold-organization.md")
+                }, referenceDate = reference)
+            if (job.partial) Text(stringResource(R.string.organizer_partial_input),
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            if (notice != null) Text(stringResource(notice), style = MaterialTheme.typography.bodySmall)
+            if (!isWorking) {
+                if (job.edited != null && result?.document != null && result.document != job.edited) {
+                    EnfoldButton(onClick = { replaceDocument = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.organized_draft_replace))
+                    }
+                }
+                EnfoldOutlinedButton(onClick = ::organize, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.organizer_again))
+                }
+            }
+            if (replaceDocument) ScrollDialog(stringResource(R.string.organized_draft_replace),
+                { replaceDocument = false }) {
+                Text(stringResource(R.string.organized_draft_replace_explanation))
+                CenteredConfirmation(R.string.organized_draft_replace, !isWorking, { replaceDocument = false }) {
+                    replaceDocument = false
+                    worker.replaceEditedDocument(row.id, job.ticket)
+                }
+            }
+        }
         isWorking -> Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
             color = colors.surfaceContainer) {
             Column(Modifier.padding(EnfoldDesign.large), horizontalAlignment = Alignment.CenterHorizontally,
@@ -341,15 +402,48 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
         }
         else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
             notice?.let {
-                Text(stringResource(it), Modifier.fillMaxWidth(), color = colors.error, textAlign = TextAlign.Center,
+                Text(stringResource(it), Modifier.fillMaxWidth(),
+                    color = if (job?.status == "abstained") colors.onSurfaceVariant else colors.error, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall)
             }
             if (job?.status !in setOf("unsupported", "device", "cpu")) {
                 EnfoldButton(onClick = ::organize, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text(stringResource(if (notice == null) R.string.recovery_organize else R.string.organizer_retry),
+                    Text(stringResource(when {
+                        job?.status == "abstained" -> R.string.organizer_force
+                        notice == null -> R.string.recovery_organize
+                        else -> R.string.organizer_retry
+                    }),
                         textAlign = TextAlign.Center)
                 }
             }
         }
+    }
+}
+
+private fun OrganizedDoc.toMarkdown(labels: Map<String, String>): String {
+    fun plain(text: String) = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        .replace("\r", "").replace("\n", "\n  ")
+    return buildString {
+        append("# ").appendLine(plain(title))
+        for (section in sections) {
+            appendLine().append("## ").appendLine(plain(labels[section.heading] ?: section.heading))
+            for (item in section.items) append("- ").appendLine(plain(item.text))
+        }
+    }
+}
+
+@Composable
+private fun OrganizerImmediateFacts(row: Capture, worker: AutomaticOrganizer) {
+    val evidence = row.evidence()
+    val facts by produceState(emptyList<OrganizerFact>(), row.id, evidence, row.ocrCorrection) {
+        value = if (evidence.isBlank()) emptyList() else worker.prepareSource(row, evidence).lines
+            .flatMap(OrganizerLine::facts).distinct().take(6)
+    }
+    if (facts.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(vertical = EnfoldDesign.small),
+        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+        Text(stringResource(R.string.organized_facts_heading), Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleSmall)
+        facts.forEach { fact -> SelectionContainer { Text(fact.text) } }
     }
 }

@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
 import com.enfold.studio.design.*
 
+internal val LocalInboxHeaderVisible = staticCompositionLocalOf { true }
+
 internal fun chronologicalInbox(rows: List<Capture>): List<Capture> =
     rows.sortedWith(compareByDescending<Capture> { it.created }.thenByDescending { it.id })
 
@@ -50,6 +52,7 @@ internal fun EditorialHome(
     val captures = remember(rows, kind) { chronologicalInbox(rows).filter(kind::accepts) }
     val hasActions = remember(rows) { focusRows(rows, "All").isNotEmpty() }
     val floatingInset = LocalFloatingChromeInset.current
+    val showHeader = LocalInboxHeaderVisible.current
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val count = when {
             maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.6f -> 1
@@ -174,7 +177,9 @@ internal fun EditorialHome(
                 contentAlignment = Alignment.TopCenter,
             ) { header() }
         }
-        if (tier == GlassTier.Flat) {
+        if (!showHeader) {
+            backdrop()
+        } else if (tier == GlassTier.Flat) {
             backdrop()
             placedHeader()
         } else {

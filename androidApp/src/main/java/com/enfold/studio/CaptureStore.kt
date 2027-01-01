@@ -1,6 +1,7 @@
 package com.enfold.studio
 
 import com.enfold.studio.shared.SearchText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -88,6 +89,8 @@ internal class CaptureStore(
     private fun changed() { revision.value++ }
 
     private val assets = File(root, "assets")
+    private val ocrLayouts = File(root, "ocr-layouts")
+    private val layoutId = Regex("[a-zA-Z0-9_-]{1,128}")
     private val staging = File(root, "staging")
 
     private fun dirs() {
@@ -278,6 +281,7 @@ internal class CaptureStore(
 
     suspend fun destroy(id: String) = lock.withLock {
         records.delete(id)
+        removeLayout(id)
         changed()
         reclaim()
     }
@@ -304,6 +308,7 @@ internal class CaptureStore(
             }
             hashes
         }
+        deleted.forEach(::removeLayout)
         changed()
         if (originals.isNotEmpty()) {
             val referenced = records.assetHashes().toHashSet()
@@ -355,22 +360,89 @@ internal class CaptureStore(
         if (it.ocrState == "queued") it.copy(ocrState = "cancelled", ocrTicket = null) else it
     }
 
-    suspend fun completeOcr(id: String, ticket: String, text: String?, partial: Boolean = false) =
-        changeOcr(id, preserveRecognition = true) {
-            if (it.ocrTicket != ticket || it.ocrState != "queued") it
-            else if (text == null) it.copy(ocrState = "failed", ocrTicket = null)
-            else {
-                require(text.length <= MAX_OCR)
-                it.copy(ocrState = "done", ocrText = text, ocrTicket = null, ocrPartial = partial)
-            }
+    suspend fun completeOcr(
+        id: String, ticket: String, text: String?, partial: Boolean = false,
+        layout: List<OrganizerOcrLine>? = null,
+    ) = changeOcr(id, preserveRecognition = true, afterCommit = { reviseLayout(it, layout) }) {
+        if (it.ocrTicket != ticket || it.ocrState != "queued") it
+        else if (text == null) it.copy(ocrState = "failed", ocrTicket = null)
+        else {
+            require(text.length <= MAX_OCR)
+            it.copy(ocrState = "done", ocrText = text, ocrTicket = null, ocrPartial = partial)
         }
+    }
 
     suspend fun correctOcr(id: String, text: String, sessionId: String = UUID.randomUUID().toString()) =
-        changeOcr(id, editSession = sessionId) {
+        changeOcr(id, editSession = sessionId, afterCommit = { removeLayout(id) }) {
             require(text.length <= MAX_OCR)
             require(UUID.fromString(sessionId).toString() == sessionId)
             if (it.canRecognize() && !it.trashed) it.copy(ocrCorrection = text) else it
         }
+
+    /** Returns geometry only for the exact, uncorrected raw result currently in the store. */
+    suspend fun organizerLayout(row: Capture): List<OrganizerOcrLine>? = withContext(Dispatchers.IO) {
+        lock.withLock {
+            val current = records.find(row.id) ?: return@withLock null
+            val raw = current.ocrText ?: return@withLock null
+            val hash = current.asset ?: return@withLock null
+            if (!current.canUseLayout() || !row.canUseLayout() ||
+                current.asset != row.asset || raw != row.ocrText
+            ) return@withLock null
+            val file = layoutFile(current.id) ?: return@withLock null
+            try {
+                if (file.length() !in 1L..OrganizerOcrLayout.maxBytes.toLong()) return@withLock null
+                OrganizerOcrLayout.decode(raw, hash, file.readBytes())
+            } catch (_: IOException) {
+                null
+            } catch (_: SecurityException) {
+                null
+            }
+        }
+    }
+
+    private fun Capture.canUseLayout() =
+        kind == "image" && ocrState == "done" && ocrCorrection == null && !trashed && !excluded &&
+            runCatching { reviewData(review).optString("zone") != "private" }.getOrDefault(false)
+
+    private fun layoutFile(id: String) = if (layoutId.matches(id)) File(ocrLayouts, "$id.bin") else null
+
+    private fun removeLayout(id: String) {
+        try { layoutFile(id)?.delete() } catch (_: SecurityException) { /* Optional geometry. */ }
+    }
+
+    // Invoked only after a matching OCR ticket commits, while the capture lock is held
+    // and before the organizer is notified. A cache-write failure never loses raw OCR.
+    private fun reviseLayout(row: Capture, layout: List<OrganizerOcrLine>?) {
+        val target = layoutFile(row.id) ?: return
+        val asset = row.asset
+        val raw = row.ocrText
+        if (layout == null || asset == null || raw == null || !row.canUseLayout()) {
+            removeLayout(row.id)
+            return
+        }
+        val bytes = OrganizerOcrLayout.encode(raw, asset, layout)
+        if (bytes == null) {
+            removeLayout(row.id)
+            return
+        }
+        var temporary: File? = null
+        try {
+            if (!ocrLayouts.isDirectory && !ocrLayouts.mkdir()) {
+                removeLayout(row.id)
+                return
+            }
+            temporary = File.createTempFile("ocr-layout-", ".part", staging)
+            // This cache is optional; an interrupted write can be discarded independently of OCR.
+            temporary.writeBytes(bytes)
+            Files.move(temporary.toPath(), target.toPath(), ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        } catch (_: IOException) {
+            removeLayout(row.id)
+        } catch (_: SecurityException) {
+            removeLayout(row.id)
+        } finally {
+            try { temporary?.delete() } catch (_: SecurityException) { /* Recovered with other staging files. */ }
+        }
+    }
 
     suspend fun ocrVersions(id: String, offset: Int, limit: Int): List<OcrVersion> = lock.withLock {
         require(offset >= 0 && limit in 1..64)
@@ -404,6 +476,7 @@ internal class CaptureStore(
 
     private suspend fun changeOcr(
         id: String, editSession: String? = null, preserveRecognition: Boolean = false,
+        afterCommit: (Capture) -> Unit = {},
         transform: (Capture) -> Capture,
     ) = lock.withLock {
         val old = records.find(id) ?: return@withLock
@@ -421,6 +494,7 @@ internal class CaptureStore(
             ))
             records.updateOcr(revised)
         }
+        afterCommit(revised)
         changed()
     }
 
@@ -444,6 +518,7 @@ internal class CaptureStore(
             }
             records.writeReview(source.id, metadata, excluded)
         }
+        if (excluded) removeLayout(source.id)
         changed()
     }
 

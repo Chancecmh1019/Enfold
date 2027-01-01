@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="organized_view_cards">卡片</string>
+    <string name="organized_view_checklist">待辦清單</string>
+    <string name="organized_view_timeline">時間軸</string>
+    <string name="organized_view_table">表格</string>
+    <string name="organized_view_map">心智圖</string>
+    <string name="organized_view_outline">文字大綱</string>
+    <string name="organized_view_export">匯出 Markdown</string>
+    <string name="organized_view_edit">編輯整理結果</string>
+    <string name="organized_view_source_line">原文行：%1$s</string>
+    <string name="organized_view_empty">沒有需要顯示的重點。</string>
+    <string name="organized_view_item">原文項目</string>
+    <string name="organized_view_amount">金額</string>
+    <string name="organized_view_map_help">拖曳可移動畫布，雙指縮放。也可以切到文字大綱，逐組閱讀。</string>
+    <string name="organized_view_map_fit">縮放至全圖</string>
+    <string name="organized_view_map_open">收合「%1$s」</string>
+    <string name="organized_view_map_closed">展開「%1$s」</string>
+    <string name="organized_view_type">內容類型</string>
+    <string name="organized_view_title">標題</string>
+    <string name="organized_view_title_limit">1 到 24 字。</string>
+    <string name="organized_view_edit_scope">這些調整不會更動原始內容。</string>
+    <string name="organized_view_edit_item">項目操作</string>
+    <string name="organized_view_move_earlier">向上移動</string>
+    <string name="organized_view_move_later">向下移動</string>
+    <string name="organized_view_move_to">移至「%1$s」</string>
+    <string name="organized_view_delete_item">從整理結果移除</string>
+    <string name="organized_view_edit_conflict">編輯期間整理結果已有變動。請關閉後重新開啟編輯，避免覆寫最新結果。</string>
+</resources>

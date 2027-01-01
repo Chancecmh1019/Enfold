@@ -28,9 +28,18 @@ internal fun captureTitleProgress(row: Capture, model: CaptureModel): CaptureTit
 }
 
 @Composable
-internal fun shownCaptureTitle(row: Capture, progress: CaptureTitleProgress?): String? =
-    effectiveCaptureTitle(row.title, row.name, row.text, progress)
-        ?: if (progress?.working == true) stringResource(R.string.capture_title_generating) else null
+internal fun shownCaptureTitle(row: Capture, progress: CaptureTitleProgress?): String? {
+    effectiveCaptureTitle(row.title, row.name, row.text, progress)?.let { return it }
+    if (row.kind == "image") {
+        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+        val created = remember(row.created, locale) {
+            java.time.format.DateTimeFormatter.ofPattern("M/d HH:mm", locale)
+                .format(java.time.Instant.ofEpochMilli(row.created).atZone(java.time.ZoneId.systemDefault()))
+        }
+        return stringResource(R.string.capture_image_title, created)
+    }
+    return if (progress?.working == true) stringResource(R.string.capture_title_generating) else null
+}
 
 internal fun effectiveCaptureTitle(title: String, name: String?, text: String?, progress: CaptureTitleProgress?): String? =
     userCaptureTitle(title, name, text) ?: progress?.title

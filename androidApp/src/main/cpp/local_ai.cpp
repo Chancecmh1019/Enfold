@@ -14,7 +14,8 @@
 
 namespace {
 constexpr int kContext = 2048;
-constexpr int kOutput = 128;
+constexpr int kLegacyOutput = 128;
+constexpr int kStructuredOutput = 176;
 using Clock = std::chrono::steady_clock;
 // Numeric telemetry only. Keep the layout in sync with InferenceTiming.
 struct NativeTiming {
@@ -48,6 +49,29 @@ title-char ::= [^"\\\x00-\x1f]
 category ::= "\"work\"" | "\"study\"" | "\"personal\"" | "\"reference\"" | "\"general\""
 ws ::= [ \t\r\n]{0,8}
 )gbnf";
+constexpr const char *kStructuredGrammar = R"gbnf(
+root ::= "{" ws "\"type\"" ws ":" ws (basic-type ws "," ws title ws "," ws "\"sections\"" ws ":" ws regular-list | prose-type ws "," ws title ws "," ws "\"sections\"" ws ":" ws prose-list) ws "}"
+title ::= "\"title\"" ws ":" ws "\"" ch{1,24} "\""
+basic-type ::= "\"event\"" | "\"receipt\"" | "\"notice\"" | "\"chat\"" | "\"other\""
+prose-type ::= "\"article\"" | "\"note\""
+regular-list ::= "[" ws (regular-section (ws "," ws regular-section){0,3})? ws "]"
+prose-list ::= "[" ws (prose-section (ws "," ws prose-section){0,3})? ws "]"
+regular-section ::= "{" ws "\"h\"" ws ":" ws head ws "," ws ids ws "}"
+prose-section ::= "{" ws "\"h\"" ws ":" ws (head | "\"" ch{2,8} "\"") ws "," ws ids ws "}"
+head ::= "\"time\"" | "\"place\"" | "\"todo\"" | "\"warning\"" | "\"cost\"" | "\"contact\"" | "\"key\"" | "\"other\""
+ids ::= "\"ids\"" ws ":" ws "[" ws index (ws "," ws index){0,5} ws "]"
+ch ::= [^"\\\x00-\x1f]
+ws ::= [ \t\r\n]{0,8}
+)gbnf";
+
+std::string allowed_indices(int count) {
+    std::string result = "index ::= ";
+    for (int index = 1; index <= count; ++index) {
+        if (index > 1) result += " | ";
+        result += "\"" + std::to_string(index) + "\"";
+    }
+    return result + "\n";
+}
 std::once_flag backend;
 void quiet(ggml_log_level, const char *, void *) {}
 void init_cpu() {
@@ -88,12 +112,13 @@ Java_com_enfold_studio_LocalSummary_nativeBuildInfo(JNIEnv *env, jobject) {
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_enfold_studio_LocalSummary_nativeSummarize(
     JNIEnv *env, jobject, jstring path, jbyteArray prompt, jobject cancelled,
-    jint line_count, jobject model_ready, jlong budget_ms, jlongArray timing_out
+    jint line_count, jboolean structured, jobject model_ready, jlong budget_ms, jlongArray timing_out
 ) {
     NativeTiming timing(env, timing_out);
     try {
         const jsize size = env->GetArrayLength(prompt);
-        if (size == 0 || size > 8000 || line_count < 1 || line_count > 8 || !model_ready) return nullptr;
+        const int output_limit = structured ? kStructuredOutput : kLegacyOutput;
+        if (size == 0 || size > 8000 || line_count < 1 || line_count > (structured ? 24 : 8) || !model_ready) return nullptr;
         const jclass cls = env->GetObjectClass(cancelled);
         if (cls == nullptr) return nullptr;
         const jmethodID check = env->GetMethodID(cls, "get", "()Z");
@@ -128,7 +153,7 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         std::unique_ptr<llama_model, decltype(&llama_model_free)> model(raw, llama_model_free);
         if (stop() || !model) return nullptr;
         const auto *vocab = llama_model_get_vocab(model.get());
-        std::vector<llama_token> tokens(kContext - kOutput);
+        std::vector<llama_token> tokens(kContext - output_limit);
         timing.value[10] = 3;
         int count = llama_tokenize(vocab, input.data(), size, tokens.data(), tokens.size(), false, true);
         if (count <= 0) return nullptr;
@@ -168,10 +193,7 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
             llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
         if (!sampler) return nullptr;
-        const std::string index_rule = line_count == 1
-            ? "index ::= \"1\"\n"
-            : "index ::= [1-" + std::to_string(line_count) + "]\n";
-        const auto grammar_text = std::string(kDraftGrammar) + index_rule;
+        const auto grammar_text = std::string(structured ? kStructuredGrammar : kDraftGrammar) + allowed_indices(line_count);
         auto *grammar = llama_sampler_init_grammar(vocab, grammar_text.c_str(), "root");
         if (!grammar) return nullptr;
         llama_sampler_chain_add(sampler.get(), grammar);
@@ -180,9 +202,10 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         llama_sampler_chain_add(sampler.get(), greedy);
         std::string output;
         bool inside_string = false;
+        int depth = 0;
         timing.value[10] = 7;
         auto firstToken = Clock::now();
-        for (int i = 0; i < kOutput; ++i) {
+        for (int i = 0; i < output_limit; ++i) {
             if (stop()) return nullptr;
             const auto token = llama_sampler_sample(sampler.get(), context.get(), -1);
             if (llama_vocab_is_eog(vocab, token)) break;
@@ -199,10 +222,11 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
                 output.push_back(next);
                 // The grammar disallows escapes. A brace inside a title does not end the object.
                 if (next == '"') inside_string = !inside_string;
-                if (!inside_string && next == '}') break;
+                if (!inside_string && next == '{') ++depth;
+                if (!inside_string && next == '}' && --depth == 0) break;
             }
-            if (!inside_string && !output.empty() && output.back() == '}') break;
-            if (i + 1 < kOutput && batch.run(context.get(), &token, 1, count + i) != 0) {
+            if (!inside_string && depth == 0 && !output.empty() && output.back() == '}') break;
+            if (i + 1 < output_limit && batch.run(context.get(), &token, 1, count + i) != 0) {
                 stop();
                 return nullptr;
             }

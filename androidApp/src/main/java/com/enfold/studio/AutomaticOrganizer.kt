@@ -23,7 +23,8 @@ internal data class OrganizationJob(
     val status: String = "queued", val attempts: Int = 0, val skipMemory: Boolean = false,
     val draft: OrganizerDraft? = null, val fingerprint: String? = null,
     val preferences: Int = 0, val references: Int = 0, val partial: Boolean = false,
-    val phase: OrganizerPhase? = null,
+    val phase: OrganizerPhase? = null, val force: Boolean = false,
+    val edited: OrganizedDoc? = null, val checked: Set<Int> = emptySet(),
 )
 
 internal fun organizerPipelineWidth(context: Context): Int {
@@ -75,16 +76,52 @@ internal class AutomaticOrganizer(
         rows.forEach { row -> put(OrganizationJob(row.id)) }
     }
 
-    fun request(id: String, skipMemory: Boolean) {
+    fun request(id: String, skipMemory: Boolean, force: Boolean = false) {
         scope.launch {
             val row = store.findCurrentForOrganizer(id)
             if (row == null || !row.allowsOrganization()) return@launch
             val old = read(id)
             // Never enqueue a second job for the same item.
             if (old?.status !in setOf("running", "queued", "transcribing")) {
-                put(OrganizationJob(id, skipMemory = skipMemory))
+                put(OrganizationJob(id, skipMemory = skipMemory, force = force,
+                    edited = old?.edited, checked = old?.checked.orEmpty()))
             }
             wake.trySend(Unit)
+        }
+    }
+
+    fun editDocument(id: String, ticket: String, document: OrganizedDoc) = updateDocument(id, ticket) { job ->
+        val current = job.edited ?: job.draft?.document ?: return@updateDocument job
+        val allowed = current.sections.flatMap(OrganizedSection::items).associateBy(OrganizedItem::sourceLineId)
+        val proposed = document.sections.flatMap(OrganizedSection::items)
+        if (proposed.any { allowed[it.sourceLineId] != it } ||
+            proposed.map(OrganizedItem::sourceLineId).distinct().size != proposed.size ||
+            document.title.isBlank() || document.title.codePointCount(0, document.title.length) > 24 ||
+            document.title.any(Char::isISOControl)) return@updateDocument job
+        job.copy(edited = document, checked = job.checked.intersect(proposed.map { it.sourceLineId }.toSet()))
+    }
+
+    fun checkDocumentItem(id: String, ticket: String, line: Int, checked: Boolean) = updateDocument(id, ticket) { job ->
+        val doc = job.edited ?: job.draft?.document ?: return@updateDocument job
+        if (doc.sections.none { section ->
+            section.heading == OrganizedHeading.Todo.token && section.items.any { it.sourceLineId == line }
+        }) return@updateDocument job
+        job.copy(edited = doc, checked = if (checked) job.checked + line else job.checked - line)
+    }
+
+    fun replaceEditedDocument(id: String, ticket: String) = updateDocument(id, ticket) { job ->
+        if (job.draft?.document == null) job else job.copy(edited = null, checked = emptySet())
+    }
+
+    private fun updateDocument(id: String, ticket: String, transform: (OrganizationJob) -> OrganizationJob) {
+        scope.launch {
+            val row = store.findCurrentForOrganizer(id) ?: return@launch
+            if (!row.allowsOrganization()) return@launch
+            synchronized(disk) {
+                val old = read(id)?.takeIf { it.ticket == ticket } ?: return@synchronized
+                val next = transform(old)
+                if (next != old) put(next, ticket)
+            }
         }
     }
 
@@ -114,7 +151,7 @@ internal class AutomaticOrganizer(
     }
 
     private fun OrganizationJob.titleProgress() = CaptureTitleProgress(
-        title = draft?.title?.takeIf { status == "done" && it.isNotBlank() },
+        title = edited?.title ?: draft?.title?.takeIf { status == "done" && it.isNotBlank() },
         working = status == "queued" || status == "running" || status == "transcribing",
     )
 
@@ -129,12 +166,18 @@ internal class AutomaticOrganizer(
             val result = data.optJSONObject("draft")?.let { stored ->
                 val evidence = stored.getJSONArray("evidence")
                 OrganizerDraft(stored.getString("title"), stored.getString("category"),
-                    List(evidence.length()) { evidence.getString(it) })
+                    List(evidence.length()) { evidence.getString(it) },
+                    stored.optJSONObject("document")?.let { OrganizedDoc.decode(it) })
             }
             OrganizationJob(id, data.getString("ticket"), data.getString("status"),
                 data.getInt("attempts"), data.getBoolean("skipMemory"), result,
                 data.optString("fingerprint").takeIf { it.isNotBlank() },
-                data.optInt("preferences"), data.optInt("references"), data.optBoolean("partial"))
+                data.optInt("preferences"), data.optInt("references"), data.optBoolean("partial"),
+                force = data.optBoolean("force"),
+                edited = data.optJSONObject("edited")?.let { OrganizedDoc.decode(it) },
+                checked = data.optJSONArray("checked").let { ids ->
+                    if (ids == null) emptySet() else (0 until ids.length().coerceAtMost(24)).map(ids::getInt).toSet()
+                })
         } catch (_: FileNotFoundException) { null }
         catch (_: org.json.JSONException) { null }
     }
@@ -145,9 +188,11 @@ internal class AutomaticOrganizer(
         val data = JSONObject().put("ticket", job.ticket).put("status", job.status)
             .put("attempts", job.attempts).put("skipMemory", job.skipMemory)
             .put("fingerprint", job.fingerprint).put("preferences", job.preferences)
-            .put("references", job.references).put("partial", job.partial)
+            .put("references", job.references).put("partial", job.partial).put("force", job.force)
+            .put("edited", job.edited?.encode()).put("checked", JSONArray(job.checked.toList()))
         job.draft?.let { data.put("draft", JSONObject().put("title", it.title)
-            .put("category", it.category).put("evidence", JSONArray(it.evidence))) }
+            .put("category", it.category).put("evidence", JSONArray(it.evidence))
+            .put("document", it.document?.encode())) }
         val file = entry(job.id)
         val stream = file.startWrite()
         try {
@@ -176,9 +221,10 @@ internal class AutomaticOrganizer(
             remove(stored.id)
             return
         }
-        val job = if (stored.status in setOf("done", "empty", "ocr_failed", "unsupported") &&
+        val job = if (stored.status in setOf("done", "empty", "ocr_failed", "unsupported", "abstained") &&
             stored.fingerprint != null && stored.fingerprint != fingerprint(row)) {
-            OrganizationJob(stored.id, skipMemory = stored.skipMemory).also {
+            OrganizationJob(stored.id, skipMemory = stored.skipMemory,
+                edited = stored.edited, checked = stored.checked).also {
                 if (!put(it, stored.ticket)) return
             }
         } else stored
@@ -229,6 +275,15 @@ internal class AutomaticOrganizer(
         } else put(finished.copy(fingerprint = finished.fingerprint ?: fingerprint(current)), job.ticket)
     }
 
+    suspend fun prepareSource(row: Capture, source: String): OrganizerSource = withContext(Dispatchers.IO) {
+        val reference = java.time.Instant.ofEpochMilli(row.created).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val isOcr = row.canRecognize() && row.searchableOcr() != null
+        val geometry = if (isOcr && row.text.isNullOrBlank() && row.transcript().isNullOrBlank()) {
+            store.organizerLayout(row)
+        } else null
+        OrganizerSignals.prepare(source, row.name, isOcr, geometry, reference)
+    }
+
     private suspend fun organize(initial: Capture, job: OrganizationJob): OrganizationJob {
         var row = initial
         if (row.voiceSource() != null && row.transcript().isNullOrBlank()) {
@@ -246,6 +301,18 @@ internal class AutomaticOrganizer(
         val source = organizationSource(row)
         if (source.isBlank()) return job.copy(status = if (row.canRecognize() && row.ocrState == "failed") "ocr_failed"
             else if (row.kind == "file" && row.voiceSource() == null) "unsupported" else "empty")
+        // Structured output is opt-in via the preview variant until the quality comparison is reviewed.
+        val structured = BuildConfig.BUILD_TYPE == "preview"
+        val evidence = if (structured) prepareSource(row, source) else null
+        val inputLines = if (evidence == null) null else when {
+            evidence.lines.isNotEmpty() -> evidence.lines
+            job.force -> OrganizerSignals.prepare(source, null, false, null,
+                java.time.Instant.ofEpochMilli(row.created).atZone(java.time.ZoneId.systemDefault()).toLocalDate()).lines
+            else -> evidence.lines
+        }
+        if (evidence?.abstain == true && (!job.force || inputLines.isNullOrEmpty())) {
+            return job.copy(status = "abstained", fingerprint = fingerprint(row), partial = evidence.partial)
+        }
         LocalSummary.unavailable(app)?.let {
             return job.copy(status = when (it) {
                 R.string.local_ai_device -> "device"
@@ -258,8 +325,9 @@ internal class AutomaticOrganizer(
         val context = organizationContextFor(store, saved, row, source, job.skipMemory)
         val locale = RecoveredOrganizer.outputLocale(app.resources.configuration.locales[0])
         put(job.copy(status = "running"), job.ticket)
-        val input = RecoveredOrganizer.prepare(source)
-        val draft = LocalSummary.summarize(app, input.excerpts, locale, context) { phase ->
+        val input = if (evidence == null) RecoveredOrganizer.prepare(source)
+            else OrganizerInput(inputLines.orEmpty().map(OrganizerLine::text), evidence.partial)
+        val draft = LocalSummary.summarize(app, input.excerpts, locale, context, structure = inputLines) { phase ->
             active.update { it + (job.ticket to phase) }
             epoch.update { it + 1 }
         }
