@@ -25,8 +25,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.enfold.studio.design.*
 
-internal val LocalInboxHeaderVisible = staticCompositionLocalOf { true }
-
 internal fun chronologicalInbox(rows: List<Capture>): List<Capture> =
     rows.sortedWith(compareByDescending<Capture> { it.created }.thenByDescending { it.id })
 
@@ -58,7 +56,6 @@ internal fun EditorialHome(
     }
     val hasActions = remember(rows) { focusRows(rows, "All").isNotEmpty() }
     val floatingInset = LocalFloatingChromeInset.current
-    val showHeader = LocalInboxHeaderVisible.current
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         val count = when {
             maxWidth < 300.dp || LocalDensity.current.fontScale >= 1.6f -> 1
@@ -119,7 +116,7 @@ internal fun EditorialHome(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
                     start = Editorial.edge, end = Editorial.edge,
-                    top = if (showHeader) titleHeight + barHeight + EnfoldDesign.medium else EnfoldDesign.small,
+                    top = titleHeight + barHeight + EnfoldDesign.medium,
                     bottom = Editorial.section + floatingInset,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
@@ -150,12 +147,10 @@ internal fun EditorialHome(
             }
         }
         Box(Modifier.widthIn(max = Editorial.homeMaxWidth).fillMaxSize()) {
-            if (showHeader) {
-                PrimaryHeaderLayout(
-                    R.string.inbox, metrics, scrollPx,
-                    showTitle = !selecting, body = backdrop, controls = toolbar,
-                )
-            } else backdrop()
+            PrimaryHeaderLayout(
+                R.string.inbox, metrics, scrollPx,
+                showTitle = !selecting, body = backdrop, controls = toolbar,
+            )
         }
     }
 }

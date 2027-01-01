@@ -1275,7 +1275,9 @@ private fun AdaptivePanes(
                 }
                 val movingBody: @Composable () -> Unit = {
                     Box(Modifier.fillMaxSize().nestedScroll(contentRoll).then(tabMotion)) {
-                        CompositionLocalProvider(LocalInboxHeaderVisible provides (listDetail || !hasSelection)) { body() }
+                        // The detail sheet owns its own surface and scrim. Keep the list's
+                        // header and insets stable while the sheet enters or leaves.
+                        body()
                     }
                 }
                 if (useRail) {

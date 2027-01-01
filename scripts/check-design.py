@@ -74,6 +74,8 @@ for name in ("EditorialHome", "EnfoldDetail", "EnfoldWall", "EnfoldScreen", "Enf
 settings = (SOURCE / "EnfoldScreen.kt").read_text()
 check("aboutOpen" not in settings and "AboutEnfoldSheet(" not in settings,
       "About belongs in the settings directory, not a floating action")
+check("LocalInboxHeaderVisible" not in settings and "LocalInboxHeaderVisible" not in (SOURCE / "EditorialHome.kt").read_text(),
+      "Opening detail must not hide or resize the underlying inbox header")
 check("bodyAboveDock" in settings and "dockAwareBody(" in settings,
       "Settings and Trash must reserve the dock's space")
 check("capabilities.showDiagnostics" in settings and "capabilities.canOrganize" in settings,

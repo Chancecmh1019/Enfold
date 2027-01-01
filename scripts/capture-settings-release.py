@@ -174,6 +174,30 @@ def evaluate_collections(output, shots):
     ui.wait_labels("收藏集", name)
 
 
+def exercise_detail_layers(output, shots):
+    text = "Header stability fixture"
+    ui.tap_label("收件匣")
+    ui.shell("am", "start", "-W", "-n", ui.ACTIVITY, "-a", "android.intent.action.SEND",
+             "-t", "text/plain", "--es", "android.intent.extra.TEXT", text)
+
+    def position():
+        tree = ui.wait_labels("收件匣", text)
+        nodes = ui.matching(tree, (text,), ui.PACKAGE)
+        return next((n.get("bounds") for n in nodes if n.get("bounds")), None)
+
+    before = position()
+    if not before:
+        raise RuntimeError("The synthetic Inbox capture has no visible bounds.")
+    shots.append(screenshot_overlay(output, "inbox-before-detail.png", ("收件匣", text)))
+    ui.tap_label(text)
+    shots.append(screenshot_overlay(output, "inbox-detail-layer.png", ("關閉", text)))
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    after = position()
+    if before != after:
+        raise RuntimeError(f"Inbox bounds changed on detail dismissal: {before} -> {after}")
+    shots.append(screenshot_overlay(output, "inbox-after-detail.png", ("收件匣", text)))
+
+
 def review(apk, output):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
@@ -225,6 +249,7 @@ def review(apk, output):
         ui.wait_labels("收件匣", "收藏集")
         if not dark and scale == 1.0:
             evaluate_collections(output, shots)
+            exercise_detail_layers(output, shots)
     proof = dict(api=35, displayWidthDp=root, locale="zh-TW", completedRoutes=completed, screenshots=shots,
                  build="unsigned release configuration with disposable emulator signature",
                  scope="Synthetic empty phone; navigation only, not device or store approval")

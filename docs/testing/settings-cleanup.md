@@ -34,3 +34,14 @@ model archives, or an Enfold/llama/ggml native LLM backend.
 - This branch does not integrate the live roadmap prototype branch, change
   the application identity, introduce permissions or dependencies, change
   database or backup formats, or submit anything to Play.
+
+## Navigation fixes included in this branch
+
+Collection rows open on tap and expose the existing collection actions on
+long press. Successful creation navigates with the committed collection ID
+through the same transition used for a tap. Deleting a collection still
+requires confirmation and does not delete its captures.
+
+The Inbox stays mounted at its original position while the separate detail
+sheet opens or dismisses. The sheet's own scrim and header do not change the
+Inbox title, toolbar, scroll position, or content inset.
