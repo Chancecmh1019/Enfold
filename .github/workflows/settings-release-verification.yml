@@ -49,6 +49,17 @@ jobs:
           "$sdk/apkanalyzer" manifest print "$apk" > "$RUNNER_TEMP/settings-release-manifest.xml"
           python3 -B scripts/check-settings-release.py "$RUNNER_TEMP/settings-release-manifest.xml" "$apk" \
             "$(git rev-parse HEAD)" > build/settings-release-review/package-verification.json
+      - name: Verify the normal Play bundle without release credentials
+        if: github.ref == 'refs/heads/feat/quick-screen-capture'
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset ENFOLD_RELEASE_STORE_FILE ENFOLD_KEYSTORE_PASSWORD ENFOLD_KEYSTORE_B64
+          ./gradlew --no-daemon --max-workers=2 :androidApp:bundleRelease
+          bundletool="$RUNNER_TEMP/bundletool-1.18.3.jar"
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$bundletool"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $bundletool" | sha256sum -c
+          bash scripts/check-aab.sh "$bundletool" androidApp/build/outputs/bundle/release/androidApp-release.aab --unsigned-premerge
       - name: Sign a temporary emulator copy with a disposable key
         shell: bash
         run: |

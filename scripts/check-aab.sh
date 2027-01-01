@@ -3,7 +3,15 @@ set -euo pipefail
 tool=${1:?Supply the pinned bundletool JAR}
 aab=${2:?Supply an AAB}
 root=$(cd "$(dirname "$0")" && pwd)
-java "$root/VerifyBundleSigner.java" "$aab" 31077f1c6556a64a9c8fb70014324252e02cb9b17a9c271f5f7e1a32ee9b3ffa
+case "${3:-}" in
+  "") java "$root/VerifyBundleSigner.java" "$aab" 31077f1c6556a64a9c8fb70014324252e02cb9b17a9c271f5f7e1a32ee9b3ffa ;;
+  --unsigned-premerge)
+    if unzip -Z1 "$aab" | grep -Ei '^META-INF/[^/]+\.(SF|RSA|DSA|EC)$'; then
+      echo "Expected an unsigned pre-merge bundle." >&2
+      exit 1
+    fi ;;
+  *) echo "Unexpected verification mode." >&2; exit 2 ;;
+esac
 java -jar "$tool" validate --bundle="$aab"
 config=$(java -jar "$tool" dump config --bundle="$aab")
 grep -F PAGE_ALIGNMENT_16K <<< "$config"
@@ -31,7 +39,15 @@ assert activity.get(ns + "resizeableActivity") != "false"
 assert activity.get(ns + "screenOrientation") in (None, "unspecified")
 assert all(f.get(ns + "required") == "false" for f in manifest.findall("uses-feature"))
 permissions = {p.get(ns + "name") for p in manifest if p.tag.startswith("uses-permission")}
-assert permissions == {"com.enfold.studio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION", "android.permission.RECORD_AUDIO"}, permissions
+assert permissions == {
+    "com.enfold.studio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    "android.permission.RECORD_AUDIO",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",
+}, permissions
+projection = next(s for s in app.findall("service") if s.get(ns + "name", "").endswith(".ScreenCaptureService"))
+assert projection.get(ns + "exported") == "false"
+assert projection.get(ns + "foregroundServiceType") in ("mediaProjection", "0x00000020", "0x20", "32")
 with ZipFile(sys.argv[2]) as bundle:
     native = {entry.split("/")[2] for entry in bundle.namelist()
               if entry.startswith("base/lib/") and entry.endswith(".so")}
