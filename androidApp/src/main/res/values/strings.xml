@@ -126,11 +126,12 @@
     <string name="restore_content_size">Uncompressed data size</string>
     <string name="restore_count">%1$,d</string>
     <string name="members_count">%1$d captures</string>
-    <string name="read_hint">Export active items without encryption. Markdown and CSV include metadata and inline text only. These files cannot restore a library.</string>
+    <string name="read_hint">Export active items without encryption. Markdown and CSV include metadata and inline text only. These files cannot restore a library. Source evidence CSV includes line ranges for saved text, OCR and voice transcripts; it omits Private and excluded items.</string>
     <string name="read_done">Export finished</string>
     <string name="only_originals">Originals ZIP</string>
     <string name="read_markdown">Markdown</string>
     <string name="read_csv">CSV</string>
+    <string name="read_evidence">Source evidence CSV</string>
     <string name="queue">Recognition queue</string>
     <string name="queue_hint">%1$d pending. Interrupted jobs retry on reopening. Two interrupted attempts require manual retry.</string>
     <string name="review_source">Actions and memory</string>

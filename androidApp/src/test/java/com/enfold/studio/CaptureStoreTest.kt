@@ -226,6 +226,39 @@ class CaptureStoreTest {
         }
     }
 
+    @Test fun evidenceCsvLinksExactUtf16SpansAndOmitsPrivateCaptures() = runBlocking {
+        val (_, records, store) = fixture()
+        fun text(value: String) = CaptureInput("text", "entry", text = value)
+        val original = "𠀀one\r\n\n =SUM(1,2)\rfinal"
+        store.capture(listOf(text(original), text("Private input"), text("Excluded input"), text("Trashed input")))
+        val (item, privateRow, excluded, trashed) = records.rows.values.toList()
+        records.rows[privateRow.id] = privateRow.copy(review = """{"zone":"private"}""")
+        records.rows[excluded.id] = excluded.copy(excluded = true)
+        store.trash(trashed.id, true)
+        // The OCR and human correction must keep their own coordinates and content.
+        store.capture(listOf(CaptureInput("image", "photo", name = "page.png") { "image".byteInputStream() }))
+        val image = records.rows.values.last()
+        records.rows[image.id] = image.copy(ocrText = "Amount: NT$30", ocrCorrection = "Amount: NT$32")
+
+        val bytes = ByteArrayOutputStream()
+        store.readable(bytes, Readable.Evidence)
+        val lines = bytes.toString("UTF-8").lineSequence().filter(String::isNotBlank).toList()
+        assertEquals(6, lines.size)
+        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(original.toByteArray()).hex()
+        val prefix = listOf(item.id, java.time.Instant.ofEpochMilli(item.created).toString(), "text", "entry",
+            "", "original", digest)
+        val expected = listOf(
+            listOf("0", "5", "𠀀one"),
+            listOf("8", "18", " =SUM(1,2)"),
+            listOf("19", "24", "final"),
+        )
+        expected.forEach { tail -> assertTrue((prefix + tail).csv().trimEnd() in lines) }
+        assertTrue(lines.any { it.contains("\"ocr\"") && it.contains("\"Amount: NT\$30\"") })
+        assertTrue(lines.any { it.contains("\"ocr_correction\"") && it.contains("\"Amount: NT\$32\"") })
+        assertFalse(lines.any { it.contains(privateRow.id) || it.contains(excluded.id) || it.contains(trashed.id) })
+        assertEquals(original, records.rows.getValue(item.id).text)
+    }
+
     @Test fun reviewBackupRoundTripAndLegacyVersions() = runBlocking {
         val (_, records, store) = fixture()
         store.capture(listOf(CaptureInput("text", "entry", text = "明天 14:35")))
