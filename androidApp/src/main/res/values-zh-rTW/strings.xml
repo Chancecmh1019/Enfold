@@ -76,7 +76,7 @@
     <string name="search_short">搜尋擷取項目</string>
     <string name="search_wall">搜尋標題、內文、圖片裡的字</string>
     <string name="filter_all">全部</string>
-    <string name="capture_wall">收進 Enfold</string>
+    <string name="capture_wall">收錄</string>
     <string name="capture_text_desc">輸入或貼上</string>
     <string name="capture_photo">相片</string>
     <string name="capture_photo_desc">從相片挑選</string>

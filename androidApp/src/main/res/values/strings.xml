@@ -76,7 +76,7 @@
     <string name="search_short">Search captures</string>
     <string name="search_wall">Search titles, text, and words in images</string>
     <string name="filter_all">All</string>
-    <string name="capture_wall">Add to Enfold</string>
+    <string name="capture_wall">Capture</string>
     <string name="capture_text_desc">Type or paste</string>
     <string name="capture_photo">Photos</string>
     <string name="capture_photo_desc">Pick from photos</string>

@@ -526,7 +526,7 @@ def review(apk, output, device):
             tap_label("還原")
         tap_label("返回")
         tap_label("收件匣")
-        wait_labels(IMAGE_TITLE, "收進 Enfold")
+        wait_labels(IMAGE_TITLE, "收錄")
 
     captures = []
     record_status = "not requested on the tablet AVD" if device == "tablet" else "not recorded"
@@ -608,7 +608,7 @@ def review(apk, output, device):
         newest, second = locate(IMAGE_TITLE), locate("河岸放映")
         save("home", IMAGE_TITLE, "收件匣")
         if os.getenv("ESSENTIAL_REVIEW") == "true":
-            tap_label("收進 Enfold")
+            tap_label("收錄")
             tap_label("文字、連結與語音")
             save("direct-note", "新增筆記", "取消")
             tap_label("取消")
@@ -627,7 +627,7 @@ def review(apk, output, device):
         if reselect_index != index_after:
             raise RuntimeError("Reselecting Settings moved the current position")
         tap_label("收件匣")
-        wait_labels(IMAGE_TITLE, "收進 Enfold")
+        wait_labels(IMAGE_TITLE, "收錄")
         tap_label("收藏集")
         save("collections", COLLECTION_TITLE, "新增收藏集")
         if matching(snapshot(), ("收藏集名稱",), PACKAGE):
@@ -636,7 +636,7 @@ def review(apk, output, device):
         save("create-collection", "收藏集名稱")
         tap_label("取消")
         tap_label("收件匣")
-        wait_labels(IMAGE_TITLE, "收進 Enfold")
+        wait_labels(IMAGE_TITLE, "收錄")
         tap_label(IMAGE_TITLE, exact=False)
         save("detail", IMAGE_TITLE, "辨識文字")
         if device == "phone":
@@ -645,7 +645,7 @@ def review(apk, output, device):
             y = (top + bottom) // 2
             full_height = shell("wm size").strip().splitlines()[-1].rsplit("x", 1)[1]
             shell("input", "swipe", x, y, x, int(full_height) * 3 // 4, 320)
-            wait_labels(IMAGE_TITLE, "收進 Enfold")
+            wait_labels(IMAGE_TITLE, "收錄")
             tap_label(IMAGE_TITLE, exact=False)
             wait_labels("辨識文字", "關閉")
         tap_reachable("筆記", tap=False)
@@ -653,8 +653,8 @@ def review(apk, output, device):
             raise RuntimeError("Capture detail shows a removed automatic section")
         save("detail-note", "筆記")
         shell("input", "keyevent", "KEYCODE_BACK")
-        wait_labels(IMAGE_TITLE, "收進 Enfold")
-        tap_label("收進 Enfold")
+        wait_labels(IMAGE_TITLE, "收錄")
+        tap_label("收錄")
         save("capture-bottom-sheet", "文字、連結與語音", "相片")
         if matching(snapshot(), ("匯入備份",), PACKAGE):
             raise RuntimeError("Backup import appeared in the capture sheet")
@@ -664,11 +664,11 @@ def review(apk, output, device):
         prefix = "phone-interaction-dark"
         theme(True)
         start_app()
-        wait_labels(IMAGE_TITLE, "收進 Enfold")
+        wait_labels(IMAGE_TITLE, "收錄")
         dark_chrome_a = poll("dark default glass", lambda: chrome("glass"))
         save("glass-a", IMAGE_TITLE, "收件匣")
         swipe_fraction(0.50, 0.74, 0.50, 0.39, duration=650)
-        save("glass-b", "設定", "收進 Enfold")
+        save("glass-b", "設定", "收錄")
         dark_chrome_b = poll("dark glass after scroll", lambda: chrome("glass"))
         if dark_chrome_a != dark_chrome_b:
             raise RuntimeError("The glass navigation moved when the inbox scrolled")
@@ -693,7 +693,7 @@ def review(apk, output, device):
             poll("simulated battery undocked", lambda: "mIsPowered=false" in shell("dumpsys", "power"))
             shell("cmd", "power", "set-mode", "1")
             flat = poll("battery saver solid navigation fallback", lambda: chrome("flat"))
-            save("battery-saver", "設定", "收進 Enfold")
+            save("battery-saver", "設定", "收錄")
         finally:
             shell("cmd", "power", "set-mode", "0")
             shell("dumpsys", "battery", "reset")
@@ -701,13 +701,13 @@ def review(apk, output, device):
         prefix = "phone-interaction-dark-font200"
         set_font_scale("2.0")
         start_app()
-        wait_labels("收件匣", "收藏集", "設定", "收進 Enfold")
-        save("inbox", "收件匣", "收藏集", "設定", "收進 Enfold")
+        wait_labels("收件匣", "收藏集", "設定", "收錄")
+        save("inbox", "收件匣", "收藏集", "設定", "收錄")
         w, h = png_dimensions(adb("exec-out", "screencap", "-p", binary=True))
         large_tabs = [locate(label) for label in ("收件匣", "收藏集", "設定")]
         if any(not (0 <= x1 < x2 <= w and 0 <= y1 < y2 <= h) for x1, y1, x2, y2 in large_tabs):
             raise RuntimeError(f"Large navigation labels outside the viewport: {large_tabs}")
-        tap_label("收進 Enfold")
+        tap_label("收錄")
         save("capture", "文字、連結與語音")
         shell("input", "keyevent", "KEYCODE_BACK")
         (output / "interaction-evidence.json").write_text(json.dumps({
@@ -743,7 +743,7 @@ def review(apk, output, device):
         tap_label("返回")
         tap_label("收件匣")
         wait_labels("收件匣", IMAGE_TITLE)
-        tap_label("收進 Enfold")
+        tap_label("收錄")
         save("capture-bottom-sheet", "文字、連結與語音", "相片")
         tree = snapshot()
         if has_labels(tree, "匯入備份") and any(
@@ -761,7 +761,7 @@ def review(apk, output, device):
         poll("adaptive glass navigation without configuring preferences", lambda: chrome_is("glass"))
         save("default-glass", IMAGE_TITLE, "設定")
         swipe_fraction(0.50, 0.68, 0.50, 0.36)
-        save("scrolled-glass", "設定", "收進 Enfold")
+        save("scrolled-glass", "設定", "收錄")
         shell("dumpsys", "battery", "unplug")
         try:
             poll("simulated battery undocked", lambda: "mIsPowered=false" in shell("dumpsys", "power"))
@@ -769,7 +769,7 @@ def review(apk, output, device):
             poll("battery saver really enabled",
                  lambda: "mSettingBatterySaverEnabled=true" in shell("dumpsys", "power"))
             poll("glass falls back to opaque navigation", lambda: chrome_is("flat"))
-            save("battery-saver", "設定", "收進 Enfold")
+            save("battery-saver", "設定", "收錄")
         finally:
             shell("cmd", "power", "set-mode", "0")
             shell("dumpsys", "battery", "reset")
@@ -798,21 +798,21 @@ def review(apk, output, device):
             theme(dark)
             set_font_scale(scale)
             start_app()
-            wait_labels(IMAGE_TITLE, "收件匣", "收進 Enfold")
-            home_labels = (IMAGE_TITLE, "收件匣", "收進 Enfold")
+            wait_labels(IMAGE_TITLE, "收件匣", "收錄")
+            home_labels = (IMAGE_TITLE, "收件匣", "收錄")
             save("home", *home_labels)
             if os.getenv("INBOX_ONLY") == "true":
                 return
             tap_label(IMAGE_TITLE, exact=False)
             save("detail", IMAGE_TITLE, "返回")
             tap_label("返回")
-            wait_labels(IMAGE_TITLE, "收進 Enfold")
-            tap_label("收進 Enfold")
+            wait_labels(IMAGE_TITLE, "收錄")
+            tap_label("收錄")
             save("capture-sheet", "文字、連結與語音", "相片")
             if matching(snapshot(), ("匯入備份",), PACKAGE):
                 raise RuntimeError(f"Backup import appeared in the capture sheet in {prefix}")
             shell("input", "keyevent", "KEYCODE_BACK")
-            wait_labels(IMAGE_TITLE, "收進 Enfold")
+            wait_labels(IMAGE_TITLE, "收錄")
             if not editorial_only and not dark and scale == "1.0":
                 tap_label("收藏集")
                 save("collections", COLLECTION_TITLE)
@@ -820,7 +820,7 @@ def review(apk, output, device):
                 tap_reachable("垃圾桶")
                 save("trash", "垃圾桶")
                 tap_label("收件匣")
-                wait_labels(IMAGE_TITLE, "收進 Enfold")
+                wait_labels(IMAGE_TITLE, "收錄")
             if device == "phone" and not dark and scale == "1.0":
                 try:
                     record_motion(output)
