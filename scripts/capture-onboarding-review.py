@@ -6,6 +6,7 @@ import importlib.util
 import json
 from pathlib import Path
 import re
+import traceback
 
 spec = importlib.util.spec_from_file_location(
     "emulator_review", Path(__file__).with_name("capture-emulator-screenshots.py"))
@@ -18,18 +19,60 @@ MIC = "允許使用麥克風"
 PERMISSIONS = "權限與存取"
 
 
-def set_up_device(apk, orientation):
+def require_isolated_device():
     devices = [line.split() for line in ui.adb("devices").splitlines()[1:] if line.strip()]
     if (len(devices) != 1 or len(devices[0]) != 2 or devices[0][1] != "device"
             or not re.fullmatch(r"emulator-\d+", devices[0][0])
             or ui.shell("getprop", "ro.kernel.qemu") != "1"):
         raise RuntimeError("An isolated emulator is required; no app data was changed.")
-    ui.ensure_boot_ready()
+
+
+def prepare_android():
+    # Onboarding uses am start -n. HOME has no role in this test, unlike
+    # the launcher, widget and shortcut reviews.
+    ui.ensure_boot_ready(require_home=False)
     if ui.shell("pm", "list", "packages", "-3"):
         raise RuntimeError("The emulator is not empty; no app data was changed.")
+
+
+def set_up_device(apk, orientation):
     ui.adb("install", apk, timeout=180)
     ui.shell("settings", "put", "system", "accelerometer_rotation", "0")
     ui.set_orientation(orientation)
+
+
+def capture_failure(output, *, include_ui):
+    """Retain bounded diagnostics without hiding the original test failure."""
+    errors = []
+
+    def save(name, read):
+        try:
+            contents = read()
+            path = output / name
+            if isinstance(contents, bytes):
+                path.write_bytes(contents)
+            else:
+                path.write_text(contents + "\n", encoding="utf-8")
+        except Exception as failure:
+            errors.append(f"{name}: {failure}")
+
+    save("failure.txt", traceback.format_exc)
+    save("boot-state.txt", lambda: "\n".join(
+        f"{name}: {ui.adb('shell', 'getprop', name, timeout=6)}"
+        for name in ("sys.boot_completed", "init.svc.bootanim", "ro.build.version.sdk")))
+    if include_ui:
+        save("failed-state.png", lambda: ui.adb("exec-out", "screencap", "-p", binary=True, timeout=8))
+        save("failed-activities.txt", lambda: ui.adb("shell", "dumpsys", "activity", "activities", timeout=8))
+
+        def accessibility():
+            remote = "/sdcard/enfold-onboarding-failure.xml"
+            ui.adb("shell", "rm", "-f", remote, timeout=5)
+            ui.adb("shell", "uiautomator", "dump", remote, timeout=12)
+            return ui.adb("shell", "cat", remote, timeout=6)
+
+        save("failed-ui.xml", accessibility)
+    for error in errors:
+        print(f"Could not retain failure diagnostic: {error}", flush=True)
 
 
 def grant_microphone():
@@ -44,6 +87,23 @@ def grant_microphone():
 
 
 def visit(apk, output, device):
+    include_ui = False
+    isolated = False
+    try:
+        require_isolated_device()
+        isolated = True
+        prepare_android()
+        include_ui = True
+        visit_stages(apk, output, device)
+    except Exception:
+        if isolated:
+            capture_failure(output, include_ui=include_ui)
+        else:
+            (output / "failure.txt").write_text(traceback.format_exc(), encoding="utf-8")
+        raise
+
+
+def visit_stages(apk, output, device):
     width, orientation = ((0, 600), "port") if device == "phone" else ((840, 5000), "land")
     set_up_device(apk, orientation)
     captures = []

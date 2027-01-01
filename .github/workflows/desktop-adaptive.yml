@@ -1,0 +1,53 @@
+name: Desktop viewer review
+
+on:
+  push:
+    branches: [fix/desktop-adaptive, release/verified-integration]
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop-adaptive.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-tk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install Linux display-test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y python3-tk xvfb xauth openbox x11-utils
+      - name: Verify existing local desktop and MCP flows
+        run: /usr/bin/python3 -B desktop/test_enfold.py
+      - name: Exercise the real Tk window at desktop and narrow sizes
+        env:
+          ENFOLD_DESKTOP_REVIEW: build/desktop-review
+        run: |
+          timeout 100s xvfb-run -a --server-args="-screen 0 1440x900x24" bash -eu -c '
+            openbox > "$RUNNER_TEMP/enfold-openbox.log" 2>&1 &
+            manager=$!
+            trap "kill $manager 2>/dev/null || true" EXIT
+            for retry in {1..25}; do
+              if xprop -root _NET_SUPPORTING_WM_CHECK | grep -q "window id #"; then
+                /usr/bin/python3 -B desktop/test_viewer.py
+                exit $?
+              fi
+              sleep .2
+            done
+            cat "$RUNNER_TEMP/enfold-openbox.log"
+            exit 1
+          '
+      - name: Upload synthetic desktop review evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Enfold-desktop-review
+          path: build/desktop-review/
+          if-no-files-found: warn
+          retention-days: 7

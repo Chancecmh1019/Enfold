@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -754,7 +755,7 @@ internal fun EnfoldScreen(
             if (category == SettingsCategory.Trash) navigate(Destination.Trash)
             else settingsCategory = category
         }
-        val settings: @Composable (Boolean) -> Unit = { short ->
+        val settings: @Composable (Boolean, Boolean, Boolean) -> Unit = { short, wideDirectory, rail ->
             val category = settingsCategory
             val about = aboutPage.takeIf { category == SettingsCategory.About }
             val licenseDetail = selectedLicense.takeIf { about == AboutPage.Licenses }
@@ -792,19 +793,34 @@ internal fun EnfoldScreen(
                             }
                             when (category) {
                                 null -> {
-                                    SettingsCategories(R.string.release_group_data, ::openSettingsCategory,
-                                        SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash, SettingsCategory.RuleReview, SettingsCategory.Desktop)
-                                    SettingsCategories(R.string.release_group_capture, ::openSettingsCategory,
-                                        SettingsCategory.Capture, SettingsCategory.Shortcuts)
-                                    SettingsCategories(R.string.release_group_personal, ::openSettingsCategory,
-                                        SettingsCategory.Appearance, SettingsCategory.Privacy)
-                                    val ai = listOfNotNull(
-                                        SettingsCategory.Models,
-                                        SettingsCategory.Memory.takeIf { capabilities.canOrganize },
-                                    )
-                                    if (ai.isNotEmpty()) SettingsCategories(R.string.release_group_ai, ::openSettingsCategory, *ai.toTypedArray())
-                                    if (capabilities.showDiagnostics) SettingsCategories(R.string.release_group_debug,
-                                        ::openSettingsCategory, SettingsCategory.Diagnostics)
+                                    val data: @Composable () -> Unit = {
+                                        SettingsCategories(R.string.release_group_data, ::openSettingsCategory,
+                                            SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash,
+                                            SettingsCategory.RuleReview, SettingsCategory.Desktop)
+                                    }
+                                    val preferences: @Composable ColumnScope.() -> Unit = {
+                                        SettingsCategories(R.string.release_group_capture, ::openSettingsCategory,
+                                            SettingsCategory.Capture, SettingsCategory.Shortcuts)
+                                        SettingsCategories(R.string.release_group_personal, ::openSettingsCategory,
+                                            SettingsCategory.Appearance, SettingsCategory.Privacy)
+                                        val ai = listOfNotNull(
+                                            SettingsCategory.Models,
+                                            SettingsCategory.Memory.takeIf { capabilities.canOrganize },
+                                        )
+                                        SettingsCategories(R.string.release_group_ai, ::openSettingsCategory, *ai.toTypedArray())
+                                        if (capabilities.showDiagnostics) SettingsCategories(R.string.release_group_debug,
+                                            ::openSettingsCategory, SettingsCategory.Diagnostics)
+                                    }
+                                    if (wideDirectory) Row(Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.section)) {
+                                        Box(Modifier.weight(1f)) { data() }
+                                        Column(Modifier.weight(1f),
+                                            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large),
+                                            content = preferences)
+                                    } else {
+                                        data()
+                                        preferences()
+                                    }
                                 }
                                 SettingsCategory.Backup -> BackupAndExportContent(model, state.busy,
                                     exportEncrypted = { encryptedScope = BackupScope.All },
@@ -853,7 +869,12 @@ internal fun EnfoldScreen(
                             }
                         }
                     }
-                    Box(Modifier.widthIn(max = 780.dp).fillMaxSize()) {
+                    val widthLimit = when {
+                        wideDirectory && category == null -> WIDE_SETTINGS_INDEX_MAX_DP.dp
+                        rail -> WIDE_SETTINGS_DETAIL_MAX_DP.dp
+                        else -> 780.dp
+                    }
+                    Box(Modifier.widthIn(max = widthLimit).fillMaxSize()) {
                         if (category == null) {
                             PrimaryHeaderLayout(R.string.settings, titleMetrics, scroll.value, body = settingsBody)
                         } else {
@@ -1306,7 +1327,7 @@ internal fun ImportBackupDialogs(state: InboxState, model: CaptureModel) {
 private fun AdaptivePanes(
     fold: FoldingFeature?, destination: Destination, reverse: Boolean, navigate: (Destination) -> Unit,
     selectedId: String?, listing: @Composable (Int, Boolean, Boolean) -> Unit,
-    detail: @Composable (Boolean, Boolean, () -> Unit) -> Unit, settings: @Composable (Boolean) -> Unit,
+    detail: @Composable (Boolean, Boolean, () -> Unit) -> Unit, settings: @Composable (Boolean, Boolean, Boolean) -> Unit,
     searching: Boolean, selectionDock: (@Composable (Modifier) -> Unit)?, reserveRailSelection: Boolean,
     dismissDetail: () -> Unit, add: () -> Unit, addLabel: Int, addEnabled: Boolean, snackbar: SnackbarHostState,
 ) {
@@ -1339,7 +1360,13 @@ private fun AdaptivePanes(
         val rail = classes.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
         val expanded = classes.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
         val short = !classes.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
-        val railWidth = if (short) 72.dp else 96.dp
+        val largeType = density.fontScale >= 1.6f
+        val railWidth = when {
+            short && largeType -> 88.dp
+            short -> 72.dp
+            largeType -> 104.dp
+            else -> 96.dp
+        }
         val bounds = fold?.bounds
         val vertical = fold?.orientation == FoldingFeature.Orientation.VERTICAL && bounds != null
         val horizontal = fold?.orientation == FoldingFeature.Orientation.HORIZONTAL && bounds != null
@@ -1350,15 +1377,19 @@ private fun AdaptivePanes(
         val lower = height - lowerStart
         val contentTop = if (horizontal && lower > upper) lowerStart else 0.dp
         val contentHeight = if (horizontal) maxOf(upper, lower) else height
-        val splitPanes = vertical && rail && destination != Destination.Settings &&
-            splitStart >= railWidth + 224.dp && width - splitEnd >= 270.dp
+        val splitPanes = vertical && rail && !short && destination != Destination.Settings &&
+            splitStart >= railWidth + (if (largeType) 340.dp else 224.dp) &&
+            width - splitEnd >= (if (largeType) 400.dp else 270.dp)
 
         if (splitPanes && hasSelection) {
             Row(Modifier.offset(y = contentTop).height(contentHeight).fillMaxWidth()) {
                 DestinationRail(destination, short, railWidth, navigate, add, addEnabled, addLabel)
                 Box(Modifier.width(splitStart - railWidth).fillMaxHeight().then(tabMotion), contentAlignment = Alignment.TopEnd) {
                     Box(Modifier.widthIn(max = 740.dp).fillMaxSize()) {
-                        listing(if (splitStart - railWidth >= 300.dp) 2 else 1, short, false)
+                        val pane = (splitStart - railWidth).coerceAtMost(740.dp)
+                        val columns = adaptiveWorkspace(pane.value.toInt(), expanded = false, short = short,
+                            largeType = largeType, rail = true, selected = false, settings = false).columns
+                        listing(columns, short, false)
                     }
                 }
                 if (splitEnd > splitStart) Spacer(Modifier.width(splitEnd - splitStart)) else VerticalDivider()
@@ -1380,32 +1411,36 @@ private fun AdaptivePanes(
                 .size(contentWidth, contentHeight)) {
                 val useRail = (rail || short) && contentWidth >= railWidth + 240.dp
                 val usableWidth = contentWidth - if (useRail) railWidth else 0.dp
-                val listDetail = expanded && usableWidth >= 640.dp && destination != Destination.Settings
-                val gridColumns = (usableWidth.value.toInt() / if (density.fontScale > 1.6f) 300 else 170).coerceIn(if (density.fontScale > 1.6f) 1 else 2, 6)
+                val workspace = adaptiveWorkspace(usableWidth.value.toInt(), expanded, short, largeType, useRail,
+                    selected = hasSelection, settings = destination == Destination.Settings)
+                val listDetail = workspace.split
                 val body: @Composable () -> Unit = {
                     when {
                         destination == Destination.Settings ->
+                            settings(short, workspace.twoColumnSettings, useRail)
+                        listDetail -> {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                                Box(Modifier.widthIn(max = 1140.dp).fillMaxSize()) { settings(short) }
-                            }
-                        listDetail && hasSelection -> {
-                            Row(Modifier.widthIn(max = 1440.dp).fillMaxSize()) {
-                                val detailWidth = (usableWidth * 0.36f).coerceIn(300.dp, 440.dp)
-                                val wallWidth = usableWidth - detailWidth
-                                Box(Modifier.weight(1f).fillMaxHeight()) {
-                                    listing((wallWidth.value.toInt() / if (density.fontScale > 1.6f) 300 else 170).coerceIn(1, 6), short, false)
+                                Row(Modifier.widthIn(max = workspace.contentWidthDp.dp).fillMaxSize()
+                                    .semantics { testTagsAsResourceId = true }) {
+                                    Box(Modifier.weight(1f).fillMaxHeight().testTag("adaptive-list-pane")) {
+                                        listing(workspace.columns, short, false)
+                                    }
+                                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Surface(Modifier.width(workspace.detailWidthDp.dp).fillMaxHeight()
+                                        .testTag("adaptive-detail-pane").enfoldPageEnter(selectedId ?: "detail"),
+                                        color = MaterialTheme.colorScheme.surfaceContainer) {
+                                        detail(short, false, dismissDetail)
+                                    }
                                 }
-                                Surface(Modifier.width(detailWidth).fillMaxHeight().enfoldPageEnter(selectedId ?: "detail"),
-                                    color = MaterialTheme.colorScheme.surfaceContainer) { detail(short, false, dismissDetail) }
                             }
                         }
                         else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                             val internalBackwards = destination == Destination.Inbox && !searching
                             // Keep collection page motion separate from the short inbox search reveal.
                             key(destination) {
-                                Box(Modifier.fillMaxSize().enfoldPageEnter(searching,
-                                    reverse = internalBackwards, animateInitial = false)) {
-                                    listing(gridColumns, short, !useRail)
+                                Box(Modifier.widthIn(max = workspace.contentWidthDp.dp).fillMaxSize()
+                                    .enfoldPageEnter(searching, reverse = internalBackwards, animateInitial = false)) {
+                                    listing(workspace.columns, short, !useRail)
                                 }
                             }
                         }
@@ -1493,7 +1528,8 @@ private fun AdaptivePanes(
                         containerColor = MaterialTheme.colorScheme.surface,
                         scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.28f),
                     ) {
-                        Box(Modifier.fillMaxWidth().heightIn(max = (height - EnfoldDesign.section * 2).coerceAtLeast(0.dp))) {
+                        Box(Modifier.fillMaxWidth().heightIn(max = (height - EnfoldDesign.section * 2).coerceAtLeast(0.dp))
+                            .semantics { testTagsAsResourceId = true }.testTag("adaptive-detail-sheet")) {
                             detail(short, true, close)
                         }
                     }
@@ -1610,21 +1646,27 @@ private fun DestinationRail(
             AddButton(if (short) 48.dp else 56.dp, add, enabled, addLabel, selected)
         }
         PrimaryDestinations.forEach { destination ->
-            DestinationItem(destination, destination == selected || (selected == Destination.Trash && destination == Destination.Settings), { navigate(destination) }, Modifier.fillMaxWidth())
+            DestinationItem(destination, destination == selected || (selected == Destination.Trash && destination == Destination.Settings),
+                { navigate(destination) }, Modifier.fillMaxWidth(), showKeyboardFocus = true)
         }
     }
 }
 
 @Composable
-private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun DestinationItem(destination: Destination, selected: Boolean, onClick: () -> Unit, modifier: Modifier,
+    showKeyboardFocus: Boolean = false,
+) {
     val scheme = MaterialTheme.colorScheme
     val largeType = LocalDensity.current.fontScale >= 1.6f
     val selection by animateFloatAsState(
         if (selected) 1f else 0f, animationSpec = ReferenceMotion.reveal(), label = "Navigation selection",
     )
     val indicator = if (selected) scheme.primaryContainer.copy(alpha = selection) else Color.Transparent
-    Surface(modifier.clip(EnfoldDesign.pill).selectable(selected, role = Role.Tab, onClick = onClick),
+    var focused by remember { mutableStateOf(false) }
+    val focus = if (showKeyboardFocus) Modifier.onFocusChanged { focused = it.isFocused } else Modifier
+    Surface(modifier.clip(EnfoldDesign.pill).then(focus).selectable(selected, role = Role.Tab, onClick = onClick),
         shape = EnfoldDesign.pill, color = indicator,
+        border = if (showKeyboardFocus && focused) BorderStroke(2.dp, scheme.primary) else null,
         contentColor = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant) {
         Column(Modifier.heightIn(min = if (largeType) 64.dp else 48.dp).padding(horizontal = 2.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {

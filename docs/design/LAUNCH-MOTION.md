@@ -44,4 +44,7 @@ Verification: the dedicated launch review records the actual app on API 35,
 checks the first-run language handoff, launcher reopening, explicit capture and
 both first/repeat entry with animators disabled, first run at 200% in dark mode,
 and the wallpaper-versus-brand horizon on the same emulator. The recorded files are visual
-evidence, not phone or Play Store verification.
+evidence, not phone or Play Store verification. Once functional checks and still frames are saved, the review
+records actual first and repeat launches using the
+[emulator host display recorder](https://developer.android.com/studio/run/emulator-record-screen),
+rather than using a guest video encoder that can stall the virtual device.
