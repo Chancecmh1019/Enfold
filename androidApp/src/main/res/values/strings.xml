@@ -266,4 +266,5 @@
     <string name="screen_capture_verify_key_confirm">Continue to setup</string>
     <string name="screen_capture_motorola">On a supported Motorola phone, open Settings, Gestures, Quick Launch. If it offers an app picker, choose Enfold screen capture there after enabling the shortcut below.</string>
     <string name="screen_capture_realme">On supported realme phones, open Quick Launch in Settings and use Edit to choose an app. This is the fingerprint launch gesture, not a power or volume key. If the picker does not list Enfold screen capture, keep the Quick Settings button.</string>
+    <string name="screen_capture_xr21">On an XR21, open Settings, Quick access buttons. For a non-emergency button action that offers an app chooser, select Enfold screen capture if listed. Never replace an emergency contact shortcut.</string>
 </resources>

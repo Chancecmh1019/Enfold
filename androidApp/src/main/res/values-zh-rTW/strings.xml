@@ -266,4 +266,5 @@
     <string name="screen_capture_verify_key_confirm">繼續設定</string>
     <string name="screen_capture_motorola">在支援的 Motorola 手機開啟「設定」中的「手勢」與「快速啟動」。如果有應用程式選單，啟用捷徑後可選「Enfold 螢幕擷取」。</string>
     <string name="screen_capture_realme">在支援的 realme 手機開啟設定中的「快速啟動」，點「編輯」選擇應用程式。這是指紋啟動手勢，不是電源鍵或音量鍵。若清單沒有「Enfold 螢幕擷取」，請保留下拉按鈕。</string>
+    <string name="screen_capture_xr21">在 XR21 開啟「設定」的「快速存取按鈕」。只選擇非緊急用途、且有提供應用程式選單的按鍵動作；若清單有「Enfold 螢幕擷取」即可選用。請勿更改緊急聯絡捷徑。</string>
 </resources>

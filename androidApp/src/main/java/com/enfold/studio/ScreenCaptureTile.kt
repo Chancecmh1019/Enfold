@@ -91,6 +91,8 @@ internal fun ScreenLaunchControls() {
         maker == "htc" -> R.string.screen_capture_htc
         "motorola" in maker -> R.string.screen_capture_motorola
         "realme" in maker -> R.string.screen_capture_realme
+        (maker.contains("hmd") || maker.contains("nokia")) && Build.MODEL.contains("XR21", ignoreCase = true) ->
+            R.string.screen_capture_xr21
         else -> null
     }
     var useHardware by remember(context) { mutableStateOf(shortcutEnabled(context)) }
