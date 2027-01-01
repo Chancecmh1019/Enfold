@@ -831,15 +831,10 @@ internal fun EnfoldScreen(
                                 SettingsCategory.Desktop -> DesktopAccessSettings(model, state)
                                 SettingsCategory.Capture -> CaptureRecognitionSettings(model, state.busy, termsAvailable)
                                 SettingsCategory.Shortcuts -> CaptureShortcutsSettings(model)
-                                SettingsCategory.Appearance -> {
-                                    AppearancePreferencesControls(settingsPage = true)
-                                    SettingsSection(R.string.app_language_title, R.drawable.ic_settings_language) {
-                                        AppLanguagePreference(showTitle = false)
-                                    }
-                                }
+                                SettingsCategory.Appearance -> CompactAppearancePreferences()
                                 SettingsCategory.Privacy -> {
                                     SettingsSection(R.string.screen_capture_label, R.drawable.ic_capture_tile) {
-                                        ScreenLaunchControls(showTitle = false)
+                                        ScreenLaunchControls(showTitle = false, compactChoices = true)
                                     }
                                     MicrophoneSettings(model)
                                     PrivacyWindowPreferencesControls(settingsPage = true)

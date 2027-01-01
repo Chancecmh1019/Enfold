@@ -17,4 +17,5 @@
     <string name="settings_rule_preview">Preview matches</string>
     <string name="settings_rule_note">This preview does not change any items.</string>
     <string name="settings_one_model">You can use one organizing model at a time.</string>
+    <string name="settings_capture_entry">Launch method</string>
 </resources>

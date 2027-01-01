@@ -2,7 +2,7 @@ name: Enfold Settings subpage review
 
 on:
   push:
-    branches: [design/settings-subpages, release/verified-integration]
+    branches: [design/settings-subpages, release/verified-integration, fix/settings-compact-controls]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   subpages:
-    if: github.ref == 'refs/heads/design/settings-subpages' || github.ref == 'refs/heads/release/verified-integration'
+    if: github.ref == 'refs/heads/design/settings-subpages' || github.ref == 'refs/heads/release/verified-integration' || github.ref == 'refs/heads/fix/settings-compact-controls'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -93,6 +93,7 @@ jobs:
             python3 -B scripts/capture-settings-subpages.py
             "$RUNNER_TEMP/enfold-settings-emulator.apk"
             build/settings-release-review
+            ${{ github.ref_name == 'fix/settings-compact-controls' && '--compact-controls' || '' }}
       - name: Remove the emulator-only APK and temporary manifest
         if: always()
         shell: bash
