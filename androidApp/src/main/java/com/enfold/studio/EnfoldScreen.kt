@@ -189,7 +189,7 @@ internal fun EnfoldScreen(
                 consumeCaptureMenu()
             }
         }
-        var captureImport by rememberSaveable { mutableStateOf<CaptureImport?>(null) }
+        var capturingContact by rememberSaveable { mutableStateOf(false) }
         var pendingDestroyIds by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
         var center by rememberSaveable { mutableStateOf(false) }
         var searchFocus by remember { mutableStateOf(false) }
@@ -869,7 +869,7 @@ internal fun EnfoldScreen(
                                 }
                                 val file: () -> Unit = { adding = false; files.launch(arrayOf("*/*")) }
                                 val camera: () -> Unit = { adding = false; onTakePhoto() }
-                                val contact: () -> Unit = { adding = false; captureImport = CaptureImport.Contact }
+                                val contact: () -> Unit = { adding = false; capturingContact = true }
                                 if (single) {
                                     AddTile(R.string.capture_composer_modes, Modifier.fillMaxWidth(), text)
                                     AddTile(R.string.capture_file, Modifier.fillMaxWidth(), file)
@@ -901,9 +901,7 @@ internal fun EnfoldScreen(
                 }
             }
         }
-        captureImport?.let { entry ->
-            CaptureImportDialog(entry, model, state.busy, dismiss = { captureImport = null })
-        }
+        if (capturingContact) ContactCaptureDialog(model, state.busy) { capturingContact = false }
         addingMembership?.let { captureId ->
             ScrollDialog(stringResource(R.string.collections), { addingMembership = null }) {
                 if (state.library.collections.isEmpty()) Text(stringResource(R.string.no_collections))

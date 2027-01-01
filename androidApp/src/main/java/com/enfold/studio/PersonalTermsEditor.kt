@@ -2,31 +2,19 @@ package com.enfold.studio
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.EnfoldDesign
-import com.enfold.studio.design.EnfoldIconButton
 import com.enfold.studio.design.EnfoldOutlinedButton
 import com.enfold.studio.design.EnfoldTextButton
-import com.enfold.studio.design.EnfoldTooltip
 import com.enfold.studio.design.WallIconAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -123,57 +111,24 @@ private fun PersonalTermsEditor(close: () -> Unit) {
                     }
                 }
                 if (error) Text(stringResource(R.string.terms_save_conflict), color = MaterialTheme.colorScheme.error)
-                Text(stringResource(R.string.terms_editor_help), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.terms_organizer_help), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    entered, { if (it.length <= PERSONAL_TERMS_LIMIT) entered = it }, enabled = !saving,
-                    modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { event ->
-                        val enter = event.key == Key.Enter ||
-                            event.nativeKeyEvent.keyCode == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
-                        if (enter && event.type == KeyEventType.KeyUp) add()
-                        enter
-                    }, shape = EnfoldDesign.input, singleLine = true,
-                    label = { Text(stringResource(R.string.privacy_new_term)) },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { add() }),
-                    trailingIcon = {
-                        val label = stringResource(R.string.privacy_add_term)
-                        EnfoldTooltip(label) {
-                            EnfoldIconButton(onClick = ::add, enabled = canAdd) {
-                                Icon(painterResource(R.drawable.ic_terms_add), label)
-                            }
+                Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
+                    color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(Modifier.padding(EnfoldDesign.large),
+                        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                        Text(stringResource(R.string.terms_editor_help), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.terms_organizer_help), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        StagedPhraseInput(entered, { if (it.length <= PERSONAL_TERMS_LIMIT) entered = it },
+                            R.string.privacy_new_term, R.string.privacy_add_term, !saving, canAdd, ::add)
+                        if (entered.isNotBlank() && !canAdd) {
+                            Text(stringResource(R.string.terms_invalid), color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall)
                         }
-                    },
-                )
-                if (entered.isNotBlank() && !canAdd) {
-                    Text(stringResource(R.string.terms_invalid), color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                if (terms.isEmpty()) Text(stringResource(R.string.terms_editor_empty), style = MaterialTheme.typography.bodySmall)
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val maxChipWidth = maxWidth
-                    FlowRow(Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small),
-                        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                        terms.forEach { term ->
-                            Surface(modifier = Modifier.widthIn(max = maxChipWidth), shape = EnfoldDesign.input,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                                Row(Modifier.padding(start = EnfoldDesign.medium), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("#${term.text}", Modifier.weight(1f, fill = false)
-                                        .padding(vertical = EnfoldDesign.small), style = MaterialTheme.typography.bodyMedium)
-                                    val label = stringResource(R.string.privacy_remove_term, term.text)
-                                    EnfoldTooltip(label) {
-                                        EnfoldIconButton(onClick = {
-                                            draft = removePersonalTerm(draft, term)
-                                            warn = false
-                                        }, enabled = !saving, modifier = Modifier.size(48.dp)) {
-                                            Icon(painterResource(R.drawable.ic_nav_trash), label,
-                                                modifier = Modifier.size(20.dp))
-                                        }
-                                    }
-                                }
-                            }
+                        if (terms.isEmpty()) Text(stringResource(R.string.terms_editor_empty), style = MaterialTheme.typography.bodySmall)
+                        StagedPhraseChips(terms, { it.source.first }, PersonalTerm::text,
+                            R.string.privacy_remove_term, !saving) { term ->
+                            draft = removePersonalTerm(draft, term)
+                            warn = false
                         }
                     }
                 }

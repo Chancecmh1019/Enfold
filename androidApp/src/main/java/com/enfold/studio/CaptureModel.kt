@@ -87,11 +87,6 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun manual(value: String, onSaved: () -> Unit = {}) =
         action(R.string.saved, onSuccess = onSaved) { store.capture(listOf(textInput(value, "entry"))) }
 
-    fun savePastedLink(url: String, onSaved: () -> Unit) = action(R.string.saved, onSuccess = onSaved) {
-        val validated = requireNotNull(offlineLink(url))
-        store.capture(listOf(CaptureInput("url", "entry", text = validated.value)))
-    }
-
     fun saveViewedLink(url: String) = action(R.string.saved) {
         store.capture(listOf(CaptureInput("url", "share", text = url)))
     }

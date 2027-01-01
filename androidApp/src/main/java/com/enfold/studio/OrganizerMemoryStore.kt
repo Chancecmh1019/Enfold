@@ -60,23 +60,28 @@ internal class OrganizerMemoryStore(directory: File) {
         current.value?.let { return it }
         val loaded = try {
             val text = file.openRead().bufferedReader().use { it.readText() }
-            val json = JSONObject(text)
-            require(json.getInt("version") == 1)
-            val saved = json.getJSONArray("saved")
-            require(saved.length() <= MAX_SAVED_MEMORIES)
-            OrganizerMemory(json.getBoolean("enabled"), json.getBoolean("referencePinned"),
-                (0 until saved.length()).map { index ->
-                    saved.getJSONObject(index).let { item ->
-                        SavedMemory(item.getString("id"), item.getString("text")).also {
-                            require(it.id.length in 1..64 && it.text.isNotBlank() && it.text.length <= MAX_MEMORY_CHARS)
-                        }
-                    }
-                }.also { require(it.map(SavedMemory::id).distinct().size == it.size) },
-                json.optBoolean("deadlinesFirst", false))
+            decodeOrganizerMemory(JSONObject(text))
         } catch (_: FileNotFoundException) {
             OrganizerMemory()
         }
         current.value = loaded
         return loaded
     }
+}
+
+internal fun decodeOrganizerMemory(json: JSONObject): OrganizerMemory {
+    require(json.getInt("version") == 1)
+    val saved = json.getJSONArray("saved")
+    require(saved.length() <= MAX_SAVED_MEMORIES)
+    val defaults = OrganizerMemory()
+    return OrganizerMemory(json.optBoolean("enabled", defaults.enabled),
+        json.optBoolean("referencePinned", defaults.referencePinned),
+        (0 until saved.length()).map { index ->
+            saved.getJSONObject(index).let { item ->
+                SavedMemory(item.getString("id"), item.getString("text")).also {
+                    require(it.id.length in 1..64 && it.text.isNotBlank() && it.text.length <= MAX_MEMORY_CHARS)
+                }
+            }
+        }.also { require(it.map(SavedMemory::id).distinct().size == it.size) },
+        json.optBoolean("deadlinesFirst", defaults.deadlinesFirst))
 }

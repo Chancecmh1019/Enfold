@@ -1,0 +1,9 @@
+<resources>
+    <string name="memory_manage_preferences">編輯已儲存的偏好</string>
+    <string name="memory_remove_preference">移除偏好：「%1$s」</string>
+    <string name="memory_editor_help">每次加入一項偏好。按下「儲存」前，變更只會保留在這裡。</string>
+    <string name="memory_discard_warning">有尚未儲存的偏好變更。</string>
+    <string name="memory_editor_conflict">偏好已在其他地方變更。請重新開啟編輯器後再儲存。</string>
+    <string name="memory_editor_limit">最多可儲存八項偏好。請先移除一項。</string>
+    <string name="memory_editor_invalid">請輸入尚未加入的單行偏好。</string>
+</resources>

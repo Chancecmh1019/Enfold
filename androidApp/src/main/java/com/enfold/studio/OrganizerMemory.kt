@@ -7,10 +7,10 @@ internal const val MAX_MEMORY_CHARS = 120
 
 internal data class SavedMemory(val id: String, val text: String)
 internal data class OrganizerMemory(
-    val enabled: Boolean = false,
-    val referencePinned: Boolean = false,
+    val enabled: Boolean = true,
+    val referencePinned: Boolean = true,
     val saved: List<SavedMemory> = emptyList(),
-    val deadlinesFirst: Boolean = false,
+    val deadlinesFirst: Boolean = true,
 )
 
 internal data class OrganizerReference(
