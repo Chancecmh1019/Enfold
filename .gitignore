@@ -9,3 +9,5 @@ local.properties
 /local_ai/src/main/assets/*.gguf.part
 
 **/.cxx/
+/androidApp/src/reAlignedPreview/assets/*.gguf
+/androidApp/src/reAlignedPreview/assets/*.gguf.part

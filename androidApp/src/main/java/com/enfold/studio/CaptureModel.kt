@@ -144,7 +144,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     }
 
     val voice = VoiceWork(viewModelScope, store, { audio, packageDir ->
-        transcribe(audio, packageDir, app.cacheDir)
+        val recognized = transcribe(audio, packageDir, app.cacheDir)
+        withContext(Dispatchers.Default) { GeneratedChineseText.mandarinTranscript(recognized) }
     }) { issue ->
         platformFailure(if (issue == VoiceIssue.Unavailable) R.string.asr_unavailable else R.string.asr_error)
     }

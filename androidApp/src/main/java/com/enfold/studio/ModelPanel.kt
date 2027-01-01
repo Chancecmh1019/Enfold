@@ -69,12 +69,15 @@ internal fun ModelPanel() {
     val cacheSize by produceState(0L, context, revision) {
         value = withContext(Dispatchers.IO) { LocalSummary.cacheBytes(context) }
     }
+    val modelInfo by produceState(LocalSummary.modelName to LocalSummary.bytes, context) {
+        value = withContext(Dispatchers.IO) { LocalSummary.modelInfo(context) }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(LocalSummary.modelName, style = MaterialTheme.typography.titleMedium)
+        Text(modelInfo.first, style = MaterialTheme.typography.titleMedium)
         Text(stringResource(status ?: R.string.local_ai_ready))
         if (status == null) {
             Text(stringResource(R.string.local_ai_delivery))
-            Text(stringResource(R.string.local_ai_pack_size, Formatter.formatFileSize(context, LocalSummary.bytes)))
+            Text(stringResource(R.string.local_ai_pack_size, Formatter.formatFileSize(context, modelInfo.second)))
         }
         Text(stringResource(R.string.local_ai_cache_size, Formatter.formatFileSize(context, cacheSize)))
         if (cacheSize > 0) WallAction(R.string.local_ai_cache_clear, { confirm = true }, !clearing)

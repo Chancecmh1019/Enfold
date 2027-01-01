@@ -9,7 +9,20 @@ import android.Manifest
 import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,68 +41,80 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 
 @Composable
-internal fun Recording(model: CaptureModel, target: String? = null, dismiss: () -> Unit) {
+internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
     val mic by model.mic.state.collectAsState()
     val phase by model.voiceCapture.collectAsState()
     val context = LocalContext.current
-    var issued by rememberSaveable { mutableStateOf(false) }
     var denied by rememberSaveable { mutableStateOf(false) }
-    var stopIssued by rememberSaveable { mutableStateOf(false) }
+    var peaks by remember { mutableStateOf(emptyList<Float>()) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         denied = !allowed
-        if (allowed) model.record(target)
     }
-    fun start() {
+    val start = rememberUpdatedState {
         denied = false
-        stopIssued = false
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            model.record(target)
+            peaks = emptyList()
+            model.record()
         } else {
             permission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
-    LaunchedEffect(Unit) {
-        if (!issued && phase == VoiceCapturePhase.Idle) {
-            issued = true
-            start()
-        }
-    }
-    LaunchedEffect(phase) {
-        if (phase == VoiceCapturePhase.Saved) dismiss()
+    LaunchedEffect(phase) { if (phase == VoiceCapturePhase.Saved) dismiss() }
+    LaunchedEffect(mic.ms) {
+        if (mic.recording && mic.ms > 0) peaks = (peaks + mic.peak).takeLast(40)
     }
     val working = mic.recording || phase == VoiceCapturePhase.Starting || phase == VoiceCapturePhase.Saving
+    val canStart = !working && phase != VoiceCapturePhase.Saved
+    val available by rememberUpdatedState(canStart)
+    val label = stringResource(R.string.hold_to_record)
+    val accessibilityLabel = stringResource(if (canStart) R.string.start_audio else R.string.stop_audio)
     ScrollDialog(stringResource(R.string.voice), dismiss, allowDismiss = { !working }) {
         val colors = MaterialTheme.colorScheme
-        if (mic.recording && !stopIssued) {
-            val level by animateFloatAsState(mic.peak, animationSpec = ReferenceMotion.meter(), label = "Recording input level")
-            Surface(shape = EnfoldDesign.pill, color = colors.errorContainer, contentColor = colors.onErrorContainer,
-                modifier = Modifier.fillMaxWidth().enfoldReveal(Unit)) {
-                Column(Modifier.padding(horizontal = EnfoldDesign.section, vertical = EnfoldDesign.large),
-                    verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                    Text(stringResource(R.string.live_recording, mic.ms / 1000), style = MaterialTheme.typography.titleMedium)
-                    LinearProgressIndicator(progress = { level }, modifier = Modifier.fillMaxWidth().height(6.dp),
-                        color = colors.onErrorContainer, trackColor = colors.onErrorContainer.copy(alpha = 0.25f))
+        if (mic.recording) {
+            Text(stringResource(R.string.live_recording, mic.ms / 1000), style = MaterialTheme.typography.titleMedium)
+            Canvas(Modifier.fillMaxWidth().height(50.dp)) {
+                val step = size.width / 40f
+                peaks.forEachIndexed { index, amplitude ->
+                    val h = (amplitude.coerceIn(0f, 1f) * 0.9f + 0.04f) * size.height / 2f
+                    val x = (40 - peaks.size + index + 0.5f) * step
+                    drawLine(colors.error, Offset(x, size.height / 2 - h), Offset(x, size.height / 2 + h),
+                        strokeWidth = step * 0.48f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                 }
             }
-            Text(stringResource(R.string.mic_notice), color = colors.onSurfaceVariant)
-            EnfoldButton(onClick = { stopIssued = true; model.mic.stop() }, shape = EnfoldDesign.pill,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)) {
-                Text(stringResource(R.string.finish_audio))
-            }
-        } else if (working || phase == VoiceCapturePhase.Saved) {
+        }
+        if (phase == VoiceCapturePhase.Starting || phase == VoiceCapturePhase.Saving) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text(stringResource(if (stopIssued || phase == VoiceCapturePhase.Saving) R.string.voice_saving
-                else R.string.voice_starting))
-            if (!stopIssued && phase == VoiceCapturePhase.Starting) {
-                EnfoldTextButton(onClick = { stopIssued = true; model.mic.stop() }) { Text(stringResource(R.string.cancel)) }
+            Text(stringResource(if (phase == VoiceCapturePhase.Saving) R.string.voice_saving else R.string.voice_starting))
+        }
+        if (denied) Text(stringResource(R.string.no_mic))
+        if (phase == VoiceCapturePhase.Failed) Text(stringResource(R.string.mic_failed))
+        Text(stringResource(R.string.mic_notice), color = colors.onSurfaceVariant)
+        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(EnfoldDesign.pill)
+            .background(colors.errorContainer)
+            .semantics {
+                contentDescription = label
+                role = Role.Button
+                onClick(label = accessibilityLabel) {
+                    if (canStart) { start.value(); true }
+                    else if (model.mic.busy) { model.mic.stop(); true } else false
+                }
             }
-        } else {
-            if (denied) Text(stringResource(R.string.no_mic))
-            if (phase == VoiceCapturePhase.Failed) Text(stringResource(R.string.mic_failed))
-            if (denied || phase == VoiceCapturePhase.Failed ||
-                (issued && phase == VoiceCapturePhase.Idle)) {
-                WallAction(R.string.start_audio, ::start)
-            }
+            .pointerInput(model) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = true)
+                    if (!available) return@awaitEachGesture
+                    down.consume()
+                    try {
+                        start.value()
+                        waitForUpOrCancellation()?.consume()
+                    } finally {
+                        if (model.mic.busy) model.mic.stop()
+                    }
+                }
+            }.padding(EnfoldDesign.medium), contentAlignment = Alignment.Center) {
+            Text(label, color = colors.onErrorContainer, style = MaterialTheme.typography.titleMedium)
+        }
+        if (!working && phase != VoiceCapturePhase.Saved) {
             val drafts by produceState(emptyList<File>(), phase) {
                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     context.filesDir.listFiles().orEmpty().filter {
@@ -97,11 +122,7 @@ internal fun Recording(model: CaptureModel, target: String? = null, dismiss: () 
                     }
                 }
             }
-            drafts.forEach { draft ->
-                Text(draft.name)
-                WallAction(R.string.recover_audio, { model.saveVoice(draft, target) })
-            }
-            WallAction(R.string.close, dismiss)
+            drafts.forEach { draft -> WallAction(R.string.recover_audio, { model.saveVoice(draft) }) }
         }
     }
 }
@@ -110,8 +131,21 @@ internal fun Recording(model: CaptureModel, target: String? = null, dismiss: () 
 internal fun VoicePanel(row: Capture, model: CaptureModel) {
     val context = LocalContext.current
     val audio = model.asset(requireNotNull(row.voiceAsset ?: row.asset))
-    var player by remember(row.id) { mutableStateOf<MediaPlayer?>(null) }
-    DisposableEffect(row.id) {
+    var player by remember(row.id, audio) { mutableStateOf<MediaPlayer?>(null) }
+    var prepared by remember(row.id, audio) { mutableStateOf(false) }
+    var progress by remember(row.id, audio) { mutableFloatStateOf(0f) }
+    LaunchedEffect(player, prepared) {
+        progress = 0f
+        val active = player ?: return@LaunchedEffect
+        if (!prepared) return@LaunchedEffect
+        while (true) {
+            progress = runCatching {
+                (active.currentPosition.toFloat() / active.duration.coerceAtLeast(1)).coerceIn(0f, 1f)
+            }.getOrElse { return@LaunchedEffect }
+            kotlinx.coroutines.delay(100)
+        }
+    }
+    DisposableEffect(row.id, audio) {
         onDispose { player?.release(); player = null }
     }
     val playbackLabel = stringResource(if (player == null) R.string.play_audio else R.string.stop_audio)
@@ -123,9 +157,10 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
         } else {
             val next = MediaPlayer()
             try {
+                prepared = false
                 player = next
                 next.setDataSource(audio.absolutePath)
-                next.setOnPreparedListener { it.start() }
+                next.setOnPreparedListener { if (player === it) { it.start(); prepared = true } }
                 next.setOnCompletionListener { it.release(); player = null }
                 next.setOnErrorListener { p, _, _ ->
                     p.release()
@@ -155,6 +190,9 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
                 }
             }
         }
+    }
+    if (prepared && player != null) {
+        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
     }
     if (!row.allowsTranscription()) return
     val data = remember(row.review) { reviewData(row.review) }

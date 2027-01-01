@@ -5,6 +5,8 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 val includeLocalAi = providers.gradleProperty("enfoldLocalAi").orNull == "true"
+val reAlignedPreview = providers.gradleProperty("enfoldReAlignedTest").orNull == "true"
+require(!(includeLocalAi && reAlignedPreview)) { "Use one optional AI profile at a time." }
 val llamaRevision = "c5d32a1369bd50305e1371f745d0068dea36de29"
 android {
     namespace = "com.enfold.studio"
@@ -32,15 +34,22 @@ android {
         isDebuggable = false
         isMinifyEnabled = false
     }
-    if (includeLocalAi) {
-        assetPacks += setOf(":local_ai")
+    if (includeLocalAi || reAlignedPreview) {
+        if (includeLocalAi) assetPacks += setOf(":local_ai")
+        if (reAlignedPreview) {
+            sourceSets.getByName("debug").assets.srcDir("src/reAlignedPreview/assets")
+            androidResources.noCompress += "gguf"
+            require(file("src/reAlignedPreview/assets/ReAligned-Qwen3.5-0.8B-Q4_K.gguf").length() == 527502816L) {
+                "Run scripts/prepare-local-ai.sh --realigned first."
+            }
+        }
         ndkVersion = "28.2.13676358"
         val llamaSource = layout.buildDirectory.dir("local-ai-inputs/llama.cpp-$llamaRevision").get().asFile
         require(llamaSource.resolve("include/llama.h").isFile) { "Run scripts/prepare-local-ai.sh first." }
         val model = rootProject.file("local_ai/src/main/assets/Qwen3.5-0.8B-Q4_0.gguf")
-        require(model.length() == 563036064L) { "The pinned model pack is missing. Run scripts/prepare-local-ai.sh." }
+        require(!includeLocalAi || model.length() == 563036064L) { "The pinned model pack is missing. Run scripts/prepare-local-ai.sh." }
         defaultConfig.externalNativeBuild.cmake {
-            abiFilters += setOf("arm64-v8a", "x86_64")
+            abiFilters += if (reAlignedPreview) setOf("arm64-v8a") else setOf("arm64-v8a", "x86_64")
             arguments += listOf("-DENFOLD_LLAMA_SOURCE=${llamaSource.absolutePath}", "-DANDROID_STL=c++_static")
         }
         externalNativeBuild.cmake {
@@ -50,9 +59,15 @@ android {
     }
     buildFeatures { compose = true }
 }
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        if (reAlignedPreview) variant.enable = false
+    }
+}
 ksp { arg("room.schemaLocation", layout.projectDirectory.dir("schemas").asFile.path) }
 
 dependencies {
+    implementation(libs.opencc4j)
     implementation("net.java.dev.jna:jna:5.18.1@aar")
     implementation("com.alphacephei:vosk-android:0.3.75@aar")
     implementation(libs.room.runtime)

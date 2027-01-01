@@ -51,12 +51,10 @@ internal fun Detail(
     sharedPreview: Modifier = Modifier,
     addToCollection: (() -> Unit)? = null,
     inSheet: Boolean = false,
-    addVoice: () -> Unit = {},
 ) {
     var title by rememberSaveable(row.id) { mutableStateOf(row.title) }
     var note by rememberSaveable(row.id) { mutableStateOf(row.note) }
     var menu by remember { mutableStateOf(false) }
-    var summaryOpen by remember(row.id) { mutableStateOf(false) }
     val summaryAllowed = !row.trashed && !row.excluded &&
         reviewData(row.review).optString("zone") != "private" && row.evidence().isNotBlank()
     val context = LocalContext.current
@@ -135,10 +133,6 @@ internal fun Detail(
                                         DropdownMenuItem(text = { Text(stringResource(R.string.ocr_retry)) }, enabled = !state.busy,
                                             onClick = { menu = false; model.queueOcr(row.id) })
                                     }
-                                    if (summaryAllowed && hasSummaryEngine) {
-                                        DropdownMenuItem(text = { Text(stringResource(R.string.local_ai_summarize)) },
-                                            enabled = !state.busy, onClick = { menu = false; summaryOpen = true })
-                                    }
                                     DropdownMenuItem(text = { Text(stringResource(R.string.move_to_trash)) }, enabled = !state.busy,
                                         onClick = { menu = false; back(); model.trash(row.id) })
                                 }
@@ -155,10 +149,10 @@ internal fun Detail(
                         val material: @Composable (Modifier) -> Unit = { modifier ->
                             Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                                 DetailMetadata(row)
+                                if (summaryAllowed && hasSummaryEngine) LocalSummaryPanel(row)
+                                if (summaryAllowed) RecoveredEvidencePanel(row)
                                 if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
                                     VoicePanel(row, model)
-                                } else if (row.canRecognize() && !row.trashed) {
-                                    WallAction(R.string.attach_voice_note, addVoice, !state.busy)
                                 }
                                 DetailActions(
                                     row, model, state.busy, copyable != null, copy, { share(row) },
@@ -173,9 +167,6 @@ internal fun Detail(
                                         }
                                     }
                                 }
-                                if (row.canRecognize()) DetailSection {
-                                    DetailOcr(row, model, state.busy)
-                                }
                                 TextField(note, { if (it.length <= MAX_TEXT) edit(title, it) },
                                     modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.input,
                                     colors = TextFieldDefaults.colors(
@@ -184,6 +175,9 @@ internal fun Detail(
                                     ),
                                     label = { Text(stringResource(R.string.note)) },
                                     placeholder = { Text(stringResource(R.string.detail_note_hint)) }, minLines = 2)
+                                if (row.canRecognize()) DetailSection {
+                                    DetailOcr(row, model, state.busy)
+                                }
                             }
                         }
                         if (split && showPreview) {
@@ -197,11 +191,6 @@ internal fun Detail(
                         }
                     }
                 }
-            }
-        }
-        if (summaryOpen && summaryAllowed && hasSummaryEngine) {
-            ScrollDialog(stringResource(R.string.local_ai_title), { summaryOpen = false }) {
-                LocalSummaryPanel(row)
             }
         }
         if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {

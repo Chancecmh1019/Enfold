@@ -11,10 +11,21 @@ later ff79b67 APK. The shipped APK is not a substitute for a source backup.
 - `dock-shape.patch` is retained as a record of the standalone restore patch
   for the earlier experimental dock. The recovered application code implements
   the rounded six-sided face directly.
-- Unrecovered in this revision: the exact newer build tree, hold-to-record
-  implementation, floating inbox filters, and generated detail tables, maps and
-  source-linked dates/actions. Do not represent these as implemented or tested
-  by this recovery.
+- Rebuilt: one rounded six-sided dock face, rapid tab-switch rotation, About
+  sheet, collection selection and duplicate prevention, hold-to-record, playback
+  progress, and read-only source date/action excerpts. Literal Markdown tables
+  and indented outlines are shown only when the source contains that structure.
+- OpenCC4J normalization is limited to new Mandarin drafts and transcripts. Raw
+  input and existing user edits are not normalized.
+- ReAligned is an opt-in ARM64 debug profile. No model is downloaded by the
+  installed app. Prepare it with `bash scripts/prepare-local-ai.sh --realigned`
+  and build with
+  `./gradlew -PenfoldReAlignedTest=true :androidApp:assembleDebug`.
+- Not restored as of this checkpoint: the exact ff79b67 build tree, original
+  native grammar-constrained organizer, generated title/category and mind map,
+  fixed floating inbox filters, and distribution-specific speech assets.
+  The debug model profile has not been tested, and this is not a release.
+
 
 Keep signing keys, model weights, user captures, and APKs out of Git. Do not
 release a test build until its source commit is present on the remote and a

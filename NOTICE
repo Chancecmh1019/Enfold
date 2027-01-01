@@ -10,3 +10,7 @@ JNA 5.18.1 (net.java.dev.jna:jna) · Apache License 2.0 option
 https://github.com/java-native-access/jna
 Apache License text in docs/licenses/Apache-2.0.txt.
 These are runtime libraries. No speech model is distributed by Enfold.
+
+The optional debug recovery profile uses ReAligned with its bundled notice.
+Generated Mandarin text normalization uses OpenCC4J and OpenCC dictionaries;
+license copies are included in Android assets.

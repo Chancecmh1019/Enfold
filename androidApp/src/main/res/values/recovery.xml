@@ -5,4 +5,12 @@
     <string name="add_to_collection_recovery">Add to collection</string>
     <string name="collection_all_added">%1$s: already added</string>
     <string name="no_items_to_add">All available items are already in this collection.</string>
+    <string name="hold_to_record">Hold to record. Release to save.</string>
+    <string name="recovery_organize">Organize</string>
+    <string name="source_dates">Dates in source</string>
+    <string name="source_date_review">Check the date or time against the source.</string>
+    <string name="source_actions">Actions in source</string>
+    <string name="source_table">Source table</string>
+    <string name="source_outline">Show source outline</string>
+    <string name="hide_source_outline">Hide source outline</string>
 </resources>

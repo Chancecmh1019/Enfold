@@ -5,4 +5,12 @@
     <string name="add_to_collection_recovery">加入收藏集</string>
     <string name="collection_all_added">%1$s：已加入</string>
     <string name="no_items_to_add">目前沒有可加入的項目。</string>
+    <string name="hold_to_record">按住錄音，放開即可儲存。</string>
+    <string name="recovery_organize">開始整理</string>
+    <string name="source_dates">原文日期</string>
+    <string name="source_date_review">請依原文確認日期或時間。</string>
+    <string name="source_actions">原文提到的待辦</string>
+    <string name="source_table">原文表格</string>
+    <string name="source_outline">顯示原文架構</string>
+    <string name="hide_source_outline">收起原文架構</string>
 </resources>

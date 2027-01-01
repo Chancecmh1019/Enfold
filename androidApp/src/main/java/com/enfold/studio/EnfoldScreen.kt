@@ -165,10 +165,8 @@ internal fun EnfoldScreen(
         var inboxDetail by rememberSaveable { mutableStateOf(false) }
         var trashDetail by rememberSaveable { mutableStateOf(false) }
         var voice by rememberSaveable { mutableStateOf(false) }
-        var voiceTarget by rememberSaveable { mutableStateOf<String?>(null) }
-        fun openVoice(target: String? = null) {
+        fun openVoice() {
             model.prepareVoiceCapture()
-            voiceTarget = target
             voice = true
         }
         var adding by rememberSaveable { mutableStateOf(false) }
@@ -528,7 +526,6 @@ internal fun EnfoldScreen(
                             }
                         },
                         addToCollection = if (!detailRow.trashed) ({ addingMembership = detailRow.id }) else null,
-                        addVoice = { openVoice(detailRow.id) },
                     )
                 }
             } else {
@@ -741,7 +738,7 @@ internal fun EnfoldScreen(
             }
             WallAction(R.string.close, { center = false })
         }
-        if (voice) Recording(model, voiceTarget) { voice = false; voiceTarget = null }
+        if (voice) Recording(model) { voice = false }
         if (adding) {
             key("capture") {
                 ModalBottomSheet(

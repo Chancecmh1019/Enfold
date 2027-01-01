@@ -25,6 +25,7 @@ import kotlinx.coroutines.sync.withLock
 internal object LocalSummary {
     const val modelName = "Qwen3.5-0.8B Q4_0"
     const val inputLimit = 720
+    private data class Checkpoint(val asset: String, val bytes: Long, val sha: String)
     private const val asset = "Qwen3.5-0.8B-Q4_0.gguf"
     const val bytes = 563036064L
     private const val sha = "57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf"
@@ -35,6 +36,13 @@ internal object LocalSummary {
         } catch (_: UnsatisfiedLinkError) {
             false
         }
+    }
+
+    private val preview = Checkpoint("ReAligned-Qwen3.5-0.8B-Q4_K.gguf", 527502816L,
+        "06d1b6697ce4ed1a6441b085b766abc764c36aaacd71461a9c4faafa5545ffc6")
+    private val earlier = Checkpoint(asset, bytes, sha)
+    private fun checkpoint(context: Context): Checkpoint? = listOf(preview, earlier).firstOrNull { model ->
+        runCatching { context.assets.openFd(model.asset).use { it.length == model.bytes } }.getOrDefault(false)
     }
 
     @StringRes
@@ -48,32 +56,39 @@ internal object LocalSummary {
             context.assets.open(asset).use { true }
         } catch (_: FileNotFoundException) { false }
         catch (_: java.io.IOException) { false }
-        if (!shipped || !engine) return R.string.local_ai_not_packaged
+        if ((!shipped && checkpoint(context) == null) || !engine) return R.string.local_ai_not_packaged
         return null
     }
 
-    private fun cache(context: Context) = LocalModelCache(File(context.noBackupFilesDir, "local-ai"), sha)
+    private fun cacheDirectory(context: Context, model: Checkpoint) =
+        File(context.noBackupFilesDir, if (model == preview) "local-ai-preview" else "local-ai")
 
-    fun cacheBytes(context: Context): Long = cache(context).bytes()
+    private fun cache(context: Context, model: Checkpoint) = LocalModelCache(cacheDirectory(context, model), model.sha)
+
+    fun modelInfo(context: Context): Pair<String, Long> =
+        if (checkpoint(context) == preview) "ReAligned Qwen3.5-0.8B Q4_K" to preview.bytes
+        else modelName to bytes
+
+    fun cacheBytes(context: Context): Long = cache(context, earlier).bytes() + cache(context, preview).bytes()
 
     suspend fun clearCache(context: Context): Boolean = withContext(Dispatchers.IO) {
-        heavyJob.withLock { cache(context).clear() }
+        heavyJob.withLock { listOf(earlier, preview).map { cache(context, it).clear() }.all { it } }
     }
 
-    private suspend fun modelPath(context: Context): File {
-        val directory = File(context.noBackupFilesDir, "local-ai")
+    private suspend fun modelPath(context: Context, model: Checkpoint): File {
+        val directory = cacheDirectory(context, model)
         check(directory.isDirectory || directory.mkdirs())
         check(!Files.isSymbolicLink(directory.toPath()))
-        val modelCache = cache(context)
+        val modelCache = LocalModelCache(directory, model.sha)
         val target = modelCache.verified
-        if (target.length() == bytes && !Files.isSymbolicLink(target.toPath())) return target
-        check(directory.usableSpace > bytes + (128L shl 20))
+        if (target.length() == model.bytes && !Files.isSymbolicLink(target.toPath())) return target
+        check(directory.usableSpace > model.bytes + (128L shl 20))
         val temporary = modelCache.staged
         Files.deleteIfExists(temporary.toPath())
         try {
             val digest = MessageDigest.getInstance("SHA-256")
             var total = 0L
-            context.assets.open(asset).use { source ->
+            context.assets.open(model.asset).use { source ->
                 temporary.outputStream().use { stream ->
                     val buffer = ByteArray(128 * 1024)
                     while (true) {
@@ -81,14 +96,14 @@ internal object LocalSummary {
                         val count = source.read(buffer)
                         if (count < 0) break
                         total += count
-                        check(total <= bytes)
+                        check(total <= model.bytes)
                         digest.update(buffer, 0, count)
                         stream.write(buffer, 0, count)
                     }
                     stream.fd.sync()
                 }
             }
-            check(total == bytes && digest.digest().hex() == sha)
+            check(total == model.bytes && digest.digest().hex() == model.sha)
             Files.move(temporary.toPath(), target.toPath(), ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
             return target
         } finally {
@@ -116,13 +131,15 @@ internal object LocalSummary {
                     context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it)
                 }
                 check(!memory.lowMemory && memory.availMem >= (1200L shl 20))
-                val file = modelPath(context)
+                val file = modelPath(context, checkpoint(context) ?: earlier)
                 suspendCancellableCoroutine { result ->
                     val cancelled = AtomicBoolean(false)
                     result.invokeOnCancellation { cancelled.set(true) }
                     result.resumeWith(runCatching {
                         requireNotNull(nativeSummarize(file.path, prompt(source, traditionalChinese), cancelled))
-                            .decodeToString(throwOnInvalidSequence = true).trim().also { check(it.isNotBlank()) }
+                            .decodeToString(throwOnInvalidSequence = true).trim()
+                            .let { GeneratedChineseText.draft(it, traditionalChinese) }
+                            .also { check(it.isNotBlank()) }
                     })
                 }
             }
@@ -138,7 +155,7 @@ internal fun LocalSummaryPanel(row: Capture) {
     val context = LocalContext.current
     val chinese = context.resources.configuration.locales[0].language == "zh"
     var generation by remember(row.id, source) { mutableIntStateOf(0) }
-    var requested by remember(row.id, source) { mutableStateOf(true) }
+    var requested by remember(row.id, source) { mutableStateOf(false) }
     var summary by remember(row.id, source) { mutableStateOf<String?>(null) }
     var failed by remember(row.id, source) { mutableStateOf(false) }
     LaunchedEffect(row.id, source, requested, generation) {
@@ -158,7 +175,7 @@ internal fun LocalSummaryPanel(row: Capture) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
             EnfoldTextButton(onClick = { requested = false }) { Text(stringResource(R.string.cancel)) }
         } else {
-            WallAction(R.string.local_ai_summarize, {
+            WallAction(R.string.recovery_organize, {
                 generation++
                 requested = true
             })

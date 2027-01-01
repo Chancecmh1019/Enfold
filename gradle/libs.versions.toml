@@ -13,7 +13,10 @@ mlkit-chinese = "16.0.1"
 junit = "4.13.2"
 json = "20250517"
 
+opencc4j = "1.14.0"
+
 [libraries]
+opencc4j = { module = "com.github.houbb:opencc4j", version.ref = "opencc4j" }
 androidx-window-manager = { module = "androidx.window:window", version.ref = "window" }
 androidx-window-core = { module = "androidx.window:window-core", version.ref = "window" }
 mlkit-chinese = { module = "com.google.mlkit:text-recognition-chinese", version.ref = "mlkit-chinese" }
