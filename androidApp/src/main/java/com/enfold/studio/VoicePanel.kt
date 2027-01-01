@@ -1,7 +1,6 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldButton
-import com.enfold.studio.design.EnfoldOutlinedButton
 import com.enfold.studio.design.EnfoldTextButton
 import com.enfold.studio.design.EnfoldFilledTonalIconButton
 
@@ -196,28 +195,11 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
     }
     if (!row.allowsTranscription()) return
     val data = remember(row.review) { reviewData(row.review) }
-    val files = remember { ModelFiles(File(context.filesDir, "models")).packages() }
     val preferences = remember { context.getSharedPreferences("voice", 0) }
     var terms by remember { mutableStateOf(preferences.getString("terms", "").orEmpty()) }
     val drafts by model.voice.drafts.collectAsState()
-    val active by model.voice.active.collectAsState()
     val corrected = drafts[row.id]?.text ?: data.optString("transcript", data.optString("asr"))
     val status by model.state.collectAsState()
-    val bundled by produceState(false, context) {
-        value = BundledVoicePreview.available(context.applicationContext)
-    }
-    Text(stringResource(R.string.asr_hint))
-    if (row.id in active) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
-        WallAction(R.string.cancel, { model.voice.cancel(row.id) })
-    } else if (!data.has("asr")) {
-        if (bundled) WallAction(R.string.transcribe_offline_mandarin,
-            { model.voice.start(row.id) { BundledVoicePreview.prepare(context.applicationContext) } },
-            !status.busy)
-        files.filterNot { bundled && it.name == BundledVoicePreview.sha }.forEach { file ->
-            WallActionWithHash(file.name, !status.busy) { model.voice.start(row.id, file) }
-        }
-    }
     if (data.has("asr")) {
         Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainer,
             modifier = Modifier.fillMaxWidth().enfoldReveal(row.id)) {
@@ -241,12 +223,5 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
             }
         }
         WallAction(R.string.save, { model.saveTranscript(row.id) }, !status.busy && row.id in drafts)
-    }
-}
-
-@Composable
-private fun WallActionWithHash(hash: String, enabled: Boolean, onClick: () -> Unit) {
-    EnfoldOutlinedButton(onClick = onClick, enabled = enabled) {
-        Text(stringResource(R.string.transcribe_with, hash.take(12)))
     }
 }

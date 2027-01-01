@@ -7,7 +7,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** The pinned test asset is staged only when the user requests transcription. */
+/** The pinned test asset is staged lazily when offline transcription starts. */
 internal object BundledVoicePreview {
     private const val asset = "vosk-model-small-cn-0.22.zip"
     const val sha = "3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba"
