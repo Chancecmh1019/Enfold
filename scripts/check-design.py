@@ -95,6 +95,14 @@ check("CaptureRecognitionSettings(model, state.busy, termsAvailable)" in setting
 capture = (SOURCE / "ReleaseSettingsContent.kt").read_text()
 check("queue.pendingCount" in capture and "else -> queue.pending" in capture,
       "Recognition queue title and rows must use the same snapshot")
+composer = (SOURCE / "design/QuickNoteOverlay.kt").read_text()
+recorder = (SOURCE / "VoicePanel.kt").read_text().partition("internal fun InlineRecording(")[2].partition("internal fun RecordingPreview(")[0]
+check("InlineRecording(model," in composer and composer.count("    Dialog(") == 1 and
+      "ScrollDialog(" not in recorder and "if (state.writing)" in settings,
+      "Recording and editing must share a single capture dialog")
+check(composer.index("outward.animateTo(") < composer.index("model.finishVoiceCapture()") and
+      "translationX = size.width * outward.value" in composer,
+      "Successful recording sends must animate right before closing the composer")
 if ERRORS:
     print("\n".join(ERRORS), file=sys.stderr)
     sys.exit(1)

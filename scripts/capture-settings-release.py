@@ -854,7 +854,9 @@ def review(apk, output, collections_only=False, trailing_actions_only=False):
         ui.tap_label("文字、連結與語音")
         shots.append(screenshot_overlay(output, f"{prefix}-composer.png", ("語音筆記", "取消")))
         ui.tap_label("語音筆記")
-        shots.append(screenshot_overlay(output, f"{prefix}-recording-ready.png", ("開始錄音", "語音筆記")))
+        shots.append(screenshot_overlay(output, f"{prefix}-recording-ready.png", ("開始錄音", "取消")))
+        if "新增筆記" in labels(ui.snapshot()):
+            raise RuntimeError("The text input remained visible under the inline recorder.")
         ui.shell("input", "keyevent", "KEYCODE_BACK")
         ui.wait_labels("語音筆記", "取消")
         ui.tap_label("取消")

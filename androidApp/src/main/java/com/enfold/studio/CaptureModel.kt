@@ -198,7 +198,6 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
         if (_voiceCapture.value != VoiceCapturePhase.Review || mic.busy) return
         _voiceCapture.value = VoiceCapturePhase.Saving
         action(R.string.saved, onSuccess = {
-            _voiceDraft.value = null
             _voiceCapture.value = VoiceCapturePhase.Saved
         }, onFinally = {
             if (_voiceCapture.value == VoiceCapturePhase.Saving) _voiceCapture.value = VoiceCapturePhase.Review
@@ -209,6 +208,14 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
             // Once Room commits, recovery will not create a duplicate if cleanup gets interrupted.
             runCatching { voiceFiles.remove(file) }.onFailure { voiceFiles.release(file) }
         }
+    }
+
+    fun finishVoiceCapture() {
+        if (_voiceCapture.value != VoiceCapturePhase.Saved) return
+        // Close the same composer after the exit motion. Keep any unsent typed draft.
+        _state.value = _state.value.copy(writing = false)
+        _voiceDraft.value = null
+        _voiceCapture.value = VoiceCapturePhase.Idle
     }
 
     fun discardVoiceDraft() {

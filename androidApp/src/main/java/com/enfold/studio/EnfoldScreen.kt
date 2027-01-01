@@ -208,15 +208,10 @@ internal fun EnfoldScreen(
         var trashId by rememberSaveable { mutableStateOf<String?>(null) }
         var inboxDetail by rememberSaveable { mutableStateOf(false) }
         var trashDetail by rememberSaveable { mutableStateOf(false) }
-        var voice by rememberSaveable { mutableStateOf(false) }
-        fun openVoice() {
-            model.prepareVoiceCapture()
-            voice = true
-        }
         var adding by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(captureMenuRequested, state.writing, voice, state.busy) {
+        LaunchedEffect(captureMenuRequested, state.writing, state.busy) {
             // External invocation opens a picker only; it never starts the camera or microphone.
-            if (captureMenuRequested && !state.writing && !voice && !state.busy) {
+            if (captureMenuRequested && !state.writing && !state.busy) {
                 adding = true
                 consumeCaptureMenu()
             }
@@ -983,7 +978,6 @@ internal fun EnfoldScreen(
             }
             WallAction(R.string.close, { center = false })
         }
-        if (voice) Recording(model) { voice = false }
         if (adding) {
             key("capture") {
                 ModalBottomSheet(
@@ -1183,8 +1177,9 @@ internal fun EnfoldScreen(
             }
         }
         ImportBackupDialogs(state, model)
-        if (state.writing && !voice) {
+        if (state.writing) {
             QuickNoteOverlay(
+                model = model,
                 value = state.draft,
                 onChange = model::changeDraft,
                 busy = state.busy,
@@ -1195,7 +1190,6 @@ internal fun EnfoldScreen(
                 },
                 onDismiss = model::closeDraft,
                 onSave = model::saveDraft,
-                onVoice = ::openVoice,
             )
         }
         pendingDestroyIds?.let { ids ->
