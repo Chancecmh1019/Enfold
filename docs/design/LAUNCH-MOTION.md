@@ -48,3 +48,16 @@ Functional stills and palette comparison are saved before guest
 [Android Debug Bridge recording](https://developer.android.com/tools/adb#screenrecord)
 captures the actual first automatic reveal and tap and the normal return. These checks
 are not phone or Google Play verification.
+
+## Release verification and physical-device follow-up
+
+Automatic release integration does not require the recorded launch emulator
+workflow. It remains runnable through `workflow_dispatch`; it continues to run
+on dedicated motion branches. Hosted API 35 attempts have reported HOME
+readiness failures before Enfold starts and separate emulator/ADB disconnects.
+Those runs are not functional passes or evidence of an application crash.
+Android compilation, unit tests, lint, APK checks, and signed sideload checks
+remain mandatory. On a phone, verify first launch, immediate Continue, the
+transition into language selection, the shorter repeat launch, reduced motion,
+and entry from sharing without replaying the opening. Record any crash or
+layout issue rather than disabling the affected product behavior.

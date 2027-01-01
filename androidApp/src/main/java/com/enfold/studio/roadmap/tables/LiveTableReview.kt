@@ -18,6 +18,7 @@ import com.enfold.studio.CaptureModel
 import com.enfold.studio.R
 import com.enfold.studio.ScrollDialog
 import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.TrailingFormActions
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldTextButton
 import com.enfold.studio.reviewData
@@ -148,19 +149,6 @@ private fun ReviewedTableSheet(capture: Capture, model: CaptureModel, lanes: Lis
                     }
                 }, quote = quote, enabled = !busy)
             } else Text(stringResource(R.string.roadmap_tables_stale))
-            if (current) {
-                EnfoldButton(onClick = {
-                    work {
-                        val saved = model.saveReviewedTable(loaded, editing)
-                        editor.session = saved
-                        editor.draft = saved.row
-                        notice = R.string.table_saved
-                    }
-                }, modifier = Modifier.fillMaxWidth(),
-                    enabled = !busy && editing.ready() && (modified || loaded.revision == null || loaded.stale)) {
-                    Text(stringResource(if (loaded.stale) R.string.table_replace else R.string.save))
-                }
-            }
             if (exportable) {
                 Text(stringResource(R.string.table_plaintext), style = MaterialTheme.typography.bodySmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
@@ -175,8 +163,22 @@ private fun ReviewedTableSheet(capture: Capture, model: CaptureModel, lanes: Lis
             }) { Text(stringResource(R.string.table_reset)) }
         }
         notice?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
-        EnfoldTextButton(enabled = !busy, onClick = dismiss, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(if (modified) R.string.table_discard_close else R.string.close))
+        TrailingFormActions {
+            EnfoldTextButton(enabled = !busy, onClick = dismiss) {
+                Text(stringResource(if (modified) R.string.table_discard_close else R.string.close))
+            }
+            if (current && loaded != null && editing != null) {
+                EnfoldButton(onClick = {
+                    work {
+                        val saved = model.saveReviewedTable(loaded, editing)
+                        editor.session = saved
+                        editor.draft = saved.row
+                        notice = R.string.table_saved
+                    }
+                }, enabled = !busy && editing.ready() && (modified || loaded.revision == null || loaded.stale)) {
+                    Text(stringResource(if (loaded.stale) R.string.table_replace else R.string.save))
+                }
+            }
         }
     }
 }

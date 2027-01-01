@@ -90,6 +90,14 @@ under the compact navigation controls, not through the foreground icons, the lis
 or the detail surface. Real device optical and performance checks remain required. Do not label a tint or a
 generic blur as Liquid Glass.
 
+## Form actions
+
+Place explicit Save or apply actions at the trailing edge at the end of a form.
+Put Cancel or another secondary choice before the primary action. Stacked lines
+at large font scales still align to the trailing edge. Keep existing autosave
+flows, native pickers, capture send buttons, and distinct full-width
+confirmation or export actions in their established positions.
+
 ## Lifecycle and motion
 
 Use the OS-owned Android splash and a startup surface that matches the brand

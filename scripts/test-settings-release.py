@@ -155,5 +155,27 @@ class CollectionConfirmationAccessibilityTest(unittest.TestCase):
         self.assertIsNone(screens.find_collection_delete_confirmation(tree))
 
 
+class TrailingSaveAccessibilityTest(unittest.TestCase):
+    def test_right_bottom_bounds_do_not_accept_a_left_or_hidden_save(self):
+        spec = importlib.util.spec_from_file_location(
+            "settings_screens", Path(__file__).with_name("capture-settings-release.py"))
+        screens = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(screens)
+        tree = ET.fromstring(
+            '<hierarchy>'
+            '<node package="com.enfold.studio" text="儲存" enabled="true" clickable="false" '
+            'bounds="[850,1550][980,1640]"/>'
+            '<node package="com.enfold.studio" resource-id="privacy-save-action" '
+            'enabled="true" clickable="true" bounds="[785,1530][1027,1670]"/>'
+            '</hierarchy>')
+        node, bounds = screens.find_privacy_control(tree, "privacy-save-action")
+        self.assertIs(node, tree[1])
+        screens.assert_trailing_privacy_save(bounds, 1080, 2200)
+        for wrong in ((53, 1530, 295, 1670), (785, 210, 1027, 350), (785, 2130, 1027, 2270)):
+            with self.subTest(wrong=wrong), self.assertRaises(RuntimeError):
+                screens.assert_trailing_privacy_save(wrong, 1080, 2200)
+        node.set("bounds", "[0,0][0,0]")
+        self.assertIsNone(screens.find_privacy_control(tree, "privacy-save-action"))
+
 if __name__ == "__main__":
     unittest.main()

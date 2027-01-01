@@ -1,6 +1,8 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.design.EnfoldButton
+import com.enfold.studio.design.TrailingFormActions
 import com.enfold.studio.design.EnfoldFilledTonalButton
 
 import com.enfold.studio.design.WallIconAction
@@ -457,13 +459,7 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
         Box(Modifier.weight(1f)) { DetailLabel(stringResource(R.string.ocr_heading)) }
-        if (editing && canSave && edited != null) {
-            EnfoldTextButton(enabled = !busy, onClick = {
-                model.saveOcrCorrection(row.id, edited) { draft = null }
-            }) {
-                Text(stringResource(R.string.save))
-            }
-        } else if (!editing && canEdit) {
+        if (!editing && canEdit) {
             EnfoldTextButton(onClick = { draft = recognized }, enabled = !busy) {
                 Text(stringResource(if (recognized.isBlank()) R.string.ocr_add_text else R.string.ocr_edit))
             }
@@ -486,9 +482,14 @@ private fun DetailOcr(row: Capture, model: CaptureModel, busy: Boolean) {
             colors = TextFieldDefaults.colors(focusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                 unfocusedIndicatorColor = androidx.compose.ui.graphics.Color.Transparent),
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TrailingFormActions {
             EnfoldTextButton(onClick = { draft = null }, enabled = !busy) {
                 Text(stringResource(R.string.cancel))
+            }
+            if (canSave && edited != null) {
+                EnfoldButton(enabled = !busy, onClick = {
+                    model.saveOcrCorrection(row.id, edited) { draft = null }
+                }) { Text(stringResource(R.string.save)) }
             }
         }
     } else if (recognized.isNotBlank()) {

@@ -614,7 +614,90 @@ def exercise_live_offline_workflows(output, shots):
     shots.append(screenshot_overlay(output, "source-search-detail.png", ("符合的來源文字", "UTF-16 範圍：6 到 11（不含終點）")))
 
 
-def review(apk, output, collections_only=False):
+def find_privacy_control(tree, tag):
+    matching = {}
+    for node in ui.find_nodes(tree, ui.PACKAGE):
+        if node.get("resource-id", "").rsplit("/", 1)[-1] != tag:
+            continue
+        bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if bounds:
+            left, top, right, bottom = map(int, bounds.groups())
+            if right > left and bottom > top:
+                matching[(left, top, right, bottom)] = node
+    if len(matching) == 1:
+        coordinates, control = next(iter(matching.items()))
+        return control, coordinates
+    return None
+
+
+def assert_trailing_privacy_save(bounds, width, height):
+    left, top, right, bottom = bounds
+    if not (0.50 * width < left < right <= width and right > 0.80 * width
+            and 0.50 * height < top < bottom <= height):
+        raise RuntimeError(f"Save is not in the trailing lower action area: {bounds!r}.")
+
+
+def exercise_privacy_save(output, shots, scale, fixture, zone):
+    def open_editor():
+        ui.tap_label(fixture)
+        ui.wait_labels("關閉", "更多", fixture)
+        ui.tap_label("更多")
+        ui.tap_label("項目隱私")
+        ui.wait_labels("項目隱私", fixture, "個人", "工作")
+
+    def seek_control(tag):
+        for turn in range(8):
+            tree = ui.snapshot()
+            matched = find_privacy_control(tree, tag)
+            if matched:
+                return matched
+            if turn < 7:
+                ui.swipe_fraction(0.54, 0.86, 0.54, 0.52, duration=260)
+        raise RuntimeError(f"Item privacy control is unreachable: {tag!r}.")
+
+    ui.shell("am", "start", "-W", "-n", ui.ACTIVITY, "-a", "android.intent.action.SEND",
+             "-t", "text/plain", "--es", "android.intent.extra.TEXT", fixture)
+    ui.wait_labels("收件匣", fixture)
+    open_editor()
+    action, _ = seek_control("privacy-zone-" + zone)
+    if not ui.click_node(action):
+        raise RuntimeError("Could not select a different privacy zone.")
+    time.sleep(0.45)
+    save, bounds = seek_control("privacy-save-action")
+    if save.get("enabled") != "true" or save.get("clickable") != "true":
+        raise RuntimeError("A changed Item privacy form did not offer an enabled Save.")
+    image = ui.adb("exec-out", "screencap", "-p", binary=True)
+    width, height = ui.png_dimensions(image)
+    assert_trailing_privacy_save(bounds, width, height)
+    name = f"item-privacy-trailing-save-{int(scale * 100)}.png"
+    (output / name).write_bytes(image)
+    shots.append(dict(file=name, pixels=[width, height], bounds=list(bounds), fontScale=scale,
+                      sha256=hashlib.sha256(image).hexdigest()))
+    if not ui.click_node(save):
+        raise RuntimeError("The trailing Item privacy Save could not be tapped.")
+
+    def closed_after_save():
+        tree = ui.snapshot()
+        return tree if "項目隱私" not in labels(tree) and "關閉" in labels(tree) else None
+
+    ui.poll("Item privacy editor closed after the Save action", closed_after_save, seconds=35)
+    ui.tap_label("更多")
+    ui.tap_label("項目隱私")
+    ui.wait_labels("項目隱私", fixture)
+    saved_zone, _ = seek_control("privacy-zone-" + zone)
+    if saved_zone.get("selected") != "true" and saved_zone.get("checked") != "true":
+        raise RuntimeError(f"Saved privacy zone did not survive reopening the editor: {saved_zone.attrib!r}.")
+    unchanged_save, _ = seek_control("privacy-save-action")
+    if unchanged_save.get("enabled") != "false":
+        raise RuntimeError("A reopened, unchanged Item privacy form must not be savable.")
+    (output / f"item-privacy-persisted-{int(scale * 100)}.xml").write_text(
+        ET.tostring(ui.snapshot(), encoding="unicode"), encoding="utf-8")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.tap_reachable("關閉", direction="up")
+    ui.wait_labels("收件匣", fixture)
+
+
+def review(apk, output, collections_only=False, trailing_actions_only=False):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
     ui.zh_tw()
@@ -623,7 +706,7 @@ def review(apk, output, collections_only=False):
     if root is None or not 320 <= root < 600:
         raise RuntimeError(f"Expected a compact AVD, got {root}dp.")
     shots = []
-    if collections_only:
+    if collections_only or trailing_actions_only:
         ui.theme(False)
         ui.set_font_scale("1.0")
         ui.start_app()
@@ -639,6 +722,18 @@ def review(apk, output, collections_only=False):
             return None
 
         ui.poll("first-run skip or Inbox navigation", inbox_ready, seconds=80)
+        if trailing_actions_only:
+            exercise_privacy_save(output, shots, 1.0, "PrivacyFormFixture", "work")
+            ui.shell("am", "force-stop", ui.PACKAGE)
+            ui.set_font_scale("2.0")
+            ui.start_app()
+            ui.poll("Inbox at 200 percent font", inbox_ready, seconds=60)
+            exercise_privacy_save(output, shots, 2.0, "LargePrivacyFormFixture", "private")
+            (output / "trailing-save-verification.json").write_text(
+                json.dumps(dict(api=35, displayWidthDp=root, locale="zh-TW", screenshots=shots,
+                                scope="Item privacy Save hit bounds and persisted zone"), indent=2) + "\n",
+                encoding="utf-8")
+            return
         evaluate_collections(output, shots)
         proof = dict(api=35, displayWidthDp=root, locale="zh-TW", screenshots=shots,
                      scope="Collections multi-selection on a disposable portrait phone")
@@ -751,13 +846,16 @@ def review(apk, output, collections_only=False):
 
 
 def main():
-    if len(sys.argv) not in (3, 4) or (len(sys.argv) == 4 and sys.argv[3] != "--collections-only"):
-        raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY [--collections-only]")
+    flags = sys.argv[3:]
+    if len(sys.argv) < 3 or flags not in ([], ["--collections-only"], ["--trailing-actions-only"]):
+        raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY "
+                         "[--collections-only|--trailing-actions-only]")
     apk = Path(sys.argv[1]).resolve(strict=True)
     output = Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
     try:
-        review(apk, output, collections_only=len(sys.argv) == 4)
+        review(apk, output, collections_only="--collections-only" in flags,
+               trailing_actions_only="--trailing-actions-only" in flags)
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         try:
