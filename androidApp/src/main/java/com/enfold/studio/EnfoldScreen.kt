@@ -845,7 +845,8 @@ internal fun EnfoldScreen(
                     containerColor = MaterialTheme.colorScheme.background, sheetMaxWidth = ReferenceChrome.sheetWidth,
                 ) {
                     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge)) {
-                        val single = maxWidth < 330.dp || LocalDensity.current.fontScale >= 1.6f
+                        val availableWidth = maxWidth
+                        val single = availableWidth < 330.dp || LocalDensity.current.fontScale >= 1.6f
                         Column(Modifier.fillMaxWidth().imePadding().padding(bottom = EnfoldDesign.section),
                             verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(Modifier.fillMaxWidth().padding(bottom = EnfoldDesign.medium),
@@ -879,7 +880,7 @@ internal fun EnfoldScreen(
                                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                                         horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                                         val gap = EnfoldDesign.medium
-                                        val cell = (maxWidth - gap * 2) / 3
+                                        val cell = (availableWidth - gap * 2) / 3
                                         AddTile(R.string.capture_composer_modes,
                                             Modifier.width(cell * 2 + gap).fillMaxHeight(), text)
                                         AddTile(R.string.capture_file, Modifier.weight(1f).fillMaxHeight(), file)
