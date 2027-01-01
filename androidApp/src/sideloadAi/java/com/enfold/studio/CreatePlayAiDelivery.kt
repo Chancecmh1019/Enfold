@@ -9,6 +9,7 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -29,8 +30,11 @@ internal fun createPlayAiDelivery(context: Context): PlayAiDelivery =
     SideloadAiDelivery(File(context.applicationContext.noBackupFilesDir, "sideload-organizer"))
 
 /** Downloads only the exact organizer selected in the guide or Settings. */
-private class SideloadAiDelivery(private val directory: File) : PlayAiDelivery {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+internal class SideloadAiDelivery(
+    private val directory: File,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : PlayAiDelivery {
+    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val gate = Mutex()
     private val jobLock = Any()
     private var active: Pair<PlayOrganizerPack, Job>? = null
@@ -75,6 +79,17 @@ private class SideloadAiDelivery(private val directory: File) : PlayAiDelivery {
         report(pack, PlayPackPhase.Pending)
         val job = scope.launch(start = CoroutineStart.LAZY) { download(pack) }
         synchronized(jobLock) { active = pack to job }
+        job.invokeOnCompletion { cause ->
+            synchronized(jobLock) {
+                if (active?.second === job) {
+                    // A queued coroutine can be canceled before its body (and finally) run.
+                    if (cause is CancellationException && progress.value[pack]?.phase == PlayPackPhase.Pending) {
+                        report(pack, PlayPackPhase.Canceled)
+                    }
+                    active = null
+                }
+            }
+        }
         job.start()
         true
     }
