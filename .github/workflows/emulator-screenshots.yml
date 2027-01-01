@@ -93,7 +93,7 @@ jobs:
           path: build/emulator-screenshots/
           if-no-files-found: error
       - name: Upload the same APK used for final design screenshots
-        if: startsWith(github.ref_name, 'ci/enfold-live-device-') || github.ref_name == 'design/final-zip' || github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive'
+        if: always() && (startsWith(github.ref_name, 'ci/enfold-live-device-') || github.ref_name == 'design/final-zip' || github.ref_name == 'design/interaction-corrections' || github.ref_name == 'design/essential-expressive')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Enfold-0.0.1-ui-review-debug

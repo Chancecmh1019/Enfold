@@ -81,6 +81,25 @@ def visible():
     return False
 
 
+def profile_settled(night, font, density, rotation):
+    """Wait for Android to apply every setting before checking the app's accessibility tree."""
+    orientation = "port" if rotation == "0" else "land"
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        actual = {
+            "density": shell("wm density").endswith(": " + density),
+            "font": shell("settings get system font_scale") == font,
+            "theme": shell("cmd uimode night") == "Night mode: " + night,
+            "lock": shell("wm user-rotation") == "lock " + rotation,
+            "orientation": f"-{orientation}-" in shell("am get-config"),
+        }
+        if all(actual.values()) and visible():
+            return True
+        time.sleep(1)
+    print(json.dumps({"profile": orientation, "checks": actual, "accessible": False}), file=sys.stderr)
+    return False
+
+
 def run(apk, revision, report):
     require(re.fullmatch("[0-9a-f]{40}", revision))
     with apk.open("rb") as stream:
@@ -105,14 +124,7 @@ def run(apk, revision, report):
             shell("wm user-rotation lock " + rotation)
             shell("cmd uimode night " + night)
             shell("settings put system font_scale " + font)
-            checks[name] = (
-                visible()
-                and shell("wm density").endswith(": " + density)
-                and shell("settings get system font_scale") == font
-                and shell("cmd uimode night") == "Night mode: " + night
-                and shell("wm user-rotation") == "lock " + rotation
-                and ("mCurrentOrientation=" + rotation) in shell("dumpsys display")
-            )
+            checks[name] = profile_settled(night, font, density, rotation)
         old = shell("pidof " + APP)
         shell("am force-stop " + APP)
         shell("am start -W -n " + APP + "/.MainActivity")
