@@ -80,7 +80,9 @@
     <string name="capture_text_desc">Type or paste</string>
     <string name="capture_photo">Photos</string>
     <string name="capture_photo_desc">Pick from photos</string>
-    <string name="capture_file">Files</string>
+    <string name="capture_file">PDF and text</string>
+    <string name="capture_unsupported_document">Choose a PDF, TXT or Markdown file. This file type is not supported.</string>
+    <string name="capture_unreadable_document">This document could not be read. Choose an unlocked, valid PDF or a non-empty UTF-8 text file.</string>
     <string name="capture_file_desc">PDF and other files</string>
     <string name="capture_import">Import backup</string>
     <string name="capture_import_desc">Enfold ZIP</string>

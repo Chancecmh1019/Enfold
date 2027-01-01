@@ -875,7 +875,7 @@ internal fun EnfoldScreen(
                                     adding = false
                                     photos.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                 }
-                                val file: () -> Unit = { adding = false; files.launch(arrayOf("*/*")) }
+                                val file: () -> Unit = { adding = false; files.launch(readableDocumentMimeTypes) }
                                 val camera: () -> Unit = { adding = false; onTakePhoto() }
                                 val contact: () -> Unit = { adding = false; capturingContact = true }
                                 if (single) {

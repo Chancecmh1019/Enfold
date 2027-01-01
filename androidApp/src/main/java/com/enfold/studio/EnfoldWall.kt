@@ -40,9 +40,9 @@ internal enum class CaptureFilter(val label: Int) {
         All -> true
         Image -> row.kind == "image"
         Link -> row.kind == "url"
-        Text -> row.kind == "text" || row.isTextAttachment()
+        Text -> row.kind == "text" || row.isReadableTextDocument()
         Pdf -> row.kind == "pdf"
-        File -> row.kind == "file" && !row.isTextAttachment()
+        File -> row.kind == "file" && !row.isReadableTextDocument()
     }
 }
 
@@ -97,14 +97,14 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
     }
     val progress = captureTitleProgress(row, model)
     val visibleTitle = shownCaptureTitle(row, progress)
-    val attachmentPreview = if (row.isTextAttachment() && file != null) EnfoldTextPreview(file) else null
+    val attachmentPreview = if (row.isReadableTextDocument() && file != null) EnfoldTextPreview(file) else null
     val recognized = row.searchableOcr()?.takeIf(String::isNotBlank)
     val annotation = row.note.takeIf(String::isNotBlank)
     val preview = when {
         row.kind == "url" -> linked ?: row.text
         rich && annotation != null -> annotation
         recognized != null -> recognized
-        row.isTextAttachment() -> attachmentPreview
+        row.isReadableTextDocument() -> attachmentPreview
         row.text != null -> row.text
         else -> row.note.takeIf(String::isNotBlank) ?: row.transcript()?.takeIf(String::isNotBlank)
     }
@@ -162,7 +162,7 @@ internal fun kindLabel(row: Capture): Int = when {
     row.kind == "url" -> R.string.kind_link
     row.kind == "image" -> R.string.kind_image
     row.kind == "pdf" -> R.string.kind_pdf
-    row.kind == "file" -> if (row.isTextAttachment()) R.string.kind_text else R.string.kind_file
+    row.kind == "file" -> if (row.isReadableTextDocument()) R.string.kind_text else R.string.kind_file
     else -> R.string.kind_text
 }
 

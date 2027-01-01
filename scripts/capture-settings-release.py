@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import re
 import sys
+import tempfile
 import time
 
 spec = importlib.util.spec_from_file_location("emulator_review", Path(__file__).with_name("capture-emulator-screenshots.py"))
@@ -212,6 +213,44 @@ def exercise_detail_layers(output, shots):
         raise RuntimeError(f"Inbox bounds changed on leaving selection: {before} -> {after_selection}")
     shots.append(screenshot_overlay(output, "inbox-after-selection.png", ("收件匣", text)))
 
+def exercise_readable_document(output, shots):
+    # A genuine one-page PDF with text not present in its filename.
+    name = "enfold-picker-test.pdf"
+    unsupported = "enfold-unsupported.apk"
+    with tempfile.TemporaryDirectory() as directory:
+        for entry, data in ((name, ui.pdf_payload()), (unsupported, b"Not an installable package.")):
+            local = Path(directory) / entry
+            local.write_bytes(data)
+            remote = f"/sdcard/Download/{entry}"
+            ui.adb("push", str(local), remote)
+            ui.shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+                     "-d", f"file://{remote}")
+    ui.tap_label("收進 Enfold")
+    ui.tap_reachable("PDF 與文字檔")
+
+    def choose():
+        tree = ui.snapshot()
+        for item in ui.matching(tree, (unsupported,), exact=False):
+            if item.get("enabled") == "true":
+                raise RuntimeError("The system file picker enabled an APK.")
+        if any(ui.click_node(item) for item in ui.matching(tree, (name,), exact=False)):
+            return True
+        roots = ui.matching(tree, ("Show roots", "Open navigation drawer", "顯示根目錄", "開啟導覽匣"), exact=False)
+        if any(ui.click_node(item) for item in roots):
+            ui.tap_label("下載", package=None, exact=True, seconds=20)
+        return False
+
+    ui.poll("PDF selected through a filtered Android picker", choose, seconds=55)
+    ui.wait_labels("收件匣")
+    def recognized():
+        tree = ui.snapshot()
+        return any("footprints" in item.lower() for item in labels(tree))
+
+    # The Inbox reads the stored OCR text, not the PDF filename or a seeded row.
+    ui.poll("searchable text from the saved PDF", recognized, seconds=120)
+    shots.append(screenshot_overlay(output, "document-picker-pdf-inbox.png", ("收件匣",)))
+
+
 def review(apk, output):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
@@ -288,9 +327,10 @@ def review(apk, output):
         if not dark and scale == 1.0:
             evaluate_collections(output, shots)
             exercise_detail_layers(output, shots)
+            exercise_readable_document(output, shots)
     proof = dict(api=35, displayWidthDp=root, locale="zh-TW", completedRoutes=completed, screenshots=shots,
                  build="unsigned release configuration with disposable emulator signature",
-                 scope="Synthetic empty phone; navigation only, not device or store approval")
+                 scope="Synthetic empty phone; navigation and a synthetic PDF picker/OCR exercise, not device or store approval")
     (output / "screen-verification.json").write_text(json.dumps(proof, indent=2, ensure_ascii=False) + "\n",
                                                       encoding="utf-8")
 

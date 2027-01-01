@@ -208,11 +208,11 @@ internal fun Detail(
                                     }
                                 }
                                 if (photo != null) DetailMetadata(row, grouped = true)
-                                if (row.kind == "url" || row.isTextAttachment()) {
+                                if (row.kind == "url" || row.isReadableTextDocument()) {
                                     DetailSection {
                                         DetailLabel(stringResource(R.string.original))
                                         row.text?.let { value -> SelectionContainer { Text(value) } }
-                                        if (row.isTextAttachment() && attachment != null) {
+                                        if (row.isReadableTextDocument() && attachment != null) {
                                             key(row.id) { TextAttachment(attachment) }
                                         }
                                     }

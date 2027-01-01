@@ -504,6 +504,8 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
                 throw cancelled
             } catch (e: Exception) {
                 val message = when (e) {
+                    is UnsupportedCaptureFile -> R.string.capture_unsupported_document
+                    is UnreadableCaptureFile -> R.string.capture_unreadable_document
                     is InsufficientImportSpace -> R.string.import_no_space
                     is EncryptedBackup.AuthenticationException -> R.string.backup_unlock_failed
                     else -> failure
