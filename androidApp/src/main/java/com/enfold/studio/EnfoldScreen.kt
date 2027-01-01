@@ -1583,9 +1583,13 @@ private fun AddTile(title: Int, modifier: Modifier, onClick: () -> Unit) {
         R.string.capture_add_contact -> R.drawable.ic_capture_contact
         else -> R.drawable.ic_widget_text
     }
+    val colors = MaterialTheme.colorScheme
+    val isComposer = title == R.string.capture_composer_modes
     Surface(modifier.enfoldPress(Editorial.outer, keepsShape = true, onClick = onClick),
-        shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.heightIn(min = 104.dp).padding(EnfoldDesign.small),
+        shape = EnfoldDesign.card,
+        color = if (isComposer) colors.primary else colors.surfaceContainerHigh,
+        contentColor = if (isComposer) colors.onPrimary else colors.onSurface) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 104.dp).padding(EnfoldDesign.small),
             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painterResource(icon), null, Modifier.size(30.dp))
