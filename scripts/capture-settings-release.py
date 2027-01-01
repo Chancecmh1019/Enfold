@@ -9,6 +9,7 @@ import re
 import sys
 import tempfile
 import time
+from xml.etree import ElementTree as ET
 
 spec = importlib.util.spec_from_file_location("emulator_review", Path(__file__).with_name("capture-emulator-screenshots.py"))
 ui = importlib.util.module_from_spec(spec)
@@ -182,6 +183,24 @@ def hold_label(label):
     raise RuntimeError(f"No visible item could be held: {label!r}.")
 
 
+def find_collection_delete_confirmation(tree):
+    candidates = {}
+    for node in ui.find_nodes(tree, ui.PACKAGE):
+        tag = node.get("resource-id", "")
+        if tag.rsplit("/", 1)[-1] != "collection-delete-confirm":
+            continue
+        bounds = node.get("bounds", "")
+        if node.get("enabled") != "true" or node.get("clickable") != "true":
+            continue
+        match = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", bounds)
+        if not match:
+            continue
+        left, top, right, bottom = map(int, match.groups())
+        if right > left and bottom > top:
+            candidates[bounds] = node
+    return next(iter(candidates.values())) if len(candidates) == 1 else None
+
+
 def evaluate_collections(output, shots):
     first, second = "CollectionFlowFixture", "CollectionSecondFixture"
 
@@ -261,25 +280,19 @@ def evaluate_collections(output, shots):
     def settled_confirmation_button():
         nonlocal previous
         tree = ui.snapshot()
-        # The modal heading has the same text as the action. Tap the full-width
-        # button below the explanatory text after its entrance motion is settled.
-        note = ui.matching(tree, ("只會刪除收藏集",), ui.PACKAGE, exact=False)
-        note_bottoms = [xy[3] for node in note
-                        if len(xy := coordinates(node.get("bounds", ""))) == 4]
-        if not note_bottoms:
-            return None
-        candidates = {}
-        for node in ui.matching(tree, ("刪除收藏集",), ui.PACKAGE):
-            xy = coordinates(node.get("bounds", ""))
-            if len(xy) == 4 and xy[1] >= max(note_bottoms) and xy[3] > xy[1] and node.get("enabled") != "false":
-                candidates[xy] = node
-        if len(candidates) != 1:
+        candidate = find_collection_delete_confirmation(tree)
+        if candidate is None:
             previous = None
             return None
-        region, candidate = next(iter(candidates.items()))
+        region = candidate.get("bounds")
         settled = region == previous
         previous = region
-        return candidate if settled else None
+        if settled:
+            # Keep the actual synthetic emulator accessibility tree for audit.
+            (output / "collections-confirmation-ui.xml").write_text(
+                ET.tostring(tree, encoding="unicode"), encoding="utf-8")
+            return candidate
+        return None
 
     confirmation = ui.poll("settled collection deletion confirmation button", settled_confirmation_button, seconds=30)
     if not ui.click_node(confirmation):
@@ -723,6 +736,7 @@ def main():
         try:
             (output / "failure-screen.png").write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
             tree = ui.raw_snapshot()
+            (output / "failure-ui.xml").write_text(ET.tostring(tree, encoding="unicode"), encoding="utf-8")
             focused = ui.shell("dumpsys", "window", "windows")
             focus_lines = [line.strip() for line in focused.splitlines() if "mCurrentFocus=" in line]
             lines = [*focus_lines, f"App accessibility labels: {sorted(labels(tree))!r}"]

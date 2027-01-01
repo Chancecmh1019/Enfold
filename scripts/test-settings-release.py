@@ -104,5 +104,34 @@ class DockAccessibilityTest(unittest.TestCase):
         self.assertIsNone(screens.find_about_dock_action(tree))
 
 
+class CollectionConfirmationAccessibilityTest(unittest.TestCase):
+    def test_requires_the_unique_enabled_action_not_its_duplicate_title(self):
+        spec = importlib.util.spec_from_file_location(
+            "settings_screens", Path(__file__).with_name("capture-settings-release.py"))
+        screens = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(screens)
+        tree = ET.fromstring(
+            '<hierarchy>'
+            '<node package="com.enfold.studio" text="刪除收藏集" enabled="true" clickable="false" '
+            'bounds="[52,1670][300,1750]"/>'
+            '<node package="com.enfold.studio" text="刪除收藏集" resource-id="collection-delete-confirm" '
+            'enabled="true" clickable="true" bounds="[52,1930][1040,2030]"/>'
+            '</hierarchy>')
+        target = tree[1]
+        self.assertIs(screens.find_collection_delete_confirmation(tree), target)
+        target.set("resource-id", "com.enfold.studio:id/collection-delete-confirm")
+        self.assertIs(screens.find_collection_delete_confirmation(tree), target)
+        target.set("enabled", "false")
+        self.assertIsNone(screens.find_collection_delete_confirmation(tree))
+        target.set("enabled", "true")
+        target.set("bounds", "[52,1930][52,1930]")
+        self.assertIsNone(screens.find_collection_delete_confirmation(tree))
+        target.set("bounds", "[52,1930][1040,2030]")
+        tree.append(ET.fromstring(
+            '<node package="com.enfold.studio" resource-id="collection-delete-confirm" '
+            'enabled="true" clickable="true" bounds="[35,30][200,80]"/>'))
+        self.assertIsNone(screens.find_collection_delete_confirmation(tree))
+
+
 if __name__ == "__main__":
     unittest.main()
