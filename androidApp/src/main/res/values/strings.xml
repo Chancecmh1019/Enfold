@@ -248,7 +248,7 @@
     <string name="screen_capture_preview">Screenshot preview</string>
     <string name="screen_capture_note">Enter text</string>
     <string name="screen_capture_save">Save screenshot</string>
-    <string name="screen_capture_setup">Add the Quick Settings tile now, or configure a shortcut your phone offers. Android asks for screen capture consent each time. The microphone is optional; a screenshot can be saved without recording or typing.</string>
+    <string name="screen_capture_setup">Add the Quick Settings tile or choose a supported phone shortcut. Enfold captures the current screen without opening Inbox. Android asks for consent for every capture. Notes and microphone access are optional.</string>
     <string name="screen_capture_add_tile">Add screen capture tile</string>
     <string name="screen_capture_tile_added">Screen capture tile added.</string>
     <string name="screen_capture_tile_manual">Open Quick Settings, edit the tiles, then add Enfold screen capture.</string>

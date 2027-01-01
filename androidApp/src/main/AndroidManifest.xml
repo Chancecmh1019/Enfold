@@ -47,8 +47,11 @@
                 <data android:scheme="https"/>
             </intent-filter>
         </activity>
+        <!-- External NEW_TASK entries must not bring the main Enfold task to the foreground.
+             In-app attachment review still opens in its caller's task without NEW_TASK. -->
         <activity android:name=".ScreenCaptureActivity" android:exported="false"
             android:theme="@style/Theme.Enfold.ScreenCapture" android:excludeFromRecents="true"
+            android:taskAffinity="${applicationId}.screenCapture"
             android:launchMode="singleTop" android:windowSoftInputMode="adjustResize"/>
         <activity-alias android:name=".ScreenCaptureShortcut" android:targetActivity=".ScreenCaptureActivity"
             android:enabled="false" android:exported="true" android:label="@string/screen_capture_label"

@@ -18,7 +18,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
-import android.os.SystemClock
 import android.view.WindowManager
 import java.io.File
 import java.nio.ByteBuffer
@@ -140,9 +139,8 @@ class ScreenCaptureService : Service() {
         projection.registerCallback(callback, handler)
         val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
         images = reader
-        val after = SystemClock.elapsedRealtime() + 350L
         fun readFrame(source: ImageReader) {
-            if (SystemClock.elapsedRealtime() < after || completed.get()) return
+            if (completed.get()) return
             try {
                 source.acquireLatestImage()?.use { frame -> finishFrame(writeFrame(frame)) }
             } catch (_: Exception) {
@@ -152,11 +150,20 @@ class ScreenCaptureService : Service() {
             }
         }
         reader.setOnImageAvailableListener(::readFrame, handler)
-        // A static screen may not produce another frame after the consent dialog leaves.
-        handler.postDelayed({ readFrame(reader) }, 420)
-        display = requireNotNull(projection.createVirtualDisplay("Enfold screenshot", width, height,
-            (metrics.densityDpi * scale).toInt().coerceAtLeast(1), DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            reader.surface, null, handler))
+        // Start mirroring after consent closes, rather than queuing frames of the
+        // permission dialog and trying to discard them after capture has started.
+        handler.postDelayed({
+            if (completed.get()) return@postDelayed
+            try {
+                display = requireNotNull(projection.createVirtualDisplay("Enfold screenshot", width, height,
+                    (metrics.densityDpi * scale).toInt().coerceAtLeast(1), DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                    reader.surface, null, handler))
+            } catch (_: Exception) {
+                finishFrame(ScreenFrame.Failed)
+            } catch (_: OutOfMemoryError) {
+                finishFrame(ScreenFrame.Failed)
+            }
+        }, 350)
         handler.postDelayed({ finishFrame(ScreenFrame.Failed) }, 6_000)
     }
 
