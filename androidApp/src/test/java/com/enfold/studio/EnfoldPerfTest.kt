@@ -18,9 +18,11 @@ class EnfoldPerfTest {
         timing.invoked = true
         timing.native[4] = 50
         timing.native[5] = 2_000_000
-        timing.native[10] = 5
+        timing.native[10] = 8
+        timing.native[12] = 32
         assertTrue(timing.report().contains("prefill_tok_s=n/a"))
         timing.native[10] = 0
+        timing.native[12] = 50
         assertTrue(timing.report().contains("prefill_tok_s=25.00"))
     }
 }

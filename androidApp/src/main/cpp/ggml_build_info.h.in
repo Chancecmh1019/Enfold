@@ -1,0 +1,4 @@
+#pragma once
+
+// CMake emits configuration flags; CI verifies the actual source commands.
+constexpr auto kGgmlBuildFlags = R"flags(@ENFOLD_GGML_FLAGS@)flags";

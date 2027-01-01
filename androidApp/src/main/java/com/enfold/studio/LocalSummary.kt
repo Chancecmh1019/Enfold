@@ -49,8 +49,10 @@ internal object LocalSummary {
     private const val sha = "57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf"
     private val engine by lazy {
         try {
-            System.loadLibrary("enfold_ai")
-            true
+            if (!LocalAiCpu.supported) false else {
+                System.loadLibrary("enfold_ai")
+                true
+            }
         } catch (_: UnsatisfiedLinkError) {
             false
         }
@@ -74,7 +76,9 @@ internal object LocalSummary {
             context.assets.open(asset).use { true }
         } catch (_: FileNotFoundException) { false }
         catch (_: java.io.IOException) { false }
-        if ((!shipped && checkpoint(context) == null) || !engine) return R.string.local_ai_not_packaged
+        if (!shipped && checkpoint(context) == null) return R.string.local_ai_not_packaged
+        if (!LocalAiCpu.supported) return R.string.local_ai_cpu_unsupported
+        if (!engine) return R.string.local_ai_not_packaged
         return null
     }
 
@@ -161,7 +165,7 @@ internal object LocalSummary {
                     R.string.organizer_model_read_failed -> "model_copy"
                     R.string.organizer_engine_failed -> "native"
                     R.string.organizer_output_failed -> "output"
-                    R.string.local_ai_device -> "unsupported_device"
+                    R.string.local_ai_device, R.string.local_ai_cpu_unsupported -> "unsupported_device"
                     R.string.local_ai_not_packaged -> "model_unavailable"
                     else -> "failed"
                 }
@@ -200,6 +204,7 @@ internal object LocalSummary {
             result.resumeWith(runCatching {
                 val started = android.os.SystemClock.elapsedRealtime()
                 val prompt = RecoveredOrganizer.prompt(excerpts, locale, organizerContext)
+                timing.buildInfo = nativeBuildInfo()
                 timing.invoked = true
                 val bytes = nativeSummarize(
                     file.path, prompt, cancelled, excerpts.size,
@@ -216,6 +221,8 @@ internal object LocalSummary {
             })
         }
     }
+
+    private external fun nativeBuildInfo(): String?
 
     private external fun nativeSummarize(
         path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int, modelReady: Runnable, budgetMs: Long, telemetry: LongArray,
@@ -245,6 +252,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
         "text_model" -> R.string.local_ai_not_packaged
         "speech_model" -> R.string.organizer_speech_model
         "device" -> R.string.local_ai_device
+        "cpu" -> R.string.local_ai_cpu_unsupported
         "ocr_failed" -> R.string.organizer_waiting_ocr_failed
         "empty" -> R.string.organizer_no_text
         "unsupported" -> R.string.organizer_unsupported_file
@@ -336,7 +344,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel) {
                 Text(stringResource(it), Modifier.fillMaxWidth(), color = colors.error, textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.bodySmall)
             }
-            if (job?.status !in setOf("unsupported", "device")) {
+            if (job?.status !in setOf("unsupported", "device", "cpu")) {
                 EnfoldButton(onClick = ::organize, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Text(stringResource(if (notice == null) R.string.recovery_organize else R.string.organizer_retry),
                         textAlign = TextAlign.Center)

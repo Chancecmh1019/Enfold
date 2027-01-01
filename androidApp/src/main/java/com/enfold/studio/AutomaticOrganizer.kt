@@ -181,6 +181,7 @@ internal class AutomaticOrganizer(
                 R.string.organizer_output_failed -> "output_failed"
                 R.string.organizer_memory -> "memory"
                 R.string.organizer_timeout -> "timeout"
+                R.string.local_ai_cpu_unsupported -> "cpu"
                 else -> "failed"
             })
         } catch (_: OutOfMemoryError) {
@@ -215,7 +216,11 @@ internal class AutomaticOrganizer(
         if (source.isBlank()) return job.copy(status = if (row.canRecognize() && row.ocrState == "failed") "ocr_failed"
             else if (row.kind == "file" && row.voiceSource() == null) "unsupported" else "empty")
         LocalSummary.unavailable(app)?.let {
-            return job.copy(status = if (it == R.string.local_ai_device) "device" else "text_model")
+            return job.copy(status = when (it) {
+                R.string.local_ai_device -> "device"
+                R.string.local_ai_cpu_unsupported -> "cpu"
+                else -> "text_model"
+            })
         }
         val saved = try { memory.load() } catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { OrganizerMemory() }

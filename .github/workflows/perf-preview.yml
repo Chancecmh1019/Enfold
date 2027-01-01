@@ -1,0 +1,64 @@
+name: Enfold optimized model preview
+on:
+  push:
+    branches: ['ci/enfold-native-*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check ordinary debug APK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
+          python3 -B scripts/check-offline.py
+          ./gradlew --no-daemon --max-workers=3 :androidApp:assembleDebug :androidApp:testDebugUnitTest :androidApp:lintDebug
+          bash scripts/check-apk.sh androidApp/build/outputs/apk/debug/androidApp-debug.apk
+      - name: Prepare pinned model and Android NDK inputs
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'ndk;28.2.13676358' 'cmake;3.22.1'
+          bash scripts/prepare-local-ai.sh --realigned
+          bash scripts/prepare-test-speech.sh
+      - name: Build non-debuggable preview
+        run: |
+          ./gradlew --no-daemon --max-workers=4 -PenfoldReAlignedTest=true -PenfoldSpeechTest=true -PenfoldPerfRevision="$GITHUB_SHA" :androidApp:assemblePreview :androidApp:lintPreview
+          test -z "$(git status --porcelain)"
+      - name: Verify ARM flags, assets, APK and signature
+        run: |
+          set -euo pipefail
+          apk=androidApp/build/outputs/apk/preview/androidApp-preview.apk
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          "$tools/apksigner" verify --print-certs "$apk"
+          badging=$("$tools/aapt" dump badging "$apk")
+          grep -F "package: name='com.enfold.studio' versionCode='1' versionName='0.0.1'" <<< "$badging"
+          if grep -q '^application-debuggable' <<< "$badging"; then
+            echo "::error::Preview APK must not be debuggable."
+            exit 1
+          fi
+          mkdir -p verified-download
+          python3 -B scripts/check-native-perf.py androidApp/.cxx | tee verified-download/NATIVE-FLAGS.txt
+          bash scripts/check-apk.sh "$apk"
+          python3 -B scripts/check-model-preview.py "$apk"
+          short=${GITHUB_SHA:0:7}
+          cp "$apk" "verified-download/Enfold-Preview-0.0.1-${short}-ARM64.apk"
+          printf '%s\n' "$GITHUB_SHA" > verified-download/BUILD-SHA.txt
+          (cd verified-download && sha256sum *.apk > APK-SHA256.txt)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Enfold-Optimized-Preview-ARM64-${{ github.sha }}
+          path: verified-download/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5

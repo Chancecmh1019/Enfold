@@ -17,10 +17,10 @@ later ff79b67 APK. The shipped APK is not a substitute for a source backup.
   and indented outlines are shown only when the source contains that structure.
 - OpenCC4J normalization is limited to new Mandarin drafts and transcripts. Raw
   input and existing user edits are not normalized.
-- ReAligned is an opt-in ARM64 debug profile. No model is downloaded by the
+- ReAligned is an opt-in ARM64 preview profile. No model is downloaded by the
   installed app. Prepare it with `bash scripts/prepare-local-ai.sh --realigned`
   and build with
-  `./gradlew -PenfoldReAlignedTest=true :androidApp:assembleDebug`.
+  `./gradlew -PenfoldReAlignedTest=true :androidApp:assemblePreview`.
 - Also rebuilt: pinned inbox filters with a scroll-under backdrop, and an opt-in
   organizer draft with a grammar-constrained title/category and verbatim
   evidence chosen by index. Source outlines are presented as an indented
@@ -34,12 +34,12 @@ Keep signing keys, model weights, user captures, and APKs out of Git. Do not
 release a test build until its source commit is present on the remote and a
 fresh checkout can be verified against that commit. Keep release signing on main.
 
-To include offline Mandarin recognition in the debug preview:
+To include offline Mandarin recognition in the non-debuggable preview:
 
 ```sh
 bash scripts/prepare-test-speech.sh
 bash scripts/prepare-local-ai.sh --realigned
-./gradlew -PenfoldSpeechTest=true -PenfoldReAlignedTest=true :androidApp:assembleDebug
+./gradlew -PenfoldSpeechTest=true -PenfoldReAlignedTest=true :androidApp:assemblePreview
 ```
 
 The speech asset is fetched from the official Vosk model list, hash checked at

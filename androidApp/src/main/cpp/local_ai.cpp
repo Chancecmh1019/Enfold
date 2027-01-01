@@ -1,3 +1,7 @@
+#if !defined(__OPTIMIZE__)
+#error "enfold_ai must be compiled with optimization"
+#endif
+#include "ggml_build_info.h"
 #include <jni.h>
 #include <llama.h>
 #include <ggml-backend.h>
@@ -17,7 +21,7 @@ struct NativeTiming {
     JNIEnv *env;
     jlongArray output;
     Clock::time_point start = Clock::now();
-    jlong value[12] = {};
+    jlong value[13] = {};
     NativeTiming(JNIEnv *env, jlongArray output) : env(env), output(output) {
 #if defined(__OPTIMIZE__)
         value[0] = 1;
@@ -27,8 +31,8 @@ struct NativeTiming {
     }
     ~NativeTiming() {
         value[9] = us(start);
-        if (output && !env->ExceptionCheck() && env->GetArrayLength(output) == 12)
-            env->SetLongArrayRegion(output, 0, 12, value);
+        if (output && !env->ExceptionCheck() && env->GetArrayLength(output) == 13)
+            env->SetLongArrayRegion(output, 0, 13, value);
     }
     static jlong us(Clock::time_point started) {
         return std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - started).count();
@@ -46,6 +50,9 @@ ws ::= [ \t\r\n]{0,8}
 )gbnf";
 std::once_flag backend;
 void quiet(ggml_log_level, const char *, void *) {}
+void init_cpu() {
+    std::call_once(backend, [] { llama_log_set(quiet, nullptr); llama_backend_init(); });
+}
 
 struct Decode {
     llama_batch batch;
@@ -65,6 +72,18 @@ struct Decode {
     }
 };
 }  // namespace
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_enfold_studio_LocalSummary_nativeBuildInfo(JNIEnv *env, jobject) {
+    try {
+        init_cpu();
+        const auto info = std::string("ggml_cxx_flags=") + kGgmlBuildFlags +
+            "\nllama_system_info=" + llama_print_system_info();
+        return env->NewStringUTF(info.c_str());
+    } catch (...) {
+        return nullptr;
+    }
+}
 
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_enfold_studio_LocalSummary_nativeSummarize(
@@ -93,7 +112,7 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         std::string input(size, '\0');
         env->GetByteArrayRegion(prompt, 0, size, reinterpret_cast<jbyte *>(input.data()));
         if (env->ExceptionCheck()) return nullptr;
-        std::call_once(backend, [] { llama_log_set(quiet, nullptr); llama_backend_init(); });
+        init_cpu();
         timing.value[1] = ggml_backend_dev_by_type(GGML_BACKEND_DEVICE_TYPE_CPU) != nullptr ? 1 : 0;
         timing.value[10] = 2;
         const char *location = env->GetStringUTFChars(path, nullptr);
@@ -143,6 +162,7 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
             timing.value[5] = NativeTiming::us(prefillStart);
             if (failed) { stop(); return nullptr; }
             offset += chunk;
+            timing.value[12] = offset;
         }
         timing.value[10] = 6;
         std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(

@@ -5,6 +5,7 @@
     <string name="local_ai_checking">Checking model availability…</string>
     <string name="local_ai_ready">Included model is ready. Text stays on this device.</string>
     <string name="local_ai_not_packaged">This version does not include local AI on this device.</string>
+    <string name="local_ai_cpu_unsupported">Local AI is not supported on this phone.</string>
     <string name="local_ai_device">Local AI needs a supported 64-bit device with more memory.</string>
     <string name="local_ai_delivery">Google Play installs the model with Enfold. No account, model file or checksum entry is needed.</string>
     <string name="local_ai_excerpt">Only the first %1$d characters are used.</string>

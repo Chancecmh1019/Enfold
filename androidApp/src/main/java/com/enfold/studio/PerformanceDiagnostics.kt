@@ -91,7 +91,8 @@ internal fun PerformanceDiagnostics() {
                 if (ocrTiming.result == "not_started") ocrTiming.result = "setup_failed"
             } finally {
                 val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-                val header = "device=${Build.MANUFACTURER} ${Build.MODEL} sdk=${Build.VERSION.SDK_INT} debuggable=$debuggable"
+                val header = "device=${Build.MANUFACTURER} ${Build.MODEL} sdk=${Build.VERSION.SDK_INT} " +
+                    "build_type=${BuildConfig.BUILD_TYPE} sha=${BuildConfig.PERF_REVISION} debuggable=$debuggable"
                 result = "$header\n${if (model) modelTiming.report() else ocrTiming.report()}"
                 running = false
             }

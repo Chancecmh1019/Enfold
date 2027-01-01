@@ -7,6 +7,10 @@ plugins {
 val includeLocalAi = providers.gradleProperty("enfoldLocalAi").orNull == "true"
 val reAlignedPreview = providers.gradleProperty("enfoldReAlignedTest").orNull == "true"
 val speechPreview = providers.gradleProperty("enfoldSpeechTest").orNull == "true"
+val perfRevision = providers.gradleProperty("enfoldPerfRevision").orElse("local").get()
+require(perfRevision == "local" || perfRevision.matches(Regex("[a-f0-9]{7,40}"))) {
+    "Use a Git commit SHA for enfoldPerfRevision."
+}
 require(!(includeLocalAi && reAlignedPreview)) { "Use one optional AI profile at a time." }
 val llamaRevision = "c5d32a1369bd50305e1371f745d0068dea36de29"
 android {
@@ -18,6 +22,7 @@ android {
         targetSdk = 36
         versionName = "0.0.1"
         versionCode = 1
+        buildConfigField("String", "PERF_REVISION", "\"$perfRevision\"")
     }
     val releaseStore = providers.environmentVariable("ENFOLD_RELEASE_STORE_FILE")
     val releasePassword = providers.environmentVariable("ENFOLD_KEYSTORE_PASSWORD")
@@ -35,8 +40,14 @@ android {
         isDebuggable = false
         isMinifyEnabled = false
     }
+    buildTypes.create("preview") {
+        initWith(buildTypes.getByName("release"))
+        signingConfig = signingConfigs.getByName("debug")
+        isDebuggable = false
+        matchingFallbacks += listOf("release")
+    }
     if (speechPreview) {
-        sourceSets.getByName("debug").assets.srcDir("src/speechPreview/assets")
+        sourceSets.getByName("preview").assets.srcDir("src/speechPreview/assets")
         require(file("src/speechPreview/assets/vosk-model-small-cn-0.22.zip").length() == 43898754L) {
             "Run scripts/prepare-test-speech.sh first."
         }
@@ -44,7 +55,7 @@ android {
     if (includeLocalAi || reAlignedPreview) {
         if (includeLocalAi) assetPacks += setOf(":local_ai")
         if (reAlignedPreview) {
-            sourceSets.getByName("debug").assets.srcDir("src/reAlignedPreview/assets")
+            sourceSets.getByName("preview").assets.srcDir("src/reAlignedPreview/assets")
             androidResources.noCompress += "gguf"
             require(file("src/reAlignedPreview/assets/ReAligned-Qwen3.5-0.8B-Q4_K.gguf").length() == 527502816L) {
                 "Run scripts/prepare-local-ai.sh --realigned first."
@@ -58,16 +69,20 @@ android {
         defaultConfig.externalNativeBuild.cmake {
             abiFilters += if (reAlignedPreview) setOf("arm64-v8a") else setOf("arm64-v8a", "x86_64")
             arguments += listOf("-DENFOLD_LLAMA_SOURCE=${llamaSource.absolutePath}", "-DANDROID_STL=c++_static",
-                "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON")
+                "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON", "-DCMAKE_BUILD_TYPE=Release")
+            cppFlags += "-O3"
         }
         externalNativeBuild.cmake {
             path = file("src/main/cpp/CMakeLists.txt")
             version = "3.22.1"
         }
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
 androidComponents {
+    beforeVariants(selector().withBuildType("preview")) { variant ->
+        variant.enable = reAlignedPreview || speechPreview
+    }
     beforeVariants(selector().withBuildType("release")) { variant ->
         if (reAlignedPreview || speechPreview) variant.enable = false
     }

@@ -5,6 +5,7 @@
     <string name="local_ai_checking">正在檢查模型…</string>
     <string name="local_ai_ready">內附模型可使用，文字只留在這部裝置。</string>
     <string name="local_ai_not_packaged">這個版本未提供適用於此裝置的本地模型。</string>
+    <string name="local_ai_cpu_unsupported">這支手機不支援本地 AI 所需的處理器指令。</string>
     <string name="local_ai_device">本地模型需要受支援的 64 位元裝置及更多記憶體。</string>
     <string name="local_ai_delivery">Google Play 會隨 Enfold 安裝模型，不用登入、找檔案或填入校驗碼。</string>
     <string name="local_ai_excerpt">只使用前 %1$d 個字元。</string>
