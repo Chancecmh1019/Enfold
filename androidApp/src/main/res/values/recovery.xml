@@ -2,6 +2,7 @@
     <string name="about_enfold">About Enfold</string>
     <string name="about_action">About</string>
     <string name="enfold_version">Version %1$s</string>
+    <string name="collection_add_short">Add</string>
     <string name="add_to_collection_recovery">Add to collection</string>
     <string name="collection_all_added">%1$s: already added</string>
     <string name="no_items_to_add">All available items are already in this collection.</string>
