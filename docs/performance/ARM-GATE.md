@@ -40,9 +40,12 @@ On the same phone, use Settings > Diagnostics > Test model. Paste the second
 run as the warm result; paste the first as well if it copied the model.
 Keep the same energy mode if known. This preview uses a CI debug signing
 certificate, not the release key; it cannot update an app with an unrelated
-certificate. Do not uninstall existing data to run this test. Use a
-separate Android user/profile if previously available and supported, or a
-clean test device. For the gate comparison use the original A069P.
+certificate. Android checks signatures for the application ID across users;
+a work profile is not a way to install an incompatible signature. Do not
+uninstall an installation with captures or other state to run this test.
+Use the original A069P for this gate only if its current installation can be
+replaced without data loss. A clean second device can test compatibility but
+does not replace the A069P comparison.
 
 Target: at least 60 prefill tok/s, not a measured expectation. Below 30,
 inspect the saved compile evidence and device report before proceeding.
