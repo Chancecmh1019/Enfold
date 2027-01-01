@@ -2,6 +2,7 @@
 """Record the real launcher handoff and verify the capture entry remains direct."""
 import importlib.util
 import json
+import shlex
 from pathlib import Path
 import subprocess
 import sys
@@ -57,6 +58,27 @@ def record(output, name, trigger):
         raise RuntimeError(f"Empty launch recording: {name}")
 
 
+def capture_palette(output, name):
+    png = ui.adb("exec-out", "screencap", "-p", binary=True)
+    (output / f"{name}.png").write_bytes(png)
+    # Compare the settled horizon, not the Android bars or the system launcher.
+    return subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "image2pipe", "-i", "pipe:",
+         "-vf", "crop=iw*0.8:ih*0.15:iw*0.1:ih*0.80,scale=48:18",
+         "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-threads", "1", "pipe:"],
+        input=png, capture_output=True, check=True, timeout=15,
+    ).stdout
+
+
+def install_brand_color_fixture():
+    # This is the production preference layout, seeded only in the disposable
+    # debug APK so both branches are checked on the same wallpaper/configuration.
+    command = shlex.join(["run-as", ui.PACKAGE, "sh", "-c",
+                          "mkdir -p shared_prefs && cat > shared_prefs/appearance.xml"])
+    xml = b'<map><boolean name="dynamic_color" value="false" /></map>'
+    subprocess.run(["adb", "shell", command], input=xml, check=True, timeout=10)
+
+
 def cold():
     ui.shell("am", "force-stop", ui.PACKAGE)
     ui.shell("input", "keyevent", "KEYCODE_HOME")
@@ -76,6 +98,7 @@ def main():
     cold()
     record(output, "first-run", launcher)
     wait_exact("留存重要資訊", "繼續設定")
+    wallpaper_palette = capture_palette(output, "first-run-system-colors")
     ui.tap_label("繼續設定")
     wait_exact("選擇語言")
     ui.tap_label("略過")
@@ -136,14 +159,29 @@ def main():
     tap_launcher_icon()
     wait_exact("收件匣", "收藏集", "設定")
     ui.wait_labels(sample)
+    ui.shell("pm", "clear", ui.PACKAGE)
+    ui.zh_tw()
+    cold()
+    install_brand_color_fixture()
+    launcher()
+    wait_exact("留存重要資訊", "繼續設定")
+    time.sleep(1.6)
+    brand_palette = capture_palette(output, "first-run-brand-colors")
+    if len(wallpaper_palette) != 48 * 18 * 3 or len(brand_palette) != len(wallpaper_palette):
+        raise RuntimeError("Could not decode settled launch palette evidence")
+    palette_delta = sum(abs(left - right) for left, right in zip(wallpaper_palette, brand_palette)) / len(brand_palette)
+    if palette_delta < 1.0:
+        raise RuntimeError(f"The stock AOSP wallpaper and brand launch render match: delta {palette_delta:.3f}")
     (output / "launch-review.json").write_text(json.dumps({
         "api": 35,
         "locale": "zh-TW",
+        "settledHorizonMeanRgbAbsoluteDifference": round(palette_delta, 3),
         "verified": ["first-run language selection", "next cold launch enters inbox",
                      "capture intent opens capture sheet", "zero animation scale enters inbox",
                      "zero animation scale first-run artwork continues to language",
                      "dark 200 percent first-run artwork continues to language",
-                     "share before first launcher visit keeps the capture and first use runs only once"],
+                     "share before first launcher visit keeps the capture and first use runs only once",
+                     "stock wallpaper and brand-colored launch render differently"],
         "visual_evidence": "See attached real emulator recordings.",
     }, indent=2) + "\n")
 
