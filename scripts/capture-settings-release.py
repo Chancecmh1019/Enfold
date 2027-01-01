@@ -567,11 +567,12 @@ def review(apk, output, collections_only=False):
 
         def inbox_ready():
             tree = ui.snapshot()
-            if ui.has_labels(tree, "收件匣", "收藏集", SETTINGS) and ui.where_is_app():
-                return tree
+            # Onboarding prose mentions all three tabs, but does not expose them as actions.
             for node in ui.matching(tree, ("略過",), ui.PACKAGE):
                 if ui.click_node(node):
-                    break
+                    return None
+            if {"收件匣", "收藏集", SETTINGS}.issubset(labels(tree)) and ui.where_is_app():
+                return tree
             return None
 
         ui.poll("first-run skip or Inbox navigation", inbox_ready, seconds=80)
