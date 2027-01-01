@@ -11,12 +11,16 @@ class ReleaseCapabilityPolicyTest {
         assertFalse(result.showDiagnostics)
         assertFalse(result.showOrganizationExperiment)
         assertFalse(result.mayGenerate(needsTranscript = false))
+        assertFalse(result.mayRunBackground(needsTranscript = false))
+        assertFalse(result.mayRunBackground(needsTranscript = true))
     }
 
     @Test fun modelsEnableOnlyTheWorkThePackageCanPerform() {
         val speechOnly = ReleaseCapabilities.from("preview", organizerUsable = false, speechUsable = true)
         assertTrue(speechOnly.canTranscribe)
         assertFalse(speechOnly.mayGenerate(needsTranscript = false))
+        assertTrue(speechOnly.mayRunBackground(needsTranscript = true))
+        assertFalse(speechOnly.mayRunBackground(needsTranscript = false))
         assertTrue(speechOnly.showDiagnostics)
         assertFalse(speechOnly.showOrganizationExperiment)
 

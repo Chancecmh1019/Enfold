@@ -8,6 +8,9 @@ internal data class ReleaseCapabilities(
 ) {
     fun mayGenerate(needsTranscript: Boolean): Boolean = canOrganize && (!needsTranscript || canTranscribe)
 
+    fun mayRunBackground(needsTranscript: Boolean): Boolean =
+        if (needsTranscript) canTranscribe else canOrganize
+
     companion object {
         val Unavailable = ReleaseCapabilities(false, false, false, false)
 

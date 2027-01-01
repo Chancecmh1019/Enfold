@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -16,15 +17,17 @@ internal val LocalReleaseCapabilities = compositionLocalOf { ReleaseCapabilities
 internal fun rememberReleaseCapabilities(): ReleaseCapabilities {
     val context = LocalContext.current.applicationContext
     val capabilities by produceState(ReleaseCapabilities.Unavailable, context) {
-        value = withContext(Dispatchers.IO) {
-            val organizer = LocalSummary.unavailable(context) == null
-            // Only the existing preview variant may provide a packaged speech asset.
-            // Release checks only for a compatible model already prepared on this device.
-            val preparedSpeech = ModelFiles(File(context.filesDir, "models")).packages()
-                .any { it.name == BundledVoicePreview.sha && File(it, "package").length() == 43_898_754L }
-            val speech = preparedSpeech || (BuildConfig.BUILD_TYPE == "preview" && BundledVoicePreview.available(context))
-            ReleaseCapabilities.from(BuildConfig.BUILD_TYPE, organizer, speech)
-        }
+        value = probeReleaseCapabilities(context)
     }
     return capabilities
+}
+
+internal suspend fun probeReleaseCapabilities(context: Context): ReleaseCapabilities = withContext(Dispatchers.IO) {
+    val organizer = LocalSummary.unavailable(context) == null
+    // Only the existing preview variant may provide a packaged speech asset.
+    // Release checks only for a compatible model already prepared on this device.
+    val preparedSpeech = ModelFiles(File(context.filesDir, "models")).packages()
+        .any { it.name == BundledVoicePreview.sha && File(it, "package").length() == 43_898_754L }
+    val speech = preparedSpeech || (BuildConfig.BUILD_TYPE == "preview" && BundledVoicePreview.available(context))
+    ReleaseCapabilities.from(BuildConfig.BUILD_TYPE, organizer, speech)
 }

@@ -43,6 +43,7 @@ internal class AutomaticOrganizer(
 ) {
     private val directory = File(app.noBackupFilesDir, "organizer-jobs")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val availableWork = scope.async(start = CoroutineStart.LAZY) { probeReleaseCapabilities(app) }
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private val epoch = MutableStateFlow(0L)
     val updates = epoch.asStateFlow()
@@ -51,15 +52,17 @@ internal class AutomaticOrganizer(
     private val active = MutableStateFlow<Map<String, OrganizerPhase>>(emptyMap())
 
     fun start() {
-        scope.launch { store.changes.collect { wake.trySend(Unit) } }
         scope.launch {
+            val capabilities = availableWork.await()
+            if (!capabilities.canOrganize && !capabilities.canTranscribe) return@launch
+            launch { store.changes.collect { wake.trySend(Unit) } }
             for (signal in wake) {
                 try {
                     val ids = directory.list().orEmpty()
                         .filter { it.endsWith(".json") }.sorted()
                         .map { it.removeSuffix(".json") }.filter(ID::matches)
                     forEachOrganizerJob(ids, organizerPipelineWidth(app)) { id ->
-                        read(id)?.let { process(it) }
+                        read(id)?.let { process(it, capabilities) }
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -71,15 +74,28 @@ internal class AutomaticOrganizer(
         }
     }
 
-    // Invoked under the capture lock before the database insert; reads wait for that lock.
+    // Staging is requested under the capture lock. Reopen committed rows after
+    // capability probing; an unavailable engine does not create an unusable job.
     fun stage(rows: List<Capture>) {
-        rows.forEach { row -> put(OrganizationJob(row.id)) }
+        val ids = rows.map(Capture::id)
+        scope.launch {
+            val capabilities = availableWork.await()
+            if (!capabilities.canOrganize && !capabilities.canTranscribe) return@launch
+            for (id in ids) {
+                val row = store.findCurrentForOrganizer(id) ?: continue
+                if (!row.allowsOrganization() || !capabilities.mayRunBackground(row.needsOrganizerTranscript())) continue
+                synchronized(disk) {
+                    if (read(id) == null) put(OrganizationJob(id))
+                }
+            }
+            wake.trySend(Unit)
+        }
     }
 
     fun request(id: String, skipMemory: Boolean, force: Boolean = false) {
         scope.launch {
             val row = store.findCurrentForOrganizer(id)
-            if (row == null || !row.allowsOrganization()) return@launch
+            if (row == null || !availableWork.await().mayGenerate(row)) return@launch
             val old = read(id)
             // Never enqueue a second job for the same item.
             if (old?.status !in setOf("running", "queued", "transcribing")) {
@@ -215,12 +231,13 @@ internal class AutomaticOrganizer(
         epoch.update { it + 1 }
     }
 
-    private suspend fun process(stored: OrganizationJob) {
+    private suspend fun process(stored: OrganizationJob, capabilities: ReleaseCapabilities) {
         val row = store.findCurrentForOrganizer(stored.id)
         if (row == null || !row.allowsOrganization()) {
             remove(stored.id)
             return
         }
+        if (!capabilities.mayRunBackground(row.needsOrganizerTranscript())) return
         val job = if (stored.status in setOf("done", "empty", "ocr_failed", "unsupported", "abstained") &&
             stored.fingerprint != null && stored.fingerprint != fingerprint(row)) {
             OrganizationJob(stored.id, skipMemory = stored.skipMemory,
@@ -343,6 +360,8 @@ internal class AutomaticOrganizer(
             preferences = context.preferences.size, references = context.relatedTitles.size,
             partial = input.partial || evidence?.partial == true)
     }
+
+    private fun Capture.needsOrganizerTranscript(): Boolean = voiceSource() != null && transcript().isNullOrBlank()
 
     private fun organizationSource(row: Capture): String {
         val main = listOfNotNull(row.text, row.searchableOcr(), row.transcript())

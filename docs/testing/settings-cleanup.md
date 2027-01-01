@@ -45,3 +45,8 @@ requires confirmation and does not delete its captures.
 The Inbox stays mounted at its original position while the separate detail
 sheet opens or dismisses. The sheet's own scrim and header do not change the
 Inbox title, toolbar, scroll position, or content inset.
+
+The background dispatcher also checks the installed capability. It does not
+stage new model work in the model-less build; stored drafts and queued state
+are not erased. A speech-only configuration can transcribe recordings that
+need a transcript without scheduling text organization for ordinary captures.
