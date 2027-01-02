@@ -60,9 +60,9 @@ if (includePlayAi) {
         val license = assets.resolve(legal[0] as String).readBytes()
         require(MessageDigest.getInstance("SHA-256").digest(license).joinToString("") { "%02x".format(it) }
             == entry["licenseSha256"]) { "Wrong license text for ${entry["pack"]}." }
-        val notice = assets.resolve("NOTICE.txt").readText()
+        val notice = assets.resolve(legal[1] as String).readText()
         require(notice.contains(entry["source"] as String) && notice.contains(entry["revision"] as String)) {
-            "NOTICE must include the pinned upstream source and revision for ${entry["pack"]}."
+            "Pack notice must include the pinned upstream source and revision for ${entry["pack"]}."
         }
         val allowed = setOf(entry["file"]) + legal
         require(assets.list()?.toSet() == allowed) { "Unexpected assets in ${entry["pack"]}." }
