@@ -92,7 +92,7 @@ internal object LocalSummary {
         withContext(Dispatchers.IO) {
             inferenceLane.withLock {
                 if (!supportsSmartModel(context)) return@withLock false
-                val format = model.promptFormat()
+                val format = model.format
                 val source = CoverageOrganizer.prepare("此為內建測試。請在一月十五日下午三點前完成報名。")
                 val window = source.windows.single()
                 val locale = java.util.Locale.TAIWAN
@@ -103,7 +103,7 @@ internal object LocalSummary {
                     result.invokeOnCancellation { cancelled.set(true) }
                     result.resumeWith(runCatching {
                         val response = nativeSummarize(file.path, prompt, cancelled, window.core.size, true,
-                            format == OrganizerPromptFormat.Lfm, Runnable { }, 90_000L, timing.native,
+                            format.prependBos, Runnable { }, 90_000L, timing.native,
                             CoverageOrganizer.selectableMask(window), false) ?: return@runCatching false
                         CoverageOrganizer.readWindow(response.decodeToString(throwOnInvalidSequence = true),
                             window, source, locale)
@@ -257,7 +257,7 @@ internal object LocalSummary {
         phase(OrganizerPhase.Reading)
         val installed = if (BuildConfig.PLAY_AI_DELIVERY || BuildConfig.SIDELOAD_AI_DELIVERY) SmartModelRuntime.get(context).installedFile()
             ?: throw OrganizerFailure(R.string.local_ai_not_packaged) else null
-        val format = installed?.model?.promptFormat() ?: OrganizerPromptFormat.Qwen
+        val format = installed?.model?.format ?: OrganizerPromptFormat.Qwen
         val file = try {
             installed?.file ?: modelPath(context, checkpoint(context) ?: earlier, timing)
         } catch (cancelled: CancellationException) {
@@ -282,7 +282,7 @@ internal object LocalSummary {
                 timing.invoked = true
                 val bytes = nativeSummarize(
                     file.path, adaptOrganizerPrompt(prompt, format), cancelled, coverage?.second?.core?.size ?: structure?.size ?: excerpts.size,
-                    coverage != null || structure != null, format == OrganizerPromptFormat.Lfm, Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) },
+                    coverage != null || structure != null, format.prependBos, Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) },
                     if (titleEvidence != null) 25_000L else nativeBudgetMs, timing.native,
                     coverage?.let { CoverageOrganizer.selectableMask(it.second) } ?: 0, titleEvidence != null,
                 ) ?: throw OrganizerFailure(
