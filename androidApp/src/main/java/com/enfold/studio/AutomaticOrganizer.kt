@@ -456,7 +456,11 @@ internal class AutomaticOrganizer(
         val source = organizationSource(row)
         if (source.isBlank()) return job.copy(status = if (row.kind == "file" && row.voiceSource() == null) "unsupported"
             else "empty")
-        val input = CoverageOrganizer.prepare(source, webDocument = row.kind == "url")
+        // Geometry belongs only to pristine OCR, never to user-edited or combined text.
+        val layoutMask = if (row.kind == "image" && source == row.ocrText) {
+            store.organizerLayout(row)?.let { OrganizerImageChrome.anchors(source, row.name, it) }.orEmpty()
+        } else emptySet()
+        val input = CoverageOrganizer.prepare(source, webDocument = row.kind == "url", knownChrome = layoutMask)
         reportCoverage(input.coverage(0))
         LocalSummary.unavailable(app)?.let {
             return job.copy(status = when (it) {
@@ -489,7 +493,7 @@ internal class AutomaticOrganizer(
         // Only cache immutable slices from one version, model, source, and prompt context.
         val windowKey = modelKey?.let {
             organizationDigest(JSONArray(listOf(BuildConfig.VERSION_CODE, job.ticket, expectedFingerprint,
-                locale.toString(), context.toString(), terms, job.force, it)).toString())
+                locale.toString(), context.toString(), terms, job.force, it, input.decorations.sorted())).toString())
         }
         val windows = input.windows.withIndex().associate { it.value to it.index }
         val batch = OrganizerBatchBudget(android.os.SystemClock::elapsedRealtime)

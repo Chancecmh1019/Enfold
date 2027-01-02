@@ -15,7 +15,10 @@ internal class IncompleteOrganizerSource : Exception()
  * Physical source lines are the evidence anchors. A very long line can occupy several
  * prompts, but a selection still refers to the unbroken original, never a fragment.
  */
-internal data class OrganizerSlice(val anchor: Int, val raw: String, val selectable: Boolean = raw.isNotBlank())
+internal data class OrganizerSlice(
+    val anchor: Int, val raw: String, val selectable: Boolean = raw.isNotBlank(),
+    val omitPromptText: Boolean = false,
+)
 internal data class OrganizerWindow(
     val before: OrganizerSlice?, val core: List<OrganizerSlice>, val after: OrganizerSlice?,
 )
@@ -57,7 +60,7 @@ internal object CoverageOrganizer {
     }
 
     fun prepare(source: String, webDocument: Boolean = false, grounded: Boolean = false,
-        provenance: Boolean = false,
+        provenance: Boolean = false, knownChrome: Set<Int> = emptySet(),
     ): CompleteOrganizerSource {
         if (source.length > SOURCE_CHAR_LIMIT || '\u0000' in source) throw IncompleteOrganizerSource()
         // Keep empty lines and line separators as exact source data. Encoded prompt values
@@ -66,25 +69,27 @@ internal object CoverageOrganizer {
         val lines = physical.map { it.trimEnd('\r', '\n') }
         val scope = if (provenance) labeledPrimaryScope(lines) else null
         val seen = hashSetOf<String>()
-        val decorations = if (grounded || provenance) lines.mapIndexedNotNull { index, line ->
+        val inferredDecorations = if (grounded || provenance) lines.mapIndexedNotNull { index, line ->
             val ignore = isDecoration(line, webDocument) || scope != null && index + 1 !in scope ||
                 provenance && line.isNotBlank() && !seen.add(line.trim())
             (index + 1).takeIf { ignore }
         }.toSet() else emptySet()
+        val decorations = inferredDecorations + knownChrome.filter { it in 1..lines.size }
         val groups = mutableListOf<List<OrganizerSlice>>()
         var core = mutableListOf<OrganizerSlice>()
         var used = 0
         physical.forEachIndexed { index, physicalLine ->
             val selectable = index + 1 !in decorations && (!webDocument || !webBoilerplate(lines[index]))
             for (slice in slices(physicalLine)) {
-                val budget = encode(slice).encodeToByteArray().size + 16
+                val omit = index + 1 in knownChrome
+                val budget = encode(if (omit) "" else slice).encodeToByteArray().size + 16
                 if (core.size == CORE_LINES || used + budget > CORE_BUDGET) {
                     groups += core
                     if (groups.size >= MAX_WINDOWS) throw IncompleteOrganizerSource()
                     core = mutableListOf()
                     used = 0
                 }
-                core += OrganizerSlice(index + 1, slice, selectable && slice.isNotBlank())
+                core += OrganizerSlice(index + 1, slice, selectable && slice.isNotBlank(), omitPromptText = omit)
                 used += budget
             }
         }
@@ -144,12 +149,12 @@ internal object CoverageOrganizer {
             "Prefer $language; Chinese must be Taiwan Traditional Chinese. Context is not selectable." +
             (if (force) " The user explicitly requests organization. If even one line has meaning, include it under key." else "")
         val user = buildString {
-            window.before?.let { appendLine("Previous context: ${encode(it.raw)}") }
+            window.before?.takeUnless(OrganizerSlice::omitPromptText)?.let { appendLine("Previous context: ${encode(it.raw)}") }
             window.core.forEachIndexed { index, slice ->
                 val label = if (slice.selectable) "" else " (not selectable)"
-                appendLine("${index + 1}$label: ${encode(slice.raw)}")
+                appendLine("${index + 1}$label: ${encode(if (slice.omitPromptText) "" else slice.raw)}")
             }
-            window.after?.let { appendLine("Following context: ${encode(it.raw)}") }
+            window.after?.takeUnless(OrganizerSlice::omitPromptText)?.let { appendLine("Following context: ${encode(it.raw)}") }
             val safePrefs = preferences.take(2).map { it.take(48).trimEnd { char -> char.isHighSurrogate() } }
             if (safePrefs.isNotEmpty()) appendLine("Presentation preferences only: ${safePrefs.joinToString(", ", transform = ::encode)}")
         }
@@ -312,10 +317,10 @@ internal object CoverageOrganizer {
         val used = hashSetOf<Int>()
         val excerpts = mutableListOf<OrganizedItem>()
         for (index in lines.indices) {
-            if (index + 1 in used || webBoilerplate(lines[index])) continue
+            if (index + 1 in used || index + 1 in source.decorations || webBoilerplate(lines[index])) continue
             for (end in index..minOf(index + 2, lines.lastIndex)) {
                 val line = lines[end]
-                if (end + 1 in used || webBoilerplate(line)) break
+                if (end + 1 in used || end + 1 in source.decorations || webBoilerplate(line)) break
                 if (end > index) {
                     val previous = lines[end - 1].trimEnd()
                     // A short standalone sign heading is not a wrapped prose line.
