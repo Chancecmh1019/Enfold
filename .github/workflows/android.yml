@@ -22,6 +22,7 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install --no-install-recommends -y python3-tk
           /usr/bin/python3 -B scripts/check-offline.py
+          /usr/bin/python3 -B scripts/test-release-security.py
           /usr/bin/python3 -B scripts/check-design.py
           /usr/bin/python3 -B scripts/check-app-locales.py
           /usr/bin/python3 -B scripts/check-widget-contract.py
@@ -92,7 +93,7 @@ jobs:
             echo "::error::The APK must not require optional device hardware."
             exit 1
           fi
-          bash scripts/check-apk.sh "$apk"
+          bash scripts/check-apk.sh "$apk" offline --release
       - name: Verify release AAB signature, configuration and device support
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: |

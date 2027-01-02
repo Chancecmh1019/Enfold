@@ -71,6 +71,28 @@ make Google use that key for distribution.
    compatible signer lineage, and acceptable version codes all matter.
    Do not rotate or upgrade a signing key without planning cross-channel updates.
 
+## Distribution integrity and track test
+
+- CI verifies package, version, release-only flags, permitted network access,
+  the allowed externally visible components, and the pinned signer for the
+  two signed APKs. It also verifies the signed AAB; the Play-delivered signing
+  certificate is a separate owner check. See the
+  [defensive verification notes](release-integrity.md).
+- Do not enable Play-only installation requirements in the official sideload
+  APK. Do not treat Android's installer-name field, a local list of installed
+  packages, or code obfuscation as security attestation.
+- [ ] For a Play-only release, check **Protected with Play** for
+  [automatic protection](https://support.google.com/googleplay/android-developer/answer/10183279?hl=en-en).
+  Confirm eligibility, installer protection, and any separate runtime
+  anti-tamper option actually present before making a protection claim.
+  Keep telemetry off unless its effect on privacy and Data safety is reviewed.
+- [ ] Install the intended release from a regular Play test track on a
+  Play-certified phone. Verify first launch offline, normal capture and backup,
+  and signer/update continuity. Separately install the approved sideload
+  artifact on a disposable phone and verify it does not require Play or block
+  its official model-download flow. Document the exact artifact and outcome
+  for each lane; a local AAB/APK verification pass is not a Play-origin test.
+
 ## Owner-only: listing, disclosures, and release
 
 - [ ] Finish developer verification and required profile/contact details.
