@@ -301,6 +301,25 @@ def find_collection_delete_confirmation(tree):
     return next(iter(candidates.values())) if len(candidates) == 1 else None
 
 
+def settings_dock_identity():
+    """Return the visible Settings-tab and About hit bounds from the shared dock."""
+    def ready():
+        tree = ui.snapshot()
+        tags = {}
+        for node in ui.find_nodes(tree, ui.PACKAGE):
+            tag = node.get("resource-id", "").rsplit("/", 1)[-1]
+            if tag in ("enfold-chrome-glass", "enfold-chrome-flat", "enfold-dock-action"):
+                rect = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+                if len(rect) == 4 and rect[2] > rect[0] and rect[3] > rect[1]:
+                    tags[tag] = rect
+        about = find_about_dock_action(tree)
+        tier = next((tag for tag in tags if tag.startswith("enfold-chrome-")), None)
+        return (tier, tags[tier], tags["enfold-dock-action"]) if about is not None \
+            and tier and "enfold-dock-action" in tags else None
+
+    return ui.poll("Settings tab and right About action in the compact dock", ready, seconds=30)
+
+
 def evaluate_collections(output, shots):
     first, second = "CollectionFlowFixture", "CollectionSecondFixture"
 
@@ -1068,8 +1087,22 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
         ui.shell("input", "keyevent", "KEYCODE_BACK")
         ui.wait_labels(SETTINGS, "備份與匯出")
         for index, (key, title) in enumerate(ROUTES):
+            before_trash = settings_dock_identity() if key == "trash" else None
             seek(title)
             shots.append(capture(output, f"{prefix}-{key}.png", title, dark, scale))
+            if key == "trash":
+                if settings_dock_identity() != before_trash:
+                    raise RuntimeError("Trash dock changed the Settings tab, About hit bounds or material tier.")
+                if not dark and scale == 1.0:
+                    open_about_from_dock()
+                    ui.tap_reachable("隱私政策")
+                    page("隱私政策")
+                    ui.tap_label(BACK)
+                    ui.wait_labels("關於", "隱私政策", "第三方授權")
+                    ui.shell("input", "keyevent", "KEYCODE_BACK")
+                    page(title)
+                    if settings_dock_identity() != before_trash:
+                        raise RuntimeError("Closing About from Trash did not restore the shared dock.")
             if language_enabled and key == "appearance" and not dark and scale == 1.0:
                 ui.tap_reachable("應用程式語言")
                 ui.tap_reachable("日本語")

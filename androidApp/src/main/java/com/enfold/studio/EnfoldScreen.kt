@@ -179,6 +179,7 @@ internal fun EnfoldScreen(
         }
         var aboutPage by rememberSaveable { mutableStateOf<AboutPage?>(null) }
         var aboutDockOpen by rememberSaveable { mutableStateOf(false) }
+        var aboutReturnToTrash by rememberSaveable { mutableStateOf(false) }
         var selectedLicense by rememberSaveable { mutableStateOf<String?>(null) }
         var destinationBackwards by rememberSaveable { mutableStateOf(false) }
         var deletingCollectionIds by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
@@ -397,6 +398,7 @@ internal fun EnfoldScreen(
                 settingsCategory == SettingsCategory.About -> {
                     aboutPage = null
                     settingsCategory = null
+                    if (aboutReturnToTrash) navigate(Destination.Trash)
                     aboutDockOpen = true
                 }
                 else -> settingsCategory = null
@@ -916,36 +918,44 @@ internal fun EnfoldScreen(
                 else -> false
             }
         }) {
+            val settingsAction = destination == Destination.Settings || inTrash
             val panes: @Composable () -> Unit = {
                 AdaptivePanes(fold, destination, destinationBackwards, ::navigate, selectedRow?.id, listing, detail, settings,
                     searching = searching, selectionDock = selectionDock, reserveRailSelection = reserveRailSelection,
                     dismissDetail = ::closeDetail,
                     add = {
                         when {
-                            destination == Destination.Settings -> aboutDockOpen = true
+                            settingsAction -> {
+                                aboutReturnToTrash = inTrash
+                                aboutDockOpen = true
+                            }
                             inCollections && collection == null -> collectionEditor = ""
                             inCollections -> pickingMembers = true
                             else -> adding = true
                         }
                     },
                     addLabel = when {
-                        destination == Destination.Settings -> R.string.about_action
+                        settingsAction -> R.string.about_action
                         inCollections && collection == null -> R.string.new_collection
                         inCollections -> R.string.add_to_collection_recovery
                         else -> R.string.capture_wall
                     },
-                    addEnabled = destination == Destination.Settings || !state.busy, snackbar = snackbar)
+                    addEnabled = settingsAction || !state.busy, snackbar = snackbar)
             }
             panes()
         }
         if (aboutDockOpen) {
             fun openAboutPage(page: AboutPage) {
                 aboutDockOpen = false
+                if (inTrash) navigate(Destination.Settings)
                 selectedLicense = null
                 settingsCategory = SettingsCategory.About
                 aboutPage = page
             }
-            AboutEnfoldSheet(dismiss = { aboutDockOpen = false },
+            AboutEnfoldSheet(dismiss = {
+                aboutDockOpen = false
+                aboutReturnToTrash = false
+            },
                 openPrivacy = { openAboutPage(AboutPage.Policy) },
                 openLicenses = { openAboutPage(AboutPage.Licenses) })
         }
@@ -1317,6 +1327,19 @@ private fun AdaptivePanes(
     // Only the tab's content moves. All layouts share one transition owner and keep their chrome fixed.
     val tabMotion = Modifier.enfoldPageEnter(destination, reverse = reverse, animateInitial = false)
     var rotation by remember { mutableDoubleStateOf(0.0) }
+    val rollAngle = remember { { rotation.toFloat() } }
+    // Trash is a Settings destination, so both use exactly the same chrome identity.
+    val primaryDestination = if (destination == Destination.Trash) Destination.Settings else destination
+    val compactChrome: @Composable (Boolean) -> Unit = { glass ->
+        CompositionLocalProvider(LocalCaptureRoll provides rollAngle) {
+            DestinationBar(primaryDestination, navigate, add, addEnabled, addLabel, glass = glass)
+        }
+    }
+    val railChrome: @Composable (Boolean, Dp) -> Unit = { short, width ->
+        CompositionLocalProvider(LocalCaptureRoll provides rollAngle) {
+            DestinationRail(primaryDestination, short, width, navigate, add, addEnabled, addLabel)
+        }
+    }
     val contentRoll = remember(density.density) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -1364,8 +1387,9 @@ private fun AdaptivePanes(
 
         if (splitPanes && hasSelection) {
             Row(Modifier.offset(y = contentTop).height(contentHeight).fillMaxWidth()) {
-                DestinationRail(destination, short, railWidth, navigate, add, addEnabled, addLabel)
-                Box(Modifier.width(splitStart - railWidth).fillMaxHeight().then(tabMotion), contentAlignment = Alignment.TopEnd) {
+                railChrome(short, railWidth)
+                Box(Modifier.width(splitStart - railWidth).fillMaxHeight().nestedScroll(contentRoll).then(tabMotion),
+                    contentAlignment = Alignment.TopEnd) {
                     Box(Modifier.widthIn(max = 740.dp).fillMaxSize()) {
                         val pane = (splitStart - railWidth).coerceAtMost(740.dp)
                         val columns = adaptiveWorkspace(pane.value.toInt(), expanded = false, short = short,
@@ -1375,7 +1399,8 @@ private fun AdaptivePanes(
                 }
                 if (splitEnd > splitStart) Spacer(Modifier.width(splitEnd - splitStart)) else VerticalDivider()
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                    Box(Modifier.widthIn(max = 760.dp).fillMaxSize().enfoldPageEnter(selectedId ?: "detail")) {
+                    Box(Modifier.widthIn(max = 760.dp).fillMaxSize().nestedScroll(contentRoll)
+                        .enfoldPageEnter(selectedId ?: "detail")) {
                         detail(short, false, dismissDetail)
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(EnfoldDesign.large))
                     }
@@ -1427,11 +1452,10 @@ private fun AdaptivePanes(
                         }
                     }
                 }
-                val bodyAboveDock = destination == Destination.Trash
+                // Inset the end of scrollable content, not its viewport: Liquid chrome samples
+                // the actual content under the dock on every primary or nested workspace route.
                 val dockAwareBody: @Composable (Dp, @Composable () -> Unit) -> Unit = { inset, content ->
-                    CompositionLocalProvider(LocalFloatingChromeInset provides if (bodyAboveDock) 0.dp else inset) {
-                        Box(Modifier.fillMaxSize().padding(bottom = if (bodyAboveDock) inset else 0.dp)) { content() }
-                    }
+                    CompositionLocalProvider(LocalFloatingChromeInset provides inset, content = content)
                 }
                 val movingBody: @Composable () -> Unit = {
                     Box(Modifier.fillMaxSize().nestedScroll(contentRoll).then(tabMotion)) {
@@ -1442,7 +1466,7 @@ private fun AdaptivePanes(
                 }
                 if (useRail) {
                     Row(Modifier.fillMaxSize()) {
-                        DestinationRail(destination, short, railWidth, navigate, add, addEnabled, addLabel)
+                        railChrome(short, railWidth)
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                             val inset = if (reserveRailSelection) Editorial.filterBarTouch + 24.dp *
                                 (density.fontScale - 1f).coerceAtLeast(0f) else 0.dp
@@ -1467,11 +1491,7 @@ private fun AdaptivePanes(
                                 .padding(start = EnfoldDesign.large, end = EnfoldDesign.large, bottom = bottom))
                             val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
                             if (!listDetail || !hasSelection || destination == Destination.Settings) {
-                                StableSelectionDock(barModifier, selectionDock) {
-                                    CompositionLocalProvider(LocalCaptureRoll provides { rotation.toFloat() }) {
-                                        DestinationBar(destination, navigate, add, addEnabled, addLabel, glass = true)
-                                    }
-                                }
+                                StableSelectionDock(barModifier, selectionDock) { compactChrome(true) }
                             }
                         }
                     } else {
@@ -1483,11 +1503,7 @@ private fun AdaptivePanes(
                                 .padding(horizontal = EnfoldDesign.large).padding(bottom = inset))
                             val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
                             if (!listDetail || !hasSelection || destination == Destination.Settings) {
-                                StableSelectionDock(barModifier, selectionDock) {
-                                    CompositionLocalProvider(LocalCaptureRoll provides { rotation.toFloat() }) {
-                                        DestinationBar(destination, navigate, add, addEnabled, addLabel)
-                                    }
-                                }
+                                StableSelectionDock(barModifier, selectionDock) { compactChrome(false) }
                             }
                         }
                     }
@@ -1568,7 +1584,7 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
     modifier: Modifier = Modifier, glass: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val maxBand = if (LocalDensity.current.fontScale >= 1.6f) 356.dp else 310.dp
-    val current by rememberUpdatedState(if (selected == Destination.Trash) Destination.Settings else selected)
+    val current by rememberUpdatedState(selected)
     val move by rememberUpdatedState(navigate)
     val layoutDirection = LocalLayoutDirection.current
     val switchTab = Modifier.pointerInput(layoutDirection) {
@@ -1598,23 +1614,20 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
                 border = if (glass) null else BorderStroke(1.dp, colors.outlineVariant),
                 shadowElevation = if (glass) 0.dp else 2.dp) {
                 val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline, { 0f }) else Modifier
-                val tapShield = if (selected == Destination.Settings) Modifier.pointerInput(Unit) {
-                    // Like the shared header, the pill's blank glass must not activate a row behind it.
+                val tapShield = Modifier.pointerInput(Unit) {
+                    // The glass is visual only; its empty padding must not click the content beneath it.
                     detectTapGestures(onTap = {})
-                } else Modifier
+                }
                 Row(material.then(switchTab).then(tapShield).selectableGroup().padding(EnfoldDesign.tiny)) {
                     PrimaryDestinations.forEach { destination ->
-                        val active = destination == selected ||
-                            (selected == Destination.Trash && destination == Destination.Settings)
+                        val active = destination == selected
                         val anchor = if (active) Modifier.testTag(if (glass) "enfold-chrome-glass" else "enfold-chrome-flat")
                             else Modifier
                         DestinationItem(destination, active, { navigate(destination) }, Modifier.weight(1f).then(anchor))
                     }
                 }
             }
-            if (selected != Destination.Trash) {
-                AddButton(CompactDockActionSize, add, enabled, addLabel, selected, glass)
-            }
+            AddButton(CompactDockActionSize, add, enabled, addLabel, selected, glass)
         }
     }
 }
@@ -1627,11 +1640,9 @@ private fun DestinationRail(
     Column(Modifier.width(width).fillMaxHeight().selectableGroup().verticalScroll(rememberScrollState())
         .padding(horizontal = 4.dp, vertical = if (short) EnfoldDesign.small else EnfoldDesign.section),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-        if (selected != Destination.Trash) {
-            AddButton(if (short) 48.dp else 56.dp, add, enabled, addLabel, selected)
-        }
+        AddButton(if (short) 48.dp else 56.dp, add, enabled, addLabel, selected)
         PrimaryDestinations.forEach { destination ->
-            DestinationItem(destination, destination == selected || (selected == Destination.Trash && destination == Destination.Settings),
+            DestinationItem(destination, destination == selected,
                 { navigate(destination) }, Modifier.fillMaxWidth(), showKeyboardFocus = true)
         }
     }
