@@ -39,7 +39,7 @@ internal object OrganizerSignals {
     private val currency = Regex("""(?i)(?:(?:NT\s*\$|新臺幣|新台幣|NTD|TWD|\$)\s*[0-9][0-9,]*(?:\.[0-9]{1,2})?|[0-9][0-9,]*(?:\.[0-9]{1,2})?\s*(?:元|圓))""")
     private val phone = Regex("""(?<!\d)(?:09\d{2}[- ]?\d{3}[- ]?\d{3}|\(0[2-8]\)[ -]?\d{3,4}[- ]?\d{4}|0[2-8]-\d{3,4}-?\d{4})(?!\d)""")
     private val address = Regex("""(?:[\p{IsHan}]{1,12}[縣市區鄉鎮])?[\p{IsHan}]{1,12}[路街道](?:[一二三四五六七八九0-9]+段)?(?:[0-9]+巷)?(?:[0-9]+弄)?[0-9]+(?:之[0-9]+)?號""")
-    private val dateCue = Regex("""截止|期限|繳交|報到|報名|會議|開會|集合|出發|到期|前送|開放|預約|取件|開始|結束|(?:deadline|due|meet|starts?|ends?)""", RegexOption.IGNORE_CASE)
+    private val dateCue = Regex("""截止|期限|繳交|報到|報名|會議|開會|集合|出發|到期|前送|開放|預約|取件|開始|結束|\b(?:deadline|due|meet|starts?|ends?)\b""", RegexOption.IGNORE_CASE)
     private val titleLike = Regex("""^[-*#•]|\d+[.、)]\s|[：:]$""")
     private val sentenceEnd = Regex("""[。！？!?：:；;]$""")
     private val explicitDate = Regex("""[0-9０-９]|下(?:週|星期|禮拜)|next """, RegexOption.IGNORE_CASE)

@@ -7,6 +7,7 @@
 #include <ggml-backend.h>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -220,18 +221,38 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
             timing.value[12] = offset;
         }
         timing.value[10] = 6;
-        std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
-            llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
-        if (!sampler) return nullptr;
         const auto grammar_text = title_only ? std::string(kOverallTitleGrammar)
             : std::string(coverage_mask ? kCoverageGrammar : structured ? kStructuredGrammar : kDraftGrammar)
                 + allowed_indices(line_count, coverage_mask);
-        auto *grammar = llama_sampler_init_grammar(vocab, grammar_text.c_str(), "root");
-        if (!grammar) return nullptr;
-        llama_sampler_chain_add(sampler.get(), grammar);
-        auto *greedy = llama_sampler_init_greedy();
-        if (!greedy) return nullptr;
-        llama_sampler_chain_add(sampler.get(), greedy);
+        std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> grammar(
+            llama_sampler_init_grammar(vocab, grammar_text.c_str(), "root"), llama_sampler_free);
+        std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> greedy(
+            llama_sampler_init_greedy(), llama_sampler_free);
+        const auto vocab_size = llama_vocab_n_tokens(vocab);
+        if (!grammar || !greedy || vocab_size <= 0) return nullptr;
+        std::vector<llama_token_data> fallback_candidates;
+        auto sample = [&]() -> llama_token {
+            const auto *logits = llama_get_logits_ith(context.get(), -1);
+            if (!logits) return LLAMA_TOKEN_NULL;
+            const auto *top = std::max_element(logits, logits + vocab_size);
+            if (!std::isfinite(*top)) return LLAMA_TOKEN_NULL;
+            const auto top_id = static_cast<llama_token>(top - logits);
+            llama_token_data candidate{top_id, *top, 0.0f};
+            llama_token_data_array first{&candidate, 1, -1, false};
+            // If the unconstrained greedy winner already satisfies the grammar, then
+            // filtering other vocabulary entries cannot change the winner.
+            llama_sampler_apply(grammar.get(), &first);
+            if (std::isfinite(candidate.logit)) return top_id;
+            fallback_candidates.resize(vocab_size);
+            for (llama_token id = 0; id < vocab_size; ++id)
+                fallback_candidates[id] = {id, logits[id], 0.0f};
+            llama_token_data_array all{fallback_candidates.data(), fallback_candidates.size(), -1, false};
+            llama_sampler_apply(grammar.get(), &all);
+            llama_sampler_apply(greedy.get(), &all);
+            if (all.selected < 0 || static_cast<size_t>(all.selected) >= all.size ||
+                !std::isfinite(all.data[all.selected].logit)) return LLAMA_TOKEN_NULL;
+            return all.data[all.selected].id;
+        };
         std::string output;
         bool inside_string = false;
         bool complete = false;
@@ -240,8 +261,10 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         auto firstToken = Clock::now();
         for (int i = 0; i < output_limit; ++i) {
             if (stop()) return nullptr;
-            const auto token = llama_sampler_sample(sampler.get(), context.get(), -1);
+            const auto token = sample();
+            if (token == LLAMA_TOKEN_NULL) return nullptr;
             if (llama_vocab_is_eog(vocab, token)) break;
+            llama_sampler_accept(grammar.get(), token);
             if (timing.value[7]++ == 0) {
                 firstToken = Clock::now();
                 timing.value[6] = NativeTiming::us(timing.start);
