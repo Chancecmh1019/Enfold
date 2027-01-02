@@ -519,8 +519,9 @@ def exercise_collection_destinations(output, shots, first, second):
     def confirmation(enabled):
         def ready():
             tree = ui.snapshot()
-            return [node for node in ui.matching(tree, ("加入",), ui.PACKAGE)
-                    if (node.get("enabled") == "true") == enabled]
+            return [node for node in ui.find_nodes(tree, ui.PACKAGE)
+                    if node.get("resource-id", "").endswith("collection-destination-confirm")
+                    and (node.get("enabled") == "true") == enabled]
         return ui.poll(f"Add action enabled: {enabled}", ready, seconds=15)[0]
 
     def toggle(name, checked):

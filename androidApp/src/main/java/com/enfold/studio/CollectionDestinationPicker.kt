@@ -88,7 +88,9 @@ internal fun CollectionDestinationPicker(
         EnfoldButton(
             onClick = { add(selectedMemberships) },
             enabled = !busy && selectedMemberships.isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().heightIn(min = ReferenceChrome.target),
+            modifier = Modifier.fillMaxWidth().heightIn(min = ReferenceChrome.target)
+                .testTag("collection-destination-confirm")
+                .semantics { testTagsAsResourceId = true },
         ) {
             Text(stringResource(R.string.collection_add_short))
         }
