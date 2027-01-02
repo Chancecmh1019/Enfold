@@ -54,19 +54,26 @@ def export_backup():
 
     def save_picker():
         tree = ui.snapshot()
-        protect = ("未加密的 ZIP", "匯出未加密的 ZIP")
-        for label in protect:
-            for node in ui.matching(tree, (label,), ui.PACKAGE):
-                if node.get("clickable") == "true" and ui.click_node(node):
-                    return None
-        return next(iter(ui.matching(tree, ("Save", "儲存"), exact=True)), None)
+        for node in ui.find_nodes(tree, None):
+            package = node.get("package", "")
+            resource = node.get("resource-id", "")
+            labels = {label.casefold() for label in ui.labels_of(node)}
+            if package.endswith(".documentsui") and node.get("enabled") == "true" and (
+                resource.endswith((":id/button1", ":id/save_button", ":id/action_menu_save"))
+                or labels.intersection(("save", "儲存"))
+            ):
+                return node
+        return None
 
-    ui.poll("Android Save dialog", save_picker, seconds=60)
+    ui.poll("Android Save dialog", save_picker, seconds=50)
     tree = ui.snapshot()
     roots = ui.matching(tree, ("Show roots", "Open navigation drawer", "顯示根目錄", "開啟導覽匣"), exact=False)
     if any(ui.click_node(node) for node in roots):
-        ui.tap_label("Downloads", package=None, seconds=30)
-    ui.tap_label("Save", package=None, seconds=30)
+        downloads = ui.poll("Downloads root", lambda: ui.matching(ui.snapshot(), ("Downloads", "下載")), seconds=30)
+        if not any(ui.click_node(node) for node in downloads):
+            raise RuntimeError("The Downloads root could not be selected.")
+    if not ui.click_node(ui.poll("enabled system Save button", save_picker, seconds=30)):
+        raise RuntimeError("The system Save button was not tappable.")
     ui.poll("return from the Android picker", ui.where_is_app)
     ui.wait_labels("已匯出備份。")
     paths = ui.shell("find", "/sdcard/Download", "-maxdepth", "1", "-name", "Enfold-backup*.zip").splitlines()
@@ -95,6 +102,7 @@ def run(apk, output):
             deliver_text(value)
         original.extend(values)
         ui.wait_labels(values[-1])
+        print(f"Delivered burst {batch + 1}; last note is visible.", flush=True)
         if batch != 2:
             restart()
             ui.wait_labels(values[-1])
@@ -123,4 +131,16 @@ def run(apk, output):
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         raise SystemExit("usage: capture-release-stress.py RELEASE_APK OUTPUT_DIRECTORY")
-    run(Path(sys.argv[1]), Path(sys.argv[2]))
+    try:
+        run(Path(sys.argv[1]), Path(sys.argv[2]))
+    except Exception:
+        try:
+            print("Final window:", [line.strip() for line in ui.shell("dumpsys", "window").splitlines()
+                                    if "mCurrentFocus=" in line], flush=True)
+            for node in ui.find_nodes(ui.snapshot(), None):
+                if any(ui.labels_of(node)):
+                    print("Final UI:", node.get("package"), node.get("resource-id"),
+                          ui.labels_of(node), node.get("enabled"), flush=True)
+        except Exception as diagnostic:
+            print(f"Window diagnostics unavailable: {diagnostic!r}", flush=True)
+        raise
