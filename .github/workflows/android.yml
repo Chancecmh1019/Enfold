@@ -119,5 +119,3 @@ jobs:
             androidApp/build/outputs/bundle/release/SHA256SUMS.txt
           if-no-files-found: error
 
-  organizer-triage:
-    uses: ./.github/workflows/organizer-evidence-triage.yml

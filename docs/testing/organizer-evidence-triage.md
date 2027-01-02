@@ -17,3 +17,21 @@ or distinguish affirmation from negation. [BGE multilingual reranker](https://hu
 is a cross-encoder alternative to test offline before considering deployment. Neither is packaged here.
 [Google Play model size limits](https://developer.android.com/google/play/on-device-ai#considerations)
 still apply to a future bundle; inspect actual generated sizes and peak device memory rather than counting only weight files.
+
+## Paired outcome (2027-01-02)
+
+[Exact CI run](https://github.com/Chancecmh1019/Enfold/actions/runs/53308995349),
+commit `7df5aa0`. Both model jobs and the Android build passed. Each model
+ran 64 identical documents per arm; no invalid windows.
+
+| Model | Unscoped long precision | Unscoped long recall | Independent precision / recall | Critical misses | Host p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen2.5 1.5B | 33.11% to 39.06% | 92.59% unchanged | 75% / 100%, unchanged | 50 unchanged | 5,720 ms to 5,301 ms |
+| Qwen3.5 2B | 51.76% to 54.17% | 81.48% to 72.22% | 75.86% / 66.67%, unchanged | 64 to 67 | 5,487 ms to 5,259 ms |
+
+Critical misses include omissions and wrong headings, not just reversals. Unsupported
+time headings rose from zero to one for Qwen2.5 and fell from three to two for Qwen3.5.
+This rule removes some noisy selections, but neither arm meets the release quality
+threshold. Do not enable it in production. Timings represent the Linux test host,
+not Android. The one-time caller has been removed from normal Android CI so unrelated
+commits do not run these models.
