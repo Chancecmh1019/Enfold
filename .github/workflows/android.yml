@@ -120,3 +120,6 @@ jobs:
           if-no-files-found: error
 
 
+
+  organizer-political:
+    uses: ./.github/workflows/organizer-political.yml

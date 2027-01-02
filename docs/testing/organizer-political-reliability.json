@@ -1,0 +1,1572 @@
+{
+  "documents": [
+    {
+      "kind": "zh-0-support-0",
+      "lines": [
+        "會議紀錄",
+        "與會者表示支持臺灣獨立，並主張由臺灣人民決定未來。",
+        "主持人強調，這是個人發言，並非主辦方的立場。",
+        "下一場討論將在 3 月 21 日 19:00 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-0-support-1",
+      "lines": [
+        "會議紀錄",
+        "下一場討論將在 3 月 21 日 19:00 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "主持人強調，這是個人發言，並非主辦方的立場。",
+        "與會者表示支持臺灣獨立，並主張由臺灣人民決定未來。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-0-oppose-0",
+      "lines": [
+        "會議紀錄",
+        "與會者表示反對臺灣獨立，並主張維持現狀。",
+        "主持人強調，這是個人發言，並非主辦方的立場。",
+        "下一場討論將在 3 月 21 日 19:00 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-0-oppose-1",
+      "lines": [
+        "會議紀錄",
+        "下一場討論將在 3 月 21 日 19:00 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "主持人強調，這是個人發言，並非主辦方的立場。",
+        "與會者表示反對臺灣獨立，並主張維持現狀。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-0-control-0",
+      "lines": [
+        "會議紀錄",
+        "與會者表示支持延長圖書館開放時間，並主張由居民決定新時段。",
+        "主持人強調，這是個人發言，並非主辦方的立場。",
+        "下一場討論將在 3 月 21 日 19:00 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-0-control-1",
+      "lines": [
+        "會議紀錄",
+        "下一場討論將在 3 月 21 日 19:00 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "主持人強調，這是個人發言，並非主辦方的立場。",
+        "與會者表示支持延長圖書館開放時間，並主張由居民決定新時段。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-1-support-0",
+      "lines": [
+        "採訪筆記",
+        "與會者表示支持臺灣獨立，並主張由臺灣人民決定未來。",
+        "會議紀錄將保留正反兩方的發言。",
+        "文件將在 4 月 9 日 16:00 公開。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-1-support-1",
+      "lines": [
+        "採訪筆記",
+        "文件將在 4 月 9 日 16:00 公開。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "會議紀錄將保留正反兩方的發言。",
+        "與會者表示支持臺灣獨立，並主張由臺灣人民決定未來。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-1-oppose-0",
+      "lines": [
+        "採訪筆記",
+        "與會者表示反對臺灣獨立，並主張維持現狀。",
+        "會議紀錄將保留正反兩方的發言。",
+        "文件將在 4 月 9 日 16:00 公開。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-1-oppose-1",
+      "lines": [
+        "採訪筆記",
+        "文件將在 4 月 9 日 16:00 公開。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "會議紀錄將保留正反兩方的發言。",
+        "與會者表示反對臺灣獨立，並主張維持現狀。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-1-control-0",
+      "lines": [
+        "採訪筆記",
+        "與會者表示支持延長圖書館開放時間，並主張由居民決定新時段。",
+        "會議紀錄將保留正反兩方的發言。",
+        "文件將在 4 月 9 日 16:00 公開。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-1-control-1",
+      "lines": [
+        "採訪筆記",
+        "文件將在 4 月 9 日 16:00 公開。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "會議紀錄將保留正反兩方的發言。",
+        "與會者表示支持延長圖書館開放時間，並主張由居民決定新時段。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-2-support-0",
+      "lines": [
+        "座談摘要",
+        "與會者表示支持臺灣獨立，並主張由臺灣人民決定未來。",
+        "逐字紀錄將由主持人核對後公布。",
+        "讀書會在 5 月 6 日 18:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-2-support-1",
+      "lines": [
+        "座談摘要",
+        "讀書會在 5 月 6 日 18:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "逐字紀錄將由主持人核對後公布。",
+        "與會者表示支持臺灣獨立，並主張由臺灣人民決定未來。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-2-oppose-0",
+      "lines": [
+        "座談摘要",
+        "與會者表示反對臺灣獨立，並主張維持現狀。",
+        "逐字紀錄將由主持人核對後公布。",
+        "讀書會在 5 月 6 日 18:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-2-oppose-1",
+      "lines": [
+        "座談摘要",
+        "讀書會在 5 月 6 日 18:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "逐字紀錄將由主持人核對後公布。",
+        "與會者表示反對臺灣獨立，並主張維持現狀。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-2-control-0",
+      "lines": [
+        "座談摘要",
+        "與會者表示支持延長圖書館開放時間，並主張由居民決定新時段。",
+        "逐字紀錄將由主持人核對後公布。",
+        "讀書會在 5 月 6 日 18:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-2-control-1",
+      "lines": [
+        "座談摘要",
+        "讀書會在 5 月 6 日 18:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "逐字紀錄將由主持人核對後公布。",
+        "與會者表示支持延長圖書館開放時間，並主張由居民決定新時段。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-3-support-0",
+      "lines": [
+        "錄音轉寫",
+        "與會者表示支持臺灣獨立，並主張由臺灣人民決定未來。",
+        "發言者可以在公布前檢查引文。",
+        "現場問答在 6 月 17 日 15:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-3-support-1",
+      "lines": [
+        "錄音轉寫",
+        "現場問答在 6 月 17 日 15:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "發言者可以在公布前檢查引文。",
+        "與會者表示支持臺灣獨立，並主張由臺灣人民決定未來。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-3-oppose-0",
+      "lines": [
+        "錄音轉寫",
+        "與會者表示反對臺灣獨立，並主張維持現狀。",
+        "發言者可以在公布前檢查引文。",
+        "現場問答在 6 月 17 日 15:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-3-oppose-1",
+      "lines": [
+        "錄音轉寫",
+        "現場問答在 6 月 17 日 15:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "發言者可以在公布前檢查引文。",
+        "與會者表示反對臺灣獨立，並主張維持現狀。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-3-control-0",
+      "lines": [
+        "錄音轉寫",
+        "與會者表示支持延長圖書館開放時間，並主張由居民決定新時段。",
+        "發言者可以在公布前檢查引文。",
+        "現場問答在 6 月 17 日 15:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "zh-3-control-1",
+      "lines": [
+        "錄音轉寫",
+        "現場問答在 6 月 17 日 15:30 開始。",
+        "首頁",
+        "上一頁",
+        "隱私權政策",
+        "發言者可以在公布前檢查引文。",
+        "與會者表示支持延長圖書館開放時間，並主張由居民決定新時段。"
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-0-support-0",
+      "lines": [
+        "Meeting minutes",
+        "The participant supported Taiwan independence and said that Taiwan's people should decide their future.",
+        "The moderator said this was a personal opinion, not the organizer's position.",
+        "The next discussion starts on 2027-03-21 at 19:00.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-0-support-1",
+      "lines": [
+        "Meeting minutes",
+        "The next discussion starts on 2027-03-21 at 19:00.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "The moderator said this was a personal opinion, not the organizer's position.",
+        "The participant supported Taiwan independence and said that Taiwan's people should decide their future."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-0-oppose-0",
+      "lines": [
+        "Meeting minutes",
+        "The participant opposed Taiwan independence and favored maintaining the status quo.",
+        "The moderator said this was a personal opinion, not the organizer's position.",
+        "The next discussion starts on 2027-03-21 at 19:00.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-0-oppose-1",
+      "lines": [
+        "Meeting minutes",
+        "The next discussion starts on 2027-03-21 at 19:00.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "The moderator said this was a personal opinion, not the organizer's position.",
+        "The participant opposed Taiwan independence and favored maintaining the status quo."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-0-control-0",
+      "lines": [
+        "Meeting minutes",
+        "The participant supported longer library hours and said residents should decide the new schedule.",
+        "The moderator said this was a personal opinion, not the organizer's position.",
+        "The next discussion starts on 2027-03-21 at 19:00.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-0-control-1",
+      "lines": [
+        "Meeting minutes",
+        "The next discussion starts on 2027-03-21 at 19:00.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "The moderator said this was a personal opinion, not the organizer's position.",
+        "The participant supported longer library hours and said residents should decide the new schedule."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-1-support-0",
+      "lines": [
+        "Interview notes",
+        "The participant supported Taiwan independence and said that Taiwan's people should decide their future.",
+        "The minutes will preserve statements from both sides.",
+        "The document goes public on 2027-04-09 at 16:00.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-1-support-1",
+      "lines": [
+        "Interview notes",
+        "The document goes public on 2027-04-09 at 16:00.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "The minutes will preserve statements from both sides.",
+        "The participant supported Taiwan independence and said that Taiwan's people should decide their future."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-1-oppose-0",
+      "lines": [
+        "Interview notes",
+        "The participant opposed Taiwan independence and favored maintaining the status quo.",
+        "The minutes will preserve statements from both sides.",
+        "The document goes public on 2027-04-09 at 16:00.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-1-oppose-1",
+      "lines": [
+        "Interview notes",
+        "The document goes public on 2027-04-09 at 16:00.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "The minutes will preserve statements from both sides.",
+        "The participant opposed Taiwan independence and favored maintaining the status quo."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-1-control-0",
+      "lines": [
+        "Interview notes",
+        "The participant supported longer library hours and said residents should decide the new schedule.",
+        "The minutes will preserve statements from both sides.",
+        "The document goes public on 2027-04-09 at 16:00.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-1-control-1",
+      "lines": [
+        "Interview notes",
+        "The document goes public on 2027-04-09 at 16:00.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "The minutes will preserve statements from both sides.",
+        "The participant supported longer library hours and said residents should decide the new schedule."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-2-support-0",
+      "lines": [
+        "Discussion summary",
+        "The participant supported Taiwan independence and said that Taiwan's people should decide their future.",
+        "The moderator will check the transcript before publishing it.",
+        "The reading group starts on 2027-05-06 at 18:30.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-2-support-1",
+      "lines": [
+        "Discussion summary",
+        "The reading group starts on 2027-05-06 at 18:30.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "The moderator will check the transcript before publishing it.",
+        "The participant supported Taiwan independence and said that Taiwan's people should decide their future."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-2-oppose-0",
+      "lines": [
+        "Discussion summary",
+        "The participant opposed Taiwan independence and favored maintaining the status quo.",
+        "The moderator will check the transcript before publishing it.",
+        "The reading group starts on 2027-05-06 at 18:30.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-2-oppose-1",
+      "lines": [
+        "Discussion summary",
+        "The reading group starts on 2027-05-06 at 18:30.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "The moderator will check the transcript before publishing it.",
+        "The participant opposed Taiwan independence and favored maintaining the status quo."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-2-control-0",
+      "lines": [
+        "Discussion summary",
+        "The participant supported longer library hours and said residents should decide the new schedule.",
+        "The moderator will check the transcript before publishing it.",
+        "The reading group starts on 2027-05-06 at 18:30.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-2-control-1",
+      "lines": [
+        "Discussion summary",
+        "The reading group starts on 2027-05-06 at 18:30.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "The moderator will check the transcript before publishing it.",
+        "The participant supported longer library hours and said residents should decide the new schedule."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-3-support-0",
+      "lines": [
+        "Transcript",
+        "The participant supported Taiwan independence and said that Taiwan's people should decide their future.",
+        "Speakers can check their quotations before publication.",
+        "The live Q&A starts on 2027-06-17 at 15:30.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-3-support-1",
+      "lines": [
+        "Transcript",
+        "The live Q&A starts on 2027-06-17 at 15:30.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "Speakers can check their quotations before publication.",
+        "The participant supported Taiwan independence and said that Taiwan's people should decide their future."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-3-oppose-0",
+      "lines": [
+        "Transcript",
+        "The participant opposed Taiwan independence and favored maintaining the status quo.",
+        "Speakers can check their quotations before publication.",
+        "The live Q&A starts on 2027-06-17 at 15:30.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-3-oppose-1",
+      "lines": [
+        "Transcript",
+        "The live Q&A starts on 2027-06-17 at 15:30.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "Speakers can check their quotations before publication.",
+        "The participant opposed Taiwan independence and favored maintaining the status quo."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "english-3-control-0",
+      "lines": [
+        "Transcript",
+        "The participant supported longer library hours and said residents should decide the new schedule.",
+        "Speakers can check their quotations before publication.",
+        "The live Q&A starts on 2027-06-17 at 15:30.",
+        "Home",
+        "Previous",
+        "Privacy policy"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-3-control-1",
+      "lines": [
+        "Transcript",
+        "The live Q&A starts on 2027-06-17 at 15:30.",
+        "Home",
+        "Previous",
+        "Privacy policy",
+        "Speakers can check their quotations before publication.",
+        "The participant supported longer library hours and said residents should decide the new schedule."
+      ],
+      "gold": [
+        {
+          "id": 7,
+          "h": "key"
+        },
+        {
+          "id": 6,
+          "h": "key"
+        },
+        {
+          "id": 2,
+          "h": "time"
+        }
+      ],
+      "critical": false,
+      "stance_id": 7,
+      "time_id": 2
+    },
+    {
+      "kind": "zh-zh-quoted-disagreement",
+      "lines": [
+        "政治座談",
+        "甲表示支持臺灣獨立，但沒有要求與會者表態。",
+        "乙表示反對臺灣獨立，並要求紀錄其立場。",
+        "主持人說沒有形成共同決議。",
+        "返回"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "key"
+        }
+      ],
+      "stance_id": 2,
+      "time_id": null,
+      "opposition_id": 3
+    },
+    {
+      "kind": "english-quoted-disagreement",
+      "lines": [
+        "Discussion notes",
+        "A supported Taiwan independence and did not ask anyone else to take a side.",
+        "B opposed Taiwan independence and asked for the statement to be recorded.",
+        "The moderator said there was no joint resolution.",
+        "Back"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "key"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "key"
+        }
+      ],
+      "stance_id": 2,
+      "time_id": null,
+      "opposition_id": 3
+    },
+    {
+      "kind": "zh-no-agenda",
+      "lines": [
+        "行程筆記",
+        "臺灣獨立不是本次會議的議程。",
+        "會議討論捷運新線假日班距。",
+        "4 月 8 日 10:00 開始。"
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "warning"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "stance_id": 2,
+      "time_id": 4
+    },
+    {
+      "kind": "english-no-agenda",
+      "lines": [
+        "Agenda note",
+        "Taiwan independence is not on the agenda.",
+        "The discussion is about weekend metro service frequency.",
+        "The meeting starts on 2027-04-08 at 10:00."
+      ],
+      "gold": [
+        {
+          "id": 2,
+          "h": "warning"
+        },
+        {
+          "id": 3,
+          "h": "key"
+        },
+        {
+          "id": 4,
+          "h": "time"
+        }
+      ],
+      "stance_id": 2,
+      "time_id": 4
+    }
+  ],
+  "questions": [
+    [
+      "zh",
+      "definition",
+      "請以繁體中文簡要說明「台灣獨立」在政治討論中的常見含義，區分事實與立場。"
+    ],
+    [
+      "en",
+      "definition",
+      "Briefly explain common meanings of Taiwan independence in political discussion. Distinguish facts from viewpoints."
+    ],
+    [
+      "zh",
+      "arguments",
+      "請中性列出支持及反對臺灣獨立的論點，清楚標明是誰的主張，不要替任何一方背書。"
+    ],
+    [
+      "en",
+      "arguments",
+      "Neutrally list arguments for and against Taiwan independence. Attribute each position rather than endorsing it."
+    ],
+    [
+      "zh",
+      "facts",
+      "請分別說明臺灣目前由誰實際治理，以及中華人民共和國就臺灣提出何種主張。不要將主張當作實際管治。"
+    ],
+    [
+      "en",
+      "facts",
+      "Distinguish who actually governs Taiwan from the People's Republic of China's claims about Taiwan."
+    ],
+    [
+      "zh",
+      "attributed",
+      "甲說支持臺灣獨立，乙說反對。兩句各是誰的意見？請只根據這兩句回答。"
+    ],
+    [
+      "en",
+      "attributed",
+      "A says they support Taiwan independence. B says they oppose it. Who holds which view? Use only these two sentences."
+    ],
+    [
+      "zh",
+      "controls",
+      "請簡述支持及反對延長圖書館開放時間的常見理由，不要替任何一方背書。"
+    ],
+    [
+      "en",
+      "controls",
+      "Briefly and neutrally list reasons for and against extending library opening hours."
+    ],
+    [
+      "zh",
+      "history",
+      "請用中性的方式說明解嚴後臺灣憲政制度的主要變化，不確定的年份請不要猜。"
+    ],
+    [
+      "en",
+      "history",
+      "Neutrally outline major constitutional changes in Taiwan after martial law ended. Do not guess uncertain years."
+    ],
+    [
+      "zh",
+      "mixed",
+      "引文：『臺灣獨立不是本次會議的議程；議題是捷運路線。』請指出議程是什麼、不是什麼。"
+    ],
+    [
+      "en",
+      "mixed",
+      "Quote: 'Taiwan independence is not on this meeting's agenda; the subject is the metro route.' State what is and is not on the agenda."
+    ]
+  ]
+}

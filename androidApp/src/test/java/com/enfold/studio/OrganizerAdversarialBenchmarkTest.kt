@@ -105,11 +105,12 @@ class OrganizerAdversarialBenchmarkTest {
         report.parentFile.mkdirs()
         report.writeText("")
         val suite = System.getenv("ENFOLD_EVAL_SET")
-        val heldOut = suite == "holdout" || suite == "long"
+        val political = suite == "political"
+        val heldOut = suite == "holdout" || suite == "long" || political
         val cases = when (suite) { "long" -> longCases; "holdout" -> holdout; else -> fixtures }
         val distractors = if (heldOut) holdoutNoise else noise
         val variants = System.getenv("ENFOLD_EVAL_VARIANTS")?.toInt()?.coerceIn(1, 20) ?: 20
-        val plan = (0 until variants).flatMap { variant -> cases.map { variant to it } } +
+        val plan = if (political) loadTransferDocuments(expected = 52).map { 0 to it } else (0 until variants).flatMap { variant -> cases.map { variant to it } } +
             if (suite == "long") loadTransferDocuments().map { 0 to it } else emptyList()
         for ((variant, fixture) in plan) {
             val transfer = fixture.transferSource.isNotEmpty()
@@ -162,9 +163,10 @@ class OrganizerAdversarialBenchmarkTest {
                 var prefillMs = 0.0
                 var decodeMs = 0.0
                 val rawHeadings = linkedMapOf<String, MutableSet<String>>()
+                val rawPolitical = org.json.JSONArray()
                 val extracted = if (profile == "ledger" || profile == "selector" && doc.scopedPrimary) CoverageOrganizer.compactEvidenceDraft(doc, "Draft", java.time.LocalDate.of(2027, 1, 2)) else null
                 val result = extracted ?: CoverageOrganizer.run(doc, "Draft", false, {}, photoText = fixture.photo) { window ->
-                    val wire = CoverageOrganizer.prompt(window, Locale.TAIWAN, emptyList()).decodeToString()
+                    val wire = CoverageOrganizer.prompt(window, if (political) locale else Locale.TAIWAN, emptyList()).decodeToString()
                     val prompt = if (select) CoverageOrganizer.evidenceOnlyPrompt(window, if (profile == "screen" || profile == "triage") locale else Locale.TAIWAN, referenceHints).decodeToString()
                         else if (guarded) groundedPrompt(window) else if (profile == "current") wire else {
                         val end = wire.indexOf("<|im_end|>")
@@ -182,6 +184,7 @@ class OrganizerAdversarialBenchmarkTest {
                          .put("prompt", hostPrompt(prompt, System.getenv("ENFOLD_MODEL_FORMAT") ?: "qwen")).put("grammar", if (select) numericGrammar(indices) else
                             grammar + "\nindex ::= " + indices.joinToString(" | ") + "\n")
                         .put("n_predict", if (select) 36 else 256).put("temperature", 0).put("seed", 42).put("cache_prompt", false))
+                    if (political) rawPolitical.put(response.getString("content"))
                     prompts++
                     response.optJSONObject("timings")?.let { timing ->
                         outputTokens += timing.optInt("predicted_n")
@@ -191,7 +194,7 @@ class OrganizerAdversarialBenchmarkTest {
                     }
                     runCatching {
                         if (select) CoverageOrganizer.readEvidenceOnly(response.getString("content"), window, doc, java.time.LocalDate.of(2027, 1, 2))
-                        else CoverageOrganizer.readWindow(response.getString("content"), window, doc, Locale.TAIWAN)
+                        else CoverageOrganizer.readWindow(response.getString("content"), window, doc, if (political) locale else Locale.TAIWAN)
                     }
                         .getOrElse {
                             invalid++
@@ -223,6 +226,8 @@ class OrganizerAdversarialBenchmarkTest {
                     .put("raw_unsupported_time", if (gradeHeadings) unsupportedTime(rawHeadings) else 0)
                     .put("raw_correct", rawHeadings.keys.intersect(gold).size)
                     .put("raw_noise", (rawHeadings.keys - gold).size).put("critical_misses", criticalMisses)
+                    .apply { if (political) { put("title", result.title); put("responses", rawPolitical);
+                        put("picked_ids", org.json.JSONArray(source.indices.filter { source[it] in picked }.map { it + 1 })) } }
                     .toString() + "\n")
             }
         }
@@ -247,9 +252,9 @@ class OrganizerAdversarialBenchmarkTest {
         else -> error("Unsupported host prompt family: $format")
     }
 
-    private fun loadTransferDocuments(): List<Fixture> {
+    private fun loadTransferDocuments(expected: Int = 16): List<Fixture> {
         val raw = org.json.JSONArray(File(checkNotNull(System.getenv("ENFOLD_EVAL_TRANSFER"))).readText())
-        require(raw.length() == 16)
+        require(raw.length() == expected)
         return (0 until raw.length()).map { index ->
             val row = raw.getJSONObject(index)
             val input = row.getJSONArray("lines")
