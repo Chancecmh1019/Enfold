@@ -416,7 +416,7 @@ private fun DetailActions(
                     val end = if (index == actions.lastIndex) Editorial.outer else Editorial.inner
                     DetailActionButton(action, busy, Modifier.weight(weights[index]).then(group.target(index, !busy)),
                         RoundedCornerShape(topStart = start, bottomStart = start, topEnd = end, bottomEnd = end),
-                        interaction = sources[index])
+                        interaction = sources[index], horizontal = true)
                 }
             }
         }
@@ -427,6 +427,7 @@ private fun DetailActions(
 private fun DetailActionButton(
     action: DetailAction, busy: Boolean, modifier: Modifier, shape: RoundedCornerShape,
     interaction: MutableInteractionSource? = null,
+    horizontal: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     Surface(
@@ -446,8 +447,12 @@ private fun DetailActionButton(
                 R.string.reminder_setup_title -> R.drawable.ic_reminder_clock
                 else -> R.drawable.ic_editorial_document
             }), null, Modifier.size(24.dp))
+            // The connected press changes width, not the label slot's height.
             Text(stringResource(action.label), style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                minLines = if (horizontal) 2 else 1, maxLines = if (horizontal) 2 else Int.MAX_VALUE,
+                overflow = if (horizontal) androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                    else androidx.compose.ui.text.style.TextOverflow.Clip)
         }
     }
 }
