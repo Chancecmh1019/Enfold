@@ -1,6 +1,8 @@
 package com.enfold.studio.design
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.heading
@@ -68,17 +70,41 @@ internal fun SettingsContentCard(
     }
 }
 
-/** Compact destinations share an inset badge; only the primary tile gets a larger scale. */
+/** Connected groups use the same corners and gap, whether their rows are actions or values. */
 @Composable
-internal fun SettingsCategoryRow(
-    title: Int, summary: Int, icon: Int, featured: Boolean = false,
-    shape: Shape = EnfoldDesign.card, open: () -> Unit,
+internal fun SettingsListGroup(count: Int, content: @Composable (index: Int, shape: Shape) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Editorial.join)) {
+        repeat(count) { index -> content(index, Editorial.rowShape(index, count - 1)) }
+    }
+}
+
+/** Shared renderer for the Settings overview and other grouped lists. Interaction belongs to the row modifier. */
+@Composable
+internal fun SettingsOverviewRow(
+    title: String,
+    icon: Int,
+    summary: String? = null,
+    shape: Shape = EnfoldDesign.card,
+    modifier: Modifier = Modifier,
+    featured: Boolean = false,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    supporting: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    val emphasized = featured || selected
+    val foreground = when {
+        !enabled -> colors.onSurfaceVariant
+        emphasized -> colors.onPrimaryContainer
+        else -> colors.onSurface
+    }
     Surface(
-        onClick = open, modifier = Modifier.fillMaxWidth(), shape = shape,
-        color = if (featured) colors.primaryContainer else colors.surfaceContainer,
-        contentColor = if (featured) colors.onPrimaryContainer else colors.onSurface,
+        modifier = Modifier.fillMaxWidth().clip(shape).then(modifier),
+        shape = shape,
+        color = if (emphasized) colors.primaryContainer else colors.surfaceContainer,
+        contentColor = foreground,
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = if (featured) 88.dp else ReferenceChrome.target)
@@ -87,9 +113,9 @@ internal fun SettingsCategoryRow(
             horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                color = if (featured) colors.primary else colors.secondaryContainer,
-                contentColor = if (featured) colors.onPrimary else colors.onSecondaryContainer,
+            if (leading != null) leading() else Surface(
+                color = if (emphasized && enabled) colors.primary else colors.secondaryContainer,
+                contentColor = if (emphasized && enabled) colors.onPrimary else colors.onSecondaryContainer,
                 shape = ReferenceChrome.control,
             ) {
                 Box(Modifier.size(if (featured) 46.dp else 30.dp), contentAlignment = Alignment.Center) {
@@ -98,14 +124,34 @@ internal fun SettingsCategoryRow(
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                Text(stringResource(title), style = if (featured) MaterialTheme.typography.headlineSmall
+                Text(title, style = if (featured) MaterialTheme.typography.titleMedium
                     else MaterialTheme.typography.titleSmall)
-                Text(stringResource(summary), style = MaterialTheme.typography.bodySmall,
-                    color = if (featured) colors.onPrimaryContainer else colors.onSurfaceVariant)
+                if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall,
+                    color = if (emphasized && enabled) foreground else colors.onSurfaceVariant)
+                supporting?.invoke()
             }
-            Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(ReferenceChrome.chevron))
+            trailing?.invoke()
         }
     }
+}
+
+@Composable
+internal fun SettingsRowChevron() {
+    Icon(painterResource(R.drawable.ic_editorial_forward), contentDescription = null,
+        modifier = Modifier.size(ReferenceChrome.chevron))
+}
+
+/** Compact destinations share an inset badge; only the primary tile gets a larger scale. */
+@Composable
+internal fun SettingsCategoryRow(
+    title: Int, summary: Int, icon: Int, featured: Boolean = false,
+    shape: Shape = EnfoldDesign.card, open: () -> Unit,
+) {
+    SettingsOverviewRow(
+        title = stringResource(title), icon = icon, summary = stringResource(summary),
+        featured = featured, shape = shape, modifier = Modifier.clickable(role = Role.Button, onClick = open),
+        trailing = { SettingsRowChevron() },
+    )
 }
 
 /** A single visual language for settings headings, values and actions. */
@@ -150,38 +196,11 @@ internal fun SettingsDetailRow(
     shape: Shape = EnfoldDesign.card,
     onClick: (() -> Unit)? = null,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val foreground = when {
-        !enabled -> colors.onSurface.copy(alpha = 0.55f)
-        emphasized -> colors.onPrimaryContainer
-        else -> colors.onSurface
-    }
-    val row: @Composable () -> Unit = {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = ReferenceChrome.target)
-                .padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small),
-            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SettingsGlyph(icon, emphasized = emphasized && enabled, enabled = enabled)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, color = foreground)
-                if (detail != null) Text(detail, style = MaterialTheme.typography.bodySmall,
-                    color = if (emphasized && enabled) foreground else colors.onSurfaceVariant)
-            }
-            if (onClick != null && enabled) {
-                Icon(painterResource(R.drawable.ic_editorial_forward), contentDescription = null,
-                    modifier = Modifier.size(ReferenceChrome.chevron), tint = foreground)
-            }
-        }
-    }
-    if (onClick == null) row()
-    else Surface(
-        onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().semantics { role = Role.Button },
-        shape = shape,
-        color = if (emphasized && enabled) colors.primaryContainer else colors.surfaceContainer,
-        content = row,
-    )
+    SettingsOverviewRow(title, icon, summary = detail, shape = shape, selected = emphasized && enabled,
+        enabled = enabled,
+        modifier = if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            else Modifier,
+        trailing = if (onClick != null && enabled) ({ SettingsRowChevron() }) else null)
 }
 
 /** The entire row is the accessible switch; the trailing switch only draws state. */
@@ -195,23 +214,10 @@ internal fun SettingsToggleRow(
     shape: Shape = EnfoldDesign.card,
     onChange: (Boolean) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Surface(Modifier.fillMaxWidth(), shape = shape, color = colors.surfaceContainer) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = ReferenceChrome.target)
-                .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
-                .padding(horizontal = EnfoldDesign.medium, vertical = EnfoldDesign.small),
-            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SettingsGlyph(icon, enabled = enabled)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                Text(stringResource(title), style = MaterialTheme.typography.bodyLarge,
-                    color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
-                if (detail != null) Text(stringResource(detail), style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant)
-            }
-            Switch(checked, onCheckedChange = null, enabled = enabled)
-        }
-    }
+    SettingsOverviewRow(
+        title = stringResource(title), icon = icon, summary = detail?.let { stringResource(it) },
+        shape = shape, enabled = enabled,
+        modifier = Modifier.toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange),
+        trailing = { Switch(checked, onCheckedChange = null, enabled = enabled) },
+    )
 }

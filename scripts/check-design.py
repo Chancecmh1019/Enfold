@@ -73,7 +73,8 @@ for name in ("EditorialHome", "EnfoldDetail", "EnfoldWall", "EnfoldScreen", "Enf
         ERRORS.append(f"{name}.kt:{line}: use a shared design primitive: {found[0]}")
 settings = (SOURCE / "EnfoldScreen.kt").read_text()
 check("PrimaryHeaderLayout(R.string.settings" in settings and "AboutEnfoldSheet(" in settings
-      and 'destination == Destination.Settings -> R.string.about_action' in settings
+      and "val settingsAction = destination == Destination.Settings || inTrash" in settings
+      and "settingsAction -> R.string.about_action" in settings
       and 'release_group_information, ::openSettingsCategory' not in settings,
       "Settings shares the primary collapsing header and the dock About action")
 settings_index = settings.partition("private enum class SettingsCategory")[2].partition("private enum class AboutPage")[0]
@@ -93,10 +94,17 @@ check(re.search(r"if \(next == Destination\.Collections\) \{\s*//[^\n]+\s*collec
       "Entering Collections from another tab must clear the folder and its selected item")
 check("LocalInboxHeaderVisible" not in settings and "LocalInboxHeaderVisible" not in (SOURCE / "EditorialHome.kt").read_text(),
       "Opening detail must not hide or resize the underlying inbox header")
-check(re.search(r"val bodyAboveDock = destination == Destination.Trash\s*\n", settings)
-      and "dockAwareBody(" in settings and "then(tapShield).selectableGroup()" in settings
-      and "bottom = EnfoldDesign.section + LocalFloatingChromeInset.current" in settings,
-      "Settings must flow under the shared dock, block ghost taps, and reserve scroll-end space")
+check("val primaryDestination = if (destination == Destination.Trash) Destination.Settings else destination" in settings
+      and "DestinationBar(primaryDestination" in settings and "DestinationRail(primaryDestination" in settings
+      and "LocalFloatingChromeInset provides inset, content = content" in settings
+      and settings.count("bottom = EnfoldDesign.section + LocalFloatingChromeInset.current") >= 2
+      and "val bodyAboveDock" not in settings
+      and "val tapShield = Modifier.pointerInput(Unit)" in settings and "then(tapShield).selectableGroup()" in settings,
+      "Settings and Trash must share the dock, flow beneath Liquid, block ghost taps, and reserve scroll-end space")
+check("SettingsOverviewRow(" in settings and "Editorial.rowShape(index, folders.lastIndex)" in settings
+      and "SettingsOverviewRow(" in (SOURCE / "EnfoldLibrary.kt").read_text()
+      and "SettingsOverviewRow(" in (SOURCE / "CollectionDestinationPicker.kt").read_text(),
+      "Collections and both Add pickers must share the Settings overview row family")
 check("PrimaryHeaderLayout(title, PrimaryTitleMetrics(titleMetrics.compact, titleMetrics.compact)" in settings
       and "scroll.value, showTitle = false, body = settingsBody" in settings,
       "Settings subpages must render pinned Back/title inside the shared frosted header")

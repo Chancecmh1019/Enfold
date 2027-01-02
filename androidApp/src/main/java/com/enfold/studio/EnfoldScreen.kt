@@ -492,7 +492,7 @@ internal fun EnfoldScreen(
                         bottom = EnfoldDesign.section + LocalFloatingChromeInset.current,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-                    verticalItemSpacing = EnfoldDesign.medium,
+                    verticalItemSpacing = if (collectionOverview) Editorial.join else EnfoldDesign.medium,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     if (!collectionOverview) item("header", span = StaggeredGridItemSpan.FullLine) {
@@ -574,43 +574,40 @@ internal fun EnfoldScreen(
                         if (state.library.collections.isEmpty() && !state.busy) {
                             item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections) }
                         }
-                        items(state.library.collections, key = { "collection/" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { entry ->
+                        val folders = state.library.collections
+                        val visibleIds = remember(visibleRows) { visibleRows.mapTo(hashSetOf(), Capture::id) }
+                        val counts = remember(state.library.items, visibleIds) {
+                            state.library.items.asSequence().filter { it.captureId in visibleIds }
+                                .groupingBy(CollectionItem::collectionId).eachCount()
+                        }
+                        items(count = folders.size, key = { "collection/" + folders[it].id },
+                            span = { StaggeredGridItemSpan.FullLine }) { index ->
+                            val entry = folders[index]
                             val active = entry.id in checkedCollectionIds
-                            val colors = MaterialTheme.colorScheme
-                            Surface(
-                                shape = EnfoldDesign.card, color = colors.surface,
-                                border = if (selectingCollections && active) BorderStroke(1.dp, colors.primary) else null,
-                                modifier = Modifier.fillMaxWidth()
-                                    .then(if (selectingCollections) Modifier.semantics { this.selected = active } else Modifier)
-                                    .clip(EnfoldDesign.card).combinedClickable(
-                                        enabled = isActiveRoute, role = Role.Button,
-                                        onLongClickLabel = stringResource(R.string.select_collections),
-                                        onClick = {
-                                            if (selectingCollections) toggleCollectionSelection(entry.id)
-                                            else openCollection(entry.id)
-                                        },
-                                        onLongClick = { toggleCollectionSelection(entry.id) },
-                                    ),
-                            ) {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(EnfoldDesign.large),
-                                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(painterResource(R.drawable.ic_nav_collections), null, Modifier.size(24.dp),
-                                        tint = colors.primary)
-                                    Column(Modifier.weight(1f)) {
-                                        Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis)
-                                        Text(stringResource(R.string.members_count, state.library.items.count { link ->
-                                            link.collectionId == entry.id && visibleRows.any { it.id == link.captureId }
-                                        }), style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    // Reserve the trailing footprint to keep wrapping and hit bounds unchanged.
+                            SettingsOverviewRow(
+                                title = entry.name, icon = R.drawable.ic_nav_collections,
+                                summary = stringResource(R.string.members_count, counts[entry.id] ?: 0),
+                                shape = Editorial.rowShape(index, folders.lastIndex),
+                                selected = selectingCollections && active, enabled = isActiveRoute,
+                                modifier = Modifier.then(
+                                    if (selectingCollections) Modifier.semantics { this.selected = active } else Modifier
+                                ).combinedClickable(
+                                    enabled = isActiveRoute, role = Role.Button,
+                                    onLongClickLabel = stringResource(R.string.select_collections),
+                                    onClick = {
+                                        if (selectingCollections) toggleCollectionSelection(entry.id)
+                                        else openCollection(entry.id)
+                                    },
+                                    onLongClick = { toggleCollectionSelection(entry.id) },
+                                ),
+                                trailing = {
+                                    // Preserve name wrapping and hit bounds in selection mode.
                                     Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                                         if (selectingCollections) Checkbox(active, null, Modifier.fillMaxSize())
-                                        else Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(16.dp))
+                                        else SettingsRowChevron()
                                     }
-                                }
-                            }
+                                },
+                            )
                         }
                     } else {
                         if (shownRows.isEmpty() && !state.busy) {
