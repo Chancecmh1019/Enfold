@@ -12,8 +12,8 @@ val includeLocalAi = providers.gradleProperty("enfoldLocalAi").orNull == "true"
 val reAlignedPreview = providers.gradleProperty("enfoldReAlignedTest").orNull == "true"
 val includeSideloadAi = providers.gradleProperty("enfoldSideloadAi").orNull == "true"
 val includePlayWebReading = providers.gradleProperty("enfoldPlayWebReading").orNull == "true"
-require(!(includePlayWebReading || includePlayAi) || !includeSideloadAi) { "Select one release network profile." }
 val includePlayAi = providers.gradleProperty("enfoldPlayAi").orNull == "true"
+require(!(includePlayWebReading || includePlayAi) || !includeSideloadAi) { "Select one release network profile." }
 val speechPreview = providers.gradleProperty("enfoldSpeechTest").orNull == "true"
 val perfRevision = providers.gradleProperty("enfoldPerfRevision").orElse("local").get()
 require(perfRevision == "local" || perfRevision.matches(Regex("[a-f0-9]{7,40}"))) {
