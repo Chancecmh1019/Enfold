@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.SettingsListGroup
 import com.enfold.studio.design.SettingsDetailRow
 import com.enfold.studio.design.SettingsDetailHeading
 import com.enfold.studio.design.SettingsToggleRow
@@ -39,10 +40,13 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var page by rememberSaveable { mutableIntStateOf(0) }
     SettingsSection(R.string.release_ocr_section, R.drawable.ic_settings_scan) {
-        SettingsToggleRow(R.string.release_auto_ocr, R.drawable.ic_settings_scan, automatic == true,
-            enabled = automatic != null && !busy, detail = R.string.settings_auto_ocr_note, onChange = model::setAutoImageOcr)
-        SettingsDetailRow(stringResource(R.string.ocr_all), R.drawable.ic_settings_scan,
-            enabled = !busy && queue.unprocessed.isNotEmpty(), onClick = model::recognizeAll)
+        SettingsListGroup(2) { index, shape ->
+            if (index == 0) SettingsToggleRow(R.string.release_auto_ocr, R.drawable.ic_settings_scan, automatic == true,
+                enabled = automatic != null && !busy, detail = R.string.settings_auto_ocr_note,
+                shape = shape, onChange = model::setAutoImageOcr)
+            else SettingsDetailRow(stringResource(R.string.ocr_all), R.drawable.ic_settings_scan,
+                enabled = !busy && queue.unprocessed.isNotEmpty(), shape = shape, onClick = model::recognizeAll)
+        }
     }
     SettingsSection(R.string.queue, R.drawable.ic_reminder_clock) {
         Text(stringResource(R.string.queue_hint, queue.pendingCount), style = MaterialTheme.typography.bodySmall)
@@ -68,7 +72,9 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
         val last = (tasks.size - 1).coerceAtLeast(0) / 12
         val current = page.coerceIn(0, last)
         if (tasks.isEmpty()) Text(stringResource(R.string.background_task_empty), style = MaterialTheme.typography.bodySmall)
-        tasks.drop(current * 12).take(12).forEach { task ->
+        val visible = tasks.drop(current * 12).take(12)
+        SettingsListGroup(visible.size) { index, shape ->
+            val task = visible[index]
             val action = when (task.ocrState) {
                 "queued" -> R.string.ocr_cancel
                 "idle" -> R.string.release_queue_recognize
@@ -76,7 +82,7 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
             }
             SettingsDetailRow(
                 task.title.ifBlank { stringResource(R.string.untitled) }, R.drawable.ic_editorial_document,
-                detail = stringResource(action), enabled = !busy, onClick = {
+                detail = stringResource(action), enabled = !busy, shape = shape, onClick = {
                     if (task.ocrState == "queued") model.cancelOcr(task.id) else model.queueOcr(task.id)
                 },
             )
@@ -114,8 +120,23 @@ internal fun MicrophoneSettings(model: CaptureModel) {
         }
     }
     SettingsSection(R.string.permissions_android_access, R.drawable.ic_settings_privacy) {
-        PermissionExplanation(R.string.release_microphone, R.drawable.ic_mic,
-            if (microphone) R.string.connection_mic_granted else R.string.connection_mic_not_granted)
+        val access = listOf(
+            Triple(R.string.release_microphone, R.drawable.ic_mic,
+                if (microphone) R.string.connection_mic_granted else R.string.connection_mic_not_granted),
+            Triple(R.string.intro_access_photos, R.drawable.ic_photo, R.string.settings_picker_note),
+            Triple(R.string.intro_access_camera, R.drawable.ic_take_photo, R.string.settings_camera_note),
+            Triple(R.string.permissions_files, R.drawable.ic_editorial_document, R.string.settings_picker_note),
+            Triple(R.string.permissions_calendar, R.drawable.ic_reminder_clock, R.string.settings_calendar_note),
+            Triple(R.string.permissions_internet, R.drawable.ic_editorial_link, when (network) {
+                true -> R.string.permissions_internet_optional
+                false -> R.string.permissions_internet_offline
+                null -> R.string.permissions_internet_unknown
+            }),
+        )
+        SettingsListGroup(access.size) { index, shape ->
+            val (title, icon, summary) = access[index]
+            SettingsDetailRow(stringResource(title), icon, detail = stringResource(summary), shape = shape)
+        }
         Text(stringResource(R.string.settings_mic_note), style = MaterialTheme.typography.bodySmall)
         SettingsDetailRow(stringResource(R.string.connection_android_settings), R.drawable.ic_nav_settings, onClick = {
             try {
@@ -126,21 +147,8 @@ internal fun MicrophoneSettings(model: CaptureModel) {
                 model.platformFailure(R.string.operation_error)
             }
         })
-        PermissionExplanation(R.string.intro_access_photos, R.drawable.ic_photo, R.string.settings_picker_note)
-        PermissionExplanation(R.string.intro_access_camera, R.drawable.ic_take_photo, R.string.settings_camera_note)
-        PermissionExplanation(R.string.permissions_files, R.drawable.ic_editorial_document, R.string.settings_picker_note)
-        PermissionExplanation(R.string.permissions_calendar, R.drawable.ic_reminder_clock, R.string.settings_calendar_note)
-        PermissionExplanation(R.string.permissions_internet, R.drawable.ic_editorial_link, when (network) {
-            true -> R.string.permissions_internet_optional
-            false -> R.string.permissions_internet_offline
-            null -> R.string.permissions_internet_unknown
-        })
     }
     SettingsSection(R.string.settings_notifications, R.drawable.ic_reminder_clock) {
         ReminderPreferences(compact = true)
     }
 }
-
-@Composable
-private fun PermissionExplanation(title: Int, icon: Int, summary: Int) =
-    SettingsDetailRow(stringResource(title), icon, detail = stringResource(summary))

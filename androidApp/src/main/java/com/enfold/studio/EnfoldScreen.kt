@@ -478,6 +478,11 @@ internal fun EnfoldScreen(
                 }
             }
             val collectionOverview = inCollections && shownCollection == null
+            val folderCounts = if (collectionOverview) remember(state.library.items, visibleRows) {
+                val visibleIds = visibleRows.mapTo(hashSetOf(), Capture::id)
+                state.library.items.asSequence().filter { it.captureId in visibleIds }
+                    .groupingBy(CollectionItem::collectionId).eachCount()
+            } else emptyMap()
             val collectionBarHeight = Editorial.filterBarTouch +
                 24.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
             val titleMetrics = primaryTitleMetrics(short)
@@ -575,18 +580,13 @@ internal fun EnfoldScreen(
                             item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections) }
                         }
                         val folders = state.library.collections
-                        val visibleIds = remember(visibleRows) { visibleRows.mapTo(hashSetOf(), Capture::id) }
-                        val counts = remember(state.library.items, visibleIds) {
-                            state.library.items.asSequence().filter { it.captureId in visibleIds }
-                                .groupingBy(CollectionItem::collectionId).eachCount()
-                        }
                         items(count = folders.size, key = { "collection/" + folders[it].id },
                             span = { StaggeredGridItemSpan.FullLine }) { index ->
                             val entry = folders[index]
                             val active = entry.id in checkedCollectionIds
                             SettingsOverviewRow(
                                 title = entry.name, icon = R.drawable.ic_nav_collections,
-                                summary = stringResource(R.string.members_count, counts[entry.id] ?: 0),
+                                summary = stringResource(R.string.members_count, folderCounts[entry.id] ?: 0),
                                 shape = Editorial.rowShape(index, folders.lastIndex),
                                 selected = selectingCollections && active, enabled = isActiveRoute,
                                 modifier = Modifier.then(

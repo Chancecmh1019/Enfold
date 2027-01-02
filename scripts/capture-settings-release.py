@@ -466,6 +466,22 @@ def exercise_collection_destinations(output, shots, first, second):
              "-t", "text/plain", "--es", "android.intent.extra.TEXT", fixture)
     ui.wait_labels("收件匣", fixture)
 
+    picked = "Grouped collection picker fixture"
+    ui.shell("am", "start", "-W", "-n", ui.ACTIVITY, "-a", "android.intent.action.SEND",
+             "-t", "text/plain", "--es", "android.intent.extra.TEXT", picked)
+    ui.wait_labels("收件匣", picked)
+    ui.tap_label("收藏集")
+    ui.tap_label(first)
+    ui.wait_labels(first, "加入收藏集")
+    ui.tap_label("加入收藏集")
+    ui.wait_labels("加入項目", picked, fixture, "儲存")
+    ui.tap_label(picked)
+    shots.append(screenshot_overlay(output, "collection-grouped-capture-picker.png", ("加入項目", picked, fixture)))
+    ui.tap_label("儲存")
+    ui.wait_labels(first, picked)
+    ui.tap_label("收件匣")
+    ui.wait_labels("收件匣", fixture, "搜尋")
+
     def rows():
         tree = ui.snapshot()
         records = []

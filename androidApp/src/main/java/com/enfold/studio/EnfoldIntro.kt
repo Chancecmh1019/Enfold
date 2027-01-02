@@ -105,17 +105,21 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                                     }
                                 }
                                 IntroStage.Permissions -> {
-                                    IntroAccessRow(R.drawable.ic_mic, R.string.intro_access_voice,
-                                        if (microphone) R.string.intro_microphone_allowed else R.string.intro_compact_mic)
+                                    SettingsDetailRow(stringResource(R.string.intro_access_voice), R.drawable.ic_mic,
+                                        detail = stringResource(if (microphone) R.string.intro_microphone_allowed
+                                            else R.string.intro_compact_mic))
                                     if (!microphone) {
                                         EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
                                             permission.launch(Manifest.permission.RECORD_AUDIO)
                                         }) { Text(stringResource(R.string.intro_allow_microphone)) }
                                     }
                                     IntroSectionDivider()
-                                    IntroAccessRow(R.drawable.ic_photo, R.string.intro_system_access, R.string.intro_compact_picker)
-                                    IntroAccessRow(R.drawable.ic_take_photo, R.string.intro_stage_system_apps,
-                                        R.string.intro_compact_system_apps)
+                                    SettingsListGroup(2) { index, shape ->
+                                        if (index == 0) SettingsDetailRow(stringResource(R.string.intro_system_access), R.drawable.ic_photo,
+                                            detail = stringResource(R.string.intro_compact_picker), shape = shape)
+                                        else SettingsDetailRow(stringResource(R.string.intro_stage_system_apps), R.drawable.ic_take_photo,
+                                            detail = stringResource(R.string.intro_compact_system_apps), shape = shape)
+                                    }
                                     IntroSectionDivider()
                                     ScreenLaunchControls()
                                     IntroSectionDivider()
@@ -227,20 +231,6 @@ private fun IntroFooter(
             verticalAlignment = Alignment.CenterVertically) {
             progress(Modifier.weight(1f))
             next(Modifier.widthIn(min = 128.dp))
-        }
-    }
-}
-
-@Composable
-private fun IntroAccessRow(icon: Int, title: Int, body: Int) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-        verticalAlignment = Alignment.Top) {
-        Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.primary)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(body), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

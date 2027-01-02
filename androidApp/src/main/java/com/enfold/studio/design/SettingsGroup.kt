@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.R
 
@@ -89,6 +90,7 @@ internal fun SettingsOverviewRow(
     featured: Boolean = false,
     selected: Boolean = false,
     enabled: Boolean = true,
+    titleFont: FontFamily? = null,
     leading: (@Composable () -> Unit)? = null,
     supporting: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -124,7 +126,7 @@ internal fun SettingsOverviewRow(
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                Text(title, style = if (featured) MaterialTheme.typography.titleMedium
+                Text(title, fontFamily = titleFont, style = if (featured) MaterialTheme.typography.titleMedium
                     else MaterialTheme.typography.titleSmall)
                 if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall,
                     color = if (emphasized && enabled) foreground else colors.onSurfaceVariant)

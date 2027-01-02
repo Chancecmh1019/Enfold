@@ -29,6 +29,7 @@ import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldOutlinedButton
 import com.enfold.studio.design.EnfoldTextButton
 import com.enfold.studio.design.SettingsDetailRow
+import com.enfold.studio.design.SettingsListGroup
 import com.enfold.studio.design.SettingsGlyph
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -60,9 +61,13 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.large)) {
         SettingsSection(R.string.smart_model_defaults, R.drawable.ic_settings_chip) {
-            SmartModelLine(R.string.smart_model_ocr_name, R.drawable.ic_settings_scan, R.string.smart_model_ocr_status)
-            SmartModelLine(R.string.smart_model_speech_name, R.drawable.ic_mic, if (capabilities.canTranscribe)
-                R.string.smart_model_speech_ready else R.string.smart_model_speech_unavailable)
+            SettingsListGroup(2) { index, shape ->
+                if (index == 0) SettingsDetailRow(stringResource(R.string.smart_model_ocr_name),
+                    R.drawable.ic_settings_scan, detail = stringResource(R.string.smart_model_ocr_status), shape = shape)
+                else SettingsDetailRow(stringResource(R.string.smart_model_speech_name), R.drawable.ic_mic,
+                    detail = stringResource(if (capabilities.canTranscribe) R.string.smart_model_speech_ready
+                        else R.string.smart_model_speech_unavailable), shape = shape)
+            }
         }
         SettingsSection(R.string.smart_model_downloads, R.drawable.ic_settings_download) {
             Text(stringResource(R.string.settings_one_model), style = MaterialTheme.typography.bodySmall)
@@ -76,7 +81,9 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
             if (verified == null && selected == null && runtime.play.available) {
                 Text(stringResource(R.string.smart_model_not_selected), style = MaterialTheme.typography.bodySmall)
             }
-            for (model in SmartOrganizerModel.entries) {
+            val models = SmartOrganizerModel.entries
+            SettingsListGroup(models.size) { index, shape ->
+                val model = models[index]
                 val pack = packs[model.packId()]
                 val active = verified?.model == model
                 val selectedHere = selected == model
@@ -85,7 +92,7 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
                 val colors = MaterialTheme.colorScheme
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = EnfoldDesign.card,
+                    shape = shape,
                     color = colors.surfaceContainer,
                     contentColor = colors.onSurface,
                 ) {
@@ -227,10 +234,6 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
         }
     }
 }
-
-@Composable
-private fun SmartModelLine(title: Int, icon: Int, detail: Int) =
-    SettingsDetailRow(stringResource(title), icon, detail = stringResource(detail))
 
 private val runningSmartDownload = setOf(PlayPackPhase.Pending, PlayPackPhase.Downloading, PlayPackPhase.Transferring,
     PlayPackPhase.WaitingForWifi, PlayPackPhase.RequiresConfirmation)
