@@ -26,6 +26,15 @@ def installed_views(tree, key):
     return [node for node in tree.iter("node") if node.get("resource-id", "").endswith(":id/" + key)]
 
 
+def one_control_row(tree, keys):
+    def center(node):
+        coords = [int(v) for v in re.findall(r"\d+", node.get("bounds", ""))]
+        return (coords[1] + coords[3]) / 2 if len(coords) == 4 else None
+
+    rows = [tuple(c for n in installed_views(tree, key) if (c := center(n)) is not None) for key in keys]
+    return any(all(any(abs(value - base) <= 8 for value in values) for values in rows) for base in rows[-1])
+
+
 def app_shortcuts():
     ui.start_app()
 
@@ -114,7 +123,7 @@ def check(apk, output):
         raise RuntimeError(f"No launcher with app-widget support was found: {component!r}")
     home(launcher)
     app_shortcuts()
-    two = lambda tree: all(installed_views(tree, key) for key in IDS[:2]) and not any(
+    two = lambda tree: one_control_row(tree, IDS[:2]) and not any(
         installed_views(tree, key) for key in IDS[2:])
     pin(output, launcher, COMPACT, "compact", "CaptureWidget", two)
     tap_widget(IDS[0], two)
@@ -124,7 +133,7 @@ def check(apk, output):
 
     # A fresh settings visit allows the launcher to keep both widget instances.
     app_shortcuts()
-    four = lambda tree: all(installed_views(tree, key) for key in IDS)
+    four = lambda tree: one_control_row(tree, IDS)
     pin(output, launcher, WIDE, "wide", "CaptureWidgetMedium", four)
 
     tap_widget(IDS[2], four)
@@ -148,7 +157,7 @@ def check(apk, output):
     save(output, "camera-route")
     (output / "verification.json").write_text(json.dumps({
         "launcher": launcher,
-        "verified": ["compact placement", "wide placement", "note composer", "camera capture", "photo picker", "document picker"],
+        "verified": ["compact single-row placement", "wide single-row placement", "note composer", "camera capture", "photo picker", "document picker"],
         "not_run": ["OEM launcher", "drag-to-resize"],
     }, indent=2) + "\n", encoding="utf-8")
 

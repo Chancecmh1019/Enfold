@@ -102,7 +102,7 @@ assert "EnfoldLanguage.effective(EnfoldLanguage.System" in widget
 assert "removeWidgetPreview(provider, category)" in widget
 assert "putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, captureViews(context, size, interactive = false))" in widget
 assert "requestPinAppWidget(provider, preview, null)" in widget
-assert "RemoteViews(layouts)" in widget and "SizeF(size.widthDp.toFloat(), size.heightDp.toFloat())" in widget
+assert "RemoteViews(layouts)" in widget and "SizeF(size.widthDp.toFloat(), size.minHeightFrom(fallback).toFloat())" in widget
 assert "onAppWidgetOptionsChanged" in widget and "legacySizedViews(context, newOptions, size)" in widget
 assert "RemoteViews(captureViews(context, landscape), captureViews(context, portrait))" in widget
 for mode in ("", "-night"):

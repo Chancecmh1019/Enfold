@@ -16,6 +16,14 @@ class CaptureWidgetSizeTest {
     }
 
     @Test
+    fun aTallSingleRowDoesNotOverrideTheWidePreset() {
+        assertEquals(CaptureWidgetSize.Medium, CaptureWidgetSize.bestFit(300, 125, CaptureWidgetSize.Medium))
+        assertEquals(CaptureWidgetSize.Medium, CaptureWidgetSize.bestFit(300, 159, CaptureWidgetSize.Small))
+        assertEquals(CaptureWidgetSize.Large, CaptureWidgetSize.bestFit(300, 160, CaptureWidgetSize.Medium))
+        assertEquals(CaptureWidgetSize.Large, CaptureWidgetSize.bestFit(300, 125, CaptureWidgetSize.Large))
+    }
+
+    @Test
     fun legacyHostsWithMissingBoundsKeepTheChosenPickerPreset() {
         for (size in CaptureWidgetSize.entries) {
             assertEquals(size, CaptureWidgetSize.bestFit(0, 120, size))

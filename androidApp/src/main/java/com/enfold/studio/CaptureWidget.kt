@@ -25,10 +25,15 @@ internal enum class CaptureWidgetSize(val layout: Int, val widthDp: Int, val hei
     Medium(R.layout.capture_widget_medium, 236, 60),
     Large(R.layout.capture_widget_large, 236, 120);
 
+    // A launcher row can be taller than the nominal 2-row picker minimum.
+    // A compact or wide preset needs more space before switching to a grid.
+    fun minHeightFrom(preset: CaptureWidgetSize): Int =
+        if (this == Large && preset != Large) 160 else heightDp
+
     companion object {
         fun bestFit(width: Int, height: Int, fallback: CaptureWidgetSize): CaptureWidgetSize =
             if (width <= 0 || height <= 0) fallback
-            else entries.lastOrNull { width >= it.widthDp && height >= it.heightDp } ?: Small
+            else entries.lastOrNull { width >= it.widthDp && height >= it.minHeightFrom(fallback) } ?: Small
     }
 }
 
@@ -100,7 +105,7 @@ private fun updateInstances(
     if (ids.isEmpty()) return
     if (Build.VERSION.SDK_INT >= 31) {
         val layouts = CaptureWidgetSize.entries.associate { size ->
-            SizeF(size.widthDp.toFloat(), size.heightDp.toFloat()) to captureViews(context, size)
+            SizeF(size.widthDp.toFloat(), size.minHeightFrom(fallback).toFloat()) to captureViews(context, size)
         }
         manager.updateAppWidget(ids, RemoteViews(layouts))
     } else {
