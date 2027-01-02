@@ -18,7 +18,7 @@ IDS = ("widget_new_text", "widget_new_photo", "widget_choose_photos", "widget_ch
 
 
 def save(output, name):
-    (output / (name + ".png")).write_bytes(ui.adb("exec-out", "screencap", binary=True))
+    (output / (name + ".png")).write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
     (output / (name + ".json")).write_text(ui.shell("dumpsys", "appwidget") + "\n", encoding="utf-8")
 
 
@@ -45,12 +45,13 @@ def app_shortcuts():
 
 def pin(output, launcher, label, evidence, predicate):
     ui.tap_reachable(label)
-    button_text = ("Add to Home screen", "Add to home screen", "Add automatically", "新增至主畫面")
-    button = ui.poll("launcher widget confirmation",
-                     lambda: next((n for n in ui.matching(ui.raw_snapshot(), button_text, launcher)
-                                   if n.get("enabled") == "true"), None), 45)
+    button_text = {"add to home screen", "add automatically", "新增至主畫面"}
+    button = ui.poll("launcher widget confirmation", lambda: next((
+        n for n in ui.find_nodes(ui.raw_snapshot(), launcher)
+        if n.get("enabled") == "true" and any(t.strip().casefold() in button_text for t in ui.labels_of(n))
+    ), None), 45)
     shot, xml = output / (evidence + "-pin.png"), output / (evidence + "-pin.txt")
-    shot.write_bytes(ui.adb("exec-out", "screencap", binary=True))
+    shot.write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
     xml.write_text("\n".join(f"{n.get('text', '')} {n.get('content-desc', '')}"
                              for n in ui.raw_snapshot().iter("node")), encoding="utf-8")
     if not ui.click_node(button):
@@ -80,8 +81,11 @@ def tap_widget(key, predicate):
 
 
 def check(apk, output):
-    if ui.shell("getprop", "ro.kernel.qemu") != "1":
-        raise RuntimeError("Widget review requires a disposable Android emulator.")
+    devices = [line.split() for line in ui.adb("devices").splitlines()[1:] if line.strip()]
+    if len(devices) != 1 or not re.fullmatch(r"emulator-\d+", devices[0][0]):
+        raise RuntimeError("Widget review requires exactly one disposable emulator.")
+    if ui.shell("getprop", "ro.kernel.qemu") != "1" or ui.shell("pm", "list", "packages", "-3"):
+        raise RuntimeError("Widget review requires a clean emulator without any installed user apps.")
     ui.adb("install", "-r", str(apk), timeout=180)
     ui.zh_tw()
     ui.set_font_scale("1.0")
@@ -100,14 +104,6 @@ def check(apk, output):
     ui.wait_labels("新增筆記", "取消")
     save(output, "compact-text-route")
     ui.tap_label("取消")
-    home(launcher)
-
-    tap_widget(IDS[1], two)
-    ui.poll("Android camera capture", lambda: re.search(
-        r"resumedactivity.*(?:\.camera\w*/|CameraLauncher|CaptureActivity)",
-        ui.shell("dumpsys", "activity", "activities"), re.I), 45)
-    save(output, "compact-camera-route")
-    ui.shell("input", "keyevent", "KEYCODE_BACK")
 
     # A fresh settings visit allows the launcher to keep both widget instances.
     app_shortcuts()
@@ -125,6 +121,14 @@ def check(apk, output):
     ui.poll("Android document picker", lambda: re.search(
         r"resumedactivity.*(?:DocumentsActivity|documentsui)", ui.shell("dumpsys", "activity", "activities"), re.I), 45)
     save(output, "wide-file-route")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    home(launcher)
+
+    tap_widget(IDS[1], four)
+    ui.poll("Android camera capture", lambda: re.search(
+        r"resumedactivity.*(?:\.camera\w*/|CameraLauncher|CaptureActivity)",
+        ui.shell("dumpsys", "activity", "activities"), re.I), 45)
+    save(output, "camera-route")
     (output / "verification.json").write_text(json.dumps({
         "launcher": launcher,
         "verified": ["compact placement", "wide placement", "note composer", "camera capture", "photo picker", "document picker"],
@@ -140,4 +144,7 @@ if __name__ == "__main__":
         check(apk, output)
     except Exception:
         save(output, "failure")
+        (output / "failure-ui.txt").write_text(
+            "\n".join(f"{n.get('package', '')} {n.get('resource-id', '')} {ui.labels_of(n)!r}"
+                      for n in ui.raw_snapshot().iter("node")), encoding="utf-8")
         raise
