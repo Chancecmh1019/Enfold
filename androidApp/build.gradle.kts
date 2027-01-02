@@ -11,6 +11,8 @@ plugins {
 val includeLocalAi = providers.gradleProperty("enfoldLocalAi").orNull == "true"
 val reAlignedPreview = providers.gradleProperty("enfoldReAlignedTest").orNull == "true"
 val includeSideloadAi = providers.gradleProperty("enfoldSideloadAi").orNull == "true"
+val includePlayWebReading = providers.gradleProperty("enfoldPlayWebReading").orNull == "true"
+require(!includePlayWebReading || !includeSideloadAi) { "Select one release network profile." }
 val includePlayAi = providers.gradleProperty("enfoldPlayAi").orNull == "true"
 val speechPreview = providers.gradleProperty("enfoldSpeechTest").orNull == "true"
 val perfRevision = providers.gradleProperty("enfoldPerfRevision").orElse("local").get()
@@ -79,6 +81,7 @@ android {
         buildConfigField("String", "PERF_REVISION", "\"$perfRevision\"")
         buildConfigField("boolean", "PLAY_AI_DELIVERY", includePlayAi.toString())
         buildConfigField("boolean", "SIDELOAD_AI_DELIVERY", includeSideloadAi.toString())
+        buildConfigField("boolean", "PLAY_WEB_READING", "false")
     }
     val releaseStore = providers.environmentVariable("ENFOLD_RELEASE_STORE_FILE")
     val releasePassword = providers.environmentVariable("ENFOLD_KEYSTORE_PASSWORD")
@@ -104,6 +107,10 @@ android {
         isDebuggable = false
         isMinifyEnabled = false
         matchingFallbacks += listOf("release")
+    }
+    if (includePlayWebReading) {
+        buildTypes.getByName("release").buildConfigField("boolean", "PLAY_WEB_READING", "true")
+        sourceSets.getByName("release").manifest.srcFile("src/playWebReading/AndroidManifest.xml")
     }
     if (speechPreview) {
         sourceSets.getByName("preview").assets.srcDir("src/speechPreview/assets")

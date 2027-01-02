@@ -17,7 +17,7 @@ APP = security.APP
 class ReleaseSecurityTest(unittest.TestCase):
     def manifest(self, mode="offline"):
         root = ET.Element("manifest", {"package": APP, A + "versionName": "0.0.1", A + "versionCode": "1"})
-        for p in security.COMMON_PERMISSIONS | ({"android.permission.INTERNET"} if mode == "sideload" else set()):
+        for p in security.COMMON_PERMISSIONS | ({"android.permission.INTERNET"} if mode in ("sideload", "play-web") else set()):
             ET.SubElement(root, "uses-permission", {A + "name": p})
         app = ET.SubElement(root, "application", {A + "allowBackup": "false", A + "usesCleartextTraffic": "false"})
         for (tag, name), permission in security.EXPORTED_REQUIRED.items():
@@ -35,7 +35,7 @@ class ReleaseSecurityTest(unittest.TestCase):
         return root, app
 
     def test_release_profiles(self):
-        for mode in ("offline", "sideload"):
+        for mode in ("offline", "sideload", "play-web"):
             with self.subTest(mode=mode):
                 root, app = self.manifest(mode)
                 ET.SubElement(app, "receiver", {A + "name": "androidx.profileinstaller.ProfileInstallReceiver",

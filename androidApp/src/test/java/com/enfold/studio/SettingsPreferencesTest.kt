@@ -48,22 +48,32 @@ class SettingsPreferencesTest {
 
     @Test fun webReadingDefaultsOnOnlyForTheNetworkEnabledApk() {
         val key = EnfoldPreferences.WEB_READING
-        assertTrue(EnfoldPreferences.decode(emptyMap<String, Any>(), networkBuild = true).webReading)
+        assertTrue(EnfoldPreferences.decode(emptyMap<String, Any>(), networkBuild = true, defaultOn = true).webReading)
         assertFalse(EnfoldPreferences.decode(emptyMap<String, Any>(), networkBuild = false).webReading)
         assertFalse(EnfoldPreferences.decode(mapOf(key to true), networkBuild = false).webReading)
-        assertFalse(EnfoldPreferences.decode(mapOf(key to false), networkBuild = true).webReading)
-        assertFalse(EnfoldPreferences.decode(mapOf(key to "invalid"), networkBuild = true).webReading)
+        assertFalse(EnfoldPreferences.decode(mapOf(key to false), networkBuild = true, defaultOn = true).webReading)
+        assertFalse(EnfoldPreferences.decode(mapOf(key to "invalid"), networkBuild = true, defaultOn = true).webReading)
+    }
+
+    @Test fun webReadingPreferencePreservesExplicitChoicesWithEitherDefault() {
+        val key = EnfoldPreferences.WEB_READING
+        assertFalse(EnfoldPreferences.decode(emptyMap<String, Any>(), networkBuild = true, defaultOn = false).webReading)
+        assertTrue(EnfoldPreferences.decode(mapOf(key to true), networkBuild = true, defaultOn = false).webReading)
+        assertTrue(EnfoldPreferences.decode(emptyMap<String, Any>(), networkBuild = true, defaultOn = true).webReading)
+        assertFalse(EnfoldPreferences.decode(mapOf(key to false), networkBuild = true, defaultOn = true).webReading)
+        assertFalse(EnfoldPreferences.decode(mapOf(key to false), networkBuild = true, defaultOn = false).webReading)
+        assertFalse(EnfoldPreferences.decode(mapOf(key to "true"), networkBuild = true, defaultOn = false).webReading)
     }
 
     @Test fun webReadingOptOutPersistsWithoutChangingOtherSettings() {
         val values = mutableMapOf<String, Any>("intro_seen" to true)
-        val initial = EnfoldPreferences.decode(values, networkBuild = true)
+        val initial = EnfoldPreferences.decode(values, networkBuild = true, defaultOn = true)
         persistEnfoldPreferences(fake(values), initial, initial.copy(webReading = false))
         assertEquals(mapOf("intro_seen" to true, EnfoldPreferences.WEB_READING to false), values)
-        assertFalse(EnfoldPreferences.webReadingEnabled(values, networkBuild = true))
+        assertFalse(EnfoldPreferences.webReadingEnabled(values, networkBuild = true, defaultOn = true))
         val offline = EnfoldPreferences.decode(values, networkBuild = false)
         persistEnfoldPreferences(fake(values), offline, offline.copy(dynamic = false))
-        assertFalse(EnfoldPreferences.webReadingEnabled(values, networkBuild = true))
+        assertFalse(EnfoldPreferences.webReadingEnabled(values, networkBuild = true, defaultOn = true))
     }
 
     private fun fake(values: MutableMap<String, Any>): SharedPreferences {

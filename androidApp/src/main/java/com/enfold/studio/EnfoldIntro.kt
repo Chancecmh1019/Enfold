@@ -99,7 +99,7 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                                 IntroStage.Capture -> {
                                     ToggleLine(R.string.release_auto_ocr, autoOcr == true,
                                         autoOcr != null && !state.busy, model::setAutoImageOcr)
-                                    if (BuildConfig.SIDELOAD_AI_DELIVERY) {
+                                    if (webReadingAvailable) {
                                         IntroSectionDivider()
                                         WebReadingPreference()
                                     }
