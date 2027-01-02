@@ -17,7 +17,7 @@ spec.loader.exec_module(stress)
 ui = stress.ui
 pkg = "com.enfold.studio"
 tile = pkg + "/.ScreenCaptureTile"
-consent = ("Start now", "Share screen", "Start sharing", "Share", "開始錄製", "立即開始", "開始分享", "分享螢幕")
+consent = ("Start now", "Start recording", "Start recording or casting", "Share screen", "Start sharing", "Share", "開始錄製", "立即開始", "開始分享", "分享螢幕")
 remote = "/sdcard/enfold-projection-evidence.mp4"
 
 def click(tree, options, package=None):
@@ -43,7 +43,7 @@ def main(apk, dest):
     ui.shell("settings", "put", "system", "show_touches", "1")
     ui.shell("am", "start", "-a", "android.settings.DISPLAY_SETTINGS")
     time.sleep(2)
-    rec = subprocess.Popen(["adb","shell","screenrecord","--size","720x1600","--bit-rate","5000000","--time-limit","70",remote])
+    rec = subprocess.Popen(["adb","shell","screenrecord","--size","720x1600","--bit-rate","5000000","--time-limit","110",remote])
     evidence = {"app_build":"Enfold release configuration from e175f7b (disposable signing)", "device":"AOSP API 35", "recorded":True, "protected_preview":True}
     try:
         time.sleep(3)
@@ -82,7 +82,7 @@ def main(apk, dest):
             pids = ui.shell("pidof", "screenrecord").split()
             if len(pids)==1 and pids[0].isdigit():
                 ui.shell("kill","-INT",pids[0])
-            rec.wait(timeout=78)
+            rec.wait(timeout=115)
         dest.mkdir(parents=True,exist_ok=True)
         ui.adb("pull",remote,str(dest/"enfold-screen-capture-untrimmed.mp4"))
         (dest/"evidence.json").write_text(json.dumps(evidence,ensure_ascii=False,indent=2)+"\n")
