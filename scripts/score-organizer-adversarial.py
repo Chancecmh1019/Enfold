@@ -14,8 +14,8 @@ for line in path.read_text(encoding="utf-8").splitlines():
     assert case not in rows[profile], (profile, case)
     rows[profile][case] = row
 profiles = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else {"current", "focused", "grounded"}
-assert set(rows) == profiles and (profiles == {"screen"} or ("current" in profiles and len(profiles) >= 2))
-reference = rows["screen"] if profiles == {"screen"} else rows["current"]
+assert set(rows) == profiles and (profiles in ({"screen"}, {"screen", "triage"}) or ("current" in profiles and len(profiles) >= 2))
+reference = rows["screen"] if "screen" in profiles else rows["current"]
 assert all(entries.keys() == reference.keys() for entries in rows.values())
 assert len(reference) == expected_count
 for profile, entries in sorted(rows.items()):

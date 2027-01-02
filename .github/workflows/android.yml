@@ -119,5 +119,5 @@ jobs:
             androidApp/build/outputs/bundle/release/SHA256SUMS.txt
           if-no-files-found: error
 
-  organizer-finalists:
-    uses: ./.github/workflows/organizer-finalist-stress.yml
+  organizer-triage:
+    uses: ./.github/workflows/organizer-evidence-triage.yml
