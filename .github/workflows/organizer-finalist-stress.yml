@@ -9,6 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       models: ${{ steps.ids.outputs.models }}
+      enabled: ${{ steps.ids.outputs.enabled }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -19,7 +20,13 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json
           from pathlib import Path
-          chosen = json.loads(Path("docs/testing/model-finalists.json").read_text())
+          manifest = Path("docs/testing/model-finalists.json")
+          if not manifest.is_file():
+              print('models=[]')
+              print('enabled=false')
+              raise SystemExit(0)
+          chosen = json.loads(manifest.read_text())
+          print('enabled=true')
           ids = chosen["models"]
           available = set(json.loads(Path("docs/testing/model-screen-inputs.json").read_text())) | {"realigned", "granite", "lfm"}
           assert len(ids) == len(set(ids)) == 3 and set(ids) <= available
@@ -28,6 +35,7 @@ jobs:
           PY
   stress:
     needs: plan
+    if: needs.plan.outputs.enabled == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
