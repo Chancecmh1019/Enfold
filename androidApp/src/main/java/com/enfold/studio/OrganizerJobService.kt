@@ -6,6 +6,8 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.os.Build
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,6 +57,9 @@ class OrganizerJobService : JobService() {
     }
 
     override fun onStopJob(params: JobParameters): Boolean {
+        if (BuildConfig.DEBUG && Build.VERSION.SDK_INT >= 31) {
+            Log.d("EnfoldPerf", "organizer_job_stop reason=" + params.stopReason)
+        }
         if (invocation?.jobId == params.jobId) {
             invocation = null
             work?.cancel()

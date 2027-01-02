@@ -8,6 +8,12 @@ on:
       - 'androidApp/src/**/Organizer*'
       - 'androidApp/src/main/cpp/local_ai.cpp'
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Benchmark suite (sweep or holdout)
+        default: holdout
+        type: choice
+        options: [holdout, sweep]
 permissions:
   contents: read
 jobs:
@@ -44,13 +50,20 @@ jobs:
           cmake -S "$src" -B "$RUNNER_TEMP/llama-build" -DCMAKE_BUILD_TYPE=Release \
             -DLLAMA_BUILD_SERVER=ON -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF
           cmake --build "$RUNNER_TEMP/llama-build" --target llama-server -j 3
-      - name: Compare paired prompts on 240 synthetic documents
+      - name: Compare paired prompts and grade original evidence
         env:
           ENFOLD_EVAL_ENDPOINT: http://127.0.0.1:18327/completion
-          ENFOLD_EVAL_VARIANTS: '20'
+          ENFOLD_EVAL_SET: ${{ inputs.suite || 'holdout' }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/organizer-eval"
+          if [[ "$ENFOLD_EVAL_SET" == holdout ]]; then
+            export ENFOLD_EVAL_VARIANTS=4
+            expected=96
+          else
+            export ENFOLD_EVAL_VARIANTS=20
+            expected=240
+          fi
           export ENFOLD_EVAL_GRAMMAR="$work/production.gbnf"
           export ENFOLD_EVAL_REPORT="$work/cases.jsonl"
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
@@ -74,7 +87,7 @@ jobs:
           curl -fsS http://127.0.0.1:18327/health
           ./gradlew --no-daemon --max-workers=2 :androidApp:testDebugUnitTest \
             --tests 'com.enfold.studio.OrganizerAdversarialBenchmarkTest'
-          python3 scripts/score-organizer-adversarial.py "$ENFOLD_EVAL_REPORT" 240 | tee "$work/summary.txt"
+          python3 scripts/score-organizer-adversarial.py "$ENFOLD_EVAL_REPORT" "$expected" | tee "$work/summary.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
