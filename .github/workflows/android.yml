@@ -118,3 +118,7 @@ jobs:
             androidApp/build/outputs/bundle/release/androidApp-release.aab
             androidApp/build/outputs/bundle/release/SHA256SUMS.txt
           if-no-files-found: error
+
+  organizer-finalists:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/0.0.1-build-2' && contains(github.event.head_commit.message, '[finalist-stress]')
+    uses: ./.github/workflows/organizer-finalist-stress.yml

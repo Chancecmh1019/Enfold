@@ -1,12 +1,6 @@
 name: Organizer finalist CPU stress
 on:
-  push:
-    branches: ['verify/organizer-finalists-*', 'release/0.0.1-build-2']
-    paths:
-      - 'docs/testing/model-finalists.json'
-      - 'docs/testing/model-finalist-pressure.json'
-      - 'scripts/stress-organizer-server.py'
-      - '.github/workflows/organizer-finalist-stress.yml'
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
