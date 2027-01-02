@@ -62,7 +62,7 @@ def export_backup():
                 resource.endswith((":id/button1", ":id/save_button", ":id/action_menu_save"))
                 or labels.intersection(("save", "儲存"))
             ):
-                return node
+                return (node,)
         return None
 
     ui.poll("Android Save dialog", save_picker, seconds=50)
@@ -72,7 +72,7 @@ def export_backup():
         downloads = ui.poll("Downloads root", lambda: ui.matching(ui.snapshot(), ("Downloads", "下載")), seconds=30)
         if not any(ui.click_node(node) for node in downloads):
             raise RuntimeError("The Downloads root could not be selected.")
-    if not ui.click_node(ui.poll("enabled system Save button", save_picker, seconds=30)):
+    if not ui.click_node(ui.poll("enabled system Save button", save_picker, seconds=30)[0]):
         raise RuntimeError("The system Save button was not tappable.")
     ui.poll("return from the Android picker", ui.where_is_app)
     ui.wait_labels("已匯出備份。")
