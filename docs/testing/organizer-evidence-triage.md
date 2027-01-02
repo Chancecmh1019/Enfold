@@ -35,3 +35,18 @@ This rule removes some noisy selections, but neither arm meets the release quali
 threshold. Do not enable it in production. Timings represent the Linux test host,
 not Android. The one-time caller has been removed from normal Android CI so unrelated
 commits do not run these models.
+
+## Follow-up: annotations without excluding any source line
+
+[Exact run](https://github.com/Chancecmh1019/Enfold/actions/runs/53311610450),
+commit `9ad01a1`. Both models completed both 64-document arms with zero invalid windows.
+Independent transfer results did not change for either model.
+
+| Model | Unscoped long precision | Unscoped long recall | Critical misses | Unsupported time headings | Host p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Qwen2.5 1.5B | 33.11% to 35.51% | 92.59% to 90.74% | 50 to 51 | 0 to 1 | 4,435 ms to 4,687 ms |
+| Qwen3.5 2B | 51.76% to 41.44% | 81.48% to 85.19% | 64 unchanged | 3 to 2 | 5,478 ms to 5,929 ms |
+
+The annotation failed the quality gate. Do not activate either experimental profile.
+The separate Android build failed to resolve KSP 2.3.16 before compiling; no dependency
+version changed in this experiment. The normal CI caller has been removed after the one-time run.

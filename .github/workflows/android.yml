@@ -120,5 +120,3 @@ jobs:
           if-no-files-found: error
 
 
-  organizer-triage:
-    uses: ./.github/workflows/organizer-evidence-triage.yml
