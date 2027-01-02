@@ -49,9 +49,26 @@ jobs:
           "$sdk/apkanalyzer" manifest print "$apk" > "$RUNNER_TEMP/settings-release-manifest.xml"
           python3 -B scripts/check-settings-release.py "$RUNNER_TEMP/settings-release-manifest.xml" "$apk" \
             "$(git rev-parse HEAD)" > build/settings-release-review/package-verification.json
-      - name: Compare bundled privacy policy with the four live website locales
+      - name: Check out the deployed website policy snapshot
         if: github.ref == 'refs/heads/fix/smart-model-release-integration'
-        run: python3 -B scripts/check-privacy-parity.py
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 2db31590bf564274780b1adcca1a90c1da4a15c3
+          path: official-site-snapshot
+          persist-credentials: false
+          sparse-checkout: |
+            /website/privacy.json
+            /website/dist/en/privacy/index.html
+            /website/dist/zh-TW/privacy/index.html
+            /website/dist/ja/privacy/index.html
+            /website/dist/ko/privacy/index.html
+          sparse-checkout-cone-mode: false
+      - name: Compare bundled policy with all four published website pages
+        if: github.ref == 'refs/heads/fix/smart-model-release-integration'
+        run: |
+          python3 -B scripts/check-privacy-parity.py \
+            --canonical-json official-site-snapshot/website/privacy.json \
+            --site-directory official-site-snapshot/website/dist
       - name: Verify the normal Play bundle without release credentials
         if: github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/fix/sync-official-privacy' || github.ref == 'refs/heads/fix/smart-model-release-integration'
         shell: bash
