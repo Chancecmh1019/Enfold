@@ -1,7 +1,7 @@
 {
   "en": {
     "title": "Enfold Privacy Policy",
-    "lead": "This policy explains how the Enfold Android app uses and protects your information. Enfold is maintained by the Enfold project. The standard Google Play edition and the separately distributed APK have different network features, described below.",
+    "lead": "This policy explains how WAM Studio’s Enfold Android app uses and protects your information. The Google Play edition and the separately distributed APK use different model delivery channels.",
     "revised": "Applies to Enfold 0.0.1",
     "sections": [
       {
@@ -9,7 +9,7 @@
         "title": "Information handled on your device",
         "paragraphs": [
           "Enfold has no app account or sign-in. It stores the notes, links, screenshots, photos, recordings, PDFs and other supported files you choose to add. It also stores item titles and dates, collections, drafts, recognized text and edits, search indexes, reminders and settings. These records let you find, review, correct, organize, restore and export your captures. Enfold does not sell your personal information, use it for advertising, or send your saved content to an Enfold server.",
-          "This Google Play release requests Internet access for optional public webpage reading. Android's photo and file pickers give Enfold access to the items you choose, not your entire library. The optional camera action uses your device's camera app; Enfold does not request its own camera permission."
+          "Enfold uses Internet access for optional public webpage reading and model downloads. Android's photo and file pickers give Enfold access to the items you choose, not your entire library. The optional camera action uses your device's camera app; Enfold does not request its own camera permission."
         ]
       },
       {
@@ -63,8 +63,14 @@
         "id": "sideload",
         "title": "Webpage reading and model downloads",
         "paragraphs": [
-          "The separately distributed APK can download a model you select directly from its publisher's repository via HTTPS. The host and its delivery network can see the requested model and normal connection information, such as your IP address. The download does not send your captures, prompts or recordings. These models process content on your device; the standard Google Play edition does not offer these downloads.",
+          "When you select a text model, Google Play delivers it to the Play edition. Google documents encrypted collection of device metadata and the app version for pack delivery and updates. The separately distributed APK instead downloads the selected model directly from its publisher using HTTPS; the host and its delivery service can see the requested file and ordinary connection information, such as your IP address. Neither delivery method includes your captures, prompts or recordings. Speech recognition is included at installation, and text and speech models process your content on your device.",
           "In this Google Play release and in the newer separately distributed APK, automatic webpage reading for newly saved links is on by default if you have not chosen a setting. Earlier builds defaulted to off or did not offer the feature. You can turn it off in Settings under Capture and recognition; your existing choice is kept. When enabled, requesting a reading copy or saving a standalone public link can send the original URL, including any query parameters, and connection information to the website and permitted HTTPS redirect destinations. Enfold does not send your other captures, credentials, cookies or recordings, or execute the website's scripts. Saved reading copies remain on the device, are excluded from capture backups and can be deleted with their item. Leave this feature off for sensitive links."
+        ],
+        "links": [
+          [
+            "Play Asset Delivery data safety",
+            "https://developer.android.com/guide/playcore/asset-delivery#data-safety"
+          ]
         ]
       },
       {
@@ -91,7 +97,7 @@
   },
   "zh-TW": {
     "title": "Enfold 隱私權政策",
-    "lead": "本政策說明 Enfold Android 應用程式如何使用及保護您的資料。Enfold 由 Enfold 專案維護。Google Play 標準版與另行提供的 APK 具有不同的聯網功能，相關說明如下。",
+    "lead": "本政策說明 WAM Studio 開發的 Enfold Android 應用程式如何使用及保護您的資料。Google Play 版與另行提供的 APK 採用不同的模型下載管道。",
     "revised": "適用於 Enfold 0.0.1",
     "sections": [
       {
@@ -99,7 +105,7 @@
         "title": "在您的裝置上處理的資料",
         "paragraphs": [
           "Enfold 不要求建立帳號或登入。應用程式會儲存您選擇加入的筆記、連結、螢幕截圖、相片、錄音、PDF 及其他支援的檔案，以及項目標題與日期、收藏集、草稿、辨識文字與修訂、搜尋索引、提醒和設定。這些資料用於查找、檢視、修訂、整理、還原及匯出項目。Enfold 不會出售您的個人資料、不會將其用於廣告，也不會將您儲存的內容傳送至 Enfold 的伺服器。",
-          "此 Google Play 版本要求網際網路權限，供選用的公開網頁閱讀功能使用。Android 的相片與檔案選擇器只會將您選取的項目交給 Enfold，不會授予整個媒體庫的存取權。選擇拍照時，Enfold 會開啟裝置的相機應用程式，不會另行要求相機權限。"
+          "Enfold 使用網際網路權限提供選用的公開網頁閱讀與模型下載。Android 的相片與檔案選擇器只會將您選取的項目交給 Enfold，不會授予整個媒體庫的存取權。選擇拍照時，Enfold 會開啟裝置的相機應用程式，不會另行要求相機權限。"
         ]
       },
       {
@@ -153,8 +159,14 @@
         "id": "sideload",
         "title": "網頁閱讀與模型下載",
         "paragraphs": [
-          "您在側載版選擇下載模型時，應用程式會透過 HTTPS 直接向模型發行方的儲存庫下載。主機及其傳輸服務可取得所請求的模型與一般連線資訊，例如 IP 位址。下載不會傳送您的項目、提示詞或錄音；模型在您的裝置上處理內容。Google Play 標準版不提供此下載功能。",
+          "您選擇文字模型後，Google Play 版會透過 Google Play 下載。依 Google 的說明，Google 會為了提供及更新套件而收集裝置資訊與應用程式版本，並加密傳輸。另行提供的 APK 則透過 HTTPS 直接向模型發行方下載；主機及其傳輸服務可取得所請求的檔案與 IP 位址等一般連線資訊。兩種下載方式都不會傳送您的項目、提示詞或錄音。語音辨識會隨應用程式安裝，文字與語音模型都在您的裝置上處理內容。",
           "此 Google Play 版本與較新版的側載 APK 中，如果您尚未設定，儲存新連結時會預設自動下載網頁文字。較早的版本預設關閉或不提供此功能。您可在設定的「擷取與辨識」隨時關閉，原有的選擇會保留。啟用後，取得閱讀副本或儲存一個獨立的公開連結，可能會將原始網址（含查詢參數）與一般連線資訊傳送給目標網站及允許的 HTTPS 重新導向對象。Enfold 不會傳送其他項目、登入憑證、Cookie 或錄音，也不會執行該網站的指令碼。閱讀副本保留於裝置，不納入項目備份，可隨原項目一併刪除。請勿對敏感連結啟用此功能。"
+        ],
+        "links": [
+          [
+            "Google Play 資產傳送的資料安全性說明",
+            "https://developer.android.com/guide/playcore/asset-delivery#data-safety"
+          ]
         ]
       },
       {
@@ -181,7 +193,7 @@
   },
   "ja": {
     "title": "Enfold プライバシーポリシー",
-    "lead": "本ポリシーでは、Android アプリ Enfold における情報の取り扱いと保護についてご案内します。Enfold は Enfold プロジェクトが運営しています。Google Play の標準版と別途配布する APK 版では、通信を伴う機能が異なります。",
+    "lead": "本ポリシーでは、WAM Studio が開発する Android アプリ Enfold における情報の取り扱いと保護についてご案内します。Google Play 版と別途配布する APK 版では、モデルの配信方法が異なります。",
     "revised": "Enfold 0.0.1 に適用",
     "sections": [
       {
@@ -189,7 +201,7 @@
         "title": "端末上で取り扱う情報",
         "paragraphs": [
           "Enfold のご利用にアカウント登録やログインは不要です。お客様が追加したメモ、リンク、スクリーンショット、写真、録音、PDF などの対応ファイルを保存します。また、項目名や日付、コレクション、下書き、認識した文字と修正内容、検索用インデックス、リマインダー、設定を保存します。これらの情報は項目の検索、閲覧、修正、整理、復元、書き出しに使用します。Enfold はお客様の個人情報を販売したり、広告に利用したり、保存された内容を Enfold のサーバーに送信したりすることはありません。",
-          "今回の Google Play 版は、任意の公開ウェブページ読み取り機能にインターネットへのアクセス権限を使用します。Android の写真・ファイル選択機能から受け取るのはお客様が選択した項目のみです。撮影には端末のカメラアプリを使用し、Enfold 自体はカメラへのアクセス権限を要求しません。"
+          "Enfold は、任意の公開ウェブページの読み取りやモデルのダウンロードにインターネットへのアクセス権限を使用します。Android の写真・ファイル選択機能から受け取るのはお客様が選択した項目のみです。撮影には端末のカメラアプリを使用し、Enfold 自体はカメラへのアクセス権限を要求しません。"
         ]
       },
       {
@@ -243,8 +255,14 @@
         "id": "sideload",
         "title": "ウェブページの読み取りとモデルのダウンロード",
         "paragraphs": [
-          "別途配布する APK 版では、選択したモデルを配布元のリポジトリから HTTPS で直接ダウンロードできます。配布元とその配信サービスは、リクエストされたモデルと IP アドレスなどの通常の接続情報を取得する場合があります。この機能により、保存項目、入力指示、録音が送信されることはありません。モデルは端末上で動作します。Google Play の標準版ではこのダウンロード機能を提供していません。",
+          "テキストモデルを選択すると、Google Play 版では Google Play から配信されます。Google の説明によると、パックの配信と更新のため、端末情報とアプリのバージョンが暗号化された通信で収集されます。別途配布する APK 版では、選んだモデルを配布元から HTTPS で直接ダウンロードします。配布元と配信サービスは、要求されたファイルや IP アドレスなどの通常の接続情報を取得する場合があります。いずれの方法でも、保存項目、入力指示、録音は送信されません。音声認識はインストール時に提供され、テキストと音声の処理は端末上で行われます。",
           "今回の Google Play 版と新しい別途配布 APK では、設定を選択していない場合、新たに保存したリンクの本文を初期状態で自動取得します。以前のビルドでは初期状態で無効、または機能が提供されていませんでした。「設定」の「取り込みと認識」からいつでも無効にでき、既存の設定は保持されます。有効にして閲覧用のコピーを取得するか、公開 URL 単体を保存した場合、元の URL（クエリ情報を含む）と接続情報が対象サイトおよび許可された HTTPS の転送先に送られることがあります。他の項目、認証情報、Cookie、録音を送信したり、サイトのスクリプトを実行したりすることはありません。閲覧用コピーは端末に保存され、項目のバックアップには含まれません。元の項目とともに削除できます。機密性の高いリンクにはこの機能をご利用にならないでください。"
+        ],
+        "links": [
+          [
+            "Play Asset Delivery のデータ セーフティ",
+            "https://developer.android.com/guide/playcore/asset-delivery#data-safety"
+          ]
         ]
       },
       {
@@ -271,7 +289,7 @@
   },
   "ko": {
     "title": "Enfold 개인정보 처리방침",
-    "lead": "본 방침은 Android 앱 Enfold가 이용자의 정보를 처리하고 보호하는 방법을 안내합니다. Enfold는 Enfold 프로젝트에서 관리합니다. Google Play 표준판과 별도 배포 APK의 네트워크 기능은 아래와 같이 다릅니다.",
+    "lead": "본 방침은 WAM Studio가 개발한 Android 앱 Enfold가 이용자의 정보를 처리하고 보호하는 방법을 안내합니다. Google Play 버전과 별도 배포 APK는 모델을 받는 방식이 다릅니다.",
     "revised": "Enfold 0.0.1에 적용",
     "sections": [
       {
@@ -279,7 +297,7 @@
         "title": "기기에서 처리하는 정보",
         "paragraphs": [
           "Enfold는 계정 생성이나 로그인을 요구하지 않습니다. 이용자가 추가한 메모, 링크, 화면 캡처, 사진, 녹음, PDF 및 기타 지원 파일을 저장합니다. 항목 제목과 날짜, 컬렉션, 초안, 인식한 텍스트와 수정 내역, 검색 색인, 알림 예약, 설정도 저장합니다. 이 정보는 항목의 검색, 조회, 수정, 정리, 복원 및 내보내기에 사용됩니다. Enfold는 이용자의 개인정보를 판매하거나 광고에 사용하지 않으며, 저장된 콘텐츠를 Enfold 서버로 전송하지 않습니다.",
-          "이번 Google Play 버전은 선택 기능인 공개 웹페이지 읽기에 인터넷 접근 권한을 사용합니다. Android의 사진 및 파일 선택기는 이용자가 선택한 항목만 Enfold에 제공합니다. 사진 촬영 시에는 기기의 카메라 앱을 사용하며, Enfold는 자체 카메라 권한을 요청하지 않습니다."
+          "Enfold는 선택 기능인 공개 웹페이지 읽기 및 모델 다운로드에 인터넷 접근 권한을 사용합니다. Android의 사진 및 파일 선택기는 이용자가 선택한 항목만 Enfold에 제공합니다. 사진 촬영 시에는 기기의 카메라 앱을 사용하며, Enfold는 자체 카메라 권한을 요청하지 않습니다."
         ]
       },
       {
@@ -333,8 +351,14 @@
         "id": "sideload",
         "title": "웹페이지 읽기 및 모델 다운로드",
         "paragraphs": [
-          "별도 배포 APK에서는 이용자가 선택한 모델을 배포자의 저장소에서 HTTPS로 직접 다운로드합니다. 호스트와 전송 서비스는 요청한 모델 및 IP 주소와 같은 일반 접속 정보를 확인할 수 있습니다. 다운로드에 저장 항목, 입력 지시문 또는 녹음은 전송되지 않습니다. 모델은 기기에서 콘텐츠를 처리합니다. Google Play 표준판은 이 다운로드 기능을 제공하지 않습니다.",
+          "텍스트 모델을 선택하시면 Google Play 버전은 Google Play를 통해 모델을 받습니다. Google의 안내에 따르면 팩 제공과 업데이트를 위해 기기 정보와 앱 버전이 암호화되어 전송됩니다. 별도 배포 APK는 모델 배포처에서 HTTPS로 직접 다운로드하며, 호스트와 전송 서비스는 요청한 파일과 IP 주소 등의 일반 연결 정보를 확인할 수 있습니다. 어느 방식에서도 저장 항목, 입력 지시문 또는 녹음은 전송되지 않습니다. 음성 인식은 설치 시 제공되며, 텍스트와 음성은 기기에서 처리됩니다.",
           "이번 Google Play 버전과 새 별도 배포 APK에서는 설정을 선택하지 않으신 경우 새로 저장한 링크의 본문을 기본적으로 자동 다운로드합니다. 이전 빌드에서는 기본적으로 꺼져 있거나 이 기능을 제공하지 않았습니다. 설정의 캡처 및 인식에서 언제든지 끄실 수 있으며, 기존에 선택하신 설정은 유지됩니다. 이 기능을 사용하여 읽기용 복사본을 가져오거나 공개 링크만 따로 저장하면, 쿼리 매개변수를 포함한 원본 URL과 접속 정보가 대상 사이트 및 허용된 HTTPS 리디렉션 대상으로 전송될 수 있습니다. Enfold는 다른 항목, 로그인 정보, 쿠키 또는 녹음을 보내거나 웹사이트의 스크립트를 실행하지 않습니다. 읽기용 복사본은 기기에 저장되며 항목 백업에 포함되지 않습니다. 해당 항목과 함께 삭제할 수 있습니다. 민감한 링크에는 이 기능을 사용하지 않으시기 바랍니다."
+        ],
+        "links": [
+          [
+            "Play Asset Delivery 데이터 보안 안내",
+            "https://developer.android.com/guide/playcore/asset-delivery#data-safety"
+          ]
         ]
       },
       {
