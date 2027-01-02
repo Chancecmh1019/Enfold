@@ -191,10 +191,13 @@ private val webCells = Regex("""(?i)</(?:th|td)\s*>""")
 private val webRows = Regex("""(?i)</(?:tr|table|section|article|summary|header|footer|main|aside)\s*>""")
 
 private fun renderedWebText(body: String): String {
-    val title = pageTitle.find(body)?.groupValues?.get(1)?.let {
+    val visible = body.replace(hiddenWebText, "")
+    val selected = selectWebArticleMarkup(visible)
+    val titleHtml = selected?.headline ?: pageTitle.find(body)?.groupValues?.get(1)
+    val title = titleHtml?.let {
         Html.fromHtml(it, Html.FROM_HTML_MODE_LEGACY).toString().trim()
     }.orEmpty()
-    val markup = body.replace(hiddenWebText, "").replace(webCells, " &#160;&#160; ").replace(webRows, "<br>")
+    val markup = (selected?.body ?: visible).replace(webCells, " &#160;&#160; ").replace(webRows, "<br>")
     val plain = Html.fromHtml(markup, Html.FROM_HTML_MODE_LEGACY).toString()
         .lineSequence().joinToString("\n") { it.trimEnd() }.trim().replace(Regex("\\n{3,}"), "\n\n")
     if (plain.isBlank()) return ""

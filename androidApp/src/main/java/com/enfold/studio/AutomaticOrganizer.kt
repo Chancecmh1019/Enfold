@@ -17,6 +17,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONArray
@@ -48,6 +50,7 @@ internal class AutomaticOrganizer(
     private val webText: (Capture) -> String = { "" },
 ) {
     private val directory = File(app.noBackupFilesDir, "organizer-jobs")
+    private val windowStore = OrganizerWindowStore(File(app.noBackupFilesDir, "organizer-window-checkpoints"))
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val models = SmartModelRuntime.get(app)
     private val wake = Channel<Unit>(Channel.CONFLATED)
@@ -106,15 +109,23 @@ internal class AutomaticOrganizer(
 
     /** Android owns the execution lifetime; activities are observers, not workers. */
     suspend fun runScheduledPass(): Boolean = passGate.withLock {
+        if (models.hasInstalledSelectionAwaitingVerification()) {
+            withTimeoutOrNull(90_000) {
+                combine(models.verified, models.problem) { ready, issue -> ready != null || issue != null }
+                    .first { it }
+            }
+        }
         val capabilities = probeReleaseCapabilities(app)
-        if (!capabilities.canOrganize && !capabilities.canTranscribe) return@withLock false
+        if (!capabilities.canOrganize && !capabilities.canTranscribe) {
+            return@withLock models.hasInstalledSelectionAwaitingVerification()
+        }
         val ids = jobIds().sorted()
         val attemptedTickets = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         forEachOrganizerJob(ids, organizerPipelineWidth(app)) { id ->
             read(id)?.let { job ->
                 // Queued OCR is deliberately not marked attempted.
                 val row = store.findCurrentForOrganizer(id)
-                if (row?.canRecognize() != true || row.ocrState != "queued") {
+                if (row == null || !row.canRecognize() || row.ocrState != "queued") {
                     attemptedTickets.add(job.ticket)
                     process(job, capabilities)
                 }
@@ -137,7 +148,7 @@ internal class AutomaticOrganizer(
                 process(current, capabilities)
             }
         }
-        return@withLock hasWork()
+        return@withLock hasWork() || models.hasInstalledSelectionAwaitingVerification()
     }
 
     fun reconsiderScheduledWork() { wake.trySend(Unit) }
@@ -168,7 +179,8 @@ internal class AutomaticOrganizer(
                 !probeReleaseCapabilities(app).mayGenerate(row)) return@launch
             val old = read(id)
             // Never enqueue a second job for the same item.
-            if (old?.status !in setOf("running", "queued", "transcribing")) {
+            if (old?.status !in PENDING_STATES) {
+                windowStore.discard(id)
                 put(OrganizationJob(id, skipMemory = skipMemory, force = force,
                     draft = old?.draft, edited = old?.edited, checked = old?.checked.orEmpty()))
             }
@@ -311,6 +323,7 @@ internal class AutomaticOrganizer(
     private fun remove(id: String, expected: String? = null): Unit = synchronized(disk) {
         if (expected != null && read(id)?.ticket != expected) return@synchronized
         entry(id).delete()
+        windowStore.discard(id)
         titleObservers[id]?.forEach { it.value = null }
         epoch.update { it + 1 }
     }
@@ -386,7 +399,8 @@ internal class AutomaticOrganizer(
                             force = job.force, draft = job.draft, coverage = job.coverage), job.ticket)
                     ) wake.trySend(Unit)
                 } else {
-                    putAfterRun(finished.copy(fingerprint = sourceAtRun, coverage = coverage ?: job.coverage), job.ticket)
+                    val committed = putAfterRun(finished.copy(fingerprint = sourceAtRun, coverage = coverage ?: job.coverage), job.ticket)
+                    if (committed && finished.status !in PENDING_STATES) windowStore.discard(job.id)
                 }
             }
         }
@@ -456,6 +470,13 @@ internal class AutomaticOrganizer(
             }
             return current
         }
+        val modelKey = models.installedFile()?.model?.name
+        // Only cache immutable slices from one version, model, source, and prompt context.
+        val windowKey = modelKey?.let {
+            organizationDigest(JSONArray(listOf(BuildConfig.VERSION_CODE, job.ticket, expectedFingerprint,
+                locale.toString(), context.toString(), terms, job.force, it)).toString())
+        }
+        val windows = input.windows.withIndex().associate { it.value to it.index }
         val organized = CoverageOrganizer.run(input, app.getString(R.string.organizer_coverage_title),
             context.deadlinesFirst, reportCoverage, referenceDate, synthesizeTitle = titlePass@{ evidence ->
                 val current = currentSource()
@@ -468,12 +489,25 @@ internal class AutomaticOrganizer(
                 }
             }) { window ->
             currentSource()
+            val index = windows.getValue(window)
+            val cached = windowKey?.let { windowStore.read(job.id, it, index) }
+            if (cached != null && models.installedFile()?.model?.name == modelKey) return@run cached
             val excerpts = window.core.map(OrganizerSlice::raw)
-            requireNotNull(LocalSummary.summarize(app, excerpts, locale,
+            if (modelKey != null && models.installedFile()?.model?.name != modelKey) {
+                throw OrganizerFailure(R.string.organizer_model_read_failed)
+            }
+            val result = requireNotNull(LocalSummary.summarize(app, excerpts, locale,
                 context.copy(spellings = organizerSpellings(terms, excerpts)), coverage = input to window, force = job.force) { phase ->
                 active.update { it + (job.ticket to phase) }
                 epoch.update { it + 1 }
             }.document)
+            if (windowKey != null && models.installedFile()?.model?.name == modelKey) {
+                currentSource()
+                synchronized(disk) {
+                    if (read(job.id)?.ticket == job.ticket) windowStore.write(job.id, windowKey, index, result)
+                }
+            }
+            result
         }
         val draft = OrganizerDraft(organized.title, "general", organized.evidence, organized)
         if (!job.skipMemory && (context.relatedTitles.isNotEmpty() ||

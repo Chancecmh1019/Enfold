@@ -104,6 +104,14 @@ internal class SmartModelRuntime private constructor(private val context: Contex
         }
     }
 
+    /** A persisted OS job can start before this process has verified the selected pack. */
+    fun hasInstalledSelectionAwaitingVerification(): Boolean {
+        val model = selection.value ?: return false
+        if (!play.available || problem.value != null) return false
+        val file = play.assetFile(model.packId(), model.asset) ?: return false
+        return file.isFile && file.length() == model.bytes && installedFile() == null
+    }
+
     fun installedFile(): VerifiedOrganizerModel? = verifiedModel.value?.takeIf {
         play.available && !working.value && desired.value == it.model &&
             it.file.isFile && it.file.length() == it.model.bytes
