@@ -61,6 +61,8 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity-alias>
+        <service android:name=".OrganizerJobService"
+            android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
         <service android:name=".ScreenCaptureService" android:exported="false"
             android:foregroundServiceType="mediaProjection"/>
         <service android:name=".ScreenCaptureTile" android:exported="true"

@@ -35,6 +35,7 @@ internal fun createPlayAiDelivery(context: Context): PlayAiDelivery {
 private class StorePlayAiDelivery(private val manager: AiPackManager) : PlayAiDelivery {
     private val requested = Mutex()
     private val packs = PlayOrganizerPack.entries
+    private val selectablePacks = packs.filter { it.model != null }
     private val updates = MutableStateFlow(packs.associateWith { PlayPackProgress(PlayPackPhase.Unknown) })
     override val states = updates.asStateFlow()
     override val available = true
@@ -62,7 +63,13 @@ private class StorePlayAiDelivery(private val manager: AiPackManager) : PlayAiDe
     }
 
     override suspend fun refresh(): Boolean = playRequest {
-        manager.getPackStates(packs.map(PlayOrganizerPack::module)).awaitResult()?.let { result ->
+        for (legacy in packs.filter { it.model == null }) {
+            val installed = manager.getPackLocation(legacy.module) != null
+            updates.update { it + (legacy to PlayPackProgress(
+                if (installed) PlayPackPhase.Completed else PlayPackPhase.NotInstalled,
+            )) }
+        }
+        manager.getPackStates(selectablePacks.map(PlayOrganizerPack::module)).awaitResult()?.let { result ->
             result.packStates().values.forEach(::publish)
             true
         } ?: false
@@ -70,12 +77,11 @@ private class StorePlayAiDelivery(private val manager: AiPackManager) : PlayAiDe
 
     override suspend fun fetch(pack: PlayOrganizerPack): Boolean = requested.withLock {
         playRequest {
-            if (!refresh()) return@playRequest false
+            if (pack.model == null || !refresh()) return@playRequest false
             val active = setOf(PlayPackPhase.Pending, PlayPackPhase.Downloading, PlayPackPhase.Transferring,
                 PlayPackPhase.WaitingForWifi, PlayPackPhase.RequiresConfirmation)
-            // Switching requires an explicit cancellation/removal, not an implicit deletion.
-            if (packs.any { it != pack && (manager.getPackLocation(it.module) != null ||
-                    updates.value[it]?.phase?.let { phase -> phase in active } == true) }) return@playRequest false
+            // Allow a staged replacement next to the installed model, never a second transfer.
+            if (selectablePacks.any { it != pack && updates.value[it]?.phase in active }) return@playRequest false
             manager.fetch(listOf(pack.module)).awaitResult()?.let { result ->
                 result.packStates().values.forEach(::publish)
                 true

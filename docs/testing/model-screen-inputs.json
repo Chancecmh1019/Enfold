@@ -1,0 +1,83 @@
+{
+  "qwen-0.8b": {
+    "source": "ggml-org/Qwen3.5-0.8B-GGUF",
+    "revision": "9447f74101aeb4e93621884dfa36ee8effb8831b",
+    "file": "Qwen3.5-0.8B-Q4_0.gguf",
+    "bytes": 563036064,
+    "sha256": "57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf",
+    "format": "qwen",
+    "license": "Apache-2.0"
+  },
+  "qwen-2.5-1.5b": {
+    "source": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "dd26da440ef0330c47919d1ecae0966d24022222",
+    "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "bytes": 1117320736,
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "format": "chatml",
+    "license": "Apache-2.0"
+  },
+  "qwen-3.5-2b": {
+    "source": "unsloth/Qwen3.5-2B-GGUF",
+    "revision": "802854bfd388ed92748de119df31327962811548",
+    "file": "Qwen3.5-2B-Q4_K_M.gguf",
+    "bytes": 1280835840,
+    "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+    "format": "qwen",
+    "license": "Apache-2.0"
+  },
+  "gemma-3-1b": {
+    "source": "ggml-org/gemma-3-1b-it-GGUF",
+    "revision": "f9c28bcd85737ffc5aef028638d3341d49869c27",
+    "file": "gemma-3-1b-it-Q4_K_M.gguf",
+    "bytes": 806058240,
+    "sha256": "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135",
+    "format": "gemma",
+    "license": "Gemma Terms of Use"
+  },
+  "qwen-3-1.7b": {
+    "source": "ggml-org/Qwen3-1.7B-GGUF",
+    "revision": "daeb8e2d528a760970442092f6bf1e55c3b659eb",
+    "file": "Qwen3-1.7B-Q4_K_M.gguf",
+    "bytes": 1282439264,
+    "sha256": "d2387ca2dbfee2ffabce7120d3770dadca0b293052bc2f0e138fdc940d9bc7b5",
+    "format": "qwen",
+    "license": "Apache-2.0"
+  },
+  "lfm3-1.7b": {
+    "source": "LiquidAI/LFM3-1.7B-GGUF",
+    "revision": "b3f2ae5d73cd3c91bf40e8ba752c648aa05dffdf",
+    "file": "LFM3-1.7B-Q4_K_M.gguf",
+    "bytes": 1099627808,
+    "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+    "format": "lfm3",
+    "license": "Liquid LFM Open License 1.0"
+  },
+  "realigned": {
+    "source": "Lazarus-Ai/ReAligned-Qwen3.5-0.8B-GGUF",
+    "revision": "79c9a4ab055e2eebcd41b766f938c9dfe9890dcc",
+    "file": "ReAligned-Qwen3.5-0.8B-Q4_K.gguf",
+    "bytes": 527502816,
+    "sha256": "06d1b6697ce4ed1a6441b085b766abc764c36aaacd71461a9c4faafa5545ffc6",
+    "format": "qwen",
+    "license": "Apache-2.0"
+  },
+  "lfm": {
+    "source": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF",
+    "revision": "8ed288026e23958ad9dfa92d53ed773a8eee7125",
+    "file": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+    "bytes": 730895168,
+    "sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+    "format": "chatml",
+    "license": "Liquid LFM 1.0 License"
+  },
+  "granite": {
+    "source": "ibm-granite/granite-4.0-h-1b-GGUF",
+    "revision": "408580999f394d67b425c1e99ae9fe4a540c9672",
+    "file": "granite-4.0-h-1b-Q4_K_M.gguf",
+    "bytes": 901162208,
+    "sha256": "da3d737121a96f3c9a316685212376257a7f167b74380855666dd488d6af3bcb",
+    "format": "granite",
+    "license": "Apache-2.0"
+  }
+}

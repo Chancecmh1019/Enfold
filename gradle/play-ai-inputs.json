@@ -1,44 +1,82 @@
 [
   {
-    "pack": "play_lfm",
+    "pack": "play_lfm25_26b",
     "mode": "on-demand",
-    "source": "LiquidAI/LFM2.5-1.2B-Instruct-GGUF",
-    "revision": "8ed288026e23958ad9dfa92d53ed773a8eee7125",
-    "file": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
-    "bytes": 730895168,
-    "sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+    "source": "bartowski/LiquidAI_LFM2.5-2.6B-GGUF",
+    "revision": "bfe069afe3f2b419bdd46b27f1ad02aa758345a3",
+    "file": "LiquidAI_LFM2.5-2.6B-Q3_K_M.gguf",
+    "bytes": 1373661472,
+    "sha256": "08dc6cb8cfe80722e20e523564f49d2624265721f7b596d6b9c167001b058ff9",
+    "attribution": "Liquid AI LFM2.5 2.6B; Q3_K_M quantization by bartowski",
+    "licenseKind": "lfm",
     "licenseSha256": "5188f2b355da20647257a3156db5834c794e5fb5e6d8dc4d4cdbb3180e75b85b",
     "legal": [
-      "play_lfm-LICENSE.txt",
-      "play_lfm-NOTICE.txt"
+      "play_lfm25_26b-LICENSE.txt",
+      "play_lfm25_26b-NOTICE.txt"
     ]
   },
   {
-    "pack": "play_granite",
+    "pack": "play_granite_dense",
     "mode": "on-demand",
-    "source": "ibm-granite/granite-4.0-h-1b-GGUF",
-    "revision": "408580999f394d67b425c1e99ae9fe4a540c9672",
-    "file": "granite-4.0-h-1b-Q4_K_M.gguf",
-    "bytes": 901162208,
-    "sha256": "da3d737121a96f3c9a316685212376257a7f167b74380855666dd488d6af3bcb",
+    "source": "ibm-granite/granite-4.0-1b-GGUF",
+    "revision": "9d50b2b8f00cac46357c4f4823851987745f9dfe",
+    "file": "granite-4.0-1b-Q4_K_M.gguf",
+    "bytes": 1023645440,
+    "sha256": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1",
+    "attribution": "IBM Granite 4.0 1B Instruct; dense Q4_K_M GGUF",
+    "licenseKind": "apache",
     "licenseSha256": "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32",
     "legal": [
-      "play_granite-LICENSE.txt",
-      "play_granite-NOTICE.txt"
+      "play_granite_dense-LICENSE.txt",
+      "play_granite_dense-NOTICE.txt"
     ]
   },
   {
-    "pack": "play_realigned",
+    "pack": "play_lfm2_700m",
     "mode": "on-demand",
-    "source": "Lazarus-Ai/ReAligned-Qwen3.5-0.8B-GGUF",
-    "revision": "79c9a4ab055e2eebcd41b766f938c9dfe9890dcc",
-    "file": "ReAligned-Qwen3.5-0.8B-Q4_K.gguf",
-    "bytes": 527502816,
-    "sha256": "06d1b6697ce4ed1a6441b085b766abc764c36aaacd71461a9c4faafa5545ffc6",
-    "licenseSha256": "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32",
+    "source": "LiquidAI/LFM2-700M-GGUF",
+    "revision": "155d118f8ea4c6b49a72e50d72fcbe316c357271",
+    "file": "LFM2-700M-Q4_K_M.gguf",
+    "bytes": 468624320,
+    "sha256": "684e8406dc13321452b3f6aeca432776e2a6a7e1ad6c23f7887b8fe3efbe2efa",
+    "attribution": "Liquid AI LFM2 700M Instruct Q4_K_M GGUF",
+    "licenseKind": "lfm",
+    "licenseSha256": "5188f2b355da20647257a3156db5834c794e5fb5e6d8dc4d4cdbb3180e75b85b",
     "legal": [
-      "play_realigned-LICENSE.txt",
-      "play_realigned-NOTICE.txt"
+      "play_lfm2_700m-LICENSE.txt",
+      "play_lfm2_700m-NOTICE.txt"
+    ]
+  },
+  {
+    "pack": "play_gemma3_1b",
+    "mode": "on-demand",
+    "source": "ggml-org/gemma-3-1b-it-GGUF",
+    "revision": "f9c28bcd85737ffc5aef028638d3341d49869c27",
+    "file": "gemma-3-1b-it-Q4_K_M.gguf",
+    "bytes": 806058240,
+    "sha256": "8ccc5cd1f1b3602548715ae25a66ed73fd5dc68a210412eea643eb20eb75a135",
+    "attribution": "Google Gemma 3 1B IT; Q4_K_M quantization by ggml-org",
+    "licenseKind": "gemma",
+    "licenseSha256": "f38b474ccafe793be39d4b649657245690bbed47c57dc3b11c8574a6232ea1b2",
+    "legal": [
+      "play_gemma3_1b-LICENSE.txt",
+      "play_gemma3_1b-NOTICE.txt"
+    ]
+  },
+  {
+    "pack": "play_lfm2_12b",
+    "mode": "on-demand",
+    "source": "LiquidAI/LFM2-1.2B-GGUF",
+    "revision": "c285126677f9062f6f88d7e52adb847b1b57bd8e",
+    "file": "LFM2-1.2B-Q4_K_M.gguf",
+    "bytes": 730893248,
+    "sha256": "55175400e3f509a9616227afeffd58d87e80b9f628a5d3d54ada884d85221fed",
+    "attribution": "Liquid AI LFM2 1.2B Instruct Q4_K_M GGUF",
+    "licenseKind": "lfm",
+    "licenseSha256": "5188f2b355da20647257a3156db5834c794e5fb5e6d8dc4d4cdbb3180e75b85b",
+    "legal": [
+      "play_lfm2_12b-LICENSE.txt",
+      "play_lfm2_12b-NOTICE.txt"
     ]
   },
   {
@@ -53,6 +91,8 @@
     "legal": [
       "play_speech-LICENSE.txt",
       "play_speech-NOTICE.txt"
-    ]
+    ],
+    "attribution": "Alpha Cephei Vosk Small Chinese 0.22",
+    "licenseKind": "apache"
   }
 ]

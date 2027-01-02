@@ -26,7 +26,7 @@ class SideloadCancellationTest {
         val queue = QueuedDispatcher()
         val directory = temporary.newFolder()
         val delivery = SideloadAiDelivery(directory, queue)
-        val pack = PlayOrganizerPack.Granite
+        val pack = PlayOrganizerPack.GraniteDense
         try {
             repeat(2) {
                 assertTrue(delivery.fetch(pack))

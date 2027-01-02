@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_action_copy_short">Copy</string>
+    <string name="detail_action_share_short">Share</string>
+    <string name="detail_action_collect_short">Collect</string>
+    <string name="detail_action_remind_short">Remind</string>
+    <string name="detail_action_scan_short">Scan</string>
+    <string name="detail_action_retry_short">Retry</string>
+    <string name="detail_action_stop_short">Stop</string>
+</resources>

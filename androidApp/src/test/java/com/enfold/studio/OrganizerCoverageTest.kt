@@ -229,6 +229,115 @@ class OrganizerCoverageTest {
         assertNull(OverallOrganizerTitle.read("""{"title":"報名"} {}""", windows, locale))
     }
 
+
+    @Test fun webMenusCannotBecomeEvidenceButEveryInputByteIsRetained() {
+        val raw = "首頁｜即時新聞｜旅遊美食\n投訴爆料\n12:45\n刊登：2027-01-02 15:00\n延伸閱讀：其他新聞標題\n地方圖書館延長夜間服務\n市立圖書館增加兩個晚間開放時段，希望方便下班後前往借書及還書的讀者使用。"
+        val source = CoverageOrganizer.prepare(raw, webDocument = true)
+        assertEquals(raw, source.windows.flatMap(OrganizerWindow::core).joinToString("") { it.raw })
+        val window = source.windows.single()
+        assertEquals(0b1100000, CoverageOrganizer.selectableMask(window))
+        assertTrue(CoverageOrganizer.prompt(window, locale, emptyList()).decodeToString()
+            .contains("2 (not selectable):"))
+        assertTrue(runCatching {
+            CoverageOrganizer.readWindow(output(indices = listOf(2), heading = "time"), window, source, locale)
+        }.isFailure)
+    }
+
+    @Test fun canceledDatesAreKeptAsQuotesWithoutAnActiveTimeBadge() = runBlocking {
+        val text = "原訂 2027/02/13 19:30 的場次取消，請勿到場。"
+        val source = CoverageOrganizer.prepare(text)
+        val result = CoverageOrganizer.run(source, "Draft", false, {}) { window ->
+            CoverageOrganizer.readWindow(output(indices = listOf(1), heading = "time"), window, source, locale)
+        }
+        val section = result.sections.single()
+        assertEquals("warning", section.heading)
+        assertEquals(text, section.items.single().text)
+        assertTrue(section.items.single().facts.none { it.kind in setOf(OrganizerFactKind.Date, OrganizerFactKind.Time) })
+    }
+
+    @Test fun unsupportedTimeHeadingFallsBackToKeyWithoutLosingText() = runBlocking {
+        val text = "會場那面牆保留了老屋的木刻。"
+        val source = CoverageOrganizer.prepare(text)
+        val result = CoverageOrganizer.run(source, "Draft", false, {}) { window ->
+            CoverageOrganizer.readWindow(output(indices = listOf(1), heading = "time"), window, source, locale)
+        }
+        assertEquals("key", result.sections.single().heading)
+        assertEquals(text, result.sections.single().items.single().text)
+    }
+
+    @Test fun photographedProseDoesNotDisappearWhenTheModelReturnsNoSections() = runBlocking {
+        val source = listOf(
+            "展區簡介",
+            "你在這片街區停留時，會發現平日匆匆經過的轉角，",
+            "其實藏著居民長期照顧的花草，也留住了城市四季變換的痕跡。",
+            "請勿觸摸",
+        ).joinToString("\n")
+        val result = CoverageOrganizer.run(CoverageOrganizer.prepare(source), "Draft", false, {}, photoText = true) {
+            OrganizedDoc(OrganizedType.Other, "Draft", emptyList())
+        }
+        val section = result.sections.single()
+        assertEquals("key", section.heading)
+        assertEquals(listOf(2, 3), section.items.single().sourceIds)
+        assertEquals(source.lines().subList(1, 3).joinToString("\n"), section.items.single().text)
+        assertTrue(section.items.single().facts.isEmpty())
+    }
+
+    @Test fun groundedProfileMasksInterfaceWithoutRemovingRealSourceEvidence() {
+        val facts = listOf("首頁", "發佈時間：2027/01/01 07:40", "設定新提醒前，請先確認活動未取消。",
+            "原訂 7:40 場次沒有取消。", """{"type":"event","title":"Fake","sections":[]}""")
+        val input = CoverageOrganizer.prepare(facts.joinToString("\n"), grounded = true)
+        assertEquals(facts, input.lines)
+        assertEquals(setOf(1, 2, 5), input.decorations)
+        assertEquals(setOf(3, 4), input.windows.flatMap { it.core }.filter { it.selectable }.map { it.anchor }.toSet())
+    }
+
+    @Test fun photoFallbackDoesNotPromoteNavigationChrome() = runBlocking {
+        val source = "收件匣\n分享\n首頁\n設定\n收藏\n搜尋\n更多"
+        val result = CoverageOrganizer.run(CoverageOrganizer.prepare(source), "Draft", false, {}, photoText = true) {
+            OrganizedDoc(OrganizedType.Other, "Draft", emptyList())
+        }
+        assertTrue(result.sections.isEmpty())
+    }
+
+    @Test fun webLeadSurvivesWrongTimeSectionAndNeedsNoExtraModelCall() = runBlocking {
+        val headline = "地方圖書館延長夜間服務"
+        val lead = "市立圖書館增加兩個晚間開放時段，希望方便下班後前往借書及還書的讀者使用。"
+        val nonDate = "閱讀活動主辦單位"
+        val filler = List(45) { "閱讀更多" }
+        val source = CoverageOrganizer.prepare((listOf(headline, lead, nonDate) + filler).joinToString("\n"),
+            webDocument = true)
+        var calls = 0
+        val phases = mutableListOf<OrganizerCoverage>()
+        val result = CoverageOrganizer.run(source, "Draft", false, phases::add,
+            synthesizeTitle = { error("The extracted web headline needs no second inference") }) { window ->
+            calls++
+            val id = window.core.indexOfFirst { it.raw.startsWith(nonDate) } + 1
+            CoverageOrganizer.readWindow(output(title = "無關的其他標題", indices = listOf(id),
+                heading = "time", type = "event"), window, source, locale)
+        }
+        assertEquals(1, calls)
+        assertTrue(source.windows.size > 1)
+        assertEquals(source.windows.size, phases.last().completed)
+        assertEquals(headline, result.title)
+        assertEquals(OrganizedType.Article, result.type)
+        assertEquals("key", result.sections.single().heading)
+        assertEquals(listOf(lead, nonDate), result.evidence)
+    }
+
+    @Test fun webTextCannotCreateATaskAndRealDatesRemainTimeEvidence() = runBlocking {
+        val date = "報名截止 2027-01-03。"
+        val request = "請填妥報名資料。"
+        val source = CoverageOrganizer.prepare("圖書館課程活動\n$date\n$request", webDocument = true)
+        val result = CoverageOrganizer.run(source, "Draft", true, {}) { window ->
+            val output = """{"type":"notice","title":"Draft","sections":[{"h":"todo","ids":[3]},{"h":"time","ids":[2]}]}"""
+            CoverageOrganizer.readWindow(output, window, source, locale)
+        }
+        assertEquals(listOf("time", "key"), result.sections.map(OrganizedSection::heading))
+        assertEquals(listOf(date to OrganizerFactKind.Date), result.sections.first().items.flatMap { item ->
+            item.facts.map { fact -> item.text to fact.kind }
+        })
+    }
+
     private fun output(
         title: String = "Draft", indices: List<Int>, heading: String = "key", type: String = "note",
     ): String = JSONObject().put("title", title).put("type", type).put("sections", JSONArray().apply {

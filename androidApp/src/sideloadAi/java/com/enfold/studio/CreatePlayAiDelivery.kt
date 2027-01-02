@@ -44,12 +44,11 @@ internal class SideloadAiDelivery(
     override val states = progress.asStateFlow()
     override val available = true
 
-    private fun model(pack: PlayOrganizerPack) = SmartOrganizerModel.valueOf(pack.name)
-    private fun destination(pack: PlayOrganizerPack) = directory.resolve(model(pack).asset)
-    private fun partial(pack: PlayOrganizerPack) = directory.resolve("${model(pack).asset}.download")
+    private fun destination(pack: PlayOrganizerPack) = directory.resolve(pack.filename)
+    private fun partial(pack: PlayOrganizerPack) = directory.resolve("${pack.filename}.download")
 
     private fun report(pack: PlayOrganizerPack, status: PlayPackPhase, size: Long = 0) {
-        progress.update { it + (pack to PlayPackProgress(status, size, model(pack).bytes)) }
+        progress.update { it + (pack to PlayPackProgress(status, size, pack.model?.bytes ?: destination(pack).length())) }
     }
 
     override suspend fun refresh(): Boolean = gate.withLock {
@@ -59,8 +58,8 @@ internal class SideloadAiDelivery(
                 if (!runCatching { Files.deleteIfExists(partial(pack).toPath()); true }.getOrDefault(false)) {
                     return@withLock false
                 }
-                val installed = assetFile(pack, model(pack).asset) != null
-                if (installed) report(pack, PlayPackPhase.Completed, model(pack).bytes)
+                val installed = assetFile(pack, pack.filename) != null
+                if (installed) report(pack, PlayPackPhase.Completed, pack.model?.bytes ?: destination(pack).length())
                 else if (states.value[pack]?.phase !in setOf(PlayPackPhase.Failed, PlayPackPhase.Canceled)) {
                     report(pack, PlayPackPhase.NotInstalled)
                 }
@@ -71,8 +70,8 @@ internal class SideloadAiDelivery(
 
     override suspend fun fetch(pack: PlayOrganizerPack): Boolean = gate.withLock {
         if (synchronized(jobLock) { active?.second?.isCompleted == false }) return@withLock false
-        if (PlayOrganizerPack.entries.any { it != pack && Files.exists(destination(it).toPath()) }) return@withLock false
-        if (assetFile(pack, model(pack).asset) != null) return@withLock true
+        if (pack.model == null) return@withLock false
+        if (assetFile(pack, pack.filename) != null) return@withLock true
         if (!(directory.isDirectory || directory.mkdirs()) || Files.isSymbolicLink(directory.toPath())) {
             return@withLock false
         }
@@ -95,7 +94,7 @@ internal class SideloadAiDelivery(
     }
 
     private suspend fun download(pack: PlayOrganizerPack) {
-        val selected = model(pack)
+        val selected = checkNotNull(pack.model)
         val staged = partial(pack)
         var outcome = PlayPackPhase.Failed
         try {
@@ -155,7 +154,7 @@ internal class SideloadAiDelivery(
 
     override fun assetFile(pack: PlayOrganizerPack, filename: String): File? =
         destination(pack).takeIf {
-            filename == model(pack).asset && it.isFile && !Files.isSymbolicLink(it.toPath())
+            filename == pack.filename && it.isFile && !Files.isSymbolicLink(it.toPath())
         }
 
     override fun close() = scope.cancel()

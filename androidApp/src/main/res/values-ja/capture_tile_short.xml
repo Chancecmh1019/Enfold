@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_tile_composer_short">文字・リンク・音声</string>
+    <string name="capture_tile_files_short">書類</string>
+    <string name="capture_tile_camera_short">カメラ</string>
+    <string name="capture_tile_photos_short">写真</string>
+</resources>

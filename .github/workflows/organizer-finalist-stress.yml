@@ -1,0 +1,70 @@
+name: Organizer finalist CPU stress
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      models: ${{ steps.ids.outputs.models }}
+      enabled: ${{ steps.ids.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: ids
+        name: Validate three measured finalists
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          from pathlib import Path
+          manifest = Path("docs/testing/model-finalists.json")
+          if not manifest.is_file():
+              print('models=[]')
+              print('enabled=false')
+              raise SystemExit(0)
+          chosen = json.loads(manifest.read_text())
+          print('enabled=true')
+          ids = chosen["models"]
+          available = set(json.loads(Path("docs/testing/model-screen-inputs.json").read_text())) | {"realigned", "granite", "lfm"}
+          assert len(ids) == len(set(ids)) == 3 and set(ids) <= available
+          assert chosen["screen_run_id"] > 0
+          print("models=" + json.dumps(ids))
+          PY
+  stress:
+    needs: plan
+    if: needs.plan.outputs.enabled == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Build and test verified finalists
+        env:
+          EVAL_MODEL: ${{ matrix.model }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/finalist"
+          python3 -B scripts/prepare-organizer-screen.py "$EVAL_MODEL" "$work"
+          bash scripts/prepare-local-ai.sh --engine-only
+          src=androidApp/build/local-ai-inputs/llama.cpp-c5d32a1369bd50305e1371f745d0068dea36de29
+          cmake -S "$src" -B "$RUNNER_TEMP/llama-build" -DCMAKE_BUILD_TYPE=Release \
+            -DLLAMA_BUILD_SERVER=ON -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF
+          cmake --build "$RUNNER_TEMP/llama-build" --target llama-server -j 3
+          lscpu > "$work/host-cpu.txt"
+          python3 -B scripts/stress-organizer-server.py "$RUNNER_TEMP/llama-build/bin/llama-server" "$work"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: finalist-stress-${{ matrix.model }}
+          path: |
+            ${{ runner.temp }}/finalist/*.json
+            ${{ runner.temp }}/finalist/*.log
+            ${{ runner.temp }}/finalist/*.txt

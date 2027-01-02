@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,6 +45,8 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
     val runtime = remember(context.applicationContext) { SmartModelRuntime.get(context) }
     val packs by runtime.play.states.collectAsState()
     val selected by runtime.selection.collectAsState()
+    val requested by runtime.downloadSelection.collectAsState()
+    val gemmaTermsAccepted by runtime.gemmaTermsAccepted.collectAsState()
     val verified by runtime.verified.collectAsState()
     val busy by runtime.busy.collectAsState()
     val problem by runtime.problem.collectAsState()
@@ -54,7 +57,9 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
     val filteredLoading = runtime.play.available && supported == null
     val canInstall = runtime.play.available && supported == true
     var pendingDownload by rememberSaveable { mutableStateOf<SmartOrganizerModel?>(null) }
-    var pendingRemoval by rememberSaveable { mutableStateOf<SmartOrganizerModel?>(null) }
+    var pendingRemoval by rememberSaveable { mutableStateOf<PlayOrganizerPack?>(null) }
+    var acceptGemma by rememberSaveable(pendingDownload) { mutableStateOf(false) }
+    var showGemmaTerms by rememberSaveable(pendingDownload) { mutableStateOf(false) }
     var consentFailed by rememberSaveable { mutableStateOf(false) }
     val confirm = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
         consentFailed = it.resultCode != android.app.Activity.RESULT_OK
@@ -78,7 +83,7 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
             if (!runtime.play.available) Text(stringResource(R.string.smart_model_nonplay), style = MaterialTheme.typography.bodySmall)
             else if (filteredLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
             else if (!canInstall) Text(stringResource(R.string.smart_model_device), style = MaterialTheme.typography.bodySmall)
-            if (verified == null && selected == null && runtime.play.available) {
+            if (verified == null && selected == null && requested == null && runtime.play.available) {
                 Text(stringResource(R.string.smart_model_not_selected), style = MaterialTheme.typography.bodySmall)
             }
             val models = SmartOrganizerModel.entries
@@ -86,7 +91,8 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
                 val model = models[index]
                 val pack = packs[model.packId()]
                 val active = verified?.model == model
-                val selectedHere = selected == model
+                val selectedHere = selected == model || requested == model
+                val downloaded = pack?.phase == PlayPackPhase.Completed
                 val installing = busy && selectedHere || pack?.phase in runningSmartDownload
                 val awaitingCheck = selectedHere && !active && pack?.phase == PlayPackPhase.Completed
                 val colors = MaterialTheme.colorScheme
@@ -115,8 +121,8 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.onSurfaceVariant,
                                 )
-                                if (active) Text(
-                                    stringResource(R.string.smart_model_active),
+                                if (active || model.recommended) Text(
+                                    stringResource(if (active) R.string.smart_model_active else R.string.smart_model_recommended),
                                     color = colors.primary,
                                     style = MaterialTheme.typography.labelMedium,
                                 )
@@ -155,35 +161,53 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
                                     modifier = Modifier.fillMaxWidth()) {
                                     Text(stringResource(R.string.smart_model_recheck))
                                 }
-                            } else if (problem == SmartModelProblem.Integrity) {
+                            } else if (problem == SmartModelProblem.Integrity || problem == SmartModelProblem.Terms) {
                                 EnfoldOutlinedButton(enabled = !busy, onClick = { pendingDownload = model },
                                     modifier = Modifier.fillMaxWidth()) {
-                                    Text(stringResource(R.string.smart_model_retry))
+                                    Text(stringResource(if (problem == SmartModelProblem.Terms) R.string.smart_model_activate else R.string.smart_model_retry))
                                 }
                             }
-                            if (problem in setOf(SmartModelProblem.Memory, SmartModelProblem.Inference, SmartModelProblem.Integrity)) {
+                            if (problem in setOf(SmartModelProblem.Memory, SmartModelProblem.Inference, SmartModelProblem.Integrity,
+                                    SmartModelProblem.Terms)) {
                                 EnfoldTextButton(enabled = !busy && checking == null,
-                                    onClick = { pendingRemoval = model }, modifier = Modifier.fillMaxWidth()) {
+                                    onClick = { pendingRemoval = model.packId() }, modifier = Modifier.fillMaxWidth()) {
                                     Text(stringResource(R.string.smart_model_remove))
                                 }
                             }
                         } else if (canInstall) {
                             if (active) EnfoldOutlinedButton(
                                 enabled = !busy,
-                                onClick = { pendingRemoval = model },
+                                onClick = { pendingRemoval = model.packId() },
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Text(stringResource(R.string.smart_model_remove))
                             } else EnfoldOutlinedButton(enabled = !busy, onClick = { pendingDownload = model },
                                 modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(if (pack?.phase == PlayPackPhase.Failed) R.string.smart_model_retry
+                                    else if (downloaded) R.string.smart_model_activate
                                     else if (selected != null && !selectedHere) R.string.smart_model_replace
                                     else R.string.smart_model_download))
+                            }
+                        }
+                        if (downloaded && !active && !selectedHere && runtime.play.available) {
+                            EnfoldTextButton(enabled = !busy, onClick = { pendingRemoval = model.packId() },
+                                modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.smart_model_remove))
                             }
                         }
                         if (selectedHere && pack?.phase == PlayPackPhase.Failed) {
                             Text(stringResource(requestProblem), color = MaterialTheme.colorScheme.error)
                         }
+                    }
+                }
+            }
+            val legacy = packs.keys.filter { it.model == null && packs[it]?.phase == PlayPackPhase.Completed }
+            if (legacy.isNotEmpty()) {
+                Text(stringResource(R.string.smart_model_legacy_note), style = MaterialTheme.typography.bodySmall)
+                for (pack in legacy) {
+                    EnfoldTextButton(enabled = !busy, onClick = { pendingRemoval = pack },
+                        modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.smart_model_remove_legacy, pack.filename))
                     }
                 }
             }
@@ -196,40 +220,68 @@ internal fun ModelPanel(inOnboarding: Boolean = false) {
                     SmartModelProblem.Integrity -> R.string.smart_model_problem_integrity
                     SmartModelProblem.Memory -> R.string.smart_model_problem_memory
                     SmartModelProblem.Inference -> R.string.smart_model_problem_inference
+                    SmartModelProblem.Terms -> R.string.smart_model_terms_required
                 }), color = MaterialTheme.colorScheme.error)
             }
             if (consentFailed) Text(stringResource(R.string.smart_model_consent_needed), style = MaterialTheme.typography.bodySmall)
         }
     }
     pendingDownload?.let { model ->
-        val replacement = selected != null && selected != model || packs.any { (id, progress) ->
-            id != model.packId() && (progress.phase == PlayPackPhase.Completed || progress.phase in runningSmartDownload)
+        val replacement = listOfNotNull(selected, requested).any { it != model } || packs.any { (id, progress) ->
+            id != model.packId() && progress.phase in runningSmartDownload
         }
-        ScrollDialog(stringResource(R.string.smart_model_confirm_title, model.label), { pendingDownload = null }) {
-            val message = when {
-                replacement -> R.string.smart_model_replace_confirm
-                sideload -> R.string.smart_model_sideload_confirm
-                else -> R.string.smart_model_download_confirm
+        val alreadyInstalled = packs[model.packId()]?.phase == PlayPackPhase.Completed &&
+            !(selected == model || requested == model) && problem != SmartModelProblem.Integrity
+        val needsGemmaTerms = model.requiresGemmaTerms && !gemmaTermsAccepted
+        val action = if (alreadyInstalled) R.string.smart_model_activate else R.string.smart_model_download
+        ScrollDialog(stringResource(if (alreadyInstalled) R.string.smart_model_activate_title
+            else R.string.smart_model_confirm_title, model.label), { pendingDownload = null }) {
+            if (!alreadyInstalled) {
+                val message = if (sideload) R.string.smart_model_sideload_confirm else R.string.smart_model_download_confirm
+                Text(stringResource(message, Formatter.formatFileSize(context, model.bytes)))
             }
-            Text(stringResource(message, Formatter.formatFileSize(context, model.bytes)))
+            if (replacement) Text(stringResource(R.string.smart_model_replace_confirm))
             if (sideload) {
-                if (replacement) Text(stringResource(R.string.smart_model_sideload_note))
                 EnfoldTextButton(onClick = { runCatching { linkHandler.openUri(model.publisherPage) } }) {
                     Text(stringResource(R.string.smart_model_sideload_license))
                 }
             }
-            CenteredConfirmation(R.string.smart_model_download, !busy, { pendingDownload = null }) {
+            if (needsGemmaTerms) {
+                EnfoldTextButton(onClick = { showGemmaTerms = !showGemmaTerms }) {
+                    Text(stringResource(R.string.smart_model_gemma_terms))
+                }
+                if (showGemmaTerms) {
+                    val terms = remember(context) {
+                        runCatching { context.assets.open("licenses/Gemma-3-TERMS.md").bufferedReader().use { it.readText() } }
+                            .getOrDefault("")
+                    }
+                    if (terms.isNotEmpty()) Text(terms, style = MaterialTheme.typography.bodySmall)
+                    EnfoldTextButton(onClick = { runCatching { linkHandler.openUri("https://gemma.ai/resources/terms") } }) {
+                        Text(stringResource(R.string.smart_model_gemma_terms_web))
+                    }
+                }
+                EnfoldTextButton(onClick = {
+                    runCatching { linkHandler.openUri("https://gemma.ai/resources/prohibited_use_policy") }
+                }) {
+                    Text(stringResource(R.string.smart_model_gemma_policy))
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = acceptGemma, onCheckedChange = { acceptGemma = it })
+                    Text(stringResource(R.string.smart_model_gemma_accept))
+                }
+            }
+            CenteredConfirmation(action, !busy && (!needsGemmaTerms || acceptGemma), { pendingDownload = null }) {
+                runtime.select(model, replaceConfirmed = replacement, acceptGemmaTerms = acceptGemma)
                 pendingDownload = null
-                runtime.select(model, replaceConfirmed = replacement)
             }
         }
     }
-    pendingRemoval?.let { model ->
+    pendingRemoval?.let { pack ->
         ScrollDialog(stringResource(R.string.smart_model_remove), { pendingRemoval = null }) {
-            Text(stringResource(R.string.smart_model_remove_confirm, model.label))
+            Text(stringResource(R.string.smart_model_remove_confirm, pack.model?.label ?: pack.filename))
             CenteredConfirmation(R.string.smart_model_remove, !busy, { pendingRemoval = null }) {
                 pendingRemoval = null
-                runtime.remove(model)
+                runtime.remove(pack)
             }
         }
     }

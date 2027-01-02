@@ -16,7 +16,7 @@ APP = security.APP
 
 class ReleaseSecurityTest(unittest.TestCase):
     def manifest(self, mode="offline"):
-        root = ET.Element("manifest", {"package": APP, A + "versionName": "0.0.1", A + "versionCode": "1"})
+        root = ET.Element("manifest", {"package": APP, A + "versionName": "0.0.1", A + "versionCode": "2"})
         for p in security.expected_permissions(mode):
             ET.SubElement(root, "uses-permission", {A + "name": p})
         app = ET.SubElement(root, "application", {A + "allowBackup": "false", A + "usesCleartextTraffic": "false"})

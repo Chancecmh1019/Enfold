@@ -42,7 +42,7 @@ jobs:
           tools="$ANDROID_HOME/build-tools/36.0.0"
           "$tools/apksigner" verify --print-certs "$apk"
           badging=$("$tools/aapt" dump badging "$apk")
-          grep -F "package: name='com.enfold.studio' versionCode='1' versionName='0.0.1'" <<< "$badging"
+          grep -F "package: name='com.enfold.studio' versionCode='2' versionName='0.0.1'" <<< "$badging"
           if grep -q '^application-debuggable' <<< "$badging"; then
             echo "::error::Preview APK must not be debuggable."
             exit 1

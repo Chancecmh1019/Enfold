@@ -9,9 +9,6 @@
     <string name="smart_model_downloads">選擇整理模型</string>
     <string name="smart_model_one">最多選一款。整理會在裝置上進行。檔案大小不代表實際記憶體用量、速度或準確度。</string>
     <string name="smart_model_nonplay">應用程式內下載須使用提供模型套件的 Google Play 版本。這個安裝版本無法下載。</string>
-    <string name="smart_model_lfm_detail">輕量多語指令模型，可用於測試筆記摘要及簡單格式。日期、數字與繁體中文細節仍需核對。</string>
-    <string name="smart_model_granite_detail">IBM 的小型指令模型，適合測試文件摘要及結構化文字。三款中檔案最大，在手機上的速度與繁中品質仍待驗證。</string>
-    <string name="smart_model_realigned_detail">三款中檔案最小。這是 Qwen 的社群調整版，曾用於 Enfold 預覽測試，並不保證內容中立或忠於原文。</string>
     <string name="smart_model_size_format">模型檔大小：%1$s</string>
     <string name="smart_model_active">使用中</string>
     <string name="smart_model_not_selected">尚未選擇整理模型。</string>
@@ -27,10 +24,8 @@
     <string name="smart_model_checking">正在驗證已下載的模型檔案…</string>
     <string name="smart_model_problem_request">Google Play 無法開始或完成下載，請再試一次。</string>
     <string name="smart_model_space">裝置剩餘空間不足，無法下載這款模型。</string>
-    <string name="smart_model_problem_remove">上一款模型尚未移除，因此沒有下載另一款模型。</string>
     <string name="smart_model_problem_integrity">下載的檔案未通過驗證，不會用於整理。</string>
     <string name="smart_model_confirm_title">下載 %1$s</string>
-    <string name="smart_model_replace_confirm">會先移除上一款整理模型，再下載約 %1$s 的模型檔。已儲存的項目不受影響。</string>
     <string name="smart_model_download_confirm">Google Play 將下載約 %1$s 的模型檔。Enfold 驗證檔案後才會使用。</string>
     <string name="smart_model_remove_confirm">從裝置移除 %1$s。已儲存的項目不受影響。</string>
     <string name="smart_model_problem_inference">這款模型未通過裝置端基本測試，不會用於整理。請確認可用記憶體，或選擇另一款模型。</string>
@@ -41,4 +36,21 @@
     <string name="smart_model_intro_background">下載時可繼續設定，稍後可在設定查看進度。</string>
     <string name="smart_model_recheck">重新驗證</string>
     <string name="smart_model_problem_memory">模型已下載，但目前可用記憶體不足，尚無法驗證。檔案已保留。</string>
+    <string name="smart_model_lfm25_26b_detail">Liquid AI 的多語整理模型，適合擷取關鍵資訊、歸納主題及整理較長的文件。</string>
+    <string name="smart_model_granite_detail">IBM 的多語指令模型，適合摘要文件，並將日期、金額與待辦事項整理成結構化內容。</string>
+    <string name="smart_model_lfm2_700m_detail">Liquid AI 的輕量多語模型，適合快速分類、產生簡短標題及整理筆記或截圖。</string>
+    <string name="smart_model_gemma3_1b_detail">Google 的多語文字模型，適合撰寫標題、精簡筆記及摘要日常文件。</string>
+    <string name="smart_model_lfm2_12b_detail">Liquid AI 的多語指令模型，適合歸整相關筆記，並從短篇文件擷取結構化資訊。</string>
+    <string name="smart_model_recommended">推薦</string>
+    <string name="smart_model_activate">使用這款模型</string>
+    <string name="smart_model_activate_title">使用 %1$s</string>
+    <string name="smart_model_legacy_note">舊版模型不再使用。您可以移除其下載檔案，不會影響已儲存的項目。</string>
+    <string name="smart_model_remove_legacy">移除舊版檔案：%1$s</string>
+    <string name="smart_model_replace_confirm">須等新模型就緒後才會切換並移除原本的模型。已儲存的項目不受影響。</string>
+    <string name="smart_model_problem_remove">無法移除已下載的模型檔案。您可以再試一次，已儲存的項目不受影響。</string>
+    <string name="smart_model_gemma_terms">閱讀 Gemma 使用條款</string>
+    <string name="smart_model_gemma_terms_web">開啟 Gemma 官方條款</string>
+    <string name="smart_model_gemma_policy">閱讀禁止使用政策</string>
+    <string name="smart_model_gemma_accept">我同意 Gemma 使用條款與禁止使用政策。</string>
+    <string name="smart_model_terms_required">請先同意 Gemma 使用條款，再使用這款模型。</string>
 </resources>

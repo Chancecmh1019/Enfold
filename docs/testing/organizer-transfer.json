@@ -1,0 +1,348 @@
+[
+  {
+    "kind": "clinic-no-health-records",
+    "lines": [
+      "大廳施工通知",
+      "候位區搬到同棟二樓。",
+      "不需要重新掛號，也不用提供身分證照片。",
+      "施工前公告存檔：原候位區在一樓。",
+      "總務組  啟"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "place"
+      },
+      {
+        "id": 3,
+        "h": "warning"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "shared-cost",
+    "lines": [
+      "同桌分帳",
+      "卡片刷了 920 元。",
+      "共四人平分，不含另外自付的停車 60 元。",
+      "下次聚餐預算由大家再討論。",
+      "圖片僅供參考"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "cost"
+      },
+      {
+        "id": 3,
+        "h": "warning"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "chat-two-corrections",
+    "lines": [
+      "阿綺：週日的路口有施工，我們改到圖書館前。",
+      "育芳：所以不是河岸公園入口？",
+      "阿綺：對，原地點取消。",
+      "育芳：我以前都搭 10:10 的車。",
+      "阿綺：這次請搭 09:20 的車。"
+    ],
+    "gold": [
+      {
+        "id": 1,
+        "h": "place"
+      },
+      {
+        "id": 3,
+        "h": "warning"
+      },
+      {
+        "id": 5,
+        "h": "time"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "mail-with-archive",
+    "lines": [
+      "## 現行安排",
+      "報名於 2027/04/09 中午截止。",
+      "未完成付款也可以報名，但必須在現場付款。",
+      "## 舊版存檔",
+      "曾試行線上預繳，當時截止於 4 月 7 日。",
+      "未預繳不得入場。"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "time"
+      },
+      {
+        "id": 3,
+        "h": "warning"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "news-weather-facility",
+    "web": true,
+    "lines": [
+      "室內展廳維修",
+      "館方說明，三樓視聽室本週暫停開放，借還書服務照常。",
+      "由東側入口進館，進出動線不限樓層。",
+      "發佈時間：2027/04/01 09:20",
+      "延伸閱讀",
+      "上月整修曾停止所有借書服務。",
+      "熱門新聞"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "warning"
+      },
+      {
+        "id": 3,
+        "h": "place"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "photo-handwritten",
+    "photo": true,
+    "lines": [
+      "五金行",
+      "左側小抽屜收螺絲起子。",
+      "留兩個較短的螺絲給門把。",
+      "請不要把平口和十字的混在一起。",
+      "返回",
+      "合天"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "key"
+      },
+      {
+        "id": 3,
+        "h": "key"
+      },
+      {
+        "id": 4,
+        "h": "warning"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "photo-fragments",
+    "photo": true,
+    "lines": [
+      "下次補貨",
+      "棉紙、洗手乳",
+      "矽膠條不要買，家裡還有。",
+      "資料夾先找一找。",
+      "分享   返回"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "key"
+      },
+      {
+        "id": 3,
+        "h": "warning"
+      },
+      {
+        "id": 4,
+        "h": "key"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "prose-museum",
+    "photo": true,
+    "lines": [
+      "石牆旁的信",
+      "兩張信紙用不同色的墨水寫成，原始字跡仍留在纖維上。",
+      "下方的折線顯示信件曾沿對角方向收納，是展場此次修復保留的痕跡。",
+      "請勿觸碰",
+      "入口告示"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "key"
+      },
+      {
+        "id": 3,
+        "h": "key"
+      }
+    ]
+  },
+  {
+    "kind": "manual-question",
+    "lines": [
+      "新桌椅哪天送來？",
+      "有人說週一，也有人說週三。",
+      "到貨日尚未確認，先不要通知櫃檯。",
+      "舊物流記錄：週五 17:00"
+    ],
+    "gold": [
+      {
+        "id": 3,
+        "h": "warning"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "work-caution",
+    "lines": [
+      "設計稿交接",
+      "給客戶的 PDF 可以分享；原始工作檔不得上傳公開連結。",
+      "異動清單放在專案資料夾的「本週版本」。",
+      "開啟  下載  返回"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "warning"
+      },
+      {
+        "id": 3,
+        "h": "key"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "japanese-notice",
+    "lines": [
+      "施設からのお知らせ",
+      "閉館時刻は午後六時です。",
+      "受付は一階ではなく二階です。",
+      "先月のお知らせ：午後五時閉館。"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "time"
+      },
+      {
+        "id": 3,
+        "h": "warning"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "korean-note",
+    "lines": [
+      "안내",
+      "접수는 오전 열 시에 시작합니다.",
+      "복사본은 제출하지 않아도 됩니다.",
+      "공지 목록"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "time"
+      },
+      {
+        "id": 3,
+        "h": "warning"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "english-correction",
+    "lines": [
+      "Revised room assignment",
+      "Please use the south entrance.",
+      "The 11:00 session is cancelled; your original reservation is not valid.",
+      "Walk-in registration opens at 13:00.",
+      "Past events / Gallery"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "place"
+      },
+      {
+        "id": 3,
+        "h": "warning"
+      },
+      {
+        "id": 4,
+        "h": "time"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "blank-ui-photo",
+    "photo": true,
+    "lines": [
+      "收件匣",
+      "設定",
+      "收藏集",
+      "搜尋",
+      "更多",
+      "首頁",
+      "隱私權政策",
+      "登入"
+    ],
+    "gold": []
+  },
+  {
+    "kind": "reference-in-middle",
+    "lines": [
+      "## 參考範例",
+      "工作證用 A5 尺寸，樣例的日期為 7 月 20 日。",
+      "## 本次通知",
+      "本次改用 A6，請忽略附件範例的尺寸。",
+      "參與者須出示入場碼，不需要列印票券。",
+      "## 背景補充",
+      "往年紙本票券曾作為唯一入場憑證。"
+    ],
+    "gold": [
+      {
+        "id": 4,
+        "h": "warning"
+      },
+      {
+        "id": 5,
+        "h": "warning"
+      }
+    ],
+    "critical": true
+  },
+  {
+    "kind": "plain-contact",
+    "lines": [
+      "讀書會場地",
+      "臨時聯絡電話：02-0000-0000。",
+      "不要為了收件把電話貼進公開群組。",
+      "工具箱　分享"
+    ],
+    "gold": [
+      {
+        "id": 2,
+        "h": "contact"
+      },
+      {
+        "id": 3,
+        "h": "warning"
+      }
+    ],
+    "critical": true
+  }
+]

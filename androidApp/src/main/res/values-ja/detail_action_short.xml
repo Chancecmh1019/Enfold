@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_action_copy_short">コピー</string>
+    <string name="detail_action_share_short">共有</string>
+    <string name="detail_action_collect_short">分類</string>
+    <string name="detail_action_remind_short">通知</string>
+    <string name="detail_action_scan_short">認識</string>
+    <string name="detail_action_retry_short">再試行</string>
+    <string name="detail_action_stop_short">中止</string>
+</resources>

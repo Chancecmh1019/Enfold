@@ -17,6 +17,7 @@ esac
 java -jar "$tool" validate --bundle="$aab"
 config=$(java -jar "$tool" dump config --bundle="$aab")
 grep -F PAGE_ALIGNMENT_16K <<< "$config"
+python3 -B "$root/check-bundle-language-splits.py" <<< "$config"
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT
 java -jar "$tool" dump manifest --bundle="$aab" > "$manifest"
@@ -33,7 +34,7 @@ from zipfile import ZipFile
 manifest = ET.parse(sys.argv[1]).getroot()
 ns = "{http://schemas.android.com/apk/res/android}"
 assert manifest.get("package") == "com.enfold.studio"
-assert manifest.get(ns + "versionCode") == "1"
+assert manifest.get(ns + "versionCode") == "2"
 assert manifest.get(ns + "versionName") == "0.0.1"
 sdk = manifest.find("uses-sdk")
 assert sdk.get(ns + "minSdkVersion") == "26"

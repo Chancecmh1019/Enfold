@@ -10,7 +10,11 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = json.loads((ROOT / "gradle/play-ai-inputs.json").read_text())
-APACHE = ROOT / "androidApp/src/main/assets/licenses/Qwen3.5-0.8B-APACHE-2.0.txt"
+LICENSES = ROOT / "androidApp/src/main/assets/licenses"
+APACHE = LICENSES / "Qwen3.5-0.8B-APACHE-2.0.txt"
+GEMMA = LICENSES / "Gemma-3-TERMS.md"
+LFM_LICENSE = "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LICENSE"
+GEMMA_NOTICE = "Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms"
 
 
 def matches(path, size, digest):
@@ -45,22 +49,18 @@ def stage(item):
     base = (source if pack == "play_speech" else f"https://huggingface.co/{source}/resolve/{revision}")
     fetch(f"{base}/{name}", assets / name, item["bytes"], item["sha256"])
     license_file = assets / item["legal"][0]
-    if pack == "play_lfm":
-        fetch(f"{base}/LICENSE", license_file, None, item["licenseSha256"])
+    if item["licenseKind"] == "lfm":
+        fetch(LFM_LICENSE, license_file, None, item["licenseSha256"])
     else:
         license_file.unlink(missing_ok=True)
-        shutil.copyfile(APACHE, license_file)
-    attribution = {
-        "play_lfm": "Liquid AI LFM2.5-1.2B-Instruct GGUF",
-        "play_granite": "IBM Granite 4.0 H 1B GGUF",
-        "play_realigned": "Lazarus-Ai ReAligned Qwen3.5 0.8B; based on Qwen3.5-0.8B by the Qwen team",
-        "play_speech": "Alpha Cephei Vosk Small Chinese 0.22",
-    }
-    original = "The upstream model file is distributed without modification."
+        shutil.copyfile({"apache": APACHE, "gemma": GEMMA}[item["licenseKind"]], license_file)
     notice = assets / item["legal"][1]
     notice.unlink(missing_ok=True)
-    notice.write_text(f"{attribution[pack]}\nSource: {source}\nRevision: {revision}\n{original}\nSee {license_file.name}.\n",
-                      encoding="utf-8")
+    text = (f"{item['attribution']}\nSource: {source}\nRevision: {revision}\n"
+            f"The upstream file is distributed without further modification by WAM Studio.\nSee {license_file.name}.\n")
+    if item["licenseKind"] == "gemma":
+        text += GEMMA_NOTICE + "\nGemma and its derivatives are subject to Section 3.2 use restrictions.\n"
+    notice.write_text(text, encoding="utf-8")
     print(f"Staged {pack} ({item['bytes']:,} bytes).", flush=True)
 
 

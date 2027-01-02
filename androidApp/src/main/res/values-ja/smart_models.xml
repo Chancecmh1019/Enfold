@@ -9,9 +9,6 @@
     <string name="smart_model_downloads">整理用モデルを選択</string>
     <string name="smart_model_one">選択できるモデルは 1 つです。テキストは端末内で整理されます。ファイルサイズだけでは、メモリ使用量、速度、精度は判断できません。</string>
     <string name="smart_model_nonplay">アプリ内からのダウンロードには AI モデルパックに対応した Google Play 版が必要です。このアプリではダウンロードできません。</string>
-    <string name="smart_model_lfm_detail">多言語に対応した軽量な指示型モデルです。メモの要約や簡単な形式の出力を試すのに適しています。日付、数値、繁体字中国語の細部は原文をご確認ください。</string>
-    <string name="smart_model_granite_detail">文書の要約や構造化テキストの作成に適した、IBM の小型指示型モデルです。この中ではファイルサイズが最も大きく、モバイルでの速度と繁体字中国語の品質は未検証です。</string>
-    <string name="smart_model_realigned_detail">ダウンロード容量が最も少ないモデルです。コミュニティが Qwen を多言語の指示に対応させたもので、過去に Enfold の試用版で使用されました。中立性や原文への忠実さは保証されません。</string>
     <string name="smart_model_size_format">モデルファイル：%1$s</string>
     <string name="smart_model_active">使用中</string>
     <string name="smart_model_not_selected">整理用モデルが選択されていません。</string>
@@ -27,10 +24,8 @@
     <string name="smart_model_checking">ダウンロードしたモデルファイルを確認中…</string>
     <string name="smart_model_problem_request">Google Play でダウンロードを開始または完了できませんでした。もう一度お試しください。</string>
     <string name="smart_model_space">このモデルの保存に必要な空き容量がありません。</string>
-    <string name="smart_model_problem_remove">以前のモデルを削除できなかったため、別のモデルはダウンロードされませんでした。</string>
     <string name="smart_model_problem_integrity">取得したファイルが確認済みのモデルと一致しませんでした。このファイルは使用されません。</string>
     <string name="smart_model_confirm_title">%1$s をダウンロード</string>
-    <string name="smart_model_replace_confirm">%1$s をダウンロードする前に、以前の整理用モデルを削除します。保存済みの項目は端末に残ります。</string>
     <string name="smart_model_download_confirm">Google Play から約 %1$s のモデルファイルをダウンロードします。Enfold はファイルを検証してから使用します。</string>
     <string name="smart_model_remove_confirm">%1$s をこの端末から削除します。保存済みの項目には影響しません。</string>
     <string name="smart_model_problem_inference">モデルが端末内での基本確認を通過しなかったため、使用しません。メモリの空き容量を確認するか、別のモデルを選んでください。</string>
@@ -41,4 +36,21 @@
     <string name="smart_model_intro_background">ダウンロード中も設定を続けられます。進捗は設定でご確認ください。</string>
     <string name="smart_model_recheck">再確認</string>
     <string name="smart_model_problem_memory">ダウンロードは完了しました。空きメモリが不足しているため、まだ確認できません。ファイルは保持されています。</string>
+    <string name="smart_model_lfm25_26b_detail">Liquid AI の多言語モデルです。重要な情報の抽出、話題ごとの分類、長い文書の整理に適しています。</string>
+    <string name="smart_model_granite_detail">IBM の多言語指示モデルです。文書の要約や、日付・金額・対応事項の抽出に適しています。</string>
+    <string name="smart_model_lfm2_700m_detail">Liquid AI の軽量な多言語モデルです。メモやスクリーンショットの分類、短いタイトルや要約の作成に適しています。</string>
+    <string name="smart_model_gemma3_1b_detail">Google の多言語テキストモデルです。タイトル作成、メモの簡潔化、日常的な文書の要約に適しています。</string>
+    <string name="smart_model_lfm2_12b_detail">Liquid AI の多言語指示モデルです。関連するメモの分類や、短い文書からの情報抽出に適しています。</string>
+    <string name="smart_model_recommended">おすすめ</string>
+    <string name="smart_model_activate">このモデルを使用</string>
+    <string name="smart_model_activate_title">%1$s を使用</string>
+    <string name="smart_model_legacy_note">旧モデルは使用されません。ダウンロード済みのファイルを削除しても、保存済みの項目には影響しません。</string>
+    <string name="smart_model_remove_legacy">旧ファイルを削除：%1$s</string>
+    <string name="smart_model_replace_confirm">新しいモデルの準備が整うまで、現在のモデルを使い続けます。切り替え後に旧モデルを削除します。保存済みの項目には影響しません。</string>
+    <string name="smart_model_problem_remove">ダウンロード済みのモデルファイルを削除できませんでした。保存済みの項目に影響を与えずに再試行できます。</string>
+    <string name="smart_model_gemma_terms">Gemma の利用規約を読む</string>
+    <string name="smart_model_gemma_terms_web">Gemma の公式利用規約を開く</string>
+    <string name="smart_model_gemma_policy">禁止用途に関するポリシーを読む</string>
+    <string name="smart_model_gemma_accept">Gemma の利用規約および禁止用途に関するポリシーに同意します。</string>
+    <string name="smart_model_terms_required">このモデルを使用するには、Gemma の利用規約に同意してください。</string>
 </resources>

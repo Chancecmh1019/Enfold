@@ -34,10 +34,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.SpanStyle
@@ -380,7 +384,19 @@ private fun DetailMetadata(row: Capture) {
     }
 }
 
-private data class DetailAction(val label: Int, val dominant: Boolean = false, val click: () -> Unit)
+private data class DetailAction(val label: Int, val dominant: Boolean = false, val click: () -> Unit) {
+    val compactLabel: Int
+        get() = when (label) {
+            R.string.m4a_detail_copy -> R.string.detail_action_copy_short
+            R.string.m4a_detail_share -> R.string.detail_action_share_short
+            R.string.m4a_detail_collection -> R.string.detail_action_collect_short
+            R.string.reminder_setup_title -> R.string.detail_action_remind_short
+            R.string.ocr_run -> R.string.detail_action_scan_short
+            R.string.ocr_retry -> R.string.detail_action_retry_short
+            R.string.ocr_cancel -> R.string.detail_action_stop_short
+            else -> label
+        }
+}
 
 @Composable
 private fun DetailActions(
@@ -402,7 +418,20 @@ private fun DetailActions(
     val trailing = collect?.let { DetailAction(R.string.m4a_detail_collection, click = it) }
     val actions = listOfNotNull(primary, side, trailing, DetailAction(R.string.reminder_setup_title, click = remind))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val stack = LocalDensity.current.fontScale >= 1.55f || maxWidth < 300.dp
+        val density = LocalDensity.current
+        val textMeasurer = rememberTextMeasurer()
+        val style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+        val totalWeight = actions.sumOf { if (it.dominant) 1.4 else 1.0 }
+        val usableWidth = maxWidth - DetailDesign.actionGap * (actions.size - 1)
+        val fitted = actions.all { action ->
+            val weight = if (action.dominant) 1.4 else 1.0
+            // Keep spare room for the connected-control press animation, not just rest width.
+            val safeLabelWidth = usableWidth * (0.88 * weight / totalWeight).toFloat() - 10.dp
+            val labelWidth = textMeasurer.measure(stringResource(action.compactLabel), style, maxLines = 1,
+                softWrap = false).size.width
+            labelWidth <= with(density) { safeLabelWidth.toPx() }
+        }
+        val stack = density.fontScale >= 1.55f || maxWidth < 300.dp || !fitted
         if (stack) {
             Column(verticalArrangement = Arrangement.spacedBy(DetailDesign.actionGap)) {
                 actions.forEachIndexed { index, action ->
@@ -436,29 +465,39 @@ private fun DetailActionButton(
     horizontal: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
+    val fullLabel = stringResource(action.label)
+    val displayLabel = if (horizontal) stringResource(action.compactLabel) else fullLabel
     Surface(
         onClick = action.click, enabled = !busy,
         interactionSource = interaction,
-        modifier = modifier.heightIn(min = DetailDesign.actionHeight),
+        modifier = modifier.heightIn(min = DetailDesign.actionHeight).testTag("enfold-detail-action-${action.label}")
+            .then(if (horizontal) Modifier.semantics { contentDescription = fullLabel } else Modifier),
         shape = shape,
         color = if (action.dominant) colors.primaryContainer else colors.secondaryContainer,
         contentColor = if (action.dominant) colors.onPrimaryContainer else colors.onSecondaryContainer,
     ) {
-        Column(Modifier.padding(vertical = 10.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-            Icon(painterResource(when (action.label) {
-                R.string.m4a_detail_copy -> R.drawable.ic_copy
-                R.string.m4a_detail_share -> R.drawable.ic_share_capture
-                R.string.m4a_detail_collection -> R.drawable.ic_nav_collections
-                R.string.reminder_setup_title -> R.drawable.ic_reminder_clock
-                else -> R.drawable.ic_editorial_document
-            }), null, Modifier.size(24.dp))
-            // The connected press changes width, not the label slot's height.
-            Text(stringResource(action.label), style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                minLines = if (horizontal) 2 else 1, maxLines = if (horizontal) 2 else Int.MAX_VALUE,
-                overflow = if (horizontal) androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    else androidx.compose.ui.text.style.TextOverflow.Clip)
+        Box(
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = if (horizontal) 6.dp else 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(painterResource(when (action.label) {
+                    R.string.m4a_detail_copy -> R.drawable.ic_copy
+                    R.string.m4a_detail_share -> R.drawable.ic_share_capture
+                    R.string.m4a_detail_collection -> R.drawable.ic_nav_collections
+                    R.string.reminder_setup_title -> R.drawable.ic_reminder_clock
+                    else -> R.drawable.ic_editorial_document
+                }), null, Modifier.size(24.dp))
+                // The connected press changes width without moving the centered label down.
+                Text(displayLabel, modifier = if (horizontal) Modifier.clearAndSetSemantics { } else Modifier,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    softWrap = !horizontal, maxLines = if (horizontal) 1 else Int.MAX_VALUE,
+                    overflow = if (horizontal) TextOverflow.Ellipsis else TextOverflow.Clip)
+            }
         }
     }
 }

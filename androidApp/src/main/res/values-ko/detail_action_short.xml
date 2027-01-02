@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="detail_action_copy_short">복사</string>
+    <string name="detail_action_share_short">공유</string>
+    <string name="detail_action_collect_short">컬렉션</string>
+    <string name="detail_action_remind_short">알림</string>
+    <string name="detail_action_scan_short">인식</string>
+    <string name="detail_action_retry_short">재시도</string>
+    <string name="detail_action_stop_short">중지</string>
+</resources>

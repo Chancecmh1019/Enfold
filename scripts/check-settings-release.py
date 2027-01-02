@@ -39,7 +39,7 @@ def require(condition, detail):
 
 def check_manifest(root):
     require(root.tag == "manifest" and root.get("package") == APP, "Unexpected application ID")
-    require(root.get(ANDROID + "versionCode") == "1", "Unexpected version code")
+    require(root.get(ANDROID + "versionCode") == "2", "Unexpected version code")
     require(root.get(ANDROID + "versionName") == "0.0.1", "Unexpected version name")
     sdk = root.find("uses-sdk")
     require(sdk is not None and sdk.get(ANDROID + "minSdkVersion") == "26"
@@ -107,7 +107,7 @@ def main():
         ocr, natives = check_entries(archive)
     with args.apk.open("rb") as source:
         digest = hashlib.file_digest(source, "sha256").hexdigest()
-    result = dict(applicationId=APP, versionName="0.0.1", versionCode=1, minSdk=26, targetSdk=36,
+    result = dict(applicationId=APP, versionName="0.0.1", versionCode=2, minSdk=26, targetSdk=36,
                   sourceRevision=args.revision, unsignedApkSha256=digest, unsignedApkBytes=args.apk.stat().st_size,
                   permissions=permissions, nativeFamilies=sorted(FAMILIES), nativeLibraries=natives, bundledOcr=ocr)
     print(json.dumps(result, sort_keys=True, indent=2))

@@ -1,0 +1,9 @@
+# Organizer model tournament (evaluation only)
+
+Google Play for On-device AI limits one AI pack to 1.5 GB of compressed download size and a generated app version to 4 GB cumulatively. The prescreen admits only pinned multilingual GGUF text files below 1.495 GB raw bytes; that is an engineering margin, not Play acceptance. Do not bundle all screened candidates. Measure the final candidate's real pack in a generated bundle.
+
+The initial round includes the three current download choices (ReAligned 0.8B, LFM2.5 1.2B and Granite 1B), Qwen 3.5 0.8B as a control, and five additions (Qwen 2.5 1.5B, Qwen 3 1.7B, LFM3 1.7B, Qwen 3.5 2B, Gemma 3 1B). Check fully pinned SHA-256 and raw byte size. Liquid/Gemma have their own terms and are evaluated without packaging or redistributing their weights. Upstream and community conversion repos are listed in the manifest.
+
+Every model uses identical synthetic source documents and output contract (valid original evidence IDs, not free-form dates), with its publisher chat family. Keep explicit section cases, unscoped noisy long documents, and independently annotated transfer documents separate. Model screening does not use the short extractive shortcut, so each model actually sees evidence. Rank by mean F1 over transfer and unscoped long, report precision and recall separately, and review critical negation/correction/date mistakes individually. Missing model jobs prevent a final rank.
+
+Track file bytes, cold server readiness, host peak RSS, token rates and p95 latency. Host CI is not Android battery, thermals or phone runtime. Select three candidates only after the matrix completes. The finalist stage must include fresh documents, repeated long/short requests, cold/warm cycles, background and interruption/resume, and real Android performance with controlled power and network conditions. No unchecked model, format or dependency changes enter the release bundle.

@@ -5,8 +5,18 @@ import androidx.activity.result.IntentSenderRequest
 import java.io.File
 import kotlinx.coroutines.flow.StateFlow
 
-internal enum class PlayOrganizerPack(val module: String) {
-    Lfm("play_lfm"), Granite("play_granite"), ReAligned("play_realigned"),
+internal enum class PlayOrganizerPack(val module: String, val legacyAsset: String? = null) {
+    Lfm25_26b("play_lfm25_26b"),
+    GraniteDense("play_granite_dense"),
+    Lfm2_700m("play_lfm2_700m"),
+    Gemma3_1b("play_gemma3_1b"),
+    Lfm2_12b("play_lfm2_12b"),
+    Lfm("play_lfm", "LFM2.5-1.2B-Instruct-Q4_K_M.gguf"),
+    Granite("play_granite", "granite-4.0-h-1b-Q4_K_M.gguf"),
+    ReAligned("play_realigned", "ReAligned-Qwen3.5-0.8B-Q4_K.gguf");
+
+    val model: SmartOrganizerModel? get() = SmartOrganizerModel.fromId(name)
+    val filename: String get() = model?.asset ?: checkNotNull(legacyAsset)
 }
 
 internal enum class PlayPackPhase {
