@@ -71,7 +71,7 @@ def request(fmt, lines, *, cancel=False):
     assert first is not None and isinstance(draft, list) and all(type(i) is int and 1 <= i <= len(lines) for i in draft)
     return {"ttft_ms": round(1000 * (first-start)), "elapsed_ms": round(1000 * (time.monotonic()-start)),
             "predicted_n": timing.get("predicted_n", 0), "prompt_n": timing.get("prompt_n", 0),
-            "decode_tok_s": timing.get("predicted_per_second", 0), "selected": len(set(draft)), "source_ids": draft, "unique_ids": len(set(draft)) == len(draft)}
+            "prefill_tok_s": timing.get("prompt_per_second", 0), "decode_tok_s": timing.get("predicted_per_second", 0), "selected": len(set(draft)), "source_ids": draft, "unique_ids": len(set(draft)) == len(draft)}
 
 def run():
     cli = argparse.ArgumentParser()
@@ -144,6 +144,8 @@ def run():
             for r in observations if r["kind"] == "independent-evidence"
         ),
     }
+    summary["process_ready_ms"] = [r["elapsed_ms"] for r in observations if r["kind"] == "host-process-start"]
+    summary["cancellation_ms"] = [r["ttft_ms"] for r in observations if r["kind"] == "cancel"]
     summary["peak_rss_kib"] = max(r["kib"] for r in observations if r["kind"] == "host-peak-rss")
     (folder / "stress-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))
