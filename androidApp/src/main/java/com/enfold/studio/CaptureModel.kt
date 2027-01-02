@@ -660,7 +660,7 @@ private object CaptureService {
         lateinit var organizer: AutomaticOrganizer
         val webReading = if (BuildConfig.SIDELOAD_AI_DELIVERY) {
             WebReadingService(File(app.noBackupFilesDir, "web-reading"), store, enabled = {
-                com.enfold.studio.design.appearancePreferences(app).getBoolean(EnfoldPreferences.WEB_READING, false)
+                EnfoldPreferences.webReadingEnabled(com.enfold.studio.design.appearancePreferences(app).all)
             }, ready = { row -> organizer.stage(listOf(row)) })
         } else null
         organizer = AutomaticOrganizer(app, store, memory) { row -> webReading?.snapshot(row.id)?.takeUnless { it.partial }?.text.orEmpty() }

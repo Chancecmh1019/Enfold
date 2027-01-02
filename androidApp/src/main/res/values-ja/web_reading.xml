@@ -1,6 +1,6 @@
 <resources>
     <string name="web_reading_enabled">新しいウェブリンクの本文をダウンロード</string>
-    <string name="web_reading_explained">既定ではオフです。有効にすると、新しい公開リンクを保存した際に HTTPS でサイトに接続し、閲覧用の本文をこの端末に保存します。ほかの保存項目、メモ、音声は送信しません。以前に保存したリンクは自動では取得しません。</string>
+    <string name="web_reading_explained">この版では初期状態で有効です。いつでも無効にできます。新しい公開 HTTPS リンクを保存すると、閲覧用コピーを取得するため、クエリを含む URL が対象サイトと許可された HTTPS 転送先に送信される場合があります。ほかの保存項目、メモ、録音は送信されません。以前に保存したリンクは自動取得しません。</string>
     <string name="web_reading_copy">保存したウェブ本文</string>
     <string name="web_reading_partial">ページが読み取り上限を超えたため、本文の一部が含まれていない可能性があります。</string>
     <string name="web_reading_open_copy">保存した本文をすべて読む</string>

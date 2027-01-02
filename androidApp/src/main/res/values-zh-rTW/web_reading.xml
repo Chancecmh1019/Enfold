@@ -1,6 +1,6 @@
 <resources>
     <string name="web_reading_enabled">自動下載新連結的網頁文字</string>
-    <string name="web_reading_explained">預設關閉。開啟後，儲存公開連結時，Enfold 會使用 HTTPS 連線，將網頁文字下載到這部裝置。不會送出您的其他擷取項目、筆記或錄音，也不會自動讀取舊連結。</string>
+    <string name="web_reading_explained">這個版本預設開啟，您可隨時關閉。儲存新的公開 HTTPS 連結時，原始網址（含查詢參數）可能傳送到目標網站及允許的 HTTPS 重新導向，用於下載閱讀副本到這部裝置。Enfold 不會送出您的其他擷取項目、筆記或錄音，也不會自動下載已儲存的舊連結。</string>
     <string name="web_reading_copy">已儲存的網頁文字</string>
     <string name="web_reading_partial">網頁超出讀取上限，部分文字可能未儲存。</string>
     <string name="web_reading_open_copy">閱讀全部已儲存文字</string>

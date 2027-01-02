@@ -1,6 +1,6 @@
 <resources>
     <string name="web_reading_enabled">Download text for new web links</string>
-    <string name="web_reading_explained">Off by default. When on, saving a public link uses HTTPS to contact that website to download a local reading copy. Your other captures, notes and audio are not sent. Previously saved links are not fetched automatically.</string>
+    <string name="web_reading_explained">On by default in this APK. You can turn it off at any time. Saving a new public HTTPS link can send its URL, including query parameters, to the website and permitted HTTPS redirects to download a local reading copy. Other captures, notes and recordings are not sent. Existing links are not fetched automatically.</string>
     <string name="web_reading_copy">Saved web text</string>
     <string name="web_reading_partial">The page exceeded the reading limit. Some text may be missing.</string>
     <string name="web_reading_open_copy">Read all saved text</string>
