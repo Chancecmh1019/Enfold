@@ -911,7 +911,10 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
                 exercise_first_run(output, shots)
                 ui.tap_label(SETTINGS)
                 open_about_from_dock()
-                ui.tap_reachable("重新觀看使用介紹")
+                ui.tap_reachable("初始畫面啟動介紹")
+                shots.append(screenshot_overlay(output, "intro-replayed-launch.png", ("開始",)))
+                ui.tap_label("開始")
+                ui.wait_labels("選擇語言")
                 exercise_first_run(output, shots, approve=True)
                 ui.tap_label("搜尋")
                 empty = ui.wait_labels("搜尋", "目前沒有可搜尋的項目")
@@ -958,6 +961,18 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
                                                 ("繁體中文", "日本語", "한국어")))
                 ui.shell("input", "keyevent", "KEYCODE_BACK")
                 page("外觀")
+            if key == "backup" and not dark and scale == 1.0:
+                top = "匯出加密備份"
+                tail = "匯出原始檔案 ZIP"
+                ui.wait_labels(top)
+                ui.tap_reachable(tail, tap=False)
+                ui.wait_labels(tail)
+                if top in labels(ui.snapshot()):
+                    raise RuntimeError("Backup regression did not scroll its first action out of view.")
+                back_to_index(on_screen=True)
+                seek(title)
+                ui.wait_labels(top)
+                shots.append(screenshot_overlay(output, "settings-backup-reopened-at-top.png", (title, top)))
             if key == "privacy-permissions":
                 ui.tap_reachable("保護畫面內容", tap=False)
                 reject_preview(ui.snapshot())

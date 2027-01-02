@@ -54,10 +54,15 @@ class MainActivity : ComponentActivity() {
             persistEnfoldPreferences(introPreferences, current, change(current))
             reloadPreferences()
         },
-        replayIntro = { introVisible = true },
+        replayIntro = {
+            introVisible = true
+            launchScene = EnfoldLaunchScene.FirstRun
+        },
     )
     private var launchScene by mutableStateOf<EnfoldLaunchScene?>(null)
     private var introVisible by mutableStateOf(false)
+    private var pendingLanguage by mutableStateOf<EnfoldLanguage?>(null)
+    private var appliedLanguage: EnfoldLanguage? = null
     private var pendingWebLink by mutableStateOf<String?>(null)
     private var captureMenuRequested by mutableStateOf(false)
     private var pendingPhoto: File? = null
@@ -84,6 +89,18 @@ class MainActivity : ComponentActivity() {
         launchScene = EnfoldLaunchScene.FirstRun
         introPreferences.edit().putBoolean(FIRST_LAUNCH_PLAYED, true).apply()
         return true
+    }
+
+    private fun applyLanguage(language: EnfoldLanguage): Boolean {
+        val changed = EnfoldAppLanguages.change(this, language)
+        if (changed) refreshCaptureWidgetLanguage(applicationContext)
+        else model.platformFailure(R.string.app_language_change_failed)
+        return changed
+    }
+
+    private fun requestLanguage(language: EnfoldLanguage) {
+        if (pendingLanguage != null || EnfoldAppLanguages.selected(this) == language) return
+        if (launchMotionEnabled()) pendingLanguage = language else applyLanguage(language)
     }
 
     private fun reloadPreferences() {
@@ -120,6 +137,8 @@ class MainActivity : ComponentActivity() {
         introVisible = savedInstanceState?.getBoolean(INTRO_VISIBLE)
             ?: (!introPreferences.getBoolean(INTRO_SEEN, false) &&
                 (intent.action == Intent.ACTION_MAIN || intent.action == null))
+        val revealLanguageChange = savedInstanceState?.getString(LANGUAGE_HANDOFF) ==
+            EnfoldAppLanguages.selected(this).name && launchMotionEnabled()
         val restoreFirstLaunch = savedInstanceState?.getBoolean(FIRST_LAUNCH_VISIBLE) == true
         if (restoreFirstLaunch) {
             launchScene = EnfoldLaunchScene.FirstRun
@@ -150,27 +169,34 @@ class MainActivity : ComponentActivity() {
                 LocalReleaseCapabilities provides capabilities,
                 LocalEnfoldPreferences provides preferences,
                 LocalEnfoldPreferenceActions provides preferenceActions,
-                LocalAppLanguageControls provides AppLanguageControls(EnfoldAppLanguages.selected(this)) { selected ->
-                    if (EnfoldAppLanguages.change(this, selected)) {
-                        refreshCaptureWidgetLanguage(applicationContext)
-                    } else {
-                        model.platformFailure(R.string.app_language_change_failed)
-                    }
-                },
+                LocalAppLanguageControls provides AppLanguageControls(EnfoldAppLanguages.selected(this), ::requestLanguage),
             ) {
-                EnfoldLaunchHandoff(launchScene, restoreFirstLaunch, { launchScene = null }) {
-                    if (introVisible) {
-                        EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
-                            finishIntro()
-                            model.openDraft()
-                        }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
-                    } else {
-                        EnfoldScreen(
-                            model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
-                            onPickAttachment = { uri, source -> openAttachment { contentResolver.fileInput(uri, source) } },
-                            captureMenuRequested = captureMenuRequested,
-                            consumeCaptureMenu = { captureMenuRequested = false },
-                        )
+                LanguageChangeHandoff(
+                    pending = pendingLanguage,
+                    revealInitially = revealLanguageChange,
+                    apply = { language ->
+                        appliedLanguage = language
+                        applyLanguage(language)
+                    },
+                    finish = {
+                        appliedLanguage = null
+                        pendingLanguage = null
+                    },
+                ) {
+                    EnfoldLaunchHandoff(launchScene, restoreFirstLaunch, { launchScene = null }) {
+                        if (introVisible) {
+                            EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
+                                finishIntro()
+                                model.openDraft()
+                            }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
+                        } else {
+                            EnfoldScreen(
+                                model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
+                                onPickAttachment = { uri, source -> openAttachment { contentResolver.fileInput(uri, source) } },
+                                captureMenuRequested = captureMenuRequested,
+                                consumeCaptureMenu = { captureMenuRequested = false },
+                            )
+                        }
                     }
                 }
                 pendingWebLink?.let { url ->
@@ -196,6 +222,7 @@ class MainActivity : ComponentActivity() {
         outState.putString(PENDING_PHOTO, pendingPhoto?.name)
         outState.putBoolean(INTRO_VISIBLE, introVisible)
         outState.putBoolean(FIRST_LAUNCH_VISIBLE, launchScene == EnfoldLaunchScene.FirstRun)
+        appliedLanguage?.let { outState.putString(LANGUAGE_HANDOFF, it.name) }
         super.onSaveInstanceState(outState)
     }
 
@@ -349,6 +376,7 @@ class MainActivity : ComponentActivity() {
         const val INTRO_VISIBLE = "intro_visible"
         const val INTRO_SEEN = "intro_seen"
         const val FIRST_LAUNCH_VISIBLE = "first_launch_visible"
+        const val LANGUAGE_HANDOFF = "language_handoff"
         const val FIRST_LAUNCH_PLAYED = "first_launch_played"
     }
 }

@@ -162,7 +162,6 @@ internal fun EnfoldScreen(
         val paneState = rememberSaveableStateHolder()
         val homeScroll = rememberLazyStaggeredGridState()
         val inboxScroll = rememberLazyStaggeredGridState()
-        val trashScroll = rememberLazyStaggeredGridState()
         val timelineScroll = rememberLazyStaggeredGridState()
         val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         val dayStyle = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale) }
@@ -227,6 +226,8 @@ internal fun EnfoldScreen(
         var center by rememberSaveable { mutableStateOf(false) }
         var searchFocus by remember { mutableStateOf(false) }
         val inTrash = destination == Destination.Trash
+        // Discard the list position on leaving Trash, but preserve an active visit on recreation.
+        val trashScroll = key(inTrash) { rememberLazyStaggeredGridState() }
         val inCollections = destination == Destination.Collections
         val collection = state.library.collections.firstOrNull { it.id == collectionId }
         val collectionOverviewIds = remember(state.library.collections) {
@@ -780,8 +781,11 @@ internal fun EnfoldScreen(
             SideEffect { committedDepth[0] = depth }
             Box(Modifier.fillMaxSize().clipToBounds().enfoldPageEnter(route, reverse = returning, animateInitial = false),
                 contentAlignment = Alignment.TopCenter) {
+                // Keep the index's saved position. A new subpage visit owns a fresh scroll
+                // position, independent of the saved child controls and presentation state.
+                val visitScroll = key(route) { if (category != null) rememberScrollState() else null }
                 paneState.SaveableStateProvider(route) {
-                    val scroll = rememberScrollState()
+                    val scroll = visitScroll ?: rememberScrollState()
                     val titleMetrics = primaryTitleMetrics(short)
                     val density = LocalDensity.current
                     var localHeaderPx by remember { mutableIntStateOf(0) }
