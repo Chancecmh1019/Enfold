@@ -1165,14 +1165,30 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
             if key == "backup" and not dark and scale == 1.0:
                 top = "匯出加密備份"
                 tail = "匯出原始檔案 ZIP"
-                ui.wait_labels(top)
+                def top_position(tree):
+                    positions = []
+                    for node in ui.matching(tree, (top,), ui.PACKAGE):
+                        rect = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+                        if len(rect) == 4 and rect[2] > rect[0] and rect[3] > rect[1]:
+                            positions.append(rect[1])
+                    return min(positions, default=None)
+
+                initial_top = top_position(ui.wait_labels(top))
+                if initial_top is None:
+                    raise RuntimeError("The first Backup action has no visible bounds.")
+                for _ in range(3):
+                    ui.swipe_fraction(0.52, 0.76, 0.52, 0.30, duration=300)
+                    moved_top = top_position(ui.snapshot())
+                    if moved_top is None or moved_top < initial_top - 24:
+                        break
+                else:
+                    raise RuntimeError("The Backup fixture did not travel away from its initial position.")
                 ui.tap_reachable(tail, tap=False)
-                ui.wait_labels(tail)
-                if top in labels(ui.snapshot()):
-                    raise RuntimeError("Backup regression did not scroll its first action out of view.")
                 back_to_index(on_screen=True)
                 seek(title)
-                ui.wait_labels(top)
+                reopened_top = top_position(ui.wait_labels(top))
+                if reopened_top is None or abs(reopened_top - initial_top) > 8:
+                    raise RuntimeError(f"Backup reopened at {reopened_top}, expected {initial_top}.")
                 shots.append(screenshot_overlay(output, "settings-backup-reopened-at-top.png", (title, top)))
             if key == "privacy-permissions":
                 ui.tap_reachable("保護畫面內容", tap=False)
