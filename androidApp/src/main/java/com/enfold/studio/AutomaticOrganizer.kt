@@ -10,6 +10,7 @@ import java.io.InputStreamReader
 import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
@@ -108,7 +109,7 @@ internal class AutomaticOrganizer(
     }
 
     /** Android owns the execution lifetime; activities are observers, not workers. */
-    suspend fun runScheduledPass(): Boolean = passGate.withLock {
+    suspend fun runScheduledPass(): OrganizerPassResult = passGate.withLock {
         if (models.hasInstalledSelectionAwaitingVerification()) {
             withTimeoutOrNull(90_000) {
                 combine(models.verified, models.problem) { ready, issue -> ready != null || issue != null }
@@ -117,17 +118,18 @@ internal class AutomaticOrganizer(
         }
         val capabilities = probeReleaseCapabilities(app)
         if (!capabilities.canOrganize && !capabilities.canTranscribe) {
-            return@withLock models.hasInstalledSelectionAwaitingVerification()
+            return@withLock if (models.hasInstalledSelectionAwaitingVerification()) OrganizerPassResult.RETRY else OrganizerPassResult.DONE
         }
         val ids = jobIds().sorted()
         val attemptedTickets = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        val yielded = AtomicBoolean(false)
         forEachOrganizerJob(ids, organizerPipelineWidth(app)) { id ->
             read(id)?.let { job ->
                 // Queued OCR is deliberately not marked attempted.
                 val row = store.findCurrentForOrganizer(id)
                 if (row == null || !row.canRecognize() || row.ocrState != "queued") {
                     attemptedTickets.add(job.ticket)
-                    process(job, capabilities)
+                    process(job, capabilities) { yielded.set(true) }
                 }
             }
         }
@@ -145,10 +147,14 @@ internal class AutomaticOrganizer(
         forEachOrganizerJob(ids, organizerPipelineWidth(app)) { id ->
             val current = read(id)
             if (current != null && !attemptedTickets.contains(current.ticket)) {
-                process(current, capabilities)
+                process(current, capabilities) { yielded.set(true) }
             }
         }
-        return@withLock hasWork() || models.hasInstalledSelectionAwaitingVerification()
+        // A completed batch is progress, not a failure that merits exponential backoff.
+        if (yielded.get()) return@withLock OrganizerPassResult.CONTINUE
+        return@withLock if (hasWork() || models.hasInstalledSelectionAwaitingVerification()) {
+            OrganizerPassResult.RETRY
+        } else OrganizerPassResult.DONE
     }
 
     fun reconsiderScheduledWork() {
@@ -341,7 +347,9 @@ internal class AutomaticOrganizer(
         else -> false
     }
 
-    private suspend fun process(stored: OrganizationJob, capabilities: ReleaseCapabilities) {
+    private suspend fun process(
+        stored: OrganizationJob, capabilities: ReleaseCapabilities, onYield: () -> Unit,
+    ) {
         val row = store.findCurrentForOrganizer(stored.id)
         if (row == null || !row.allowsOrganization()) {
             remove(stored.id, stored.ticket)
@@ -357,19 +365,20 @@ internal class AutomaticOrganizer(
             }
         } else stored
         if (!runnable(job, capabilities) || row.canRecognize() && row.ocrState == "queued") return
-        if (job.attempts >= 2 && job.status in PENDING_STATES) {
-            put(job.copy(status = "failed"), job.ticket)
-            return
-        }
+        // A stale running ticket means the previous process disappeared before it
+        // reported an outcome. It must not consume a failure attempt.
         val running = job.copy(
             status = if (row.voiceSource() != null && row.transcript().isNullOrBlank()) "transcribing" else "running",
-            attempts = if (job.status in setOf("text_model", "speech_model")) 1 else job.attempts + 1,
+            attempts = 0,
         )
         if (!putAfterRun(running, job.ticket)) return
         var sourceAtRun = fingerprint(row)
         var coverage: OrganizerCoverage? = null
         val finished = try {
             organize(row, running, { coverage = it }) { sourceAtRun = fingerprint(it) }
+        } catch (_: OrganizerBatchYield) {
+            onYield()
+            running.copy(status = "queued")
         } catch (_: IncompleteOrganizerSource) {
             running.copy(status = "source_incomplete")
         } catch (_: TimeoutCancellationException) {
@@ -377,7 +386,7 @@ internal class AutomaticOrganizer(
         } catch (cancelled: CancellationException) {
             // Android quota stops are not inference failures. Keep the existing
             // ticket and draft, and let the next OS job recover this item.
-            putAfterRun(running.copy(status = "queued", attempts = job.attempts), job.ticket)
+            putAfterRun(running.copy(status = "queued", coverage = coverage ?: job.coverage), job.ticket)
             throw cancelled
         } catch (failure: OrganizerFailure) {
             running.copy(status = when (failure.label) {
@@ -483,6 +492,7 @@ internal class AutomaticOrganizer(
                 locale.toString(), context.toString(), terms, job.force, it)).toString())
         }
         val windows = input.windows.withIndex().associate { it.value to it.index }
+        val batch = OrganizerBatchBudget(android.os.SystemClock::elapsedRealtime)
         val organized = CoverageOrganizer.run(input, app.getString(R.string.organizer_coverage_title),
             context.deadlinesFirst, reportCoverage, referenceDate, photoText = row.canRecognize(), synthesizeTitle = titlePass@{ evidence ->
                 val current = currentSource()
@@ -502,17 +512,19 @@ internal class AutomaticOrganizer(
             if (modelKey != null && models.installedFile()?.model?.name != modelKey) {
                 throw OrganizerFailure(R.string.organizer_model_read_failed)
             }
+            if (modelKey != null && batch.shouldYield()) throw OrganizerBatchYield()
             val result = requireNotNull(LocalSummary.summarize(app, excerpts, locale,
                 context.copy(spellings = organizerSpellings(terms, excerpts)), coverage = input to window, force = job.force) { phase ->
                 active.update { it + (job.ticket to phase) }
                 epoch.update { it + 1 }
             }.document)
-            if (windowKey != null && models.installedFile()?.model?.name == modelKey) {
+            val checkpointed = if (windowKey != null && models.installedFile()?.model?.name == modelKey) {
                 currentSource()
                 synchronized(disk) {
-                    if (read(job.id)?.ticket == job.ticket) windowStore.write(job.id, windowKey, index, result)
+                    read(job.id)?.ticket == job.ticket && windowStore.write(job.id, windowKey, index, result)
                 }
-            }
+            } else false
+            batch.record(checkpointed)
             result
         }
         val draft = OrganizerDraft(organized.title, "general", organized.evidence, organized)

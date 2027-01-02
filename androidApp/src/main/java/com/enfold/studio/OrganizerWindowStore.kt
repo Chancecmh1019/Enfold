@@ -24,22 +24,25 @@ internal class OrganizerWindowStore(private val directory: File) {
         }
     }
 
-    @Synchronized fun write(id: String, key: String, index: Int, document: OrganizedDoc) {
-        val file = file(id, index) ?: return
-        val parent = file.baseFile.parentFile ?: return
-        if (!parent.isDirectory && !parent.mkdirs()) return
-        try {
+    @Synchronized fun write(id: String, key: String, index: Int, document: OrganizedDoc): Boolean {
+        val file = file(id, index) ?: return false
+        val parent = file.baseFile.parentFile ?: return false
+        if (!parent.isDirectory && !parent.mkdirs()) return false
+        return try {
             val bytes = JSONObject().put("key", key).put("document", document.encode()).toString().encodeToByteArray()
-            if (bytes.size > 262_144) return
+            if (bytes.size > 262_144) return false
             val stream = file.startWrite()
             try {
                 stream.write(bytes)
                 file.finishWrite(stream)
+                true
             } catch (_: IOException) {
                 file.failWrite(stream)
+                false
             }
         } catch (_: IOException) {
             // Failure to retain an optimization must not prevent a valid draft.
+            false
         }
     }
 

@@ -25,12 +25,12 @@ class OrganizerJobService : JobService() {
         work?.cancel()
         invocation = params
         work = scope.launch {
-            var retry = true
+            var result = OrganizerPassResult.RETRY
             var organizer: AutomaticOrganizer? = null
             try {
                 val current = withContext(Dispatchers.IO) { sharedAutomaticOrganizer(application) }
                 organizer = current
-                retry = withContext(Dispatchers.IO) { current.runScheduledPass() }
+                result = withContext(Dispatchers.IO) { current.runScheduledPass() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -38,8 +38,16 @@ class OrganizerJobService : JobService() {
             } finally {
                 if (invocation === params) {
                     invocation = null
+                    // Persist the successor while this job still owns the process.
+                    // If Android rejects it, retry the current persistent job instead.
+                    val retry = when (result) {
+                        OrganizerPassResult.RETRY -> true
+                        OrganizerPassResult.CONTINUE ->
+                            !runCatching { scheduleSuccessor(application, params.jobId) }.getOrDefault(false)
+                        OrganizerPassResult.DONE -> false
+                    }
                     jobFinished(params, retry)
-                    if (!retry) organizer?.reconsiderScheduledWork()
+                    if (!retry && result == OrganizerPassResult.DONE) organizer?.reconsiderScheduledWork()
                 }
             }
         }
@@ -63,16 +71,26 @@ class OrganizerJobService : JobService() {
 
     internal companion object {
         const val ID = 0x454E46
+        private const val SUCCESSOR_ID = ID + 1
 
         private fun scheduler(context: Context): JobScheduler =
             checkNotNull(context.getSystemService(JobScheduler::class.java))
 
-        fun isScheduled(context: Context): Boolean = scheduler(context).getPendingJob(ID) != null
+        fun isScheduled(context: Context): Boolean = scheduler(context).let { jobs ->
+            jobs.getPendingJob(ID) != null || jobs.getPendingJob(SUCCESSOR_ID) != null
+        }
 
-        @Synchronized fun schedule(context: Context): Boolean {
+        @Synchronized fun schedule(context: Context): Boolean =
+            isScheduled(context) || enqueue(context, ID)
+
+        @Synchronized private fun scheduleSuccessor(context: Context, currentId: Int): Boolean {
+            val target = if (currentId == ID) SUCCESSOR_ID else ID
+            return scheduler(context).getPendingJob(target) != null || enqueue(context, target)
+        }
+
+        private fun enqueue(context: Context, id: Int): Boolean {
             val jobs = scheduler(context)
-            if (jobs.getPendingJob(ID) != null) return true
-            val job = JobInfo.Builder(ID, ComponentName(context, OrganizerJobService::class.java))
+            val job = JobInfo.Builder(id, ComponentName(context, OrganizerJobService::class.java))
                 .setPersisted(true)
                 .setOverrideDeadline(0)
                 .setBackoffCriteria(15_000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
