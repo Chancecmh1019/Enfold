@@ -9,6 +9,7 @@ on:
       - 'scripts/verify-split-languages.py'
       - 'androidApp/src/main/java/com/enfold/studio/EnfoldDetail.kt'
       - 'androidApp/src/main/res/values*/detail_action_short.xml'
+      - 'androidApp/src/main/res/values*/capture_tile_short.xml'
   workflow_dispatch:
 permissions:
   contents: read

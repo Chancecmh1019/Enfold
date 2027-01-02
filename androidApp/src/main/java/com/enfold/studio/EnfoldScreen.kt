@@ -992,7 +992,8 @@ internal fun EnfoldScreen(
                     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
                     containerColor = MaterialTheme.colorScheme.background, sheetMaxWidth = ReferenceChrome.sheetWidth,
                 ) {
-                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge)) {
+                    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = Editorial.edge)
+                        .semantics { testTagsAsResourceId = true }) {
                         val availableWidth = maxWidth
                         val single = availableWidth < 280.dp || LocalDensity.current.fontScale >= 1.6f
                         Column(Modifier.fillMaxWidth().imePadding().padding(bottom = EnfoldDesign.section),
@@ -1028,13 +1029,13 @@ internal fun EnfoldScreen(
                                         val gap = EnfoldDesign.medium
                                         val cell = (availableWidth - gap * 2) / 3
                                         AddTile(R.string.capture_composer_modes,
-                                            Modifier.width(cell * 2 + gap).fillMaxHeight(), text)
-                                        AddTile(R.string.capture_file, Modifier.weight(1f).fillMaxHeight(), file)
+                                            Modifier.width(cell * 2 + gap).fillMaxHeight(), text, compact = true)
+                                        AddTile(R.string.capture_file, Modifier.weight(1f).fillMaxHeight(), file, compact = true)
                                     }
                                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                                         horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                                        AddTile(R.string.take_photo, Modifier.weight(1f).fillMaxHeight(), camera)
-                                        AddTile(R.string.capture_photo, Modifier.weight(1f).fillMaxHeight(), photo)
+                                        AddTile(R.string.take_photo, Modifier.weight(1f).fillMaxHeight(), camera, compact = true)
+                                        AddTile(R.string.capture_photo, Modifier.weight(1f).fillMaxHeight(), photo, compact = true)
                                     }
                                 }
                             }
@@ -1737,7 +1738,7 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, addLabel: Int
 }
 
 @Composable
-private fun AddTile(title: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun AddTile(title: Int, modifier: Modifier, onClick: () -> Unit, compact: Boolean = false) {
     val icon = when (title) {
         R.string.capture_photo -> R.drawable.ic_photo
         R.string.take_photo -> R.drawable.ic_take_photo
@@ -1746,7 +1747,16 @@ private fun AddTile(title: Int, modifier: Modifier, onClick: () -> Unit) {
     }
     val colors = MaterialTheme.colorScheme
     val isComposer = title == R.string.capture_composer_modes
-    Surface(modifier.enfoldPress(Editorial.outer, keepsShape = true, onClick = onClick),
+    val compactTitle = when (title) {
+        R.string.capture_composer_modes -> R.string.capture_tile_composer_short
+        R.string.capture_file -> R.string.capture_tile_files_short
+        R.string.take_photo -> R.string.capture_tile_camera_short
+        else -> R.string.capture_tile_photos_short
+    }
+    val fullTitle = stringResource(title)
+    Surface(modifier.testTag("enfold-capture-tile-$title")
+        .then(if (compact) Modifier.semantics { contentDescription = fullTitle } else Modifier)
+        .enfoldPress(Editorial.outer, keepsShape = true, onClick = onClick),
         shape = EnfoldDesign.card,
         color = if (isComposer) colors.primary else colors.surfaceContainerHigh,
         contentColor = if (isComposer) colors.onPrimary else colors.onSurface) {
@@ -1754,8 +1764,12 @@ private fun AddTile(title: Int, modifier: Modifier, onClick: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(painterResource(icon), null, Modifier.size(30.dp))
-            Text(stringResource(title), style = MaterialTheme.typography.bodyMedium,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(if (compact) stringResource(compactTitle) else fullTitle,
+                modifier = if (compact) Modifier.clearAndSetSemantics { } else Modifier,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                softWrap = !compact, maxLines = if (compact) 1 else Int.MAX_VALUE,
+                overflow = if (compact) TextOverflow.Ellipsis else TextOverflow.Clip)
         }
     }
 }
