@@ -80,6 +80,24 @@ internal fun SettingsListGroup(count: Int, content: @Composable (index: Int, sha
 }
 
 /** Shared renderer for the Settings overview and other grouped lists. Interaction belongs to the row modifier. */
+/** Shared inset material for standard destinations and rows with rich, separately interactive content. */
+@Composable
+internal fun SettingsOverviewRowSurface(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false,
+    foreground: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clip(shape).then(modifier),
+        shape = shape,
+        color = if (emphasized) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = foreground,
+        content = content,
+    )
+}
+
 @Composable
 internal fun SettingsOverviewRow(
     title: String,
@@ -91,6 +109,7 @@ internal fun SettingsOverviewRow(
     selected: Boolean = false,
     enabled: Boolean = true,
     titleFont: FontFamily? = null,
+    destructive: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     supporting: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -99,15 +118,11 @@ internal fun SettingsOverviewRow(
     val emphasized = featured || selected
     val foreground = when {
         !enabled -> colors.onSurfaceVariant
+        destructive -> colors.error
         emphasized -> colors.onPrimaryContainer
         else -> colors.onSurface
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth().clip(shape).then(modifier),
-        shape = shape,
-        color = if (emphasized) colors.primaryContainer else colors.surfaceContainer,
-        contentColor = foreground,
-    ) {
+    SettingsOverviewRowSurface(shape, modifier, emphasized, foreground) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = if (featured) 88.dp else ReferenceChrome.target)
                 .padding(horizontal = EnfoldDesign.large,
@@ -116,8 +131,16 @@ internal fun SettingsOverviewRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leading != null) leading() else Surface(
-                color = if (emphasized && enabled) colors.primary else colors.secondaryContainer,
-                contentColor = if (emphasized && enabled) colors.onPrimary else colors.onSecondaryContainer,
+                color = when {
+                    destructive && enabled -> colors.errorContainer
+                    emphasized && enabled -> colors.primary
+                    else -> colors.secondaryContainer
+                },
+                contentColor = when {
+                    destructive && enabled -> colors.onErrorContainer
+                    emphasized && enabled -> colors.onPrimary
+                    else -> colors.onSecondaryContainer
+                },
                 shape = ReferenceChrome.control,
             ) {
                 Box(Modifier.size(if (featured) 46.dp else 30.dp), contentAlignment = Alignment.Center) {
@@ -203,6 +226,26 @@ internal fun SettingsDetailRow(
         modifier = if (onClick != null) Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             else Modifier,
         trailing = if (onClick != null && enabled) ({ SettingsRowChevron() }) else null)
+}
+
+internal data class SettingsMenuAction(
+    val label: String, val icon: Int, val enabled: Boolean = true,
+    val selected: Boolean = false, val destructive: Boolean = false, val action: () -> Unit,
+)
+
+/** A transient action or history chooser keeps its popup behavior and the same inset list rows. */
+@Composable
+internal fun SettingsOverviewMenu(expanded: Boolean, dismiss: () -> Unit, actions: List<SettingsMenuAction>) {
+    DropdownMenu(expanded = expanded, onDismissRequest = dismiss) {
+        Column(Modifier.widthIn(min = 216.dp, max = 320.dp).padding(horizontal = EnfoldDesign.small)) {
+            SettingsListGroup(actions.size) { index, shape ->
+                val item = actions[index]
+                SettingsOverviewRow(item.label, item.icon, shape = shape, enabled = item.enabled,
+                    selected = item.selected, destructive = item.destructive,
+                    modifier = Modifier.clickable(enabled = item.enabled, role = Role.Button, onClick = item.action))
+            }
+        }
+    }
 }
 
 /** The entire row is the accessible switch; the trailing switch only draws state. */

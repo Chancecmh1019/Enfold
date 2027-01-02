@@ -558,13 +558,13 @@ internal fun EnfoldScreen(
                                         Box {
                                             var searchMenu by remember { mutableStateOf(false) }
                                             WallIconAction(R.drawable.ic_wall_more, R.string.more, { searchMenu = true })
-                                            DropdownMenu(searchMenu, { searchMenu = false }) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.select_for_export)) },
-                                                    enabled = matching.isNotEmpty() && !state.busy,
-                                                    onClick = { searchMenu = false; startSelection(null) },
-                                                )
-                                            }
+                                            SettingsOverviewMenu(searchMenu, { searchMenu = false }, listOf(
+                                                SettingsMenuAction(stringResource(R.string.select_for_export), R.drawable.ic_export_items,
+                                                    enabled = matching.isNotEmpty() && !state.busy) {
+                                                    searchMenu = false
+                                                    startSelection(null)
+                                                },
+                                            ))
                                         }
                                     }
                                 }
@@ -1789,12 +1789,19 @@ private fun CollectionActionsMenu(
     shown: Boolean, dismiss: () -> Unit, busy: Boolean,
     rename: () -> Unit, export: () -> Unit, delete: () -> Unit,
 ) {
-    DropdownMenu(shown, dismiss) {
-        DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, enabled = !busy,
-            onClick = { dismiss(); rename() })
-        DropdownMenuItem(text = { Text(stringResource(R.string.export_collection)) }, enabled = !busy,
-            onClick = { dismiss(); export() })
-        DropdownMenuItem(text = { Text(stringResource(R.string.delete_collection), color = MaterialTheme.colorScheme.error) },
-            enabled = !busy, onClick = { dismiss(); delete() })
-    }
+    SettingsOverviewMenu(shown, dismiss, listOf(
+        SettingsMenuAction(stringResource(R.string.rename), R.drawable.ic_rename_collection, enabled = !busy) {
+            dismiss()
+            rename()
+        },
+        SettingsMenuAction(stringResource(R.string.export_collection), R.drawable.ic_export_items, enabled = !busy) {
+            dismiss()
+            export()
+        },
+        SettingsMenuAction(stringResource(R.string.delete_collection), R.drawable.ic_nav_trash,
+            enabled = !busy, destructive = true) {
+            dismiss()
+            delete()
+        },
+    ))
 }
