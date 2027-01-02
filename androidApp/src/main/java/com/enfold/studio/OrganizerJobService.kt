@@ -70,14 +70,14 @@ class OrganizerJobService : JobService() {
         fun isScheduled(context: Context): Boolean = scheduler(context).getPendingJob(ID) != null
 
         @Synchronized fun schedule(context: Context): Boolean {
-            val service = scheduler(context)
-            if (service.getPendingJob(ID) != null) return true
+            val jobs = scheduler(context)
+            if (jobs.getPendingJob(ID) != null) return true
             val job = JobInfo.Builder(ID, ComponentName(context, OrganizerJobService::class.java))
                 .setPersisted(true)
                 .setOverrideDeadline(0)
                 .setBackoffCriteria(15_000, JobInfo.BACKOFF_POLICY_EXPONENTIAL)
                 .build()
-            return service.schedule(job) == JobScheduler.RESULT_SUCCESS
+            return jobs.schedule(job) == JobScheduler.RESULT_SUCCESS
         }
     }
 }

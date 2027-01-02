@@ -151,7 +151,13 @@ internal class AutomaticOrganizer(
         return@withLock hasWork() || models.hasInstalledSelectionAwaitingVerification()
     }
 
-    fun reconsiderScheduledWork() { wake.trySend(Unit) }
+    fun reconsiderScheduledWork() {
+        scope.launch {
+            // jobFinished is posted back to Android; check for new tickets after the old job is released.
+            delay(500)
+            wake.trySend(Unit)
+        }
+    }
 
     // Staging is requested under the capture lock. Reopen committed rows after
     // capability probing; an unavailable engine does not create an unusable job.
