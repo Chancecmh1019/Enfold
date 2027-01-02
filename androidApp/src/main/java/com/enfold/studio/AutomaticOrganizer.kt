@@ -382,13 +382,26 @@ internal class AutomaticOrganizer(
         val expectedFingerprint = fingerprint(row)
         val referenceDate = java.time.Instant.ofEpochMilli(row.created)
             .atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-        val organized = CoverageOrganizer.run(input, app.getString(R.string.organizer_coverage_title),
-            context.deadlinesFirst, reportCoverage, referenceDate) { window ->
+        suspend fun currentSource(): Capture {
             currentCoroutineContext().ensureActive()
             val current = store.findCurrentForOrganizer(job.id)
             if (current == null || !current.allowsOrganization() || fingerprint(current) != expectedFingerprint) {
                 throw IncompleteOrganizerSource()
             }
+            return current
+        }
+        val organized = CoverageOrganizer.run(input, app.getString(R.string.organizer_coverage_title),
+            context.deadlinesFirst, reportCoverage, referenceDate, synthesizeTitle = titlePass@{ evidence ->
+                val current = currentSource()
+                if (read(job.id)?.edited != null || userCaptureTitle(current.title, current.name, current.text) != null) {
+                    return@titlePass null
+                }
+                LocalSummary.overallTitle(app, evidence, locale) { phase ->
+                    active.update { it + (job.ticket to phase) }
+                    epoch.update { it + 1 }
+                }
+            }) { window ->
+            currentSource()
             val excerpts = window.core.map(OrganizerSlice::raw)
             requireNotNull(LocalSummary.summarize(app, excerpts, locale,
                 context.copy(spellings = organizerSpellings(terms, excerpts)), coverage = input to window, force = job.force) { phase ->

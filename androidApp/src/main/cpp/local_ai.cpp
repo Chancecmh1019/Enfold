@@ -74,6 +74,11 @@ head ::= "\"time\"" | "\"place\"" | "\"todo\"" | "\"warning\"" | "\"cost\"" | "\
 ch ::= [^"\\\x00-\x1f]
 )gbnf";
 
+constexpr const char *kOverallTitleGrammar = R"gbnf(
+root ::= "{\"title\":\"" ch{0,24} "\"}"
+ch ::= [^"\\\x00-\x1f]
+)gbnf";
+
 std::string allowed_indices(int count, jint mask) {
     std::string result = "index ::= ";
     bool first = true;
@@ -125,13 +130,16 @@ Java_com_enfold_studio_LocalSummary_nativeBuildInfo(JNIEnv *env, jobject) {
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_enfold_studio_LocalSummary_nativeSummarize(
     JNIEnv *env, jobject, jstring path, jbyteArray prompt, jobject cancelled,
-    jint line_count, jboolean structured, jboolean prepend_bos, jobject model_ready, jlong budget_ms, jlongArray timing_out, jint coverage_mask
+    jint line_count, jboolean structured, jboolean prepend_bos, jobject model_ready, jlong budget_ms, jlongArray timing_out, jint coverage_mask,
+    jboolean title_only
 ) {
     NativeTiming timing(env, timing_out);
     try {
         const jsize size = env->GetArrayLength(prompt);
-        const int output_limit = coverage_mask ? kCoverageOutput : structured ? kStructuredOutput : kLegacyOutput;
-        if (size == 0 || size > 8000 || line_count < 1 || line_count > (structured ? 24 : 8) || !model_ready) return nullptr;
+        const int output_limit = title_only ? 72 : coverage_mask ? kCoverageOutput : structured ? kStructuredOutput : kLegacyOutput;
+        if (size == 0 || size > 8000 || !model_ready) return nullptr;
+        if (title_only ? (line_count != 0 || coverage_mask || structured)
+                       : (line_count < 1 || line_count > (structured ? 24 : 8))) return nullptr;
         if (coverage_mask && (!structured || coverage_mask < 0 || coverage_mask >> line_count)) return nullptr;
         const jclass cls = env->GetObjectClass(cancelled);
         if (cls == nullptr) return nullptr;
@@ -215,8 +223,9 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
             llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
         if (!sampler) return nullptr;
-        const auto grammar_text = std::string(coverage_mask ? kCoverageGrammar : structured ? kStructuredGrammar : kDraftGrammar)
-            + allowed_indices(line_count, coverage_mask);
+        const auto grammar_text = title_only ? std::string(kOverallTitleGrammar)
+            : std::string(coverage_mask ? kCoverageGrammar : structured ? kStructuredGrammar : kDraftGrammar)
+                + allowed_indices(line_count, coverage_mask);
         auto *grammar = llama_sampler_init_grammar(vocab, grammar_text.c_str(), "root");
         if (!grammar) return nullptr;
         llama_sampler_chain_add(sampler.get(), grammar);
