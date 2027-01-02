@@ -172,7 +172,7 @@ def inbox_hit_band(tree, height):
     return (top, bottom) if top < bottom else None
 
 
-def open_recent_inbox_capture(label):
+def open_recent_inbox_capture(label, detail_label=None):
     _, height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
 
     def ready():
@@ -189,7 +189,11 @@ def open_recent_inbox_capture(label):
             if region:
                 _, y1, _, y2 = map(int, region.groups())
                 if top < (y1 + y2) // 2 < bottom and ui.click_node(node):
-                    ui.wait_labels("關閉", label)
+                    if detail_label is None:
+                        ui.wait_labels("關閉", label)
+                    else:
+                        ui.wait_labels("關閉")
+                        ui.tap_reachable(detail_label, tap=False)
                     return
         start = (top + 0.18 * (bottom - top)) / height
         end = (top + 0.88 * (bottom - top)) / height
@@ -589,9 +593,12 @@ def exercise_attachment_review(output):
     ui.shell("input", "text", "remind%sme%sin%s2%shours")
     ui.tap_reachable("儲存時排入提醒：", exact=False, tap=False)
     ui.tap_reachable("儲存擷取項目")
-    ui.wait_labels("收件匣", reminder_text)
-    open_recent_inbox_capture(reminder_text)
-    ui.tap_reachable("remind me in 2 hours", tap=False)
+    # A card with a companion note uses that note as its Inbox excerpt.
+    # Verify both the untouched attachment body and the note once the item opens.
+    typed_note = "remind me in 2 hours"
+    ui.wait_labels("收件匣", typed_note)
+    open_recent_inbox_capture(typed_note, detail_label=reminder_text)
+    ui.tap_reachable(typed_note, tap=False)
     ui.tap_reachable("提醒", direction="up")
     ui.wait_labels("此提醒已儲存，但尚未啟用通知。請開啟提醒後接收。", "取消提醒")
     if "輸入提醒指令" in labels(ui.snapshot()):
