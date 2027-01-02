@@ -19,7 +19,7 @@ IDS = ("widget_new_text", "widget_new_photo", "widget_choose_photos", "widget_ch
 
 def save(output, name):
     (output / (name + ".png")).write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
-    (output / (name + ".json")).write_text(ui.shell("dumpsys", "appwidget") + "\n", encoding="utf-8")
+    (output / (name + "-bindings.txt")).write_text(ui.shell("dumpsys", "appwidget") + "\n", encoding="utf-8")
 
 
 def installed_views(tree, key):
@@ -43,21 +43,38 @@ def app_shortcuts():
     ui.tap_reachable(COMPACT, tap=False)
 
 
-def pin(output, launcher, label, evidence, predicate):
+def pin(output, launcher, label, evidence, provider, predicate):
     ui.tap_reachable(label)
     button_text = {"add to home screen", "add automatically", "新增至主畫面"}
-    button = ui.poll("launcher widget confirmation", lambda: next((
-        n for n in ui.find_nodes(ui.raw_snapshot(), launcher)
-        if n.get("enabled") == "true" and any(t.strip().casefold() in button_text for t in ui.labels_of(n))
-    ), None), 45)
+
+    def preview():
+        tree = ui.raw_snapshot()
+        if not predicate(tree):
+            return None
+        buttons = [n for n in ui.find_nodes(tree, launcher) if n.get("enabled") != "false"
+                   and any(t.strip().casefold() in button_text for t in ui.labels_of(n))]
+        # ElementTree leaf nodes are falsey; return a tuple only after both checks pass.
+        return (buttons[0], tree) if buttons else None
+
+    button, preview_tree = ui.poll(f"{evidence} launcher preview and Add button", preview, 45)
     shot, xml = output / (evidence + "-pin.png"), output / (evidence + "-pin.txt")
     shot.write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
-    xml.write_text("\n".join(f"{n.get('text', '')} {n.get('content-desc', '')}"
-                             for n in ui.raw_snapshot().iter("node")), encoding="utf-8")
+    xml.write_text("\n".join(f"{n.get('resource-id', '')} {ui.labels_of(n)!r}"
+                             for n in preview_tree.iter("node")), encoding="utf-8")
     if not ui.click_node(button):
         raise RuntimeError("Widget Add button did not have tappable bounds.")
     home(launcher)
-    tree = ui.poll(f"placed {evidence} widget controls", lambda: current(predicate), 50)
+
+    def placed():
+        bindings = ui.shell("dumpsys", "appwidget").partition("\nWidgets:")[2].partition("\nHosts:")[0]
+        if f"{ui.PACKAGE}/{ui.PACKAGE}.{provider}" + "}}" not in bindings:
+            return None
+        tree = ui.raw_snapshot()
+        if any(n.get("resource-id", "").endswith(":id/add_item_bottom_sheet_content") for n in tree.iter("node")):
+            return None
+        return tree if predicate(tree) else None
+
+    tree = ui.poll(f"bound and visible {evidence} widget", placed, 55)
     save(output, evidence + "-placed")
     return tree
 
@@ -99,7 +116,7 @@ def check(apk, output):
     app_shortcuts()
     two = lambda tree: all(installed_views(tree, key) for key in IDS[:2]) and not any(
         installed_views(tree, key) for key in IDS[2:])
-    pin(output, launcher, COMPACT, "compact", two)
+    pin(output, launcher, COMPACT, "compact", "CaptureWidget", two)
     tap_widget(IDS[0], two)
     ui.wait_labels("新增筆記", "取消")
     save(output, "compact-text-route")
@@ -108,7 +125,7 @@ def check(apk, output):
     # A fresh settings visit allows the launcher to keep both widget instances.
     app_shortcuts()
     four = lambda tree: all(installed_views(tree, key) for key in IDS)
-    pin(output, launcher, WIDE, "wide", four)
+    pin(output, launcher, WIDE, "wide", "CaptureWidgetMedium", four)
 
     tap_widget(IDS[2], four)
     ui.poll("Android Photo Picker", lambda: re.search(
