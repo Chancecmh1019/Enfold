@@ -140,9 +140,6 @@ internal fun InlineRecording(model: CaptureModel, enabled: Boolean, error: Strin
                 stringResource(if (review != null) R.string.voice_review_failed else R.string.mic_failed)
             } else error.orEmpty(), color = colors.error, style = MaterialTheme.typography.bodySmall)
         }
-        if (review == null && !working && !live) {
-            Text(stringResource(R.string.voice_consent), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
     }
 }
 
