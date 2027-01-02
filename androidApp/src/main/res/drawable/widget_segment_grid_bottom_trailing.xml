@@ -4,7 +4,11 @@
     <item>
         <shape>
             <solid android:color="@color/widget_action_surface" />
-            <corners android:radius="18dp" />
+            <corners
+                android:topLeftRadius="9dp"
+                android:topRightRadius="9dp"
+                android:bottomRightRadius="25dp"
+                android:bottomLeftRadius="9dp" />
         </shape>
     </item>
 </ripple>
