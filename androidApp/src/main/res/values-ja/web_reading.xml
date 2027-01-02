@@ -17,4 +17,5 @@
     <string name="web_reading_retry">ダウンロードを再試行</string>
     <string name="web_reading_fetch">ウェブページの本文をダウンロード</string>
     <string name="web_reading_http_error">ウェブサイトが HTTP %1$d を返しました。元のリンクは保存されています。</string>
+    <string name="web_reading_play_explained">Google Play 版では初期状態で無効です。有効にすると、新しい公開 HTTPS リンクの閲覧用コピーを取得できます。元の URL（クエリ情報を含む）と接続情報は、対象サイトおよび許可された HTTPS の転送先に送られる場合があります。他の保存項目、メモ、録音は送信されません。以前のリンクは自動取得しません。</string>
 </resources>

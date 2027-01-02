@@ -96,7 +96,7 @@ internal fun CaptureRecognitionSettings(model: CaptureModel, busy: Boolean, term
             }
         }
     }
-    if (BuildConfig.SIDELOAD_AI_DELIVERY) {
+    if (webReadingAvailable) {
         SettingsSection(R.string.intro_access_web, R.drawable.ic_editorial_link) { WebReadingPreference() }
     }
     if (termsAvailable) PersonalTermsSettingsEntry()

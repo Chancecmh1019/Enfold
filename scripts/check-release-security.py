@@ -49,13 +49,13 @@ def component_name(name):
 
 
 def check_release_security(root, mode):
-    require(mode in ("offline", "sideload"), "Unknown release distribution mode")
+    require(mode in ("offline", "sideload", "play-web"), "Unknown release distribution mode")
     require(root.tag == "manifest" and root.get("package") == APP, "Unexpected release package")
     require(attr(root, "versionName") == "0.0.1" and attr(root, "versionCode") == "1",
             "Unexpected release version")
     require(attr(root, "sharedUserId") is None, "Unexpected shared Android user ID")
     actual = {attr(node, "name") for node in root if node.tag.startswith("uses-permission")}
-    expected = COMMON_PERMISSIONS | ({"android.permission.INTERNET"} if mode == "sideload" else set())
+    expected = COMMON_PERMISSIONS | ({"android.permission.INTERNET"} if mode in ("sideload", "play-web") else set())
     require(actual == expected, f"Release permission drift: {sorted(str(p) for p in actual ^ expected)}")
 
     app = root.find("application")
@@ -115,7 +115,7 @@ def check_release_security(root, mode):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("offline", "sideload"))
+    parser.add_argument("mode", choices=("offline", "sideload", "play-web"))
     parser.add_argument("manifest", type=Path, help="XML emitted by apkanalyzer or bundletool")
     args = parser.parse_args()
     try:

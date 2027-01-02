@@ -658,7 +658,7 @@ private object CaptureService {
         val store = CaptureStore(File(app.filesDir, "inbox"), RoomRecords(CaptureDatabase.open(app)), ::sync)
         val memory = OrganizerMemoryStore(app.noBackupFilesDir)
         lateinit var organizer: AutomaticOrganizer
-        val webReading = if (BuildConfig.SIDELOAD_AI_DELIVERY) {
+        val webReading = if (webReadingAvailable) {
             WebReadingService(File(app.noBackupFilesDir, "web-reading"), store, enabled = {
                 EnfoldPreferences.webReadingEnabled(com.enfold.studio.design.appearancePreferences(app).all)
             }, ready = { row -> organizer.stage(listOf(row)) })

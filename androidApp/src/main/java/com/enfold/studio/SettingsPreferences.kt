@@ -34,6 +34,9 @@ internal enum class EnfoldThemeMode(val value: String, val label: Int) {
     }
 }
 
+internal val webReadingAvailable: Boolean
+    get() = BuildConfig.SIDELOAD_AI_DELIVERY || BuildConfig.PLAY_WEB_READING
+
 internal data class EnfoldPreferences(
     val theme: EnfoldThemeMode = EnfoldThemeMode.System,
     val dynamic: Boolean = true,
@@ -51,17 +54,24 @@ internal data class EnfoldPreferences(
         const val SECURE = "secure_screen"
         const val WEB_READING = "web_reading"
 
-        /** Only the network-enabled APK offers this feature. Absent is distinct from a saved opt-out. */
-        fun webReadingEnabled(values: Map<String, *>, networkBuild: Boolean = BuildConfig.SIDELOAD_AI_DELIVERY): Boolean =
-            networkBuild && (WEB_READING !in values || values[WEB_READING] == true)
+        /** An explicit choice takes precedence; Play requires opt-in on a fresh install. */
+        fun webReadingEnabled(
+            values: Map<String, *>,
+            networkBuild: Boolean = webReadingAvailable,
+            defaultOn: Boolean = BuildConfig.SIDELOAD_AI_DELIVERY,
+        ): Boolean = networkBuild && if (WEB_READING in values) values[WEB_READING] == true else defaultOn
 
-        fun decode(values: Map<String, *>, networkBuild: Boolean = BuildConfig.SIDELOAD_AI_DELIVERY): EnfoldPreferences =
+        fun decode(
+            values: Map<String, *>,
+            networkBuild: Boolean = webReadingAvailable,
+            defaultOn: Boolean = BuildConfig.SIDELOAD_AI_DELIVERY,
+        ): EnfoldPreferences =
             EnfoldPreferences(
                 theme = EnfoldThemeMode.entries.firstOrNull { it.value == values[THEME] } ?: EnfoldThemeMode.System,
                 dynamic = values[DYNAMIC] as? Boolean ?: true,
                 glass = values[GLASS] as? Boolean ?: true,
                 secure = values[SECURE] as? Boolean ?: false,
-                webReading = webReadingEnabled(values, networkBuild),
+                webReading = webReadingEnabled(values, networkBuild, defaultOn),
             )
     }
 }
@@ -178,5 +188,6 @@ internal fun WebReadingPreference() {
     ToggleLine(R.string.web_reading_enabled, preferences.webReading) { enabled ->
         actions.update { it.copy(webReading = enabled) }
     }
-    Text(stringResource(R.string.web_reading_explained), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(if (BuildConfig.PLAY_WEB_READING) R.string.web_reading_play_explained
+        else R.string.web_reading_explained), style = MaterialTheme.typography.bodySmall)
 }

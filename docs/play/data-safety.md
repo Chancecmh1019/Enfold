@@ -1,6 +1,6 @@
 # Google Play Data safety worksheet
 
-Scope: the default offline Enfold 0.0.1 (1) Play build, package
+Scope: the signed Play web-reading Enfold 0.0.1 (1) Play build, package
 `com.enfold.studio`. These are proposed answers, not a submitted declaration.
 See the [release audit](../GOOGLE_PLAY_AUDIT.md). Review all active Play versions
 before answering. The separate sideload build and opt-in Play AI profile are not
@@ -9,7 +9,7 @@ covered by this candidate's answers.
 | Form topic | Proposed answer / verification |
 | --- | --- |
 | Accounts | No app account or login; the Play account-deletion answers for apps that create accounts do not apply. |
-| Captures and OCR contents | Notes, links, files, drafts, and OCR inputs and outputs processed and stored on-device are not collected or shared by Enfold. Google's [ML Kit Terms & Privacy](https://developers.google.com/ml-kit/terms) also distinguishes on-device inputs/outputs from SDK metrics. |
+| Captures and OCR contents | Notes, files, drafts, and OCR contents remain on the device unless the user explicitly exports or shares them. Web reading has the limited URL transfer described below. Google's [ML Kit Terms & Privacy](https://developers.google.com/ml-kit/terms) also distinguishes on-device inputs/outputs from SDK metrics. |
 | Explicit export or support | A plain ZIP or password-encrypted backup is written through Android's picker to a user-chosen destination. The user may choose an off-device provider or explicitly share the selected original or recognized text with another app. Neither action sends anything to Enfold by default. Apply Play's explicit user-initiated transfer rules to these flows; do not assume this exemption applies to SDK telemetry. A visit to GitHub support is separate from app data collection. |
 | Enfold-operated collection, sharing, ads, or tracking | None implemented. This does not by itself answer the questions about SDK collection or sharing. |
 | Is any data collected? | Review the ML Kit branch below before answering. If any SDK data goes off-device, answer **Yes** for those types, even if Enfold never receives it. |
@@ -54,9 +54,8 @@ The [signed AAB SDK inventory](release-sdk-inventory.md) includes Google
 DataTransport's API, runtime and CCT backend. Their presence is evidence of a
 packaged transport path, not proof that a given device sent data.
 
-The permission check establishes that Enfold's own UID cannot directly use
-ordinary Internet sockets; Android permission checks do not establish what a
-separately privileged service can send. Before choosing **No data collected**,
+The signed Play candidate has Internet permission for opt-in webpage reading.
+Assess both direct SDK transport and delegated transport via Google Play services. Before choosing **No data collected**,
 audit the resolved runtime dependencies and check the released artifact on a
 device with Google Play services for delegation and telemetry, including first
 use, repeated OCR, reboot, and network reconnection. A single offline session
@@ -80,8 +79,13 @@ and [User Data policy](https://support.google.com/googleplay/android-developer/a
   future reminders on boot and posts generic text through Android. No remote
   push service receives their contents.
 - **Browser and calendar:** Opening an external link or confirming a calendar
-  handoff delegates the requested action to the selected app. The default
-  Play AAB does not fetch webpages or provide a server-based calendar service.
+  handoff delegates the requested action to the selected app. There is no server-based calendar service.
+- **Web reading:** Off by default on a fresh Play install. Once the user enables
+  it, saving a standalone link or requesting a reading copy can transmit its URL
+  (including the query) and connection data directly to a public HTTPS site and
+  allowed redirects. It does not go through an Enfold server. Assess whether
+  optional URL transfers qualify for the user-initiated/consent exception;
+  do not apply a generic WebView exception to this direct fetcher.
 - **Native speech dependencies:** Vosk and JNA are packaged; speech-model
   weights are not present in this default AAB. Recording/playback are separate
   from transcription. If a speech or AI pack is enabled, audit the new signed

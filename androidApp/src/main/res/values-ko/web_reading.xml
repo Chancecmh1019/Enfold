@@ -17,4 +17,5 @@
     <string name="web_reading_retry">다운로드 재시도</string>
     <string name="web_reading_fetch">웹페이지 본문 다운로드</string>
     <string name="web_reading_http_error">사이트가 HTTP %1$d를 반환했습니다. 원본 링크는 저장되어 있습니다.</string>
+    <string name="web_reading_play_explained">Google Play 버전에서는 기본적으로 꺼져 있습니다. 켜시면 새 공개 HTTPS 링크의 읽기용 사본을 다운로드할 수 있습니다. 쿼리 매개변수가 포함된 원본 URL과 연결 정보가 대상 사이트 및 허용된 HTTPS 리디렉션 대상으로 전송될 수 있습니다. 다른 저장 항목, 메모 및 녹음은 전송되지 않으며, 기존 링크는 자동으로 가져오지 않습니다.</string>
 </resources>

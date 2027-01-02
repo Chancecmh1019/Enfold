@@ -17,4 +17,5 @@
     <string name="web_reading_retry">重新下載</string>
     <string name="web_reading_fetch">下載網頁文字</string>
     <string name="web_reading_http_error">網站回傳 HTTP %1$d，未能下載文字。原連結已保留。</string>
+    <string name="web_reading_play_explained">Google Play 版預設關閉。啟用後，Enfold 可下載新公開 HTTPS 連結的閱讀副本。原始網址（含查詢參數）及一般連線資訊可能傳送給目標網站及允許的 HTTPS 重新導向對象。其他擷取項目、筆記及錄音不會送出，舊連結不會自動讀取。</string>
 </resources>

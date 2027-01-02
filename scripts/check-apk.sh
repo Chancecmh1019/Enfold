@@ -4,7 +4,7 @@ apk=${1:?Supply an APK}
 mode=${2:-offline}
 verification=${3:-}
 case "$verification" in ""|--release) ;; *) echo "Unknown verification scope" >&2; exit 2 ;; esac
-case "$mode" in offline|sideload) ;; *) echo "Unknown APK check mode" >&2; exit 2 ;; esac
+case "$mode" in offline|sideload|play-web) ;; *) echo "Unknown APK check mode" >&2; exit 2 ;; esac
 tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/36.0.0"
 "$tools/zipalign" -c -P 16 -v 4 "$apk"
 work=$(mktemp -d)
@@ -28,7 +28,7 @@ done < <(find "$work" -name '*.so' -print0)
 permissions=$("$tools/aapt" dump permissions "$apk")
 printf '%s\n' "$permissions"
 expected='android\.permission\.(RECORD_AUDIO|POST_NOTIFICATIONS|RECEIVE_BOOT_COMPLETED|FOREGROUND_SERVICE|FOREGROUND_SERVICE_MEDIA_PROJECTION)|com\.enfold\.studio\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
-if [[ "$mode" == sideload ]]; then
+if [[ "$mode" != offline ]]; then
     expected+='|android\.permission\.INTERNET'
     grep -F "uses-permission: name='android.permission.INTERNET'" <<< "$permissions"
 fi
