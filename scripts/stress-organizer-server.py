@@ -17,6 +17,12 @@ LONG = ["去年活動流程，其入口與本次不同。"] * 9 + [
     "本次活動改在東門集合。", "週六 15:00 開始。", "舊集合地點取消，請勿前往。",
 ] + ["臨時公告尚未確認，不作為日期依據。"] * 8
 
+def check_evidence(case, selected):
+    gold, returned = set(case["gold"]), set(selected)
+    return {"tp": len(gold & returned), "fp": len(returned - gold),
+            "fn": len(gold - returned), "critical_misses": sorted(set(case["critical"]) - returned)}
+
+
 def template(fmt, user):
     if fmt == "gemma":
         return f"<start_of_turn>user\n{SYSTEM}\n\n{user}<end_of_turn>\n<start_of_turn>model\n"
@@ -65,7 +71,7 @@ def request(fmt, lines, *, cancel=False):
     assert first is not None and isinstance(draft, list) and all(type(i) is int and 1 <= i <= len(lines) for i in draft)
     return {"ttft_ms": round(1000 * (first-start)), "elapsed_ms": round(1000 * (time.monotonic()-start)),
             "predicted_n": timing.get("predicted_n", 0), "prompt_n": timing.get("prompt_n", 0),
-            "decode_tok_s": timing.get("predicted_per_second", 0), "selected": len(set(draft))}
+            "decode_tok_s": timing.get("predicted_per_second", 0), "selected": len(set(draft)), "source_ids": draft, "unique_ids": len(set(draft)) == len(draft)}
 
 def run():
     cli = argparse.ArgumentParser()
@@ -76,6 +82,7 @@ def run():
     meta = json.loads((folder / "model.json").read_text())
     fmt = meta["format"]
     observations = []
+    pressure = json.loads(Path("docs/testing/model-finalist-pressure.json").read_text())
     for cycle in range(3):
         with (folder / f"stress-cycle-{cycle}.log").open("w") as log:
             start = time.monotonic()
@@ -102,6 +109,10 @@ def run():
                 assert abort.get("aborted_after_first_token") is True
                 observations.append(dict(kind="cancel", cycle=cycle, **abort))
                 observations.append(dict(kind="after-cancel", cycle=cycle, **request(fmt, SHORT)))
+                for case in pressure:
+                    result = request(fmt, case["lines"])
+                    observations.append(dict(kind="independent-evidence", cycle=cycle, case=case["id"],
+                                             **result, **check_evidence(case, result["source_ids"])))
                 rss = Path(f"/proc/{process.pid}/status").read_text()
                 observations.append(dict(kind="host-peak-rss", cycle=cycle,
                                          kib=int(next(x.split()[1] for x in rss.splitlines() if x.startswith("VmHWM:")))))
@@ -113,7 +124,7 @@ def run():
                     process.kill()
                     process.wait()
                 (folder / "stress-cases.json").write_text(json.dumps(observations, indent=2) + "\n")
-    assert len(observations) == 39
+    assert len(observations) == 39 + 3 * len(pressure)
     summary = {"model": meta["id"], "bytes": meta["bytes"], "cycles": 3, "scope": "Linux CPU host only"}
     for kind in ("cold-process-short", "warm-short", "warm-long", "after-cancel"):
         group = [row for row in observations if row["kind"] == kind]
@@ -121,6 +132,18 @@ def run():
         summary[kind] = dict(n=len(group), p50_ms=statistics.median(elapsed), p95_ms=elapsed[-1],
                              ttft_p50_ms=statistics.median(r["ttft_ms"] for r in group),
                              decode_tok_s=round(statistics.median(r["decode_tok_s"] for r in group), 2))
+    unique = [r for r in observations if r["kind"] == "independent-evidence" and r["cycle"] == 0]
+    tp, fp, fn = (sum(r[key] for r in unique) for key in ("tp", "fp", "fn"))
+    summary["independent_evidence"] = {
+        "unique_cases": len(unique), "precision": tp / max(1, tp + fp), "recall": tp / max(1, tp + fn),
+        "critical_misses": sum(len(r["critical_misses"]) for r in unique),
+        "duplicate_outputs": sum(not r["unique_ids"] for r in unique),
+        "noisy_ui_correct_abstention": any(r["case"] == "ui-only" and not r["source_ids"] for r in unique),
+        "repeat_stability": all(
+            r["source_ids"] == next(first["source_ids"] for first in unique if first["case"] == r["case"])
+            for r in observations if r["kind"] == "independent-evidence"
+        ),
+    }
     summary["peak_rss_kib"] = max(r["kib"] for r in observations if r["kind"] == "host-peak-rss")
     (folder / "stress-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(json.dumps(summary, indent=2))
