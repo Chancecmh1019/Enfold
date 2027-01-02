@@ -41,8 +41,10 @@ def install(apk):
 def picker_select(name):
     def choose():
         tree = ui.snapshot()
-        nodes = [n for n in ui.matching(tree, (name,), exact=False)
-                 if n.get("package", "").endswith(".documentsui")]
+        # DocumentsUI exposes a separate "Preview the file <name>" action.
+        # Click only the actual filename, not the similarly named preview.
+        nodes = [n for n in ui.find_nodes(tree, None) if n.get("text") == name
+                 and n.get("package", "").endswith(".documentsui")]
         if any(ui.click_node(n) for n in nodes):
             return True
         roots = ui.matching(tree, ("Show roots", "Open navigation drawer", "顯示根目錄", "開啟導覽匣"), exact=False)
