@@ -1,0 +1,106 @@
+name: Organizer model screen
+on:
+  push:
+    branches: ['release/0.0.1-build-2']
+    paths:
+      - '.github/workflows/organizer-model-screen.yml'
+      - 'docs/testing/model-screen-inputs.json'
+      - 'scripts/prepare-organizer-screen.py'
+      - 'scripts/rank-organizer-screen.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        model: [realigned, lfm, granite, qwen-0.8b, qwen-2.5-1.5b, qwen-3.5-2b, gemma-3-1b, qwen-3-1.7b, lfm3-1.7b]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Check exact GGUF bytes and compile the pinned CPU engine
+        env:
+          EVAL_MODEL: ${{ matrix.model }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/model-screen"
+          python3 -B scripts/prepare-organizer-screen.py "$EVAL_MODEL" "$work"
+          bash scripts/prepare-local-ai.sh --engine-only
+          src=androidApp/build/local-ai-inputs/llama.cpp-c5d32a1369bd50305e1371f745d0068dea36de29
+          cmake -S "$src" -B "$RUNNER_TEMP/llama-build" -DCMAKE_BUILD_TYPE=Release \
+            -DLLAMA_BUILD_SERVER=ON -DLLAMA_CURL=OFF -DGGML_NATIVE=OFF
+          cmake --build "$RUNNER_TEMP/llama-build" --target llama-server -j 3
+      - name: Compare identical source evidence cases with the proper chat template
+        env:
+          ENFOLD_EVAL_ENDPOINT: http://127.0.0.1:18327/completion
+          ENFOLD_EVAL_PROFILES: screen
+          ENFOLD_EVAL_SET: long
+          ENFOLD_EVAL_VARIANTS: '6'
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/model-screen"
+          export ENFOLD_MODEL_FORMAT="$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["format"])' "$work/model.json")"
+          export ENFOLD_EVAL_GRAMMAR="$work/production.gbnf"
+          export ENFOLD_EVAL_REPORT="$work/cases.jsonl"
+          export ENFOLD_EVAL_TRANSFER="$PWD/docs/testing/organizer-transfer.json"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
+          python3 - <<'PY'
+          import os, pathlib, re
+          native = pathlib.Path("androidApp/src/main/cpp/local_ai.cpp").read_text()
+          grammar = re.search(r'kCoverageGrammar = R"gbnf\((.*?)\)gbnf"', native, re.S)[1]
+          pathlib.Path(os.environ["ENFOLD_EVAL_GRAMMAR"]).write_text(grammar)
+          PY
+          /usr/bin/lscpu > "$work/host-cpu.txt"
+          start_ms=$(date +%s%3N)
+          "$RUNNER_TEMP/llama-build/bin/llama-server" --model "$work/candidate.gguf" \
+            --host 127.0.0.1 --port 18327 --ctx-size 2048 --threads 3 --parallel 1 \
+            > "$work/engine.log" 2>&1 &
+          server=$!
+          trap 'if [[ -f /proc/$server/status ]]; then grep "^VmHWM:" "/proc/$server/status" > "$work/host-peak-rss.txt"; fi; kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..240}; do
+            if curl -fsS http://127.0.0.1:18327/health >/dev/null; then break; fi
+            if ! kill -0 "$server"; then tail -n 80 "$work/engine.log"; exit 1; fi
+            sleep .25
+          done
+          curl -fsS http://127.0.0.1:18327/health
+          echo "$(( $(date +%s%3N) - start_ms ))" > "$work/host-ready-ms.txt"
+          ./gradlew --no-daemon --max-workers=2 :androidApp:testDebugUnitTest \
+            --tests 'com.enfold.studio.OrganizerAdversarialBenchmarkTest'
+          python3 scripts/score-organizer-adversarial.py "$ENFOLD_EVAL_REPORT" 64 screen | tee "$work/summary.txt"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: model-screen-${{ matrix.model }}
+          path: |
+            ${{ runner.temp }}/model-screen/*.json
+            ${{ runner.temp }}/model-screen/*.jsonl
+            ${{ runner.temp }}/model-screen/*.txt
+            ${{ runner.temp }}/model-screen/engine.log
+  ranking:
+    if: always()
+    needs: screen
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          pattern: model-screen-*
+          path: build/model-screen
+      - name: Aggregate completed model screens
+        run: python3 -B scripts/rank-organizer-screen.py build/model-screen 9 | tee build/model-screen/ranking.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: model-screen-ranking
+          path: build/model-screen/ranking.json

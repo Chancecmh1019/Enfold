@@ -14,9 +14,10 @@ for line in path.read_text(encoding="utf-8").splitlines():
     assert case not in rows[profile], (profile, case)
     rows[profile][case] = row
 profiles = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else {"current", "focused", "grounded"}
-assert "current" in profiles and len(profiles) >= 2 and set(rows) == profiles
-assert all(entries.keys() == rows["current"].keys() for entries in rows.values())
-assert len(rows["current"]) == expected_count
+assert set(rows) == profiles and (profiles == {"screen"} or ("current" in profiles and len(profiles) >= 2))
+reference = rows["screen"] if profiles == {"screen"} else rows["current"]
+assert all(entries.keys() == reference.keys() for entries in rows.values())
+assert len(reference) == expected_count
 for profile, entries in sorted(rows.items()):
     group = list(entries.values())
     expected = sum(r["expected"] for r in group)
@@ -52,6 +53,11 @@ for profile, entries in sorted(rows.items()):
         "invalid_windows": sum(r["invalid"] for r in group),
         "windows": sum(r["prompts"] for r in group),
         "output_tokens": sum(r["output_tokens"] for r in group),
+        "input_tokens": sum(r.get("input_tokens", 0) for r in group),
+        "prefill_tok_s": round(1000 * sum(r.get("input_tokens", 0) for r in group) /
+                               max(1, sum(r.get("prefill_ms", 0) for r in group)), 2),
+        "generation_tok_s": round(1000 * sum(r["output_tokens"] for r in group) /
+                                  max(1, sum(r.get("decode_ms", 0) for r in group)), 2),
         "p50_ms": duration[math.ceil(.50 * len(duration)) - 1],
         "p95_ms": duration[math.ceil(.95 * len(duration)) - 1],
     }))
