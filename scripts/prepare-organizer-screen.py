@@ -12,6 +12,11 @@ out = Path(out)
 out.mkdir(parents=True, exist_ok=True)
 play_models = json.loads((root / "gradle/play-ai-inputs.json").read_text())
 catalog = json.loads((root / "docs/testing/model-screen-inputs.json").read_text())
+extra = root / "docs/testing/political-model-inputs.json"
+if extra.exists():
+    additions = json.loads(extra.read_text())
+    assert not (set(catalog) & set(additions))
+    catalog.update(additions)
 for name, pack, template, terms in [
     ("realigned", "play_realigned", "qwen", "Apache-2.0"),
     ("lfm", "play_lfm", "chatml", "Liquid LFM 1.0 License"),

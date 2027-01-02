@@ -1,0 +1,11 @@
+{
+  "qwen-2.5-taiwan-1.5b": {
+    "source": "mradermacher/Qwen2.5-Taiwan-1.5B-Instruct-GGUF",
+    "revision": "56dd303fb650d11e4e602320e88f40a3397487e3",
+    "file": "Qwen2.5-Taiwan-1.5B-Instruct.Q4_K_M.gguf",
+    "bytes": 986048576,
+    "sha256": "0a902b95afcbf96acfc4f465e562790dcfbe78e95a9b08a29f4166bd526f49f1",
+    "format": "chatml",
+    "license": "Apache-2.0"
+  }
+}
