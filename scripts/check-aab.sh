@@ -57,5 +57,14 @@ with ZipFile(sys.argv[2]) as bundle:
     assert native == {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}, native
     assert bundle.read("base/assets/privacy.json") == Path(sys.argv[3]).read_bytes(), "Offline privacy policy differs"
     assert "base/assets/privacy.md" not in bundle.namelist() and "base/assets/privacy.zh-TW.md" not in bundle.namelist()
+    dex = sorted((entry.filename, entry.file_size) for entry in bundle.infolist()
+                 if entry.filename.startswith("base/dex/") and entry.filename.endswith(".dex"))
+    assert dex, "The base module must contain DEX code"
+    for name, size in dex:
+        print(f"{name}: {size:,} uncompressed bytes")
+    total = sum(size for _, size in dex)
+    print(f"Base DEX total: {total:,} uncompressed bytes")
+    if total > 10_000_000:
+        print("Verify the applicable DEX optimization coverage metrics in Play Console.")
 print("AAB manifest, offline permissions, local privacy policy, and four ABIs verified.")
 PY

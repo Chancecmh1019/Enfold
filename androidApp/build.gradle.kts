@@ -94,12 +94,15 @@ android {
     }
     buildTypes.named("release") {
         isDebuggable = false
-        isMinifyEnabled = false
+        // Optimize only the standard release, not optional model or preview builds.
+        isMinifyEnabled = !includeLocalAi && !includePlayAi && !includeSideloadAi
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
     buildTypes.create("preview") {
         initWith(buildTypes.getByName("release"))
         signingConfig = signingConfigs.getByName("debug")
         isDebuggable = false
+        isMinifyEnabled = false
         matchingFallbacks += listOf("release")
     }
     if (speechPreview) {
