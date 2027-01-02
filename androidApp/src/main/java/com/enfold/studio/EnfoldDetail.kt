@@ -444,21 +444,27 @@ private fun DetailActionButton(
         color = if (action.dominant) colors.primaryContainer else colors.secondaryContainer,
         contentColor = if (action.dominant) colors.onPrimaryContainer else colors.onSecondaryContainer,
     ) {
-        Column(Modifier.padding(vertical = 10.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) {
-            Icon(painterResource(when (action.label) {
-                R.string.m4a_detail_copy -> R.drawable.ic_copy
-                R.string.m4a_detail_share -> R.drawable.ic_share_capture
-                R.string.m4a_detail_collection -> R.drawable.ic_nav_collections
-                R.string.reminder_setup_title -> R.drawable.ic_reminder_clock
-                else -> R.drawable.ic_editorial_document
-            }), null, Modifier.size(24.dp))
-            // The connected press changes width, not the label slot's height.
-            Text(stringResource(action.label), style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                minLines = if (horizontal) 2 else 1, maxLines = if (horizontal) 2 else Int.MAX_VALUE,
-                overflow = if (horizontal) androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                    else androidx.compose.ui.text.style.TextOverflow.Clip)
+        Box(
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = if (horizontal) 6.dp else 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(painterResource(when (action.label) {
+                    R.string.m4a_detail_copy -> R.drawable.ic_copy
+                    R.string.m4a_detail_share -> R.drawable.ic_share_capture
+                    R.string.m4a_detail_collection -> R.drawable.ic_nav_collections
+                    R.string.reminder_setup_title -> R.drawable.ic_reminder_clock
+                    else -> R.drawable.ic_editorial_document
+                }), null, Modifier.size(24.dp))
+                // The connected press changes width without moving the centered label down.
+                Text(stringResource(action.label), style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    softWrap = !horizontal, maxLines = if (horizontal) 1 else Int.MAX_VALUE,
+                    overflow = if (horizontal) TextOverflow.Ellipsis else TextOverflow.Clip)
+            }
         }
     }
 }

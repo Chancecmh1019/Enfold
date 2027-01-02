@@ -564,14 +564,16 @@ def exercise_collection_destinations(output, shots, first, second):
     ui.wait_labels("收件匣", fixture, "搜尋")
 
     open_recent_inbox_capture(fixture)
-    ui.tap_reachable("加入收藏")
+    ui.tap_reachable("收藏", tap=False)
+    shots.append(screenshot_overlay(output, "detail-compact-actions.png", ("複製文字", "分享", "收藏", "提醒")))
+    ui.tap_label("收藏")
     read_sheet({first: True, second: False})
     confirmation(False)
     toggle(first, True)
     if not ui.click_node(confirmation(True)):
         raise RuntimeError("The staged detail destinations could not be confirmed.")
     ui.wait_labels("關閉", fixture)
-    ui.tap_reachable("加入收藏")
+    ui.tap_reachable("收藏")
     read_sheet({first: False, second: False})
     confirmation(False)
     ui.tap_label("取消")
