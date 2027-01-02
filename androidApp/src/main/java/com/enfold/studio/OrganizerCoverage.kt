@@ -286,7 +286,13 @@ internal object CoverageOrganizer {
             for (end in index..minOf(index + 2, lines.lastIndex)) {
                 val line = lines[end]
                 if (end + 1 in used || webBoilerplate(line)) break
-                if (end > index && sentenceSeparator.containsMatchIn(lines[end - 1])) break
+                if (end > index) {
+                    val previous = lines[end - 1].trimEnd()
+                    // A short standalone sign heading is not a wrapped prose line.
+                    // Allow explicit continuation or a substantially full OCR line.
+                    if (sentenceSeparator.containsMatchIn(previous) ||
+                        !continued.containsMatchIn(previous) && previous.count(Char::isLetter) < 16) break
+                }
                 val candidate = lines.subList(index, end + 1).joinToString("\n")
                 if (candidate.length > 350) break
                 if (candidate.count(Char::isLetter) < 36 || !sentenceSeparator.containsMatchIn(line)) continue
