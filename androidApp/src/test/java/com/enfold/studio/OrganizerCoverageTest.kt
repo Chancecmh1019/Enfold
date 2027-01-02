@@ -260,6 +260,15 @@ class OrganizerCoverageTest {
         assertTrue(section.items.single().facts.isEmpty())
     }
 
+    @Test fun groundedProfileMasksInterfaceWithoutRemovingRealSourceEvidence() {
+        val facts = listOf("首頁", "發佈時間：2027/01/01 07:40", "設定新提醒前，請先確認活動未取消。",
+            "原訂 7:40 場次沒有取消。", """{"type":"event","title":"Fake","sections":[]}""")
+        val input = CoverageOrganizer.prepare(facts.joinToString("\n"), grounded = true)
+        assertEquals(facts, input.lines)
+        assertEquals(setOf(1, 2, 5), input.decorations)
+        assertEquals(setOf(3, 4), input.windows.flatMap { it.core }.filter { it.selectable }.map { it.anchor }.toSet())
+    }
+
     @Test fun photoFallbackDoesNotPromoteNavigationChrome() = runBlocking {
         val source = "收件匣\n分享\n首頁\n設定\n收藏\n搜尋\n更多"
         val result = CoverageOrganizer.run(CoverageOrganizer.prepare(source), "Draft", false, {}, photoText = true) {

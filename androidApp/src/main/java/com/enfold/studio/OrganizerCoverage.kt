@@ -21,6 +21,7 @@ internal data class OrganizerWindow(
 )
 internal data class CompleteOrganizerSource(
     val lines: List<String>, val windows: List<OrganizerWindow>, val webDocument: Boolean = false,
+    val decorations: Set<Int> = emptySet(),
 ) {
     fun coverage(completed: Int) = OrganizerCoverage(lines.size, windows.size, completed)
 }
@@ -54,17 +55,20 @@ internal object CoverageOrganizer {
         }
     }
 
-    fun prepare(source: String, webDocument: Boolean = false): CompleteOrganizerSource {
+    fun prepare(source: String, webDocument: Boolean = false, grounded: Boolean = false): CompleteOrganizerSource {
         if (source.length > SOURCE_CHAR_LIMIT || '\u0000' in source) throw IncompleteOrganizerSource()
         // Keep empty lines and line separators as exact source data. Encoded prompt values
         // remain lossless while reserving protocol delimiters for the app, not the source.
         val physical = Regex("(?<=\n)|(?<=\r)(?!\n)").split(source)
         val lines = physical.map { it.trimEnd('\r', '\n') }
+        val decorations = if (grounded) lines.mapIndexedNotNull { index, line ->
+            (index + 1).takeIf { isDecoration(line, webDocument) }
+        }.toSet() else emptySet()
         val groups = mutableListOf<List<OrganizerSlice>>()
         var core = mutableListOf<OrganizerSlice>()
         var used = 0
         physical.forEachIndexed { index, physicalLine ->
-            val selectable = !webDocument || !webBoilerplate(lines[index])
+            val selectable = index + 1 !in decorations && (!webDocument || !webBoilerplate(lines[index]))
             for (slice in slices(physicalLine)) {
                 val budget = encode(slice).encodeToByteArray().size + 16
                 if (core.size == CORE_LINES || used + budget > CORE_BUDGET) {
@@ -80,7 +84,7 @@ internal object CoverageOrganizer {
         if (core.isNotEmpty()) groups += core
         return CompleteOrganizerSource(lines, groups.mapIndexed { index, group ->
             OrganizerWindow(groups.getOrNull(index - 1)?.last(), group, groups.getOrNull(index + 1)?.first())
-        }, webDocument)
+        }, webDocument, decorations)
     }
 
     private fun slices(line: String): List<String> {
@@ -251,9 +255,28 @@ internal object CoverageOrganizer {
         ) heading else OrganizedHeading.Key.token
     }
 
-    private fun evidenceAnchors(source: CompleteOrganizerSource, anchor: Int): List<Int> {
-        fun linked(previous: String, next: String): Boolean {
-            if (previous.isBlank() || next.isBlank() ||
+    private val standalonePhotoSign = Regex("""^(?:請勿觸摸|禁止觸摸|勿觸摸|請勿拍照|禁止拍照|請勿倚靠)[。！!]*$""")
+    private val uiDecoration = Regex(
+        """^(?:首頁|登入|登出|請登入|分享|設定|返回|返回目錄|返回首頁|搜尋|收藏|更多|更多資訊|上一頁|下一頁|上一則|下一篇|廣告|分類|最新消息|活動快訊|熱門文章|複製連結|讀者專區|訂閱電子報|推薦閱讀|privacy policy|sign in|settings|read more|share)[。…!！ ]*$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val publicationTime = Regex(
+        """^(?:更新|最後更新|發佈|發布|刊登|發表)(?:時間|日期)\s*[:：]\s*[\d /年月至日:：\-T+]+$""",
+        RegexOption.IGNORE_CASE,
+    )
+    private fun isDecoration(value: String, web: Boolean): Boolean {
+        val line = value.trim()
+        return uiDecoration.matches(line) || publicationTime.matches(line) ||
+            line.startsWith("<|im_") || line.startsWith("{") && allOutputFields.all(line::contains) ||
+            line.startsWith("推薦閱讀｜") ||
+            web && webBoilerplate(line)
+    }
+    private val allOutputFields = listOf("\"type\"", "\"title\"", "\"sections\"")
+
+    private fun evidenceAnchors(source: CompleteOrganizerSource, anchor: Int, photoExcerpt: Boolean = false): List<Int> {
+        fun linked(previous: String, next: String, previousId: Int): Boolean {
+            if (previous.isBlank() || next.isBlank() || previousId in source.decorations || previousId + 1 in source.decorations ||
+                photoExcerpt && (standalonePhotoSign.matches(previous.trim()) || standalonePhotoSign.matches(next.trim())) ||
                 source.webDocument && (webBoilerplate(previous) || webBoilerplate(next))) return false
             return continued.containsMatchIn(previous.trimEnd()) ||
                 qualifier.containsMatchIn(next.trimStart()) ||
@@ -264,11 +287,11 @@ internal object CoverageOrganizer {
         val lines = source.lines
         var start = anchor
         var end = anchor
-        while (start > 1 && linked(lines[start - 2], lines[start - 1])) {
+        while (start > 1 && linked(lines[start - 2], lines[start - 1], start - 1)) {
             start--
             if (anchor - start >= 12) throw IncompleteOrganizerSource()
         }
-        while (end < lines.size && linked(lines[end - 1], lines[end])) {
+        while (end < lines.size && linked(lines[end - 1], lines[end], end)) {
             end++
             if (end - start >= 12) throw IncompleteOrganizerSource()
         }
@@ -297,8 +320,8 @@ internal object CoverageOrganizer {
                 if (candidate.length > 350) break
                 if (candidate.count(Char::isLetter) < 36 || !sentenceSeparator.containsMatchIn(line)) continue
                 val ids = try {
-                    val first = evidenceAnchors(source, index + 1).first()
-                    val last = evidenceAnchors(source, end + 1).last()
+                    val first = evidenceAnchors(source, index + 1, photoExcerpt = true).first()
+                    val last = evidenceAnchors(source, end + 1, photoExcerpt = true).last()
                     (first..last).toList()
                 } catch (_: IncompleteOrganizerSource) {
                     break
@@ -346,7 +369,8 @@ internal object CoverageOrganizer {
                     // Do not create an actionable checklist entry from a qualified or negative line.
                     val heading = when {
                         section.heading == "todo" && (item.sourceIds.size > 1 || negation.containsMatchIn(item.text)) -> "warning"
-                        source.webDocument -> webEvidenceHeading(section.heading, item.text, facts, referenceDate)
+                        source.webDocument || photoText && section.heading in setOf("time", "cost", "contact") ->
+                            webEvidenceHeading(section.heading, item.text, facts, referenceDate)
                         else -> section.heading
                     }
                     groups.getOrPut(heading, ::mutableListOf).add(item.copy(facts = facts))

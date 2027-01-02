@@ -13,8 +13,8 @@ for line in path.read_text(encoding="utf-8").splitlines():
     profile, case = row["profile"], row["id"]
     assert case not in rows[profile], (profile, case)
     rows[profile][case] = row
-assert set(rows) == {"current", "focused"}
-assert rows["current"].keys() == rows["focused"].keys()
+assert set(rows) == {"current", "focused", "grounded"}
+assert all(entries.keys() == rows["current"].keys() for entries in rows.values())
 assert len(rows["current"]) == expected_count
 for profile, entries in sorted(rows.items()):
     group = list(entries.values())
