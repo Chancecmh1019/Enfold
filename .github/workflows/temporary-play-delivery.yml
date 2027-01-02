@@ -1,0 +1,47 @@
+# One approved transfer of the exact signed Android App Bundle to storage.to.
+# The share requires a password and expires after one day. No signing secrets or user data.
+name: Temporary Enfold Play delivery
+on:
+  push:
+    branches: [transfer/enfold-play-e175f7b]
+    paths:
+      - ".github/workflows/temporary-play-delivery.yml"
+      - ".github/transfer/enfold-play-e175f7b/**"
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: temporary-enfold-play-e175f7b
+  cancel-in-progress: false
+jobs:
+  relay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve exact signed bundle
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0
+        with:
+          repository: Chancecmh1019/Enfold
+          run-id: 53269754327
+          github-token: ${{ github.token }}
+          name: Enfold-0.0.1-play-release
+          path: ${{ runner.temp }}/enfold-verified-play
+      - name: Transfer only the verified AAB and protect the receipt
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          p=.github/transfer/enfold-play-e175f7b
+          trap 'rm -f "$RUNNER_TEMP/enfold-receipt.json"' EXIT
+          python3 -B "$p/mirror.py" "$RUNNER_TEMP/enfold-verified-play" "$RUNNER_TEMP/enfold-receipt.json"
+          openssl cms -encrypt -aes256 -binary -outform DER \
+            -in "$RUNNER_TEMP/enfold-receipt.json" -out "$RUNNER_TEMP/enfold-receipt.p7m" "$p/receipt-public.pem"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: private-enfold-transfer-receipt
+          path: ${{ runner.temp }}/enfold-receipt.p7m
+          if-no-files-found: error
+          retention-days: 1
