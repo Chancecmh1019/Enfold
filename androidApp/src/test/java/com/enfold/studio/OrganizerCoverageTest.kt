@@ -243,6 +243,31 @@ class OrganizerCoverageTest {
         }.isFailure)
     }
 
+    @Test fun photographedProseDoesNotDisappearWhenTheModelReturnsNoSections() = runBlocking {
+        val source = listOf(
+            "展區簡介",
+            "你在這片街區停留時，會發現平日匆匆經過的轉角，",
+            "其實藏著居民長期照顧的花草，也留住了城市四季變換的痕跡。",
+            "請勿觸摸",
+        ).joinToString("\n")
+        val result = CoverageOrganizer.run(CoverageOrganizer.prepare(source), "Draft", false, {}, photoText = true) {
+            OrganizedDoc(OrganizedType.Other, "Draft", emptyList())
+        }
+        val section = result.sections.single()
+        assertEquals("key", section.heading)
+        assertEquals(listOf(2, 3), section.items.single().sourceIds)
+        assertEquals(source.lines().subList(1, 3).joinToString("\n"), section.items.single().text)
+        assertTrue(section.items.single().facts.isEmpty())
+    }
+
+    @Test fun photoFallbackDoesNotPromoteNavigationChrome() = runBlocking {
+        val source = "收件匣\n分享\n首頁\n設定\n收藏\n搜尋\n更多"
+        val result = CoverageOrganizer.run(CoverageOrganizer.prepare(source), "Draft", false, {}, photoText = true) {
+            OrganizedDoc(OrganizedType.Other, "Draft", emptyList())
+        }
+        assertTrue(result.sections.isEmpty())
+    }
+
     @Test fun webLeadSurvivesWrongTimeSectionAndNeedsNoExtraModelCall() = runBlocking {
         val headline = "地方圖書館延長夜間服務"
         val lead = "市立圖書館增加兩個晚間開放時段，希望方便下班後前往借書及還書的讀者使用。"

@@ -484,7 +484,7 @@ internal class AutomaticOrganizer(
         }
         val windows = input.windows.withIndex().associate { it.value to it.index }
         val organized = CoverageOrganizer.run(input, app.getString(R.string.organizer_coverage_title),
-            context.deadlinesFirst, reportCoverage, referenceDate, synthesizeTitle = titlePass@{ evidence ->
+            context.deadlinesFirst, reportCoverage, referenceDate, photoText = row.canRecognize(), synthesizeTitle = titlePass@{ evidence ->
                 val current = currentSource()
                 if (read(job.id)?.edited != null || userCaptureTitle(current.title, current.name, current.text) != null) {
                     return@titlePass null
