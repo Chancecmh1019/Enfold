@@ -6,6 +6,7 @@
     <string name="collection_add_short">추가</string>
     <string name="add_to_collection_recovery">컬렉션에 추가</string>
     <string name="collection_all_added">%1$s: 이미 추가됨</string>
+    <string name="collection_picker_already_added">추가됨</string>
     <string name="no_items_to_add">사용 가능한 항목이 모두 이 컬렉션에 들어 있습니다.</string>
     <string name="hold_to_record">길게 눌러 녹음하고, 손을 떼어 저장합니다.</string>
     <string name="recovery_organize">정리</string>

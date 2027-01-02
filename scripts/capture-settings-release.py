@@ -172,7 +172,7 @@ def inbox_hit_band(tree, height):
     return (top, bottom) if top < bottom else None
 
 
-def open_recent_inbox_capture(label):
+def open_recent_inbox_capture(label, detail_label=None):
     _, height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
 
     def ready():
@@ -189,7 +189,11 @@ def open_recent_inbox_capture(label):
             if region:
                 _, y1, _, y2 = map(int, region.groups())
                 if top < (y1 + y2) // 2 < bottom and ui.click_node(node):
-                    ui.wait_labels("關閉", label)
+                    if detail_label is None:
+                        ui.wait_labels("關閉", label)
+                    else:
+                        ui.wait_labels("關閉")
+                        ui.tap_reachable(detail_label, tap=False)
                     return
         start = (top + 0.18 * (bottom - top)) / height
         end = (top + 0.88 * (bottom - top)) / height
@@ -301,6 +305,25 @@ def find_collection_delete_confirmation(tree):
     return next(iter(candidates.values())) if len(candidates) == 1 else None
 
 
+def settings_dock_identity():
+    """Return the visible Settings-tab and About hit bounds from the shared dock."""
+    def ready():
+        tree = ui.snapshot()
+        tags = {}
+        for node in ui.find_nodes(tree, ui.PACKAGE):
+            tag = node.get("resource-id", "").rsplit("/", 1)[-1]
+            if tag in ("enfold-chrome-glass", "enfold-chrome-flat", "enfold-dock-action"):
+                rect = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+                if len(rect) == 4 and rect[2] > rect[0] and rect[3] > rect[1]:
+                    tags[tag] = rect
+        about = find_about_dock_action(tree)
+        tier = next((tag for tag in tags if tag.startswith("enfold-chrome-")), None)
+        return (tier, tags[tier], tags["enfold-dock-action"]) if about is not None \
+            and tier and "enfold-dock-action" in tags else None
+
+    return ui.poll("Settings tab and right About action in the compact dock", ready, seconds=30)
+
+
 def evaluate_collections(output, shots):
     first, second = "CollectionFlowFixture", "CollectionSecondFixture"
 
@@ -402,6 +425,8 @@ def evaluate_collections(output, shots):
     ui.tap_label(BACK)
     ui.wait_labels(*names)
 
+    exercise_collection_destinations(output, shots, first, second)
+    overview()
     hold_label(first)
     ui.tap_label(second)
     ui.tap_label("刪除收藏集")
@@ -435,6 +460,124 @@ def evaluate_collections(output, shots):
     ui.wait_labels("尚未建立收藏集")
     if labels(ui.snapshot()).intersection((first, second)):
         raise RuntimeError("A confirmed collection is still present.")
+
+
+def exercise_collection_destinations(output, shots, first, second):
+    fixture = "Collection destination fixture"
+    title = "加入收藏集"
+    ui.tap_label("收件匣")
+    ui.shell("am", "start", "-W", "-n", ui.ACTIVITY, "-a", "android.intent.action.SEND",
+             "-t", "text/plain", "--es", "android.intent.extra.TEXT", fixture)
+    ui.wait_labels("收件匣", fixture)
+
+    picked = "Grouped collection picker fixture"
+    ui.shell("am", "start", "-W", "-n", ui.ACTIVITY, "-a", "android.intent.action.SEND",
+             "-t", "text/plain", "--es", "android.intent.extra.TEXT", picked)
+    ui.wait_labels("收件匣", picked)
+    ui.tap_label("收藏集")
+    ui.tap_label(first)
+    ui.wait_labels(first, "加入收藏集")
+    ui.tap_label("加入收藏集")
+    ui.wait_labels("加入項目", picked, fixture, "儲存")
+    ui.tap_label(picked)
+    shots.append(screenshot_overlay(output, "collection-grouped-capture-picker.png", ("加入項目", picked, fixture)))
+    ui.tap_label("儲存")
+    ui.wait_labels(first, picked)
+    ui.tap_label("收件匣")
+    ui.wait_labels("收件匣", fixture, "搜尋")
+
+    def rows():
+        tree = ui.snapshot()
+        records = []
+        for node in ui.find_nodes(tree, ui.PACKAGE):
+            if not node.get("resource-id", "").endswith("collection-destination"):
+                continue
+            named = " ".join(label for child in node.iter("node") for label in ui.labels_of(child))
+            name = next((value for value in (first, second) if value in named), None)
+            rect = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+            if name and len(rect) == 4 and rect[2] > rect[0] and rect[3] > rect[1]:
+                records.append((name, node, rect))
+        return sorted(records, key=lambda entry: entry[2][1]) if len(records) == 2 else None
+
+    def read_sheet(expected_enabled):
+        ui.wait_labels(title)
+        def settled_rows():
+            entries = rows()
+            return entries if entries and {
+                name: row.get("enabled") == "true" for name, row, _ in entries
+            } == expected_enabled else None
+
+        entries = ui.poll("two collection rows with the expected membership states", settled_rows, seconds=30)
+        (_, _, left), (_, _, right) = entries
+        if left[:1] != right[:1] or left[2] != right[2] or left[3] > right[1]:
+            raise RuntimeError("Collection destinations did not use equal full-width rows.")
+        width, _ = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
+        if left[2] - left[0] < width * 0.75:
+            raise RuntimeError("Collection destinations still look like narrow chips.")
+        return {name: row for name, row, _ in entries}
+
+    def confirmation(enabled):
+        def ready():
+            tree = ui.snapshot()
+            return [node for node in ui.find_nodes(tree, ui.PACKAGE)
+                    if node.get("resource-id", "").endswith("collection-destination-confirm")
+                    and (node.get("enabled") == "true") == enabled]
+        return ui.poll(f"Add action enabled: {enabled}", ready, seconds=15)[0]
+
+    def toggle(name, checked):
+        before = ui.poll("collection selection rows", rows, seconds=15)
+        target = next(node for value, node, _ in before if value == name)
+        if target.get("enabled") != "true" or not ui.click_node(target):
+            raise RuntimeError(f"Available destination {name!r} could not be selected.")
+
+        def matches():
+            return any(value == name and (node.get("checked") == "true") == checked
+                       for value, node, _ in (rows() or []))
+        ui.poll(f"Selected state for {name}: {checked}", matches, seconds=15)
+
+    hold_label(fixture)
+    ui.wait_labels("已選取 1 筆", title)
+    ui.tap_label(title)
+    read_sheet({first: True, second: True})
+    confirmation(False)
+    toggle(first, True)
+    toggle(second, True)
+    toggle(first, False)
+    shots.append(screenshot_overlay(output, "collection-destinations.png", (title,)))
+    if not ui.click_node(confirmation(True)):
+        raise RuntimeError("The staged Inbox destinations could not be confirmed.")
+    ui.wait_labels("收件匣", fixture, "搜尋")
+    hold_label(fixture)
+    ui.wait_labels("已選取 1 筆", title)
+    ui.tap_label(title)
+    read_sheet({first: True, second: False})
+    confirmation(False)
+    toggle(first, True)
+    ui.tap_label("取消")
+    # A closing modal can still consume Back until its exit transition ends.
+    def inbox_selection_returned():
+        tree = ui.snapshot()
+        shown = labels(tree)
+        return "已選取 1 筆" in shown and fixture in shown and rows() is None
+    ui.poll("Inbox selection after collection picker dismissal", inbox_selection_returned, seconds=30)
+    ui.tap_label("取消")
+    ui.wait_labels("收件匣", fixture, "搜尋")
+
+    open_recent_inbox_capture(fixture)
+    ui.tap_reachable("加入收藏")
+    read_sheet({first: True, second: False})
+    confirmation(False)
+    toggle(first, True)
+    if not ui.click_node(confirmation(True)):
+        raise RuntimeError("The staged detail destinations could not be confirmed.")
+    ui.wait_labels("關閉", fixture)
+    ui.tap_reachable("加入收藏")
+    read_sheet({first: False, second: False})
+    confirmation(False)
+    ui.tap_label("取消")
+    ui.tap_label("關閉")
+    ui.wait_labels("收件匣", fixture, "搜尋")
+    ui.tap_label("收藏集")
 
 
 def exercise_detail_layers(output, shots):
@@ -492,6 +635,23 @@ def exercise_language_picker(output, shots, prefix):
                                         (title, *LANGUAGE_LABELS)))
 
 
+def capture_setup_motion(output, prefix, activate, destination):
+    previous_scale = ui.shell("settings", "get", "global", "animator_duration_scale").strip()
+    ui.shell("settings", "put", "global", "animator_duration_scale", "4")
+    try:
+        activate()
+        for frame in range(3):
+            (output / f"{prefix}-motion-{frame + 1}.png").write_bytes(
+                ui.adb("exec-out", "screencap", "-p", binary=True))
+            time.sleep(0.06)
+        ui.wait_labels(*destination)
+    finally:
+        if previous_scale in ("", "null"):
+            ui.shell("settings", "delete", "global", "animator_duration_scale")
+        else:
+            ui.shell("settings", "put", "global", "animator_duration_scale", previous_scale)
+
+
 def exercise_first_run(output, shots, *, approve=False):
     prefix = "intro-granted" if approve else "intro"
     def stage(key, title, *required):
@@ -541,22 +701,20 @@ def exercise_first_run(output, shots, *, approve=False):
     stage("restore", "從備份還原", "下一步")
     ui.tap_label("下一步")
     stage("ready", "收件匣準備好了", "進入收件匣")
-    ui.tap_label("進入收件匣")
+    if approve:
+        ui.tap_label("寫下第一則筆記")
+        ui.wait_labels("語音筆記", "取消")
+        shots.append(screenshot_overlay(output, "intro-replay-first-note.png", ("語音筆記", "取消")))
+        ui.tap_label("取消")
+    else:
+        # Sample the route transition from the final action, not an internal guide step.
+        capture_setup_motion(output, "intro-inbox", lambda: ui.tap_label("進入收件匣"),
+                             ("收件匣", "收藏集", SETTINGS))
     ui.wait_labels("收件匣", "收藏集", SETTINGS)
 
 
 def exercise_attachment_review(output):
-    fixture = "enfold-review-note.txt"
-    text = "Attachment review verification specimen."
-    destination = f"/sdcard/Download/{fixture}"
-    with tempfile.TemporaryDirectory() as path:
-        source = Path(path) / fixture
-        source.write_text(text, encoding="utf-8")
-        ui.adb("push", str(source), destination)
-    ui.shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
-             "-d", f"file://{destination}")
-
-    def open_attachment():
+    def open_attachment(fixture, text):
         ui.tap_label("收錄")
         ui.tap_reachable("PDF 與文字檔")
         def choose():
@@ -571,16 +729,53 @@ def exercise_attachment_review(output):
         ui.poll("single text document in the Android picker", choose, seconds=55)
         ui.wait_labels(text, "輸入文字", "儲存擷取項目")
 
-    open_attachment()
+    def push_attachment(fixture, text):
+        destination = f"/sdcard/Download/{fixture}"
+        with tempfile.TemporaryDirectory() as path:
+            source = Path(path) / fixture
+            source.write_text(text, encoding="utf-8")
+            ui.adb("push", str(source), destination)
+        ui.shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+                 "-d", f"file://{destination}")
+
+    fixture = "enfold-review-note.txt"
+    text = "Attachment review verification specimen."
+    push_attachment(fixture, text)
+    open_attachment(fixture, text)
     ui.shell("input", "keyevent", "KEYCODE_BACK")
     inbox = ui.wait_labels("收件匣", "收藏集")
     if ui.has_labels(inbox, text):
         raise RuntimeError("Cancel published the attachment.")
-    open_attachment()
+    open_attachment(fixture, text)
     ui.tap_label("儲存擷取項目")
     ui.wait_labels("收件匣", text)
+
+    reminder_file, reminder_text = "enfold-reminder-note.txt", "Attachment reminder verification."
+    push_attachment(reminder_file, reminder_text)
+    open_attachment(reminder_file, reminder_text)
+    ui.tap_label("輸入文字")
+    ui.shell("input", "text", "remind%sme%sin%s2%shours")
+    ui.tap_reachable("儲存時排入提醒：", exact=False, tap=False)
+    ui.tap_reachable("儲存擷取項目")
+    # A card with a companion note uses that note as its Inbox excerpt.
+    # Verify both the untouched attachment body and the note once the item opens.
+    typed_note = "remind me in 2 hours"
+    ui.wait_labels("收件匣", typed_note)
+    open_recent_inbox_capture(typed_note, detail_label=reminder_text)
+    ui.tap_reachable(typed_note, tap=False)
+    ui.tap_reachable("提醒", direction="up")
+    ui.wait_labels("此提醒已儲存，但尚未啟用通知。請開啟提醒後接收。", "取消提醒")
+    if "輸入提醒指令" in labels(ui.snapshot()):
+        raise RuntimeError("Item reminder management still has a second command input.")
+    screenshot_overlay(output, "attachment-note-reminder-saved.png", ("取消提醒",))
+    ui.tap_reachable("取消提醒")
+    ui.wait_labels("已取消提醒。")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.tap_reachable("關閉")
+    ui.wait_labels("收件匣", "收藏集")
     (output / "attachment-review.txt").write_text(
-        "Single system-picker preview; empty annotation allowed; Cancel did not save; Send did.\n",
+        "Single system-picker preview; empty annotation allowed; Cancel did not save; Send did.\n"
+        "One explicit instruction in the existing note scheduled a reminder for its saved attachment.\n",
         encoding="utf-8",
     )
 
@@ -911,7 +1106,9 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
                 exercise_first_run(output, shots)
                 ui.tap_label(SETTINGS)
                 open_about_from_dock()
-                ui.tap_reachable("重新觀看使用介紹")
+                capture_setup_motion(output, "intro-replay", lambda: ui.tap_reachable("初始畫面啟動介紹"),
+                                     ("選擇語言",))
+                shots.append(screenshot_overlay(output, "intro-replayed-guide.png", ("選擇語言",)))
                 exercise_first_run(output, shots, approve=True)
                 ui.tap_label("搜尋")
                 empty = ui.wait_labels("搜尋", "目前沒有可搜尋的項目")
@@ -944,8 +1141,22 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
         ui.shell("input", "keyevent", "KEYCODE_BACK")
         ui.wait_labels(SETTINGS, "備份與匯出")
         for index, (key, title) in enumerate(ROUTES):
+            before_trash = settings_dock_identity() if key == "trash" else None
             seek(title)
             shots.append(capture(output, f"{prefix}-{key}.png", title, dark, scale))
+            if key == "trash":
+                if settings_dock_identity() != before_trash:
+                    raise RuntimeError("Trash dock changed the Settings tab, About hit bounds or material tier.")
+                if not dark and scale == 1.0:
+                    open_about_from_dock()
+                    ui.tap_reachable("隱私政策")
+                    page("隱私政策")
+                    ui.tap_label(BACK)
+                    ui.wait_labels("關於", "隱私政策", "第三方授權")
+                    ui.shell("input", "keyevent", "KEYCODE_BACK")
+                    page(title)
+                    if settings_dock_identity() != before_trash:
+                        raise RuntimeError("Closing About from Trash did not restore the shared dock.")
             if language_enabled and key == "appearance" and not dark and scale == 1.0:
                 ui.tap_reachable("應用程式語言")
                 ui.tap_reachable("日本語")
@@ -958,6 +1169,36 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
                                                 ("繁體中文", "日本語", "한국어")))
                 ui.shell("input", "keyevent", "KEYCODE_BACK")
                 page("外觀")
+            # The compact Backup content can fit the entire viewport at 100%.
+            # Exercise the real scroll reset where the 200% text forces overflow.
+            if key == "backup" and not dark and scale == 2.0:
+                top = "匯出加密備份"
+                tail = "匯出原始檔案 ZIP"
+                def top_position(tree):
+                    positions = []
+                    for node in ui.matching(tree, (top,), ui.PACKAGE):
+                        rect = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+                        if len(rect) == 4 and rect[2] > rect[0] and rect[3] > rect[1]:
+                            positions.append(rect[1])
+                    return min(positions, default=None)
+
+                initial_top = top_position(ui.wait_labels(top))
+                if initial_top is None:
+                    raise RuntimeError("The first Backup action has no visible bounds.")
+                for _ in range(3):
+                    ui.swipe_fraction(0.52, 0.76, 0.52, 0.30, duration=300)
+                    moved_top = top_position(ui.snapshot())
+                    if moved_top is None or moved_top < initial_top - 8:
+                        break
+                else:
+                    raise RuntimeError("The Backup fixture did not travel away from its initial position.")
+                ui.tap_reachable(tail, tap=False)
+                back_to_index(on_screen=True)
+                seek(title)
+                reopened_top = top_position(ui.wait_labels(top))
+                if reopened_top is None or abs(reopened_top - initial_top) > 8:
+                    raise RuntimeError(f"Backup reopened at {reopened_top}, expected {initial_top}.")
+                shots.append(screenshot_overlay(output, "settings-backup-reopened-at-top.png", (title, top)))
             if key == "privacy-permissions":
                 ui.tap_reachable("保護畫面內容", tap=False)
                 reject_preview(ui.snapshot())

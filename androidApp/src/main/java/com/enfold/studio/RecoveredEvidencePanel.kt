@@ -8,6 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldTextButton
@@ -25,8 +27,9 @@ internal fun RecoveredEvidencePanel(row: Capture) {
     var showBranches by remember(row.id, source) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
         if (evidence.actions.isNotEmpty()) {
-            Text(stringResource(R.string.source_actions), style = MaterialTheme.typography.titleMedium)
-            evidence.actions.forEach { action -> SelectionContainer { Text(action) } }
+            Text(stringResource(R.string.source_actions), Modifier.semantics { heading() },
+                style = MaterialTheme.typography.titleMedium)
+            RecoveredTextList(evidence.actions)
         }
         if (evidence.table.isNotEmpty()) {
             Text(stringResource(R.string.source_table), style = MaterialTheme.typography.titleMedium)
@@ -49,11 +52,22 @@ internal fun RecoveredEvidencePanel(row: Capture) {
             }
             if (showBranches) evidence.branches.forEach { (heading, items) ->
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                    Text(heading, style = MaterialTheme.typography.titleSmall)
-                    items.forEach { item ->
-                        SelectionContainer { Text(item, Modifier.padding(start = EnfoldDesign.large)) }
-                    }
+                    Text(heading, Modifier.padding(start = EnfoldDesign.medium).semantics { heading() },
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    RecoveredTextList(items)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecoveredTextList(items: List<String>) {
+    GroupedEvidenceList(items) { item, shape ->
+        EvidenceListRow(shape, icon = R.drawable.ic_editorial_document) {
+            SelectionContainer(Modifier.weight(1f)) {
+                Text(item, style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

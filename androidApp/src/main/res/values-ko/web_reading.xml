@@ -1,6 +1,6 @@
 <resources>
     <string name="web_reading_enabled">새 웹 링크의 본문 다운로드</string>
-    <string name="web_reading_explained">기본값은 꺼짐입니다. 켜면 새 공개 링크를 저장할 때 HTTPS로 사이트에 접속하여 읽기용 본문을 기기에 저장합니다. 다른 저장 항목, 메모 및 오디오는 전송하지 않습니다. 기존에 저장한 링크는 자동으로 가져오지 않습니다.</string>
+    <string name="web_reading_explained">이 버전에서는 기본적으로 켜져 있으며 언제든지 끌 수 있습니다. 새 공개 HTTPS 링크를 저장하면 읽기용 사본을 기기에 내려받기 위해 쿼리 매개변수가 포함된 URL이 대상 사이트와 허용된 HTTPS 리디렉션 대상으로 전송될 수 있습니다. 다른 저장 항목, 메모 및 녹음은 전송되지 않습니다. 이전에 저장한 링크는 자동으로 가져오지 않습니다.</string>
     <string name="web_reading_copy">저장된 웹 본문</string>
     <string name="web_reading_partial">페이지가 읽기 한도를 초과했습니다. 본문의 일부가 누락될 수 있습니다.</string>
     <string name="web_reading_open_copy">저장된 본문 전체 읽기</string>

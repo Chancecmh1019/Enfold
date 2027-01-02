@@ -64,7 +64,7 @@
         "title": "Separately distributed APK",
         "paragraphs": [
           "The separately distributed APK can download a model you select directly from its publisher's repository via HTTPS. The host and its delivery network can see the requested model and normal connection information, such as your IP address. The download does not send your captures, prompts or recordings. These models process content on your device; the standard Google Play edition does not offer these downloads.",
-          "Optional webpage reading is off by default. If enabled, opening a reading copy or saving a standalone public link can send the original URL, including any query parameters, and connection information to the website and permitted HTTPS redirect destinations. Enfold does not send your other captures, credentials, cookies or recordings, or execute the website's scripts. Saved reading copies remain on the device, are excluded from capture backups and can be deleted with their item. Leave this feature off for sensitive links."
+          "In the newer separately distributed APK, automatic webpage text download for newly saved links is on by default if you have not chosen a setting. Earlier builds defaulted to off. You can turn it off at any time in Settings under Capture and recognition; your existing choice is kept. When enabled, requesting a reading copy or saving a standalone public link can send the original URL, including any query parameters, and connection information to the website and permitted HTTPS redirect destinations. Enfold does not send your other captures, credentials, cookies or recordings, or execute the website's scripts. Saved reading copies remain on the device, are excluded from capture backups and can be deleted with their item. Leave this feature off for sensitive links."
         ]
       },
       {
@@ -154,7 +154,7 @@
         "title": "另行提供的 APK",
         "paragraphs": [
           "您在側載版選擇下載模型時，應用程式會透過 HTTPS 直接向模型發行方的儲存庫下載。主機及其傳輸服務可取得所請求的模型與一般連線資訊，例如 IP 位址。下載不會傳送您的項目、提示詞或錄音；模型在您的裝置上處理內容。Google Play 標準版不提供此下載功能。",
-          "網頁閱讀預設關閉。啟用後，取得閱讀副本，或儲存一個獨立的公開連結，可能會將原始網址（含查詢參數）與一般連線資訊傳送給目標網站及允許的 HTTPS 重新導向對象。Enfold 不會傳送其他項目、登入憑證、Cookie 或錄音，也不會執行該網站的指令碼。閱讀副本保留於裝置，不納入項目備份，可隨原項目一併刪除。請勿對敏感連結啟用此功能。"
+          "在較新版的側載 APK 中，如果您尚未設定，儲存新連結時會預設自動下載網頁文字。較早的版本預設關閉。您可在設定的「擷取與辨識」隨時關閉，原有的選擇會保留。啟用後，取得閱讀副本或儲存一個獨立的公開連結，可能會將原始網址（含查詢參數）與一般連線資訊傳送給目標網站及允許的 HTTPS 重新導向對象。Enfold 不會傳送其他項目、登入憑證、Cookie 或錄音，也不會執行該網站的指令碼。閱讀副本保留於裝置，不納入項目備份，可隨原項目一併刪除。請勿對敏感連結啟用此功能。"
         ]
       },
       {
@@ -244,7 +244,7 @@
         "title": "別途配布する APK 版",
         "paragraphs": [
           "別途配布する APK 版では、選択したモデルを配布元のリポジトリから HTTPS で直接ダウンロードできます。配布元とその配信サービスは、リクエストされたモデルと IP アドレスなどの通常の接続情報を取得する場合があります。この機能により、保存項目、入力指示、録音が送信されることはありません。モデルは端末上で動作します。Google Play の標準版ではこのダウンロード機能を提供していません。",
-          "ウェブページの読み取りは初期状態では無効です。有効にして閲覧用のコピーを取得するか、公開 URL 単体を保存した場合、元の URL（クエリ情報を含む）と接続情報が対象サイトおよび許可された HTTPS の転送先に送られることがあります。他の項目、認証情報、Cookie、録音を送信したり、サイトのスクリプトを実行したりすることはありません。閲覧用コピーは端末に保存され、項目のバックアップには含まれません。元の項目とともに削除できます。機密性の高いリンクにはこの機能をご利用にならないでください。"
+          "新しい別途配布 APK では、設定を変更していない場合、新たに保存したリンクのページ本文を自動的に取得します。以前のビルドでは初期状態で無効でした。「設定」の「取り込みと認識」からいつでも無効にでき、既存の設定は保持されます。有効にして閲覧用のコピーを取得するか、公開 URL 単体を保存した場合、元の URL（クエリ情報を含む）と接続情報が対象サイトおよび許可された HTTPS の転送先に送られることがあります。他の項目、認証情報、Cookie、録音を送信したり、サイトのスクリプトを実行したりすることはありません。閲覧用コピーは端末に保存され、項目のバックアップには含まれません。元の項目とともに削除できます。機密性の高いリンクにはこの機能をご利用にならないでください。"
         ]
       },
       {
@@ -334,7 +334,7 @@
         "title": "별도 배포 APK",
         "paragraphs": [
           "별도 배포 APK에서는 이용자가 선택한 모델을 배포자의 저장소에서 HTTPS로 직접 다운로드합니다. 호스트와 전송 서비스는 요청한 모델 및 IP 주소와 같은 일반 접속 정보를 확인할 수 있습니다. 다운로드에 저장 항목, 입력 지시문 또는 녹음은 전송되지 않습니다. 모델은 기기에서 콘텐츠를 처리합니다. Google Play 표준판은 이 다운로드 기능을 제공하지 않습니다.",
-          "웹페이지 읽기는 기본적으로 꺼져 있습니다. 활성화한 후 읽기용 복사본을 가져오거나 공개 링크만 따로 저장하면, 쿼리 매개변수를 포함한 원본 URL과 접속 정보가 대상 사이트 및 허용된 HTTPS 리디렉션 대상으로 전송될 수 있습니다. Enfold는 다른 항목, 로그인 정보, 쿠키 또는 녹음을 보내거나 웹사이트의 스크립트를 실행하지 않습니다. 읽기용 복사본은 기기에 저장되며 항목 백업에 포함되지 않습니다. 해당 항목과 함께 삭제할 수 있습니다. 민감한 링크에는 이 기능을 사용하지 않으시기 바랍니다."
+          "새 별도 배포 APK에서는 설정을 선택하지 않으신 경우 새로 저장한 링크의 웹페이지 본문을 기본적으로 자동 다운로드합니다. 이전 빌드에서는 기본적으로 꺼져 있었습니다. 설정의 캡처 및 인식에서 언제든지 끄실 수 있으며, 기존에 선택하신 설정은 유지됩니다. 이 기능을 사용하여 읽기용 복사본을 가져오거나 공개 링크만 따로 저장하면, 쿼리 매개변수를 포함한 원본 URL과 접속 정보가 대상 사이트 및 허용된 HTTPS 리디렉션 대상으로 전송될 수 있습니다. Enfold는 다른 항목, 로그인 정보, 쿠키 또는 녹음을 보내거나 웹사이트의 스크립트를 실행하지 않습니다. 읽기용 복사본은 기기에 저장되며 항목 백업에 포함되지 않습니다. 해당 항목과 함께 삭제할 수 있습니다. 민감한 링크에는 이 기능을 사용하지 않으시기 바랍니다."
         ]
       },
       {

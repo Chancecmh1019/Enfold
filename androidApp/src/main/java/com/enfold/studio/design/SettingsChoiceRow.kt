@@ -58,19 +58,16 @@ internal fun <T> SettingsChoiceRow(
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 380.dp)
                     .verticalScroll(rememberScrollState()).selectableGroup()) {
-                    options.forEach { option ->
+                    SettingsListGroup(options.size) { index, itemShape ->
+                        val option = options[index]
                         val active = option.value == selected.value
-                        Row(Modifier.fillMaxWidth().heightIn(min = ReferenceChrome.target)
-                            .selectable(active, role = Role.RadioButton, onClick = {
+                        SettingsOverviewRow(option.label, icon, shape = itemShape, selected = active,
+                            titleFont = option.font,
+                            modifier = Modifier.selectable(active, role = Role.RadioButton, onClick = {
                                 choosing = false
                                 if (!active) onChoice(option.value)
-                            }).padding(vertical = EnfoldDesign.small),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                            RadioButton(active, onClick = null)
-                            Text(option.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge,
-                                fontFamily = option.font)
-                        }
+                            }),
+                            trailing = { RadioButton(active, onClick = null) })
                     }
                 }
             },

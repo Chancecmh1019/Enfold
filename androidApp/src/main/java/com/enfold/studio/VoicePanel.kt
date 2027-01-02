@@ -10,6 +10,8 @@ import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.material3.*
@@ -21,6 +23,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldTooltip
+import com.enfold.studio.design.SettingsGlyph
+import com.enfold.studio.design.SettingsListGroup
+import com.enfold.studio.design.SettingsOverviewRow
+import com.enfold.studio.design.SettingsOverviewRowSurface
 import com.enfold.studio.design.enfoldReveal
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -445,30 +451,35 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
         if (raw.isNotBlank()) {
             var page by rememberSaveable(row.id) { mutableIntStateOf(0) }
             Text(stringResource(R.string.voice_original_asr), style = MaterialTheme.typography.titleMedium)
-            Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.fillMaxWidth().enfoldReveal(row.id)) {
-                Column(Modifier.padding(EnfoldDesign.large)) {
-                    val timed = quotes
-                    if (timed == null) Text(GeneratedChineseText.mandarinTranscript(raw), style = MaterialTheme.typography.bodyLarge)
-                    else {
-                        val start = (page * 8).coerceIn(0, timed.lastIndex)
-                        timed.drop(start).take(8).forEach { quote ->
-                            EnfoldTextButton(onClick = {
-                                val existing = player
-                                when {
-                                    existing == null -> { startPosition = quote.fromMs.toInt(); togglePlayback() }
-                                    prepared -> existing.seekTo(quote.fromMs, MediaPlayer.SEEK_CLOSEST)
-                                    else -> startPosition = quote.fromMs.toInt()
-                                }
-                            }) {
-                                Text(stringResource(R.string.voice_timed_quote, quote.fromMs,
-                                    quote.untilMs, GeneratedChineseText.mandarinTranscript(raw.substring(quote.start, quote.end))))
-                            }
-                        }
-                        if (page > 0) WallAction(R.string.voice_previous_quotes, { page-- })
-                        if (start + 8 < timed.size) WallAction(R.string.voice_next_quotes, { page++ })
-                    }
+            val timed = quotes
+            if (timed == null) {
+                Surface(shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth().enfoldReveal(row.id)) {
+                    Text(GeneratedChineseText.mandarinTranscript(raw), Modifier.padding(EnfoldDesign.large),
+                        style = MaterialTheme.typography.bodyLarge)
                 }
+            } else {
+                val start = (page * 8).coerceIn(0, timed.lastIndex.coerceAtLeast(0))
+                val visible = timed.drop(start).take(8)
+                SettingsListGroup(visible.size) { index, shape ->
+                    val quote = visible[index]
+                    SettingsOverviewRow(
+                        title = stringResource(R.string.voice_timed_quote, quote.fromMs, quote.untilMs,
+                            GeneratedChineseText.mandarinTranscript(raw.substring(quote.start, quote.end))),
+                        icon = R.drawable.ic_reminder_clock,
+                        shape = shape,
+                        modifier = Modifier.clickable(role = Role.Button) {
+                            val existing = player
+                            when {
+                                existing == null -> { startPosition = quote.fromMs.toInt(); togglePlayback() }
+                                prepared -> existing.seekTo(quote.fromMs, MediaPlayer.SEEK_CLOSEST)
+                                else -> startPosition = quote.fromMs.toInt()
+                            }
+                        },
+                    )
+                }
+                if (page > 0) WallAction(R.string.voice_previous_quotes, { page-- })
+                if (start + 8 < timed.size) WallAction(R.string.voice_next_quotes, { page++ })
             }
         }
         if (!editable) return@Column
@@ -502,12 +513,21 @@ internal fun VoicePanel(row: Capture, model: CaptureModel) {
             val revisions by produceState(emptyList<Revision>(), row.review, offset) {
                 value = model.transcriptCorrections(row.id, offset)
             }
-            revisions.forEach { revision ->
-                revision.recordedAt?.let {
-                    Text(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
-                        .toLocalDateTime().toString(), style = MaterialTheme.typography.labelMedium)
+            SettingsListGroup(revisions.size) { index, shape ->
+                val revision = revisions[index]
+                SettingsOverviewRowSurface(shape) {
+                    Row(Modifier.fillMaxWidth().padding(EnfoldDesign.large),
+                        horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                        SettingsGlyph(R.drawable.ic_editorial_document)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+                            revision.recordedAt?.let {
+                                Text(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())
+                                    .toLocalDateTime().toString(), style = MaterialTheme.typography.labelMedium)
+                            }
+                            Text(revision.text, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
                 }
-                Text(revision.text)
             }
             if (offset > 0) WallAction(R.string.voice_previous_quotes, { offset = (offset - 32).coerceAtLeast(0) })
             if (revisions.size == 32) WallAction(R.string.voice_next_quotes, { offset += 32 })

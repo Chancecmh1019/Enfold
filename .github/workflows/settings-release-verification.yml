@@ -50,10 +50,10 @@ jobs:
           python3 -B scripts/check-settings-release.py "$RUNNER_TEMP/settings-release-manifest.xml" "$apk" \
             "$(git rev-parse HEAD)" > build/settings-release-review/package-verification.json
       - name: Check out the deployed website policy snapshot
-        if: github.ref == 'refs/heads/fix/smart-model-release-integration'
+        if: github.ref == 'refs/heads/fix/smart-model-release-integration' || github.ref == 'refs/heads/fix/smart-model-ui-followup'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: 2db31590bf564274780b1adcca1a90c1da4a15c3
+          ref: ${{ github.ref == 'refs/heads/fix/smart-model-ui-followup' && 'd04f5b152202af9a05d2ef0d7ae779805d8793c4' || '2db31590bf564274780b1adcca1a90c1da4a15c3' }}
           path: official-site-snapshot
           persist-credentials: false
           sparse-checkout: |
@@ -64,19 +64,19 @@ jobs:
             /website/dist/ko/privacy/index.html
           sparse-checkout-cone-mode: false
       - name: Compare bundled policy with all four published website pages
-        if: github.ref == 'refs/heads/fix/smart-model-release-integration'
+        if: github.ref == 'refs/heads/fix/smart-model-release-integration' || github.ref == 'refs/heads/fix/smart-model-ui-followup'
         run: |
           python3 -B scripts/check-privacy-parity.py \
             --canonical-json official-site-snapshot/website/privacy.json \
             --site-directory official-site-snapshot/website/dist
       - name: Verify the normal Play bundle without release credentials
-        if: github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/fix/sync-official-privacy' || github.ref == 'refs/heads/fix/smart-model-release-integration'
+        if: github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/fix/sync-official-privacy' || github.ref == 'refs/heads/fix/smart-model-release-integration' || github.ref == 'refs/heads/fix/smart-model-ui-followup'
         shell: bash
         run: |
           set -euo pipefail
           unset ENFOLD_RELEASE_STORE_FILE ENFOLD_KEYSTORE_PASSWORD ENFOLD_KEYSTORE_B64
           ./gradlew --no-daemon --max-workers=2 :androidApp:bundleRelease
-          if [[ "$GITHUB_REF" == 'refs/heads/fix/smart-model-release-integration' ]]; then
+          if [[ "$GITHUB_REF" == 'refs/heads/fix/smart-model-release-integration' || "$GITHUB_REF" == 'refs/heads/fix/smart-model-ui-followup' ]]; then
             test -s androidApp/build/outputs/mapping/release/mapping.txt
           fi
           bundletool="$RUNNER_TEMP/bundletool-1.18.3.jar"
@@ -127,7 +127,7 @@ jobs:
             python3 -B scripts/capture-settings-release.py
             "$RUNNER_TEMP/enfold-settings-emulator.apk"
             build/settings-release-review
-            ${{ github.ref == 'refs/heads/fix/collection-selection' && '--collections-only' || github.ref == 'refs/heads/fix/trailing-save-actions' && '--trailing-actions-only' || github.ref == 'refs/heads/fix/sync-official-privacy' && '--privacy-only' || github.ref == 'refs/heads/fix/smart-model-release-integration' && '--with-privacy' || '' }}
+            ${{ github.ref == 'refs/heads/fix/collection-selection' && '--collections-only' || github.ref == 'refs/heads/fix/trailing-save-actions' && '--trailing-actions-only' || github.ref == 'refs/heads/fix/sync-official-privacy' && '--privacy-only' || (github.ref == 'refs/heads/fix/smart-model-release-integration' || github.ref == 'refs/heads/fix/smart-model-ui-followup') && '--with-privacy' || '' }}
       - name: Remove the emulator-only APK and temporary manifest
         if: always()
         shell: bash

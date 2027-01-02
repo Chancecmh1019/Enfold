@@ -1,6 +1,8 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.design.SettingsMenuAction
+import com.enfold.studio.design.SettingsOverviewMenu
 import com.enfold.studio.roadmap.tables.LiveTableReview
 import com.enfold.studio.roadmap.tables.reviewedTableLanes
 import com.enfold.studio.design.EnfoldButton
@@ -145,38 +147,42 @@ internal fun Detail(
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Box {
                             WallIconAction(R.drawable.ic_wall_more, R.string.more) { menu = true }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.detail_edit_title)) }, onClick = {
-                                    menu = false; titleEditor = true
+                            val actions = buildList {
+                                add(SettingsMenuAction(stringResource(R.string.detail_edit_title), R.drawable.ic_rename_collection) {
+                                    menu = false
+                                    titleEditor = true
                                 })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.export_this_capture)) },
-                                    enabled = !state.busy, onClick = { menu = false; export() })
-                                if (removeFromCollection != null) DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.remove_from_collection)) }, enabled = !state.busy,
-                                    onClick = { menu = false; removeFromCollection() },
-                                )
-                                if (row.asset != null) DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.save_original)) }, enabled = !state.busy,
-                                    onClick = { menu = false; saveOriginal.launch(row.name ?: "attachment") },
-                                )
+                                add(SettingsMenuAction(stringResource(R.string.export_this_capture), R.drawable.ic_export_items,
+                                    enabled = !state.busy) { menu = false; export() })
+                                if (removeFromCollection != null) add(SettingsMenuAction(
+                                    stringResource(R.string.remove_from_collection), R.drawable.ic_nav_collections,
+                                    enabled = !state.busy) { menu = false; removeFromCollection() })
+                                if (row.asset != null) add(SettingsMenuAction(stringResource(R.string.save_original),
+                                    R.drawable.ic_settings_disk, enabled = !state.busy) {
+                                    menu = false
+                                    saveOriginal.launch(row.name ?: "attachment")
+                                })
                                 if (!row.trashed) {
-                                    if (tableLanes.isNotEmpty()) DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.table_create)) },
-                                        leadingIcon = {
-                                            Icon(painterResource(R.drawable.ic_editorial_document), null)
-                                        },
-                                        enabled = !state.busy, onClick = { menu = false; reviewedTableOpen = true },
-                                    )
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.privacy_item_title)) },
-                                        enabled = !state.busy, onClick = { menu = false; privacyEditor = true })
+                                    if (tableLanes.isNotEmpty()) add(SettingsMenuAction(stringResource(R.string.table_create),
+                                        R.drawable.ic_editorial_document, enabled = !state.busy) {
+                                        menu = false
+                                        reviewedTableOpen = true
+                                    })
+                                    add(SettingsMenuAction(stringResource(R.string.privacy_item_title), R.drawable.ic_settings_privacy,
+                                        enabled = !state.busy) { menu = false; privacyEditor = true })
                                     if (!row.excluded && row.canRecognize() && row.ocrState != "queued") {
-                                        DropdownMenuItem(text = { Text(stringResource(R.string.ocr_retry)) }, enabled = !state.busy,
-                                            onClick = { menu = false; model.queueOcr(row.id) })
+                                        add(SettingsMenuAction(stringResource(R.string.ocr_retry), R.drawable.ic_settings_scan,
+                                            enabled = !state.busy) { menu = false; model.queueOcr(row.id) })
                                     }
-                                    DropdownMenuItem(text = { Text(stringResource(R.string.move_to_trash)) }, enabled = !state.busy,
-                                        onClick = { menu = false; back(); model.trash(row.id) })
+                                    add(SettingsMenuAction(stringResource(R.string.move_to_trash), R.drawable.ic_nav_trash,
+                                        enabled = !state.busy, destructive = true) {
+                                        menu = false
+                                        back()
+                                        model.trash(row.id)
+                                    })
                                 }
                             }
+                            SettingsOverviewMenu(menu, { menu = false }, actions)
                         }
                     }
                 }
@@ -579,14 +585,15 @@ internal fun DetailTextHistory(
                 com.enfold.studio.design.EnfoldOutlinedButton(
                     onClick = { menu = true }, modifier = Modifier.fillMaxWidth(),
                 ) { Text(saved?.let(::timeOf) ?: stringResource(firstLabel)) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(firstLabel)) },
-                        onClick = { chosen = null; menu = false })
-                    matching.forEach { version ->
-                        DropdownMenuItem(text = { Text(timeOf(version)) },
-                            onClick = { chosen = version.id; menu = false })
+                val originalVersion = SettingsMenuAction(stringResource(firstLabel), R.drawable.ic_editorial_document,
+                    selected = chosen == null) { chosen = null; menu = false }
+                val savedVersions = matching.map { version ->
+                    SettingsMenuAction(timeOf(version), R.drawable.ic_reminder_clock, selected = chosen == version.id) {
+                        chosen = version.id
+                        menu = false
                     }
                 }
+                SettingsOverviewMenu(menu, { menu = false }, listOf(originalVersion) + savedVersions)
             }
             if (offset > 0 || page.orEmpty().size > pageSize) FlowRow {
                 if (offset > 0) EnfoldTextButton(onClick = { onPage(offset - pageSize); chosen = null }) {

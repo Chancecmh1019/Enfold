@@ -6,7 +6,7 @@
     android:previewImage="@drawable/capture_widget_medium_preview"
     android:minWidth="236dp"
     android:minHeight="60dp"
-    android:minResizeWidth="236dp"
+    android:minResizeWidth="118dp"
     android:minResizeHeight="60dp"
     android:targetCellWidth="4"
     android:targetCellHeight="1"

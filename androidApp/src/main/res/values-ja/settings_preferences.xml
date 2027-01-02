@@ -11,5 +11,5 @@
     <string name="settings_protect_screen_help">最近使ったアプリでのプレビューを非表示にし、Enfold の画面を撮影したり共有したりできないようにします。</string>
     <string name="settings_app_language">アプリの言語</string>
     <string name="settings_app_language_unavailable">この端末では Android のアプリ言語設定を開けませんでした。</string>
-    <string name="settings_replay_intro">初期設定ガイドをもう一度表示</string>
+    <string name="settings_replay_intro">初回起動のご案内</string>
 </resources>

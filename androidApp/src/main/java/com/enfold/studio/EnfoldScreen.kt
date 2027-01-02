@@ -162,7 +162,6 @@ internal fun EnfoldScreen(
         val paneState = rememberSaveableStateHolder()
         val homeScroll = rememberLazyStaggeredGridState()
         val inboxScroll = rememberLazyStaggeredGridState()
-        val trashScroll = rememberLazyStaggeredGridState()
         val timelineScroll = rememberLazyStaggeredGridState()
         val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         val dayStyle = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale) }
@@ -180,6 +179,7 @@ internal fun EnfoldScreen(
         }
         var aboutPage by rememberSaveable { mutableStateOf<AboutPage?>(null) }
         var aboutDockOpen by rememberSaveable { mutableStateOf(false) }
+        var aboutReturnToTrash by rememberSaveable { mutableStateOf(false) }
         var selectedLicense by rememberSaveable { mutableStateOf<String?>(null) }
         var destinationBackwards by rememberSaveable { mutableStateOf(false) }
         var deletingCollectionIds by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
@@ -227,6 +227,8 @@ internal fun EnfoldScreen(
         var center by rememberSaveable { mutableStateOf(false) }
         var searchFocus by remember { mutableStateOf(false) }
         val inTrash = destination == Destination.Trash
+        // Discard the list position on leaving Trash, but preserve an active visit on recreation.
+        val trashScroll = key(inTrash) { rememberLazyStaggeredGridState() }
         val inCollections = destination == Destination.Collections
         val collection = state.library.collections.firstOrNull { it.id == collectionId }
         val collectionOverviewIds = remember(state.library.collections) {
@@ -396,6 +398,7 @@ internal fun EnfoldScreen(
                 settingsCategory == SettingsCategory.About -> {
                     aboutPage = null
                     settingsCategory = null
+                    if (aboutReturnToTrash) navigate(Destination.Trash)
                     aboutDockOpen = true
                 }
                 else -> settingsCategory = null
@@ -475,6 +478,11 @@ internal fun EnfoldScreen(
                 }
             }
             val collectionOverview = inCollections && shownCollection == null
+            val folderCounts = if (collectionOverview) remember(state.library.items, visibleRows) {
+                val visibleIds = visibleRows.mapTo(hashSetOf(), Capture::id)
+                state.library.items.asSequence().filter { it.captureId in visibleIds }
+                    .groupingBy(CollectionItem::collectionId).eachCount()
+            } else emptyMap()
             val collectionBarHeight = Editorial.filterBarTouch +
                 24.dp * (LocalDensity.current.fontScale - 1f).coerceAtLeast(0f)
             val titleMetrics = primaryTitleMetrics(short)
@@ -489,7 +497,7 @@ internal fun EnfoldScreen(
                         bottom = EnfoldDesign.section + LocalFloatingChromeInset.current,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-                    verticalItemSpacing = EnfoldDesign.medium,
+                    verticalItemSpacing = if (collectionOverview) Editorial.join else EnfoldDesign.medium,
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     if (!collectionOverview) item("header", span = StaggeredGridItemSpan.FullLine) {
@@ -550,13 +558,13 @@ internal fun EnfoldScreen(
                                         Box {
                                             var searchMenu by remember { mutableStateOf(false) }
                                             WallIconAction(R.drawable.ic_wall_more, R.string.more, { searchMenu = true })
-                                            DropdownMenu(searchMenu, { searchMenu = false }) {
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(R.string.select_for_export)) },
-                                                    enabled = matching.isNotEmpty() && !state.busy,
-                                                    onClick = { searchMenu = false; startSelection(null) },
-                                                )
-                                            }
+                                            SettingsOverviewMenu(searchMenu, { searchMenu = false }, listOf(
+                                                SettingsMenuAction(stringResource(R.string.select_for_export), R.drawable.ic_export_items,
+                                                    enabled = matching.isNotEmpty() && !state.busy) {
+                                                    searchMenu = false
+                                                    startSelection(null)
+                                                },
+                                            ))
                                         }
                                     }
                                 }
@@ -571,43 +579,35 @@ internal fun EnfoldScreen(
                         if (state.library.collections.isEmpty() && !state.busy) {
                             item("empty", span = StaggeredGridItemSpan.FullLine) { WallEmpty(R.string.no_collections) }
                         }
-                        items(state.library.collections, key = { "collection/" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { entry ->
+                        val folders = state.library.collections
+                        items(count = folders.size, key = { "collection/" + folders[it].id },
+                            span = { StaggeredGridItemSpan.FullLine }) { index ->
+                            val entry = folders[index]
                             val active = entry.id in checkedCollectionIds
-                            val colors = MaterialTheme.colorScheme
-                            Surface(
-                                shape = EnfoldDesign.card, color = colors.surface,
-                                border = if (selectingCollections && active) BorderStroke(1.dp, colors.primary) else null,
-                                modifier = Modifier.fillMaxWidth()
-                                    .then(if (selectingCollections) Modifier.semantics { this.selected = active } else Modifier)
-                                    .clip(EnfoldDesign.card).combinedClickable(
-                                        enabled = isActiveRoute, role = Role.Button,
-                                        onLongClickLabel = stringResource(R.string.select_collections),
-                                        onClick = {
-                                            if (selectingCollections) toggleCollectionSelection(entry.id)
-                                            else openCollection(entry.id)
-                                        },
-                                        onLongClick = { toggleCollectionSelection(entry.id) },
-                                    ),
-                            ) {
-                                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(EnfoldDesign.large),
-                                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-                                    verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(painterResource(R.drawable.ic_nav_collections), null, Modifier.size(24.dp),
-                                        tint = colors.primary)
-                                    Column(Modifier.weight(1f)) {
-                                        Text(entry.name, style = MaterialTheme.typography.titleMedium, maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis)
-                                        Text(stringResource(R.string.members_count, state.library.items.count { link ->
-                                            link.collectionId == entry.id && visibleRows.any { it.id == link.captureId }
-                                        }), style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    // Reserve the trailing footprint to keep wrapping and hit bounds unchanged.
+                            SettingsOverviewRow(
+                                title = entry.name, icon = R.drawable.ic_nav_collections,
+                                summary = stringResource(R.string.members_count, folderCounts[entry.id] ?: 0),
+                                shape = Editorial.rowShape(index, folders.lastIndex),
+                                selected = selectingCollections && active, enabled = isActiveRoute,
+                                modifier = Modifier.then(
+                                    if (selectingCollections) Modifier.semantics { this.selected = active } else Modifier
+                                ).combinedClickable(
+                                    enabled = isActiveRoute, role = Role.Button,
+                                    onLongClickLabel = stringResource(R.string.select_collections),
+                                    onClick = {
+                                        if (selectingCollections) toggleCollectionSelection(entry.id)
+                                        else openCollection(entry.id)
+                                    },
+                                    onLongClick = { toggleCollectionSelection(entry.id) },
+                                ),
+                                trailing = {
+                                    // Preserve name wrapping and hit bounds in selection mode.
                                     Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
                                         if (selectingCollections) Checkbox(active, null, Modifier.fillMaxSize())
-                                        else Icon(painterResource(R.drawable.ic_editorial_forward), null, Modifier.size(16.dp))
+                                        else SettingsRowChevron()
                                     }
-                                }
-                            }
+                                },
+                            )
                         }
                     } else {
                         if (shownRows.isEmpty() && !state.busy) {
@@ -780,8 +780,11 @@ internal fun EnfoldScreen(
             SideEffect { committedDepth[0] = depth }
             Box(Modifier.fillMaxSize().clipToBounds().enfoldPageEnter(route, reverse = returning, animateInitial = false),
                 contentAlignment = Alignment.TopCenter) {
+                // Keep the index's saved position. A new subpage visit owns a fresh scroll
+                // position, independent of the saved child controls and presentation state.
+                val visitScroll = key(route) { if (category != null) rememberScrollState() else null }
                 paneState.SaveableStateProvider(route) {
-                    val scroll = rememberScrollState()
+                    val scroll = visitScroll ?: rememberScrollState()
                     val titleMetrics = primaryTitleMetrics(short)
                     val density = LocalDensity.current
                     var localHeaderPx by remember { mutableIntStateOf(0) }
@@ -912,36 +915,44 @@ internal fun EnfoldScreen(
                 else -> false
             }
         }) {
+            val settingsAction = destination == Destination.Settings || inTrash
             val panes: @Composable () -> Unit = {
                 AdaptivePanes(fold, destination, destinationBackwards, ::navigate, selectedRow?.id, listing, detail, settings,
                     searching = searching, selectionDock = selectionDock, reserveRailSelection = reserveRailSelection,
                     dismissDetail = ::closeDetail,
                     add = {
                         when {
-                            destination == Destination.Settings -> aboutDockOpen = true
+                            settingsAction -> {
+                                aboutReturnToTrash = inTrash
+                                aboutDockOpen = true
+                            }
                             inCollections && collection == null -> collectionEditor = ""
                             inCollections -> pickingMembers = true
                             else -> adding = true
                         }
                     },
                     addLabel = when {
-                        destination == Destination.Settings -> R.string.about_action
+                        settingsAction -> R.string.about_action
                         inCollections && collection == null -> R.string.new_collection
                         inCollections -> R.string.add_to_collection_recovery
                         else -> R.string.capture_wall
                     },
-                    addEnabled = destination == Destination.Settings || !state.busy, snackbar = snackbar)
+                    addEnabled = settingsAction || !state.busy, snackbar = snackbar)
             }
             panes()
         }
         if (aboutDockOpen) {
             fun openAboutPage(page: AboutPage) {
                 aboutDockOpen = false
+                if (inTrash) navigate(Destination.Settings)
                 selectedLicense = null
                 settingsCategory = SettingsCategory.About
                 aboutPage = page
             }
-            AboutEnfoldSheet(dismiss = { aboutDockOpen = false },
+            AboutEnfoldSheet(dismiss = {
+                aboutDockOpen = false
+                aboutReturnToTrash = false
+            },
                 openPrivacy = { openAboutPage(AboutPage.Policy) },
                 openLicenses = { openAboutPage(AboutPage.Licenses) })
         }
@@ -1033,16 +1044,12 @@ internal fun EnfoldScreen(
             }
         }
         addingMembership?.let { captureId ->
-            ScrollDialog(stringResource(R.string.collections), { addingMembership = null }) {
-                if (state.library.collections.isEmpty()) Text(stringResource(R.string.no_collections))
-                state.library.collections.forEach { entry ->
-                    val included = state.library.items.any { it.collectionId == entry.id && it.captureId == captureId }
-                    EnfoldOutlinedButton(
-                        enabled = !included && !state.busy,
-                        onClick = { model.setCollectionItem(entry.id, captureId, true); addingMembership = null },
-                    ) { Text(entry.name) }
-                }
-                EnfoldTextButton(onClick = { addingMembership = null }) { Text(stringResource(R.string.cancel)) }
+            CollectionDestinationPicker(
+                choices = collectionDestinations(state.library.collections, state.library.items, setOf(captureId)),
+                busy = state.busy,
+                dismiss = { addingMembership = null },
+            ) { destinations ->
+                model.addCollectionDestinations(destinations) { addingMembership = null }
             }
         }
         val editingCollection = collectionEditor
@@ -1116,25 +1123,14 @@ internal fun EnfoldScreen(
             }
         }
         if (batchCollections && selectingExport) {
-            ScrollDialog(stringResource(R.string.add_to_collection_recovery), { batchCollections = false },
-                allowDismiss = { !state.busy }) {
-                if (state.library.collections.isEmpty()) Text(stringResource(R.string.no_collections))
-                state.library.collections.forEach { group ->
-                    val existing = state.library.items.asSequence().filter { it.collectionId == group.id }
-                        .map { it.captureId }.toSet()
-                    val missing = selectedIds - existing
-                    EnfoldOutlinedButton(enabled = missing.isNotEmpty() && !state.busy,
-                        onClick = {
-                            model.addCollectionItems(group.id, missing) {
-                                batchCollections = false
-                                endSelection()
-                            }
-                        }) {
-                        Text(if (missing.isEmpty()) stringResource(R.string.collection_all_added, group.name) else group.name)
-                    }
-                }
-                EnfoldTextButton(onClick = { batchCollections = false }, enabled = !state.busy) {
-                    Text(stringResource(R.string.cancel))
+            CollectionDestinationPicker(
+                choices = collectionDestinations(state.library.collections, state.library.items, selectedIds),
+                busy = state.busy,
+                dismiss = { batchCollections = false },
+            ) { destinations ->
+                model.addCollectionDestinations(destinations) {
+                    batchCollections = false
+                    endSelection()
                 }
             }
         }
@@ -1328,6 +1324,19 @@ private fun AdaptivePanes(
     // Only the tab's content moves. All layouts share one transition owner and keep their chrome fixed.
     val tabMotion = Modifier.enfoldPageEnter(destination, reverse = reverse, animateInitial = false)
     var rotation by remember { mutableDoubleStateOf(0.0) }
+    val rollAngle = remember { { rotation.toFloat() } }
+    // Trash is a Settings destination, so both use exactly the same chrome identity.
+    val primaryDestination = if (destination == Destination.Trash) Destination.Settings else destination
+    val compactChrome: @Composable (Boolean) -> Unit = { glass ->
+        CompositionLocalProvider(LocalCaptureRoll provides rollAngle) {
+            DestinationBar(primaryDestination, navigate, add, addEnabled, addLabel, glass = glass)
+        }
+    }
+    val railChrome: @Composable (Boolean, Dp) -> Unit = { short, width ->
+        CompositionLocalProvider(LocalCaptureRoll provides rollAngle) {
+            DestinationRail(primaryDestination, short, width, navigate, add, addEnabled, addLabel)
+        }
+    }
     val contentRoll = remember(density.density) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -1375,8 +1384,9 @@ private fun AdaptivePanes(
 
         if (splitPanes && hasSelection) {
             Row(Modifier.offset(y = contentTop).height(contentHeight).fillMaxWidth()) {
-                DestinationRail(destination, short, railWidth, navigate, add, addEnabled, addLabel)
-                Box(Modifier.width(splitStart - railWidth).fillMaxHeight().then(tabMotion), contentAlignment = Alignment.TopEnd) {
+                railChrome(short, railWidth)
+                Box(Modifier.width(splitStart - railWidth).fillMaxHeight().nestedScroll(contentRoll).then(tabMotion),
+                    contentAlignment = Alignment.TopEnd) {
                     Box(Modifier.widthIn(max = 740.dp).fillMaxSize()) {
                         val pane = (splitStart - railWidth).coerceAtMost(740.dp)
                         val columns = adaptiveWorkspace(pane.value.toInt(), expanded = false, short = short,
@@ -1386,7 +1396,8 @@ private fun AdaptivePanes(
                 }
                 if (splitEnd > splitStart) Spacer(Modifier.width(splitEnd - splitStart)) else VerticalDivider()
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                    Box(Modifier.widthIn(max = 760.dp).fillMaxSize().enfoldPageEnter(selectedId ?: "detail")) {
+                    Box(Modifier.widthIn(max = 760.dp).fillMaxSize().nestedScroll(contentRoll)
+                        .enfoldPageEnter(selectedId ?: "detail")) {
                         detail(short, false, dismissDetail)
                         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(EnfoldDesign.large))
                     }
@@ -1438,11 +1449,10 @@ private fun AdaptivePanes(
                         }
                     }
                 }
-                val bodyAboveDock = destination == Destination.Trash
+                // Inset the end of scrollable content, not its viewport: Liquid chrome samples
+                // the actual content under the dock on every primary or nested workspace route.
                 val dockAwareBody: @Composable (Dp, @Composable () -> Unit) -> Unit = { inset, content ->
-                    CompositionLocalProvider(LocalFloatingChromeInset provides if (bodyAboveDock) 0.dp else inset) {
-                        Box(Modifier.fillMaxSize().padding(bottom = if (bodyAboveDock) inset else 0.dp)) { content() }
-                    }
+                    CompositionLocalProvider(LocalFloatingChromeInset provides inset, content = content)
                 }
                 val movingBody: @Composable () -> Unit = {
                     Box(Modifier.fillMaxSize().nestedScroll(contentRoll).then(tabMotion)) {
@@ -1453,7 +1463,7 @@ private fun AdaptivePanes(
                 }
                 if (useRail) {
                     Row(Modifier.fillMaxSize()) {
-                        DestinationRail(destination, short, railWidth, navigate, add, addEnabled, addLabel)
+                        railChrome(short, railWidth)
                         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
                             val inset = if (reserveRailSelection) Editorial.filterBarTouch + 24.dp *
                                 (density.fontScale - 1f).coerceAtLeast(0f) else 0.dp
@@ -1478,11 +1488,7 @@ private fun AdaptivePanes(
                                 .padding(start = EnfoldDesign.large, end = EnfoldDesign.large, bottom = bottom))
                             val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
                             if (!listDetail || !hasSelection || destination == Destination.Settings) {
-                                StableSelectionDock(barModifier, selectionDock) {
-                                    CompositionLocalProvider(LocalCaptureRoll provides { rotation.toFloat() }) {
-                                        DestinationBar(destination, navigate, add, addEnabled, addLabel, glass = true)
-                                    }
-                                }
+                                StableSelectionDock(barModifier, selectionDock) { compactChrome(true) }
                             }
                         }
                     } else {
@@ -1494,11 +1500,7 @@ private fun AdaptivePanes(
                                 .padding(horizontal = EnfoldDesign.large).padding(bottom = inset))
                             val barModifier = Modifier.align(Alignment.BottomCenter).onSizeChanged { barHeight = it.height }
                             if (!listDetail || !hasSelection || destination == Destination.Settings) {
-                                StableSelectionDock(barModifier, selectionDock) {
-                                    CompositionLocalProvider(LocalCaptureRoll provides { rotation.toFloat() }) {
-                                        DestinationBar(destination, navigate, add, addEnabled, addLabel)
-                                    }
-                                }
+                                StableSelectionDock(barModifier, selectionDock) { compactChrome(false) }
                             }
                         }
                     }
@@ -1579,7 +1581,7 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
     modifier: Modifier = Modifier, glass: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val maxBand = if (LocalDensity.current.fontScale >= 1.6f) 356.dp else 310.dp
-    val current by rememberUpdatedState(if (selected == Destination.Trash) Destination.Settings else selected)
+    val current by rememberUpdatedState(selected)
     val move by rememberUpdatedState(navigate)
     val layoutDirection = LocalLayoutDirection.current
     val switchTab = Modifier.pointerInput(layoutDirection) {
@@ -1609,23 +1611,20 @@ private fun DestinationBar(selected: Destination, navigate: (Destination) -> Uni
                 border = if (glass) null else BorderStroke(1.dp, colors.outlineVariant),
                 shadowElevation = if (glass) 0.dp else 2.dp) {
                 val material = if (glass) Modifier.enfoldGlass(colors.surface, colors.outline, { 0f }) else Modifier
-                val tapShield = if (selected == Destination.Settings) Modifier.pointerInput(Unit) {
-                    // Like the shared header, the pill's blank glass must not activate a row behind it.
+                val tapShield = Modifier.pointerInput(Unit) {
+                    // The glass is visual only; its empty padding must not click the content beneath it.
                     detectTapGestures(onTap = {})
-                } else Modifier
+                }
                 Row(material.then(switchTab).then(tapShield).selectableGroup().padding(EnfoldDesign.tiny)) {
                     PrimaryDestinations.forEach { destination ->
-                        val active = destination == selected ||
-                            (selected == Destination.Trash && destination == Destination.Settings)
+                        val active = destination == selected
                         val anchor = if (active) Modifier.testTag(if (glass) "enfold-chrome-glass" else "enfold-chrome-flat")
                             else Modifier
                         DestinationItem(destination, active, { navigate(destination) }, Modifier.weight(1f).then(anchor))
                     }
                 }
             }
-            if (selected != Destination.Trash) {
-                AddButton(CompactDockActionSize, add, enabled, addLabel, selected, glass)
-            }
+            AddButton(CompactDockActionSize, add, enabled, addLabel, selected, glass)
         }
     }
 }
@@ -1638,11 +1637,9 @@ private fun DestinationRail(
     Column(Modifier.width(width).fillMaxHeight().selectableGroup().verticalScroll(rememberScrollState())
         .padding(horizontal = 4.dp, vertical = if (short) EnfoldDesign.small else EnfoldDesign.section),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-        if (selected != Destination.Trash) {
-            AddButton(if (short) 48.dp else 56.dp, add, enabled, addLabel, selected)
-        }
+        AddButton(if (short) 48.dp else 56.dp, add, enabled, addLabel, selected)
         PrimaryDestinations.forEach { destination ->
-            DestinationItem(destination, destination == selected || (selected == Destination.Trash && destination == Destination.Settings),
+            DestinationItem(destination, destination == selected,
                 { navigate(destination) }, Modifier.fillMaxWidth(), showKeyboardFocus = true)
         }
     }
@@ -1792,12 +1789,19 @@ private fun CollectionActionsMenu(
     shown: Boolean, dismiss: () -> Unit, busy: Boolean,
     rename: () -> Unit, export: () -> Unit, delete: () -> Unit,
 ) {
-    DropdownMenu(shown, dismiss) {
-        DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, enabled = !busy,
-            onClick = { dismiss(); rename() })
-        DropdownMenuItem(text = { Text(stringResource(R.string.export_collection)) }, enabled = !busy,
-            onClick = { dismiss(); export() })
-        DropdownMenuItem(text = { Text(stringResource(R.string.delete_collection), color = MaterialTheme.colorScheme.error) },
-            enabled = !busy, onClick = { dismiss(); delete() })
-    }
+    SettingsOverviewMenu(shown, dismiss, listOf(
+        SettingsMenuAction(stringResource(R.string.rename), R.drawable.ic_rename_collection, enabled = !busy) {
+            dismiss()
+            rename()
+        },
+        SettingsMenuAction(stringResource(R.string.export_collection), R.drawable.ic_export_items, enabled = !busy) {
+            dismiss()
+            export()
+        },
+        SettingsMenuAction(stringResource(R.string.delete_collection), R.drawable.ic_nav_trash,
+            enabled = !busy, destructive = true) {
+            dismiss()
+            delete()
+        },
+    ))
 }

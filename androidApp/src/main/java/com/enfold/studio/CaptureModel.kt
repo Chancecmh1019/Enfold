@@ -291,6 +291,9 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun addCollectionItems(collectionId: String, ids: Set<String>, onAdded: () -> Unit) =
         action(onSuccess = onAdded) { store.addCollectionItems(collectionId, ids) }
 
+    fun addCollectionDestinations(destinations: Map<String, Set<String>>, onAdded: () -> Unit) =
+        action(onSuccess = onAdded) { store.addCollectionDestinations(destinations) }
+
     suspend fun activeCaptures(): List<Capture> = withContext(Dispatchers.IO) { store.list(false, "") }
 
     fun refresh() = action(allowBusy = false) {}
@@ -657,7 +660,7 @@ private object CaptureService {
         lateinit var organizer: AutomaticOrganizer
         val webReading = if (BuildConfig.SIDELOAD_AI_DELIVERY) {
             WebReadingService(File(app.noBackupFilesDir, "web-reading"), store, enabled = {
-                com.enfold.studio.design.appearancePreferences(app).getBoolean(EnfoldPreferences.WEB_READING, false)
+                EnfoldPreferences.webReadingEnabled(com.enfold.studio.design.appearancePreferences(app).all)
             }, ready = { row -> organizer.stage(listOf(row)) })
         } else null
         organizer = AutomaticOrganizer(app, store, memory) { row -> webReading?.snapshot(row.id)?.takeUnless { it.partial }?.text.orEmpty() }

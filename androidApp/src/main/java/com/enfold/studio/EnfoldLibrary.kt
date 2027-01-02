@@ -7,7 +7,11 @@ import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.WallIconAction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.draw.clip
+import com.enfold.studio.design.Editorial
+import com.enfold.studio.design.ReferenceChrome
+import com.enfold.studio.design.SettingsOverviewRow
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -48,14 +52,13 @@ internal fun CollectionPicker(
             captures == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
             captures.isEmpty() -> Text(stringResource(R.string.no_items_to_add))
             else -> LazyColumn(Modifier.fillMaxWidth().heightIn(max = 400.dp),
-                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                items(captures, key = { it.id }) { row ->
-                    CaptureCard(row, model, active = row.id in chosen, selecting = true, query = "",
-                        onClick = {
-                            if (!busy) chosen = ArrayList(
-                                if (row.id in chosen) chosen - row.id else chosen + row.id
-                            )
-                        })
+                verticalArrangement = Arrangement.spacedBy(Editorial.join)) {
+                itemsIndexed(captures, key = { _, row -> row.id }) { index, row ->
+                    val selected = row.id in chosen
+                    CollectionCaptureChoice(row, model, selected, enabled = !busy,
+                        shape = Editorial.rowShape(index, captures.lastIndex)) { checked ->
+                        chosen = ArrayList(if (checked) chosen + row.id else chosen - row.id)
+                    }
                 }
             }
         }
@@ -63,6 +66,38 @@ internal fun CollectionPicker(
         EnfoldButton(onClick = { save(valid) }, enabled = valid.isNotEmpty() && !busy,
             modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.save)) }
     }
+}
+
+@Composable
+private fun CollectionCaptureChoice(
+    row: Capture, model: CaptureModel, selected: Boolean, enabled: Boolean,
+    shape: androidx.compose.ui.graphics.Shape, onChange: (Boolean) -> Unit,
+) {
+    val progress = captureTitleProgress(row, model)
+    val title = shownCaptureTitle(row, progress) ?: stringResource(kindLabel(row))
+    val file = row.asset?.let(model::asset)
+    val readableDocument = if (file != null && row.isReadableTextDocument()) EnfoldTextPreview(file) else null
+    val excerpt = sequenceOf(row.searchableOcr(), row.text, readableDocument, row.note, row.transcript())
+        .firstOrNull { !it.isNullOrBlank() && it != title }?.take(768)
+    val thumbnail = file?.takeIf { row.canRecognize() }
+    val icon = when (row.kind) {
+        "image" -> R.drawable.ic_photo
+        "url" -> R.drawable.ic_editorial_link
+        else -> if (row.mime?.startsWith("audio/") == true) R.drawable.ic_mic else R.drawable.ic_editorial_document
+    }
+    SettingsOverviewRow(
+        title, icon, summary = stringResource(R.string.wall_meta, stringResource(kindLabel(row)), wallDate(row.created)),
+        shape = shape, selected = selected, enabled = enabled,
+        modifier = Modifier.toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = onChange),
+        leading = if (thumbnail != null) ({
+            EnfoldMediaPreview(thumbnail, row.kind, row.name,
+                Modifier.size(48.dp).clip(ReferenceChrome.control), cropAspectRatio = 1f)
+        }) else null,
+        supporting = if (excerpt != null) ({
+            Text(excerpt, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        }) else null,
+        trailing = { Checkbox(selected, onCheckedChange = null, enabled = enabled) },
+    )
 }
 
 @Composable

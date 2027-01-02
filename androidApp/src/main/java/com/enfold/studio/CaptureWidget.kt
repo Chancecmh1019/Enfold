@@ -11,22 +11,50 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
+import android.os.Bundle
 import android.os.LocaleList
+import android.util.SizeF
 import android.widget.RemoteViews
 import java.util.concurrent.atomic.AtomicReference
 
 internal const val ACTION_CHOOSE_CAPTURE_PHOTO = "com.enfold.studio.action.CHOOSE_CAPTURE_PHOTO"
 internal const val ACTION_CHOOSE_CAPTURE_FILE = "com.enfold.studio.action.CHOOSE_CAPTURE_FILE"
 
-internal enum class CaptureWidgetSize(val layout: Int) {
-    Small(R.layout.capture_widget), Medium(R.layout.capture_widget_medium), Large(R.layout.capture_widget_large),
+internal enum class CaptureWidgetSize(val layout: Int, val widthDp: Int, val heightDp: Int) {
+    Small(R.layout.capture_widget, 118, 60),
+    Medium(R.layout.capture_widget_medium, 236, 60),
+    Large(R.layout.capture_widget_large, 236, 120);
+
+    // A launcher row can be taller than the nominal 2-row picker minimum.
+    // A compact or wide preset needs more space before switching to a grid.
+    fun minHeightFrom(preset: CaptureWidgetSize): Int =
+        if (this == Large && preset != Large) 160 else heightDp
+
+    companion object {
+        fun bestFit(width: Int, height: Int, fallback: CaptureWidgetSize): CaptureWidgetSize =
+            if (width <= 0 || height <= 0) fallback
+            else entries.lastOrNull { width >= it.widthDp && height >= it.minHeightFrom(fallback) } ?: Small
+    }
 }
 
 open class CaptureWidget : AppWidgetProvider() {
     internal open val size = CaptureWidgetSize.Small
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
-        if (appWidgetIds.isNotEmpty()) manager.updateAppWidget(appWidgetIds, captureViews(context, size))
+        updateInstances(context, manager, appWidgetIds, size)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        super.onAppWidgetOptionsChanged(context, manager, appWidgetId, newOptions)
+        // Android 12+ already picks a fitting RemoteViews from the installed mapping.
+        if (Build.VERSION.SDK_INT < 31) {
+            manager.updateAppWidget(appWidgetId, legacySizedViews(context, newOptions, size))
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -56,13 +84,50 @@ internal fun requestCaptureWidgetPin(context: Context, size: CaptureWidgetSize =
     if (!manager.isRequestPinAppWidgetSupported) return false
     val provider = captureWidgetComponent(context, size)
     updateCapturePreviewsForLocale(context, manager)
+    val preview = Bundle().apply {
+        putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, captureViews(context, size, interactive = false))
+    }
     return try {
-        manager.requestPinAppWidget(provider, null, null)
+        manager.requestPinAppWidget(provider, preview, null)
     } catch (_: IllegalStateException) {
         false
     } catch (_: SecurityException) {
         false
     }
+}
+
+private fun updateInstances(
+    context: Context,
+    manager: AppWidgetManager,
+    ids: IntArray,
+    fallback: CaptureWidgetSize,
+) {
+    if (ids.isEmpty()) return
+    if (Build.VERSION.SDK_INT >= 31) {
+        val layouts = CaptureWidgetSize.entries.associate { size ->
+            SizeF(size.widthDp.toFloat(), size.minHeightFrom(fallback).toFloat()) to captureViews(context, size)
+        }
+        manager.updateAppWidget(ids, RemoteViews(layouts))
+    } else {
+        for (id in ids) {
+            manager.updateAppWidget(id, legacySizedViews(context, manager.getAppWidgetOptions(id), fallback))
+        }
+    }
+}
+
+private fun legacySizedViews(context: Context, options: Bundle, fallback: CaptureWidgetSize): RemoteViews {
+    val landscape = CaptureWidgetSize.bestFit(
+        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH),
+        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+        fallback,
+    )
+    val portrait = CaptureWidgetSize.bestFit(
+        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+        options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
+        fallback,
+    )
+    return if (landscape == portrait) captureViews(context, portrait)
+    else RemoteViews(captureViews(context, landscape), captureViews(context, portrait))
 }
 
 private fun widgetLanguage(context: Context): java.util.Locale {
@@ -118,23 +183,24 @@ private val renderedLanguage = AtomicReference<String?>(null)
 @Synchronized
 private fun updateCapturePreviewsForLocale(context: Context, manager: AppWidgetManager) {
     if (Build.VERSION.SDK_INT < 35) return
-    val language = "system-v2:" + widgetLanguage(context).toLanguageTag()
+    val language = "connected-v3:" + widgetLanguage(context).toLanguageTag()
     val prefs = context.getSharedPreferences("capture-widget-preview", Context.MODE_PRIVATE)
-    if (prefs.getString("published", null) == language) return
     val category = AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN
     for (size in CaptureWidgetSize.entries) {
+        val cacheKey = "published-${size.name}"
+        if (prefs.getString(cacheKey, null) == language) continue
         val provider = captureWidgetComponent(context, size)
-        // Remove an older per-app-language snapshot before publishing the replacement.
-        // If the host is rate-limiting this app, the XML layout remains available.
+        // Remove any old snapshot, so an unavailable or rate-limited host can use the XML preview.
         try {
             manager.removeWidgetPreview(provider, category)
-            manager.setWidgetPreview(provider, category, captureViews(context, size, interactive = false))
+            if (manager.setWidgetPreview(provider, category, captureViews(context, size, interactive = false))) {
+                prefs.edit().putString(cacheKey, language).apply()
+            }
         } catch (_: IllegalArgumentException) {
         } catch (_: SecurityException) {
         } catch (_: IllegalStateException) {
         }
     }
-    prefs.edit().putString("published", language).apply()
 }
 
 internal fun refreshCaptureWidgetLanguage(context: Context) {
@@ -142,7 +208,7 @@ internal fun refreshCaptureWidgetLanguage(context: Context) {
     renderedLanguage.set(widgetLanguage(context).toLanguageTag())
     for (size in CaptureWidgetSize.entries) {
         val ids = manager.getAppWidgetIds(captureWidgetComponent(context, size))
-        if (ids.isNotEmpty()) manager.updateAppWidget(ids, captureViews(context, size))
+        updateInstances(context, manager, ids, size)
     }
     updateCapturePreviewsForLocale(context, manager)
 }

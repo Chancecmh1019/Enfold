@@ -19,6 +19,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import com.enfold.studio.design.EnfoldDesign
+import com.enfold.studio.design.SettingsDetailRow
+import com.enfold.studio.design.SettingsListGroup
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -132,16 +134,21 @@ internal fun ReviewPanel(row: Capture, model: CaptureModel, state: InboxState, i
                     .filter { (_, data) -> data.optString("state") != "rejected" }
                     .map { (other, data) -> other to data.savedEvent() }
                 val reported = reviewConflicts(candidate, eligible.map { it.second }, zoneId).toSet()
-                eligible.filter { it.second in reported }.forEach { (other, event) ->
-                    Text(stringResource(R.string.conflict, other.title, event.date, event.time))
+                val conflicts = eligible.filter { it.second in reported }
+                SettingsListGroup(conflicts.size) { index, shape ->
+                    val (other, event) = conflicts[index]
+                    SettingsDetailRow(stringResource(R.string.conflict, other.title, event.date, event.time),
+                        R.drawable.ic_reminder_clock, shape = shape)
                 }
             }
             if (start == null) Text(stringResource(R.string.fill_ambiguous))
             if (!inline) WallAction(R.string.calendar_review, { confirm = true }, valid && start != null && subject.isNotBlank())
         }
-        audit.filter { it.transcriptCorrection() == null }.forEach { savedAudit ->
-            val item = JSONObject(savedAudit.payload)
-            Text(item.optString("at") + " · " + item.optString("decision"), style = MaterialTheme.typography.bodySmall)
+        val records = audit.filter { it.transcriptCorrection() == null }
+        SettingsListGroup(records.size) { index, shape ->
+            val item = JSONObject(records[index].payload)
+            SettingsDetailRow(item.optString("decision"), R.drawable.ic_editorial_document,
+                detail = item.optString("at"), shape = shape)
         }
         if (!excluded) TrailingFormActions {
             if (!inline) EnfoldTextButton(onClick = { opened = false }) { Text(stringResource(R.string.cancel)) }

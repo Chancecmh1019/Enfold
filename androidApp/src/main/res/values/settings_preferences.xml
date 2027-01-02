@@ -11,5 +11,5 @@
     <string name="settings_protect_screen_help">Ask Android to hide the recent-apps preview and block screenshots and screen sharing in Enfold.</string>
     <string name="settings_app_language">App language</string>
     <string name="settings_app_language_unavailable">This device could not open Android’s app language settings.</string>
-    <string name="settings_replay_intro">Replay introduction</string>
+    <string name="settings_replay_intro">First-launch introduction</string>
 </resources>

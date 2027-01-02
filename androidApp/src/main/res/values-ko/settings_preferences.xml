@@ -12,5 +12,5 @@
     <string name="settings_protect_screen_help">Android에서 최근 앱 미리보기를 숨기고 Enfold 화면의 스크린샷 및 화면 공유를 차단합니다.</string>
     <string name="settings_app_language">앱 언어</string>
     <string name="settings_app_language_unavailable">이 기기에서 Android의 앱 언어 설정을 열 수 없습니다.</string>
-    <string name="settings_replay_intro">앱 소개 다시 보기</string>
+    <string name="settings_replay_intro">첫 실행 안내</string>
 </resources>

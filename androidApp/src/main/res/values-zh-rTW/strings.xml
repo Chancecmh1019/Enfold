@@ -248,6 +248,9 @@
     <string name="screen_capture_failed">未能取得截圖。受保護的畫面無法擷取。</string>
     <string name="screen_capture_preview">截圖預覽</string>
     <string name="screen_capture_note">輸入文字</string>
+    <string name="reminder_capture_detected">儲存時排入提醒：%1$s</string>
+    <string name="reminder_capture_ambiguous">提醒時間不明確，仍可儲存附註。</string>
+    <string name="reminder_capture_source">如要用文字設定提醒，請在儲存附件時於附註輸入，例如「2 小時後提醒我」。</string>
     <string name="screen_capture_save">儲存截圖</string>
     <string name="screen_capture_setup">請新增快速設定圖塊，或選用手機支援的快捷方式。擷取目前畫面時不會開啟收件匣。Android 會在每次擷取前請您確認；備註與麥克風權限皆為選用。</string>
     <string name="screen_capture_add_tile">加入螢幕擷取圖塊</string>

@@ -16,7 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import com.enfold.studio.design.EnfoldFilledTonalButton
+import com.enfold.studio.design.SettingsDetailRow
+import com.enfold.studio.design.SettingsListGroup
 import com.enfold.studio.design.EnfoldTextButton
 
 internal enum class DetailTextKind(val label: Int) {
@@ -125,15 +126,18 @@ internal fun rememberDetailTextActions(
             if (choices.isEmpty()) {
                 Text(stringResource(R.string.detail_text_no_content), style = MaterialTheme.typography.bodyMedium)
             }
-            choices.forEach { choice ->
+            SettingsListGroup(choices.size) { index, shape ->
+                val choice = choices[index]
                 val label = stringResource(choice.kind.label)
-                EnfoldFilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                val icon = if (choice.kind == DetailTextKind.Organized) R.drawable.ic_settings_chip
+                    else R.drawable.ic_settings_scan
+                SettingsDetailRow(label, icon, shape = shape, onClick = {
                     transfer = null
                     when (action) {
                         TransferAction.Copy -> copyText(label, choice.text)
                         TransferAction.Share -> shareText(choice.text)
                     }
-                }) { Text(label) }
+                })
             }
             EnfoldTextButton(modifier = Modifier.fillMaxWidth(), onClick = { transfer = null }) {
                 Text(stringResource(R.string.cancel))

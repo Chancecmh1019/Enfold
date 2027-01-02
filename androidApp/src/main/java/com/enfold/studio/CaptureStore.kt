@@ -196,7 +196,13 @@ internal class CaptureStore(
         syncDirectory(assets)
     }
 
-    suspend fun capture(inputs: List<CaptureInput>, companionNote: String = "", companionVoice: File? = null) = lock.withLock {
+    suspend fun capture(inputs: List<CaptureInput>, companionNote: String = "", companionVoice: File? = null) {
+        captureAndReturn(inputs, companionNote, companionVoice)
+    }
+
+    internal suspend fun captureAndReturn(
+        inputs: List<CaptureInput>, companionNote: String = "", companionVoice: File? = null,
+    ): List<Capture> = lock.withLock {
         require(companionNote.length <= MAX_TEXT)
         require(companionNote.isEmpty() && companionVoice == null || inputs.singleOrNull()?.open != null)
         require(inputs.isNotEmpty() && inputs.size <= 64)
@@ -238,6 +244,7 @@ internal class CaptureStore(
             runCatching { stageNewOrganization(staged) }
             records.insert(staged)
             changed()
+            staged
         } catch (e: Exception) {
             runCatching { reclaim() }
             throw e
@@ -855,6 +862,29 @@ internal class CaptureStore(
             require(records.collections().any { it.id == collectionId })
             ids.forEach { id ->
                 if (records.find(id)?.trashed == false) records.putCollectionItem(CollectionItem(collectionId, id))
+            }
+        }
+        changed()
+    }
+
+    /** Add to all requested folders under one lock and one transaction. */
+    suspend fun addCollectionDestinations(destinations: Map<String, Set<String>>) = lock.withLock {
+        val requests = destinations.filterValues { it.isNotEmpty() }
+        if (requests.isEmpty()) return@withLock
+        records.atomically {
+            val collectionIds = records.collections().mapTo(hashSetOf(), ManualCollection::id)
+            require(collectionIds.containsAll(requests.keys))
+            val activeCaptures = requests.values.flatten().toSet().filterTo(hashSetOf()) { id ->
+                records.find(id)?.trashed == false
+            }
+            val existing = records.collectionItems().filterTo(hashSetOf()) { row ->
+                row.collectionId in requests && row.captureId in activeCaptures
+            }
+            requests.forEach { (collection, ids) ->
+                ids.filter { it in activeCaptures }.forEach { id ->
+                    val row = CollectionItem(collection, id)
+                    if (existing.add(row)) records.putCollectionItem(row)
+                }
             }
         }
         changed()

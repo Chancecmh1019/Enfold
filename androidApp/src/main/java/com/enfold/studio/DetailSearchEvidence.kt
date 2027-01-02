@@ -23,16 +23,20 @@ internal fun DetailSearchEvidence(hits: List<EvidenceHit>) {
         Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
             Text(stringResource(R.string.evidence_matches), Modifier.semantics { heading() },
                 style = MaterialTheme.typography.titleMedium)
-            hits.forEach { hit ->
-                Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                    Text(stringResource(hit.lane.label), style = MaterialTheme.typography.labelLarge)
-                    SelectionContainer {
-                        Column {
-                            Text(hit.quote, style = MaterialTheme.typography.bodyMedium)
-                            Text(stringResource(R.string.evidence_offsets, hit.start, hit.endExclusive),
-                                style = MaterialTheme.typography.bodySmall)
-                            Text(stringResource(R.string.evidence_revision, hit.revision),
-                                style = MaterialTheme.typography.bodySmall)
+            GroupedEvidenceList(hits) { hit, shape ->
+                EvidenceListRow(shape, icon = R.drawable.ic_wall_search) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+                        Text(stringResource(hit.lane.label), style = MaterialTheme.typography.titleSmall)
+                        SelectionContainer {
+                            Column {
+                                Text(hit.quote, style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.evidence_offsets, hit.start, hit.endExclusive),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.evidence_revision, hit.revision),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }

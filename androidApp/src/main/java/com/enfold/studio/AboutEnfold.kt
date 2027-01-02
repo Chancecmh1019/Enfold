@@ -18,8 +18,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.design.EnfoldDesign
-import com.enfold.studio.design.EnfoldFilledTonalButton
-import com.enfold.studio.design.EnfoldOutlinedButton
+import com.enfold.studio.design.SettingsDetailRow
+import com.enfold.studio.design.SettingsListGroup
 
 @Composable
 internal fun AboutEnfoldSheet(
@@ -45,16 +45,14 @@ internal fun AboutEnfoldSheet(
             Text(stringResource(R.string.enfold_version, version),
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center)
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                EnfoldFilledTonalButton(onClick = openPrivacy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.privacy_policy), textAlign = TextAlign.Center)
-                }
-                EnfoldOutlinedButton(onClick = openLicenses, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.third_party_licenses), textAlign = TextAlign.Center)
-                }
-                if (replayIntro != null) EnfoldOutlinedButton(onClick = { dismiss(); replayIntro() },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(stringResource(R.string.settings_replay_intro), textAlign = TextAlign.Center)
+            SettingsListGroup(if (replayIntro == null) 2 else 3) { index, shape ->
+                when (index) {
+                    0 -> SettingsDetailRow(stringResource(R.string.privacy_policy), R.drawable.ic_settings_privacy,
+                        emphasized = true, shape = shape, onClick = openPrivacy)
+                    1 -> SettingsDetailRow(stringResource(R.string.third_party_licenses), R.drawable.ic_editorial_document,
+                        shape = shape, onClick = openLicenses)
+                    else -> SettingsDetailRow(stringResource(R.string.settings_replay_intro), R.drawable.ic_enfold_about,
+                        shape = shape, onClick = { dismiss(); replayIntro?.invoke() })
                 }
             }
         }

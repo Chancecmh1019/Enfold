@@ -248,6 +248,9 @@
     <string name="screen_capture_failed">No screenshot is available. Protected screens cannot be captured.</string>
     <string name="screen_capture_preview">Screenshot preview</string>
     <string name="screen_capture_note">Enter text</string>
+    <string name="reminder_capture_detected">Reminder on save: %1$s</string>
+    <string name="reminder_capture_ambiguous">The reminder time is unclear. You can still save the note.</string>
+    <string name="reminder_capture_source">To schedule from text, use the attachment note. For example: Remind me in 2 hours.</string>
     <string name="screen_capture_save">Save screenshot</string>
     <string name="screen_capture_setup">Add the Quick Settings tile or choose a supported phone shortcut. Enfold captures the current screen without opening Inbox. Android asks for consent for every capture. Notes and microphone access are optional.</string>
     <string name="screen_capture_add_tile">Add screen capture tile</string>

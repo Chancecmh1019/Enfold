@@ -1,5 +1,8 @@
 package com.enfold.studio
 
+import com.enfold.studio.design.SettingsDetailRow
+import com.enfold.studio.design.SettingsListGroup
+
 import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
@@ -109,21 +112,11 @@ internal fun ThirdPartyLicenses(selectedId: String?, select: (String) -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
                 Text(stringResource(label), Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleMedium)
-                group.forEachIndexed { index, entry ->
-                    Surface(onClick = { select(entry.id) }, modifier = Modifier.fillMaxWidth(),
-                        shape = com.enfold.studio.design.Editorial.rowShape(index, group.lastIndex),
-                        color = MaterialTheme.colorScheme.surfaceContainer) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.large, vertical = EnfoldDesign.medium),
-                            horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                            Column(Modifier.weight(1f)) {
-                                Text(entry.name, style = MaterialTheme.typography.titleSmall)
-                                Text(entry.kind ?: stringResource(entry.kindLabel),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_editorial_forward), null)
-                        }
-                    }
+                SettingsListGroup(group.size) { index, shape ->
+                    val entry = group[index]
+                    SettingsDetailRow(entry.name, R.drawable.ic_editorial_document,
+                        detail = entry.kind ?: stringResource(entry.kindLabel), shape = shape,
+                        onClick = { select(entry.id) })
                 }
             }
         }

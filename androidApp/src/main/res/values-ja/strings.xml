@@ -243,6 +243,9 @@
     <string name="screen_capture_failed">スクリーンショットを取得できませんでした。保護された画面は撮影できません。</string>
     <string name="screen_capture_preview">スクリーンショットのプレビュー</string>
     <string name="screen_capture_note">テキストを入力</string>
+    <string name="reminder_capture_detected">保存時に通知を設定：%1$s</string>
+    <string name="reminder_capture_ambiguous">通知する時刻を特定できません。メモはそのまま保存できます。</string>
+    <string name="reminder_capture_source">テキストから通知を設定するには、添付ファイルのメモに「2時間後に通知してください」などと入力してください。</string>
     <string name="screen_capture_save">スクリーンショットを保存</string>
     <string name="screen_capture_setup">クイック設定タイルを追加するか、端末が対応するショートカットをお選びください。受信トレイを開かずに現在の画面をキャプチャします。キャプチャのたびに Android の確認が必要です。メモとマイクの使用は任意です。</string>
     <string name="screen_capture_add_tile">スクリーンショットのタイルを追加</string>

@@ -39,7 +39,7 @@ internal data class EnfoldPreferences(
     val dynamic: Boolean = true,
     val glass: Boolean = true,
     val secure: Boolean = false,
-    val webReading: Boolean = false,
+    val webReading: Boolean = BuildConfig.SIDELOAD_AI_DELIVERY,
 ) {
     fun deviceColorsEnabled(sdk: Int): Boolean = dynamic && sdk >= 31
     fun glassAllowed(sdk: Int): Boolean = glass && sdk >= 31
@@ -51,13 +51,18 @@ internal data class EnfoldPreferences(
         const val SECURE = "secure_screen"
         const val WEB_READING = "web_reading"
 
-        fun decode(values: Map<String, *>): EnfoldPreferences = EnfoldPreferences(
-            theme = EnfoldThemeMode.entries.firstOrNull { it.value == values[THEME] } ?: EnfoldThemeMode.System,
-            dynamic = values[DYNAMIC] as? Boolean ?: true,
-            glass = values[GLASS] as? Boolean ?: true,
-            secure = values[SECURE] as? Boolean ?: false,
-            webReading = values[WEB_READING] as? Boolean ?: false,
-        )
+        /** Only the network-enabled APK offers this feature. Absent is distinct from a saved opt-out. */
+        fun webReadingEnabled(values: Map<String, *>, networkBuild: Boolean = BuildConfig.SIDELOAD_AI_DELIVERY): Boolean =
+            networkBuild && (WEB_READING !in values || values[WEB_READING] == true)
+
+        fun decode(values: Map<String, *>, networkBuild: Boolean = BuildConfig.SIDELOAD_AI_DELIVERY): EnfoldPreferences =
+            EnfoldPreferences(
+                theme = EnfoldThemeMode.entries.firstOrNull { it.value == values[THEME] } ?: EnfoldThemeMode.System,
+                dynamic = values[DYNAMIC] as? Boolean ?: true,
+                glass = values[GLASS] as? Boolean ?: true,
+                secure = values[SECURE] as? Boolean ?: false,
+                webReading = webReadingEnabled(values, networkBuild),
+            )
     }
 }
 
