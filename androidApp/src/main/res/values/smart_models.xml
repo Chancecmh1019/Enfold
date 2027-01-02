@@ -9,9 +9,6 @@
     <string name="smart_model_downloads">Choose an organization model</string>
     <string name="smart_model_one">Choose at most one. Text is organized on this device; file size is not a guarantee of memory use, speed, or accuracy.</string>
     <string name="smart_model_nonplay">App downloads require the Google Play edition with AI model packs. This installation cannot download them.</string>
-    <string name="smart_model_lfm_detail">A lightweight multilingual instruction model. Suitable for testing note summaries and simple formats, but check dates, figures and Traditional Chinese details.</string>
-    <string name="smart_model_granite_detail">A compact IBM instruction model for summarizing documents and producing structured text. The largest file here; mobile speed and Traditional Chinese quality still need validation.</string>
-    <string name="smart_model_realigned_detail">The smallest download here. A community adaptation of Qwen for multilingual prompts. Earlier Enfold previews used it; neutrality and faithfulness are not guaranteed.</string>
     <string name="smart_model_size_format">Model file: %1$s</string>
     <string name="smart_model_active">In use</string>
     <string name="smart_model_not_selected">No organization model is selected.</string>
@@ -27,10 +24,8 @@
     <string name="smart_model_checking">Checking the downloaded model file…</string>
     <string name="smart_model_problem_request">Google Play could not start or finish this download. Please retry.</string>
     <string name="smart_model_space">There is not enough free space for this model.</string>
-    <string name="smart_model_problem_remove">The old model was not removed. Another model was not downloaded.</string>
     <string name="smart_model_problem_integrity">The downloaded file did not match the verified model. It will not be used.</string>
     <string name="smart_model_confirm_title">Download %1$s</string>
-    <string name="smart_model_replace_confirm">Remove the previous organization model before downloading %1$s. Your saved captures stay on this device.</string>
     <string name="smart_model_download_confirm">Google Play will download a model file of about %1$s. Enfold will verify the file before using it.</string>
     <string name="smart_model_remove_confirm">Remove %1$s from this device. Your saved captures are not affected.</string>
     <string name="smart_model_problem_inference">The model did not pass a basic on-device check. It will not be used. Check available memory or choose another model.</string>
@@ -41,4 +36,21 @@
     <string name="smart_model_intro_background">You may continue setup while the model downloads. Check its status in Settings.</string>
     <string name="smart_model_recheck">Check again</string>
     <string name="smart_model_problem_memory">Download complete. There is not enough free memory to check this model yet. The file is still available.</string>
+    <string name="smart_model_lfm25_26b_detail">Liquid AI’s multilingual model for extracting key details, grouping information, and organizing long documents.</string>
+    <string name="smart_model_granite_detail">IBM’s multilingual instruction model for document summaries and structured extraction of dates, amounts, and action items.</string>
+    <string name="smart_model_lfm2_700m_detail">Liquid AI’s lightweight multilingual model for quick sorting, short titles, and brief summaries of notes or screenshots.</string>
+    <string name="smart_model_gemma3_1b_detail">Google’s multilingual text model for writing titles, condensing notes, and summarizing everyday documents.</string>
+    <string name="smart_model_lfm2_12b_detail">Liquid AI’s multilingual instruction model for grouping related notes and extracting structured details from short documents.</string>
+    <string name="smart_model_recommended">Recommended</string>
+    <string name="smart_model_activate">Use this model</string>
+    <string name="smart_model_activate_title">Use %1$s</string>
+    <string name="smart_model_legacy_note">Older models no longer run. You can remove their downloaded files without affecting your captures.</string>
+    <string name="smart_model_remove_legacy">Remove older file: %1$s</string>
+    <string name="smart_model_replace_confirm">The current model stays in use until the replacement is ready. Enfold then removes the previous model. Your saved captures are not affected.</string>
+    <string name="smart_model_problem_remove">Enfold could not remove the downloaded model file. You can retry without affecting your captures.</string>
+    <string name="smart_model_gemma_terms">Read Gemma terms</string>
+    <string name="smart_model_gemma_terms_web">Open official Gemma terms</string>
+    <string name="smart_model_gemma_policy">Read the prohibited use policy</string>
+    <string name="smart_model_gemma_accept">I agree to the Gemma Terms of Use and the prohibited use policy.</string>
+    <string name="smart_model_terms_required">Accept the Gemma terms before using this model.</string>
 </resources>
