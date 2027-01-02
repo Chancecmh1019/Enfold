@@ -119,5 +119,3 @@ jobs:
             androidApp/build/outputs/bundle/release/SHA256SUMS.txt
           if-no-files-found: error
 
-  organizer-eligible-models:
-    uses: ./.github/workflows/organizer-supplemental-models.yml
