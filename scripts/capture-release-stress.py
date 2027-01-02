@@ -40,6 +40,22 @@ def deliver_text(text):
         raise RuntimeError(f"Android rejected a synthetic share: {result}")
 
 
+def wait_for_tail(text):
+    # The scrolling Inbox can retain its visible anchor as new rows arrive
+    # above it. Expose the newest rows before asserting the final share.
+    _, height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
+    for _ in range(8):
+        tree = ui.snapshot()
+        if text in review.labels(tree):
+            return
+        band = review.inbox_hit_band(tree, height)
+        if band:
+            top, bottom = band
+            ui.swipe_fraction(0.52, (top + 0.18 * (bottom - top)) / height,
+                              0.52, (top + 0.87 * (bottom - top)) / height, duration=270)
+    ui.wait_labels(text)
+
+
 def restart():
     ui.shell("am", "force-stop", ui.PACKAGE)
     if ui.shell("sh", "-c", f"pidof {ui.PACKAGE} || true"):
@@ -68,7 +84,9 @@ def export_backup():
     ui.poll("Android Save dialog", save_picker, seconds=50)
     tree = ui.snapshot()
     roots = ui.matching(tree, ("Show roots", "Open navigation drawer", "顯示根目錄", "開啟導覽匣"), exact=False)
-    if any(ui.click_node(node) for node in roots):
+    already_downloads = any(node.get("resource-id", "").endswith(":id/breadcrumb_text")
+                            for node in ui.matching(tree, ("Downloads", "下載")))
+    if not already_downloads and any(ui.click_node(node) for node in roots):
         downloads = ui.poll("Downloads root", lambda: ui.matching(ui.snapshot(), ("Downloads", "下載")), seconds=30)
         if not any(ui.click_node(node) for node in downloads):
             raise RuntimeError("The Downloads root could not be selected.")
@@ -101,14 +119,14 @@ def run(apk, output):
         for value in values:
             deliver_text(value)
         original.extend(values)
-        ui.wait_labels(values[-1])
+        wait_for_tail(values[-1])
         print(f"Delivered burst {batch + 1}; last note is visible.", flush=True)
         if batch != 2:
             restart()
-            ui.wait_labels(values[-1])
+            wait_for_tail(values[-1])
 
     restart()
-    ui.wait_labels(original[-1])
+    wait_for_tail(original[-1])
     package_bytes = export_backup()
     with zipfile.ZipFile(io.BytesIO(package_bytes)) as backup:
         manifest = json.loads(backup.read("manifest.json"))
