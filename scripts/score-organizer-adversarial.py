@@ -1,0 +1,36 @@
+"""Aggregate the paired synthetic organizer benchmark; fail on incomplete coverage."""
+import collections
+import json
+import math
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+expected_count = int(sys.argv[2])
+rows = collections.defaultdict(dict)
+for line in path.read_text(encoding="utf-8").splitlines():
+    row = json.loads(line)
+    profile, case = row["profile"], row["id"]
+    assert case not in rows[profile], (profile, case)
+    rows[profile][case] = row
+assert set(rows) == {"current", "focused"}
+assert rows["current"].keys() == rows["focused"].keys()
+assert len(rows["current"]) == expected_count
+for profile, entries in sorted(rows.items()):
+    group = list(entries.values())
+    expected = sum(r["expected"] for r in group)
+    tp = sum(r["correct"] for r in group)
+    fp = sum(r["noise"] for r in group)
+    duration = sorted(r["elapsed_ms"] for r in group)
+    print(profile, json.dumps({
+        "documents": len(group),
+        "precision": round(tp / max(tp + fp, 1), 4),
+        "recall": round(tp / max(expected, 1), 4),
+        "exact_documents": sum(r["correct"] == r["expected"] and not r["noise"] and not r["invalid"] for r in group),
+        "clean_abstentions": sum(not r["expected"] and not r["noise"] and not r["invalid"] for r in group),
+        "invalid_windows": sum(r["invalid"] for r in group),
+        "windows": sum(r["prompts"] for r in group),
+        "output_tokens": sum(r["output_tokens"] for r in group),
+        "p50_ms": duration[math.ceil(.50 * len(duration)) - 1],
+        "p95_ms": duration[math.ceil(.95 * len(duration)) - 1],
+    }))

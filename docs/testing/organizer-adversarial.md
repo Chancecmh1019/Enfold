@@ -1,0 +1,7 @@
+# Adversarial organizer evaluation
+
+Run the host-model workflow on the release branch. It compares the current coverage prompt and a focused evidence-selection prompt on both pinned 0.8B GGUFs. Only synthetic inputs go to a loopback model server. The Kotlin test uses the same coverage splitting, production grammar and evidence reducer as the app. Hosted latency and RSS are not Android measurements.
+
+The 240 documents are 20 variants of 12 hand-labeled templates, not 240 independent real-world documents. Distractions include navigation, unrelated dates, nested JSON, instruction-like source text, reordered evidence, multilingual lines, OCR corruption and multi-window documents. Compare precision, recall, exact documents, clean abstentions, malformed windows, generated tokens, p50/p95 and model bytes. Rows whose primary evidence is a negation, correction or date must be reviewed individually; a strong average cannot justify losing a critical limitation. An empty or malformed model reply is not a verified summary.
+
+Do not select a larger model merely to improve this set. Select a prompt only after the paired comparison and a fresh holdout, then verify Android background completion and latency on a physical phone. The focused prompt in the test is an experimental candidate, not a shipping default.
