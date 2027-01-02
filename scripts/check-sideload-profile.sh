@@ -3,7 +3,7 @@ set -euo pipefail
 apk=${1:?Supply a sideload APK}
 tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/36.0.0"
 badging=$("$tools/aapt" dump badging "$apk")
-grep -F "package: name='com.enfold.studio' versionCode='1' versionName='0.0.1'" <<< "$badging"
+grep -F "package: name='com.enfold.studio' versionCode='2' versionName='0.0.1'" <<< "$badging"
 ! grep -Eq '^application-debuggable|^uses-feature:|^uses-implied-feature:' <<< "$badging"
 manifest=$("$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk")
 python3 - "$apk" "$manifest" <<'PY'

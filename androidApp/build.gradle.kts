@@ -77,7 +77,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionName = "0.0.1"
-        versionCode = 1
+        versionCode = 2
         buildConfigField("String", "PERF_REVISION", "\"$perfRevision\"")
         buildConfigField("boolean", "PLAY_AI_DELIVERY", includePlayAi.toString())
         buildConfigField("boolean", "SIDELOAD_AI_DELIVERY", includeSideloadAi.toString())

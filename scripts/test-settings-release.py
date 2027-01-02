@@ -16,7 +16,7 @@ spec.loader.exec_module(guard)
 class GuardTest(unittest.TestCase):
     def manifest(self):
         a = guard.ANDROID
-        root = ET.Element("manifest", {"package": guard.APP, a + "versionCode": "1", a + "versionName": "0.0.1"})
+        root = ET.Element("manifest", {"package": guard.APP, a + "versionCode": "2", a + "versionName": "0.0.1"})
         ET.SubElement(root, "uses-sdk", {a + "minSdkVersion": "26", a + "targetSdkVersion": "36"})
         for permission in guard.PERMISSIONS:
             ET.SubElement(root, "uses-permission", {a + "name": permission})
@@ -81,7 +81,7 @@ class GuardTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 guard.check_manifest(manifest)
         manifest = self.manifest()
-        manifest.set(a + "versionCode", "2")
+        manifest.set(a + "versionCode", "3")
         with self.assertRaises(ValueError):
             guard.check_manifest(manifest)
         manifest = self.manifest()

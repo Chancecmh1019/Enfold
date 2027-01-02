@@ -33,7 +33,7 @@ from zipfile import ZipFile
 manifest = ET.parse(sys.argv[1]).getroot()
 ns = "{http://schemas.android.com/apk/res/android}"
 assert manifest.get("package") == "com.enfold.studio"
-assert manifest.get(ns + "versionCode") == "1"
+assert manifest.get(ns + "versionCode") == "2"
 assert manifest.get(ns + "versionName") == "0.0.1"
 sdk = manifest.find("uses-sdk")
 assert sdk.get(ns + "minSdkVersion") == "26"

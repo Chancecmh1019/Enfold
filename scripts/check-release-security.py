@@ -20,6 +20,7 @@ EXPORTED_REQUIRED = {
     ("activity", APP + ".MainActivity"): None,
     ("activity-alias", APP + ".ScreenCaptureShortcut"): None,
     ("service", APP + ".ScreenCaptureTile"): TILE_PERMISSION,
+    ("service", APP + ".OrganizerJobService"): "android.permission.BIND_JOB_SERVICE",
     ("service", APP + ".TextCaptureTile"): TILE_PERMISSION,
 }
 EXPORTED_OPTIONAL = {
@@ -75,7 +76,7 @@ def expected_permissions(mode):
 def check_release_security(root, mode):
     require(mode in ("offline", "sideload", "play-web", "play-ai"), "Unknown release distribution mode")
     require(root.tag == "manifest" and root.get("package") == APP, "Unexpected release package")
-    require(attr(root, "versionName") == "0.0.1" and attr(root, "versionCode") == "1",
+    require(attr(root, "versionName") == "0.0.1" and attr(root, "versionCode") == "2",
             "Unexpected release version")
     require(attr(root, "sharedUserId") is None, "Unexpected shared Android user ID")
     actual = {attr(node, "name") for node in root if node.tag.startswith("uses-permission")}

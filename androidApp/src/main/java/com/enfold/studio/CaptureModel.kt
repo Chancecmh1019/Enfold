@@ -638,6 +638,7 @@ internal data class InboxState(
 )
 
 internal fun sharedCaptureStore(app: Application): CaptureStore = CaptureService.get(app).store
+internal fun sharedAutomaticOrganizer(app: Application): AutomaticOrganizer = CaptureService.get(app).organizer
 
 /** One database and one derived-work dispatcher for every activity in this process. */
 private object CaptureService {
