@@ -22,4 +22,12 @@ class CaptureTitleTest {
         assertEquals("Collection overview", effectiveCaptureTitle("2176.png", "2176.png", null, done))
         assertEquals("My notes", effectiveCaptureTitle("My notes", "2176.png", null, done))
     }
+
+    @org.junit.Test fun titleSkeletonOnlyReplacesAMissingTitleWhileGenerating() {
+        val pending = CaptureTitleProgress(title = null, working = true)
+        org.junit.Assert.assertTrue(showCaptureTitlePlaceholder(null, pending))
+        org.junit.Assert.assertFalse(showCaptureTitlePlaceholder("My title", pending))
+        org.junit.Assert.assertFalse(showCaptureTitlePlaceholder(null, pending.copy(working = false)))
+        org.junit.Assert.assertFalse(showCaptureTitlePlaceholder(null, null))
+    }
 }

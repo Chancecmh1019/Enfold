@@ -123,10 +123,12 @@ internal fun CaptureCard(row: Capture, model: CaptureModel, active: Boolean, sel
                 cropAspectRatio = if (featured) Editorial.featureMediaRatio else null)
             Column(Modifier.padding(if (featured) Editorial.edge else EnfoldDesign.medium),
                 verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                if (visibleTitle != null) {
+                if (showCaptureTitlePlaceholder(visibleTitle, progress)) {
+                    CaptureTitlePlaceholder(height = if (featured) 32.dp else 24.dp)
+                } else if (visibleTitle != null) {
                     Text(visibleTitle,
                         style = if (featured) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
-                        fontWeight = if (progress?.working == true) FontWeight.Normal else FontWeight.Bold,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 preview?.takeIf { it.isNotBlank() && it != visibleTitle && (rich || !media) }?.let {

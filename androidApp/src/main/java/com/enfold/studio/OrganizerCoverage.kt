@@ -213,6 +213,7 @@ internal object CoverageOrganizer {
     suspend fun run(
         source: CompleteOrganizerSource, fallbackTitle: String, deadlinesFirst: Boolean,
         report: (OrganizerCoverage) -> Unit, referenceDate: LocalDate = LocalDate.of(2000, 1, 1),
+        synthesizeTitle: (suspend (List<OrganizerTitleEvidence>) -> String?)? = null,
         infer: suspend (OrganizerWindow) -> OrganizedDoc,
     ): OrganizedDoc {
         report(source.coverage(0))
@@ -220,6 +221,7 @@ internal object CoverageOrganizer {
         val claimed = hashSetOf<List<Int>>()
         val types = linkedSetOf<OrganizedType>()
         val titles = linkedSetOf<String>()
+        val titleEvidence = mutableListOf<OrganizerTitleEvidence>()
         source.windows.forEachIndexed { index, window ->
             currentCoroutineContext().ensureActive()
             if (window.core.any { it.raw.isNotBlank() }) {
@@ -228,6 +230,8 @@ internal object CoverageOrganizer {
                 if (draft.sections.isNotEmpty()) {
                     types += draft.type
                     if (draft.title.isNotBlank()) titles += draft.title
+                    val excerpt = draft.evidence.firstOrNull() ?: window.core.first { it.raw.isNotBlank() }.raw
+                    titleEvidence += OrganizerTitleEvidence(draft.title, excerpt)
                 }
                 for (section in draft.sections) for (item in section.items.sortedBy { it.sourceLineId }) {
                     if (!claimed.add(item.sourceIds)) continue
@@ -244,8 +248,11 @@ internal object CoverageOrganizer {
         val sections = groups.map { (heading, items) ->
             OrganizedSection(heading, items.sortedBy { it.sourceLineId })
         }.let { if (deadlinesFirst) it.sortedBy { it.heading != OrganizedHeading.Time.token } else it }
-        // A local headline from one window alone does not represent a multi-window item.
-        val title = titles.singleOrNull()?.takeIf { source.windows.size == 1 } ?: fallbackTitle
-        return OrganizedDoc(types.singleOrNull() ?: OrganizedType.Other, title, sections)
+        // A headline from an individual window does not represent the whole item.
+        val title = if (source.windows.size == 1) titles.singleOrNull() else if (sections.isNotEmpty()) {
+            synthesizeTitle?.invoke(titleEvidence)
+        } else null
+        currentCoroutineContext().ensureActive()
+        return OrganizedDoc(types.singleOrNull() ?: OrganizedType.Other, title?.takeIf(String::isNotBlank) ?: fallbackTitle, sections)
     }
 }

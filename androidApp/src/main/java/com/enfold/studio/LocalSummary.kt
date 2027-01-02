@@ -104,7 +104,7 @@ internal object LocalSummary {
                     result.resumeWith(runCatching {
                         val response = nativeSummarize(file.path, prompt, cancelled, window.core.size, true,
                             format == OrganizerPromptFormat.Lfm, Runnable { }, 90_000L, timing.native,
-                            CoverageOrganizer.selectableMask(window)) ?: return@runCatching false
+                            CoverageOrganizer.selectableMask(window), false) ?: return@runCatching false
                         CoverageOrganizer.readWindow(response.decodeToString(throwOnInvalidSequence = true),
                             window, source, locale)
                         true
@@ -188,6 +188,18 @@ internal object LocalSummary {
         }
     }
 
+    suspend fun overallTitle(
+        context: Context, evidence: List<OrganizerTitleEvidence>, locale: Locale,
+        phase: (OrganizerPhase) -> Unit,
+    ): String? = kotlinx.coroutines.withTimeoutOrNull(35_000L) {
+        try {
+            summarize(context, emptyList(), locale, titleEvidence = evidence, phase = phase)
+                .title.takeIf(String::isNotBlank)
+        } catch (_: OrganizerFailure) {
+            null
+        }
+    }
+
     suspend fun summarize(
         context: Context, excerpts: List<String>, locale: Locale,
         organizerContext: OrganizerContext = OrganizerContext(),
@@ -195,12 +207,13 @@ internal object LocalSummary {
         structure: List<OrganizerLine>? = null,
         coverage: Pair<CompleteOrganizerSource, OrganizerWindow>? = null,
         force: Boolean = false,
+        titleEvidence: List<OrganizerTitleEvidence>? = null,
         phase: (OrganizerPhase) -> Unit,
     ): OrganizerDraft = withContext(Dispatchers.IO) {
         val start = perfNow()
         suspend fun run(): OrganizerDraft {
             timing.queueMs = perfMs(start)
-            return runInference(context, excerpts, locale, organizerContext, phase, timing, structure, coverage, force)
+            return runInference(context, excerpts, locale, organizerContext, phase, timing, structure, coverage, force, titleEvidence)
         }
         try {
             phase(OrganizerPhase.Preparing)
@@ -237,6 +250,7 @@ internal object LocalSummary {
         context: Context, excerpts: List<String>, locale: Locale,
         organizerContext: OrganizerContext, phase: (OrganizerPhase) -> Unit, timing: InferenceTiming,
         structure: List<OrganizerLine>?, coverage: Pair<CompleteOrganizerSource, OrganizerWindow>?, force: Boolean,
+        titleEvidence: List<OrganizerTitleEvidence>?,
     ): OrganizerDraft = withTimeout(150_000L) {
         unavailable(context)?.let { throw OrganizerFailure(it) }
         if (!hasInferenceMemory(context)) throw OrganizerFailure(R.string.organizer_memory)
@@ -251,13 +265,14 @@ internal object LocalSummary {
         } catch (_: Exception) {
             throw OrganizerFailure(R.string.organizer_model_read_failed)
         }
-        require(excerpts.isNotEmpty())
+        require(excerpts.isNotEmpty() || !titleEvidence.isNullOrEmpty())
         suspendCancellableCoroutine { result ->
             val cancelled = AtomicBoolean(false)
             result.invokeOnCancellation { cancelled.set(true) }
             result.resumeWith(runCatching {
                 val started = android.os.SystemClock.elapsedRealtime()
-                val prompt = if (coverage != null)
+                val prompt = if (titleEvidence != null) OverallOrganizerTitle.prompt(titleEvidence, locale)
+                    else if (coverage != null)
                     CoverageOrganizer.prompt(coverage.second, locale, organizerContext.preferences + organizerContext.spellings, force)
                     else if (structure == null) RecoveredOrganizer.prompt(excerpts, locale, organizerContext)
                     else StructuredPrompt.build(structure, chineseInstructions = true,
@@ -268,7 +283,8 @@ internal object LocalSummary {
                 val bytes = nativeSummarize(
                     file.path, adaptOrganizerPrompt(prompt, format), cancelled, coverage?.second?.core?.size ?: structure?.size ?: excerpts.size,
                     coverage != null || structure != null, format == OrganizerPromptFormat.Lfm, Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) },
-                    nativeBudgetMs, timing.native, coverage?.let { CoverageOrganizer.selectableMask(it.second) } ?: 0,
+                    if (titleEvidence != null) 25_000L else nativeBudgetMs, timing.native,
+                    coverage?.let { CoverageOrganizer.selectableMask(it.second) } ?: 0, titleEvidence != null,
                 ) ?: throw OrganizerFailure(
                     when {
                         timing.native[10] == 10L -> R.string.organizer_output_failed
@@ -278,7 +294,9 @@ internal object LocalSummary {
                 )
                 runCatching {
                     val output = bytes.decodeToString(throwOnInvalidSequence = true).trim()
-                    if (coverage != null) {
+                    if (titleEvidence != null) {
+                        OrganizerDraft(OverallOrganizerTitle.read(output, titleEvidence, locale).orEmpty(), "general", emptyList())
+                    } else if (coverage != null) {
                         val doc = CoverageOrganizer.readWindow(output, coverage.second, coverage.first, locale)
                         OrganizerDraft(doc.title, "general", doc.evidence, doc)
                     } else if (structure == null) RecoveredOrganizer.read(output, excerpts, locale, organizerContext)
@@ -307,7 +325,7 @@ internal object LocalSummary {
 
     private external fun nativeSummarize(
         path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int, structured: Boolean,
-        prependBos: Boolean, modelReady: Runnable, budgetMs: Long, telemetry: LongArray, coverageMask: Int,
+        prependBos: Boolean, modelReady: Runnable, budgetMs: Long, telemetry: LongArray, coverageMask: Int, titleOnly: Boolean,
     ): ByteArray?
 }
 
