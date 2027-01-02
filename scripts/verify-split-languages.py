@@ -47,10 +47,13 @@ ui.wait_labels("收件匣", "收藏集")
 ui.shell("am", "start", "-W", "-n", ui.ACTIVITY, "-a", "android.intent.action.SEND",
          "-t", "text/plain", "--es", "android.intent.extra.TEXT", fixture)
 ui.wait_labels("收件匣", fixture)
-for locale, inbox in [("zh-TW", "收件匣"), ("en", "Inbox"), ("ja", "受信トレイ"), ("ko", "받은 편지함")]:
+for locale, inbox in [("zh-TW", "收件匣"), ("en", "Inbox"), ("ja", "受信トレイ"), ("ko", "받은편지함")]:
     ui.shell("cmd", "locale", "set-app-locales", ui.PACKAGE, "--user", "0", "--locales", locale)
     ui.shell("am", "force-stop", ui.PACKAGE)
     ui.start_app()
+    first = ui.wait_labels(inbox)
+    if fixture not in review.labels(first):
+        ui.tap_label(inbox)
     ui.wait_labels(inbox, fixture)
     ui.tap_label(fixture)
 
