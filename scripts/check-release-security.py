@@ -32,9 +32,13 @@ PRIVATE_PROVIDERS = {
 PLAY_EXTRACTION_SERVICE = "com.google.android.play.core.assetpacks.AssetPackExtractionService"
 PLAY_FOREGROUND_SERVICE = "com.google.android.play.core.assetpacks.ExtractionForegroundService"
 PLAY_SESSION_RECEIVER = "com.google.android.play.core.assetpacks.SessionStateBroadcastReceiver"
+PLAY_WORK_JOB = "androidx.work.impl.background.systemjob.SystemJobService"
+PLAY_WORK_DIAGNOSTICS = "androidx.work.impl.diagnostics.DiagnosticsReceiver"
 PLAY_EXPORTS = {
     ("service", PLAY_EXTRACTION_SERVICE): None,
     ("receiver", PLAY_SESSION_RECEIVER): "android.permission.INSTALL_PACKAGES",
+    ("service", PLAY_WORK_JOB): "android.permission.BIND_JOB_SERVICE",
+    ("receiver", PLAY_WORK_DIAGNOSTICS): "android.permission.DUMP",
 }
 COMPONENT_TAGS = frozenset(("activity", "activity-alias", "service", "receiver", "provider"))
 
@@ -60,7 +64,11 @@ def expected_permissions(mode):
     if mode in ("sideload", "play-web", "play-ai"):
         extra.add("android.permission.INTERNET")
     if mode == "play-ai":
-        extra.add("android.permission.FOREGROUND_SERVICE_DATA_SYNC")
+        extra.update({
+            "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+            "android.permission.ACCESS_NETWORK_STATE",
+            "android.permission.WAKE_LOCK",
+        })
     return COMMON_PERMISSIONS | extra
 
 

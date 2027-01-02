@@ -93,5 +93,8 @@ and [User Data policy](https://support.google.com/googleplay/android-developer/a
   encrypted in transit, not shared onward. Reconcile the exact Play Console
   declarations with the resolved SDKs and active tracks. The delivery library
   adds the `dataSync` foreground-service capability for pack extraction.
+  The SDK's AndroidX WorkManager dependency also uses the normal
+  `WAKE_LOCK` and `ACCESS_NETWORK_STATE` permissions during scheduled delivery.
+  Neither permission grants access to captures or prompts.
 - **Android backup:** Application-level Android backup is disabled. User-chosen
   exports may land in a cloud document provider under that provider's terms.

@@ -62,7 +62,9 @@ anything, change the signing key or approve licensing.
 The pinned AI Delivery library contains no uses-permission declarations in its
 own AAR. Its Play Asset Delivery 2.3.0 dependency adds
 `android.permission.FOREGROUND_SERVICE` and
-`android.permission.FOREGROUND_SERVICE_DATA_SYNC`. This profile requires an explicit build flag acknowledging the Play-only permission
+`android.permission.FOREGROUND_SERVICE_DATA_SYNC`. Its WorkManager dependency
+also uses the normal `WAKE_LOCK` and `ACCESS_NETWORK_STATE` permissions. Preserve
+them only for the Play AI build so network constraints work during delivery. This profile requires an explicit build flag acknowledging the Play-only permission
 and disclosure change. The main release workflow applies this profile. Inspect the actual merged manifest of the signed bundle
 before accepting the profile. Do not suppress these permissions just to make
 an offline APK check pass.

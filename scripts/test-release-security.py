@@ -39,6 +39,10 @@ class ReleaseSecurityTest(unittest.TestCase):
                                           A + "enabled": "false", A + "foregroundServiceType": "dataSync"})
             ET.SubElement(app, "receiver", {A + "name": security.PLAY_SESSION_RECEIVER,
                                            A + "exported": "true", A + "permission": "android.permission.INSTALL_PACKAGES"})
+            ET.SubElement(app, "service", {A + "name": security.PLAY_WORK_JOB,
+                                          A + "exported": "true", A + "permission": "android.permission.BIND_JOB_SERVICE"})
+            ET.SubElement(app, "receiver", {A + "name": security.PLAY_WORK_DIAGNOSTICS,
+                                           A + "exported": "true", A + "permission": "android.permission.DUMP"})
         return root, app
 
     def test_release_profiles(self):
@@ -55,6 +59,21 @@ class ReleaseSecurityTest(unittest.TestCase):
         service.set(A + "enabled", "true")
         with self.assertRaisesRegex(ValueError, "must be disabled"):
             security.check_release_security(root, "play-ai")
+
+    def test_play_background_workers_require_system_permissions(self):
+        for component in (security.PLAY_WORK_JOB, security.PLAY_WORK_DIAGNOSTICS):
+            with self.subTest(component=component):
+                root, app = self.manifest("play-ai")
+                node = next(n for n in app if n.get(A + "name") == component)
+                node.attrib.pop(A + "permission")
+                with self.assertRaisesRegex(ValueError, "Unexpected protection"):
+                    security.check_release_security(root, "play-ai")
+
+    def test_side_profile_rejects_play_worker_permissions(self):
+        root, _ = self.manifest("sideload")
+        ET.SubElement(root, "uses-permission", {A + "name": "android.permission.WAKE_LOCK"})
+        with self.assertRaisesRegex(ValueError, "permission drift"):
+            security.check_release_security(root, "sideload")
 
     def test_offline_permission_drift_rejected(self):
         root, _ = self.manifest("sideload")

@@ -110,7 +110,9 @@ android {
     }
     if (includePlayWebReading || includePlayAi) {
         buildTypes.getByName("release").buildConfigField("boolean", "PLAY_WEB_READING", "true")
-        sourceSets.getByName("release").manifest.srcFile("src/playWebReading/AndroidManifest.xml")
+        sourceSets.getByName("release").manifest.srcFile(
+            if (includePlayAi) "src/playAi/AndroidManifest.xml" else "src/playWebReading/AndroidManifest.xml",
+        )
     }
     if (speechPreview) {
         sourceSets.getByName("preview").assets.srcDir("src/speechPreview/assets")
