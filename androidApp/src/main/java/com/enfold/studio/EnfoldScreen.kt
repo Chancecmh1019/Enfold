@@ -1706,7 +1706,7 @@ private fun AddButton(size: Dp, add: () -> Unit, enabled: Boolean, addLabel: Int
         Destination.Inbox -> R.drawable.ic_wall_add
     }
     val caption = when (displayed) {
-        Destination.Settings, Destination.Trash -> R.string.about_action
+        Destination.Settings, Destination.Trash -> R.string.about_dock_caption
         else -> if (displayed == target && addLabel == R.string.add_to_collection_recovery)
             R.string.collection_add_short else R.string.inbox_add_short
     }
