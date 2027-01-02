@@ -422,7 +422,7 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel, allowSource: B
         }
         result != null -> {
             Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card,
-                color = colors.surfaceContainer,
+                color = colors.surface,
                 border = BorderStroke(1.dp, colors.outlineVariant)) {
                 Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                     val category = when (result.category) {

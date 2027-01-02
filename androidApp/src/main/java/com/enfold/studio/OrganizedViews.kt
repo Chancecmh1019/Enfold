@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
@@ -76,7 +77,10 @@ internal fun OrganizedCards(
     var selectedSource by rememberSaveable { mutableStateOf<Int?>(null) }
     val showSource: (OrganizedItem) -> Unit = { selectedSource = it.sourceLineId }
 
-    Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
+    Surface(
+        Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surface,
+        border = BorderStroke(1.dp, colors.outlineVariant),
+    ) {
         Column(
             Modifier.padding(EnfoldDesign.large),
             verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
