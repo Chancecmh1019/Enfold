@@ -17,6 +17,7 @@ esac
 java -jar "$tool" validate --bundle="$aab"
 config=$(java -jar "$tool" dump config --bundle="$aab")
 grep -F PAGE_ALIGNMENT_16K <<< "$config"
+python3 -B "$root/check-bundle-language-splits.py" <<< "$config"
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT
 java -jar "$tool" dump manifest --bundle="$aab" > "$manifest"

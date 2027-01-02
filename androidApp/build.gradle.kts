@@ -83,6 +83,12 @@ android {
         buildConfigField("boolean", "SIDELOAD_AI_DELIVERY", includeSideloadAi.toString())
         buildConfigField("boolean", "PLAY_WEB_READING", "false")
     }
+    // The in-app picker must work offline after Google Play installs only the base language.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
     val releaseStore = providers.environmentVariable("ENFOLD_RELEASE_STORE_FILE")
     val releasePassword = providers.environmentVariable("ENFOLD_KEYSTORE_PASSWORD")
     if (releaseStore.isPresent) {
