@@ -9,7 +9,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_PACK = 1_500_000_000
-MAX_TOTAL = 4_000_000_000
+GEMMA_NOTICE = "Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms"
 
 
 def sha256(path):
@@ -23,14 +23,14 @@ def manifest():
 
 def metadata_errors(entries):
     errors = []
-    expected = {"play_lfm", "play_granite", "play_realigned", "play_speech"}
+    expected = {"play_lfm25_26b", "play_granite_dense", "play_lfm2_700m", "play_gemma3_1b", "play_lfm2_12b", "play_speech"}
     if len(entries) != len(expected) or {item["pack"] for item in entries} != expected:
         errors.append("Unexpected, duplicate, or missing pack.")
-    if sum(item["bytes"] for item in entries) >= MAX_TOTAL:
-        errors.append("Pinned pack payloads exceed the conservative cumulative size limit.")
     owners = {}
     for item in entries:
         pack = item["pack"]
+        if item.get("licenseKind") not in ("lfm", "apache", "gemma") or not item.get("attribution"):
+            errors.append(f"{pack}: missing attribution or unexpected license.")
         for name in [item["file"], *item["legal"]]:
             if name in owners:
                 errors.append(f"Duplicate bundle asset {name}: {owners[name]} and {pack}.")
@@ -72,6 +72,8 @@ def payload_errors(item):
     notice = notice_file.read_text(encoding="utf-8")
     if item["source"] not in notice or item["revision"] not in notice:
         return [f"{pack}: NOTICE.txt must identify the pinned source and revision."]
+    if item["licenseKind"] == "gemma" and GEMMA_NOTICE not in notice:
+        return [f"{pack}: required Gemma distribution notice is missing."]
     return []
 
 

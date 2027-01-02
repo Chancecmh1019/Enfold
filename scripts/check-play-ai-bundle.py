@@ -44,7 +44,8 @@ with ZipFile(path) as bundle:
     assert not any(name.startswith("base/assets/") and (name.endswith(".gguf") or
                    name.endswith("vosk-model-small-cn-0.22.zip")) for name in names)
     verify_native_page_size(bundle, names)
-    assert sum(info.file_size for info in bundle.infolist()) < 4_000_000_000, "Bundle exceeds size preflight"
+    total_compressed = sum(info.compress_size for info in bundle.infolist())
+    print(f"Total compressed AAB entry bytes: {total_compressed:,}.", flush=True)
     for item in entries:
         pack = item["pack"]
         expected_assets = {f"{pack}/assets/{name}" for name in [item["file"], *item["legal"]]}
@@ -58,6 +59,8 @@ with ZipFile(path) as bundle:
         assert hashlib.sha256(bundle.read(f"{pack}/assets/{item['legal'][0]}")).hexdigest() == item["licenseSha256"], pack
         notice = bundle.read(f"{pack}/assets/{item['legal'][1]}").decode("utf-8")
         assert item["source"] in notice and item["revision"] in notice, pack
+        if item["licenseKind"] == "gemma":
+            assert "Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms" in notice, pack
         pack_manifest = subprocess.check_output(["java", "-jar", tool, "dump", "manifest",
                                                  f"--bundle={path}", f"--module={pack}"])
         delivery = ET.fromstring(pack_manifest).find(f"{DIST}module/{DIST}delivery")
@@ -65,3 +68,4 @@ with ZipFile(path) as bundle:
         compressed = sum(bundle.getinfo(name).compress_size for name in actual)
         assert compressed < 1_500_000_000, (pack, compressed)
         print(f"Verified {pack}: {item['mode']}, {item['bytes']:,} model bytes, {compressed:,} compressed pack bytes.")
+    assert total_compressed < 4_000_000_000, "The bundle exceeds the conservative 4 GB compressed AI delivery preflight. Verify all generated download sizes before publishing."

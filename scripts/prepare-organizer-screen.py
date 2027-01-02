@@ -10,20 +10,12 @@ root = Path(__file__).resolve().parents[1]
 candidate, out = sys.argv[1:3]
 out = Path(out)
 out.mkdir(parents=True, exist_ok=True)
-play_models = json.loads((root / "gradle/play-ai-inputs.json").read_text())
 catalog = json.loads((root / "docs/testing/model-screen-inputs.json").read_text())
 extra = root / "docs/testing/political-model-inputs.json"
 if extra.exists():
     additions = json.loads(extra.read_text())
     assert not (set(catalog) & set(additions))
     catalog.update(additions)
-for name, pack, template, terms in [
-    ("realigned", "play_realigned", "qwen", "Apache-2.0"),
-    ("lfm", "play_lfm", "chatml", "Liquid LFM 1.0 License"),
-    ("granite", "play_granite", "granite", "Apache-2.0"),
-]:
-    catalog[name] = dict(next(item for item in play_models if item["pack"] == pack),
-                         format=template, license=terms)
 model = catalog[candidate]
 size = model["bytes"]
 assert 10_000_000 < size < 1_495_000_000, "Prescreen against the conservative raw-file budget"

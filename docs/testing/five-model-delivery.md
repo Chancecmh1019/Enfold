@@ -1,0 +1,9 @@
+# Five-model delivery verification
+
+The Play build stages one on-demand AI pack per licensed organizer model, plus the existing install-time speech pack. This keeps organizer weights out of the base APK and never initiates an organizer download simply because a device installed the app. Sideload uses the same pinned model files via HTTPS; no signing, GitHub Release, or Play upload is performed by unsigned verification.
+
+`gradle/play-ai-inputs.json` pins the exact weights assessed in the 25-variant comparison. Pack validation verifies the manifest, delivery mode, payload size, payload checksum, license hash, notice, native page alignment, and aggregate compressed ZIP entry size. This final value is a conservative local bound, not the Play Console's generated download measurement. The specific Play for On-device AI guide publishes a 1.5 GB compressed per-pack limit and 4 GB cumulative app-size limit. Recheck the uploaded internal-test bundle in Play Console before publishing.
+
+Gemma 3 redistribution must satisfy the [Gemma Terms of Use](https://gemma.ai/resources/terms) including Section 3.2. The full terms are packaged, and the pack carries the required notice and upstream quantization attribution. The automatic signed AAB and artifact steps run only when the repository owner has explicitly enabled the `ENFOLD_GEMMA_DISTRIBUTION_REVIEWED` Actions variable after reviewing the obligations. An unsigned verification run does not set this variable or publish the included weights. Existing Liquid AI and Play foreground-service review requirements remain in effect.
+
+Verify package `com.enfold.studio`, version `0.0.1 (2)`, and both startup/settings before merging. Play Console installation, mobile-data confirmation, and physical handset memory behavior are separate verification items.

@@ -165,7 +165,7 @@ android {
             else -> "src/offlineAi/java"
         }
     }
-    if (includePlayAi) assetPacks += setOf(":play_lfm", ":play_granite", ":play_realigned", ":play_speech")
+    if (includePlayAi) assetPacks += setOf(":play_lfm25_26b", ":play_granite_dense", ":play_lfm2_700m", ":play_gemma3_1b", ":play_lfm2_12b", ":play_speech")
     if (includeLocalAi || reAlignedPreview || includePlayAi || includeSideloadAi) {
         if (includeLocalAi) assetPacks += setOf(":local_ai")
         if (reAlignedPreview) {
