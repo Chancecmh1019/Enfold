@@ -9,3 +9,7 @@ Do not select a larger model merely to improve this set. Select a prompt only af
 ## Independent evidence gate
 
 The holdout has 24 new templates, four evidence/noise placements per template, and separate distractors. Evaluate category errors and critical evidence separately from line overlap: correct text filed under the wrong heading is not an exact result. Compare unsupported time headings, critical misses (changes, negation and costs), and noise before and after the app's evidence reducer. Use the sweep to shortlist, not the holdout to train repeatedly. The scheduled host test does not verify Android process lifetime. A separate 13+ window test asserts the reducer does not publish until all windows are available and never reruns a checkpointed window.
+
+## Hybrid candidate and acceptance
+
+The ledger candidate uses exact evidence for bounded coherent documents and the grounded small-model prompt for ambiguous or long inputs. It reports how often it avoids the model so mixed-pipeline quality is never presented as model-only quality. The candidate must reach at least 80% precision and 80% recall on independently labeled documents; unsupported time headings and critical reversals are separately disqualifying. Repeated variants of a template are not independent real documents. Before enabling a candidate, also audit ambiguous examples with plausible unrelated prose and confirm long-window behavior, not just the short extractive route.

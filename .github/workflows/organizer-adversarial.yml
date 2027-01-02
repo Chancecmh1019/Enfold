@@ -53,6 +53,7 @@ jobs:
       - name: Compare paired prompts and grade original evidence
         env:
           ENFOLD_EVAL_ENDPOINT: http://127.0.0.1:18327/completion
+          ENFOLD_EVAL_PROFILES: 'current,ledger'
           ENFOLD_EVAL_SET: ${{ inputs.suite || 'holdout' }}
         run: |
           set -euo pipefail
@@ -87,7 +88,7 @@ jobs:
           curl -fsS http://127.0.0.1:18327/health
           ./gradlew --no-daemon --max-workers=2 :androidApp:testDebugUnitTest \
             --tests 'com.enfold.studio.OrganizerAdversarialBenchmarkTest'
-          python3 scripts/score-organizer-adversarial.py "$ENFOLD_EVAL_REPORT" "$expected" | tee "$work/summary.txt"
+          python3 scripts/score-organizer-adversarial.py "$ENFOLD_EVAL_REPORT" "$expected" "$ENFOLD_EVAL_PROFILES" | tee "$work/summary.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

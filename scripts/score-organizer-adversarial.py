@@ -13,7 +13,8 @@ for line in path.read_text(encoding="utf-8").splitlines():
     profile, case = row["profile"], row["id"]
     assert case not in rows[profile], (profile, case)
     rows[profile][case] = row
-assert set(rows) == {"current", "focused", "grounded"}
+profiles = set(sys.argv[3].split(",")) if len(sys.argv) > 3 else {"current", "focused", "grounded"}
+assert "current" in profiles and len(profiles) >= 2 and set(rows) == profiles
 assert all(entries.keys() == rows["current"].keys() for entries in rows.values())
 assert len(rows["current"]) == expected_count
 for profile, entries in sorted(rows.items()):
@@ -24,6 +25,7 @@ for profile, entries in sorted(rows.items()):
     duration = sorted(r["elapsed_ms"] for r in group)
     print(profile, json.dumps({
         "documents": len(group),
+        "extractive_routes": sum(r.get("extractive_route", False) for r in group),
         "precision": round(tp / max(tp + fp, 1), 4),
         "recall": round(tp / max(expected, 1), 4),
         "exact_documents": sum(r["correct"] == r["expected"] and not r["noise"] and not r["invalid"]

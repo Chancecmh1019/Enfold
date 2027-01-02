@@ -266,7 +266,7 @@ internal object CoverageOrganizer {
     )
     private fun isDecoration(value: String, web: Boolean): Boolean {
         val line = value.trim()
-        return uiDecoration.matches(line) || publicationTime.matches(line) ||
+        return OrganizerSignals.isInterfaceLine(line) || uiDecoration.matches(line) || publicationTime.matches(line) ||
             line.startsWith("<|im_") || line.startsWith("{") && allOutputFields.all(line::contains) ||
             line.startsWith("推薦閱讀｜") ||
             web && webBoilerplate(line)
@@ -336,6 +336,62 @@ internal object CoverageOrganizer {
             }
         }
         return excerpts
+    }
+
+    // A short, coherent source needs no paraphrase. Keep all of its exact evidence
+    // and let the model handle longer or ambiguous sources instead.
+    private val detachedAd = Regex("""^(?:廣告|廣告訊息|贊助內容|advertisement|sponsored)\s*[:：]""", RegexOption.IGNORE_CASE)
+    private val placeCue = Regex(
+        """(?:地點|地點在|地點為|集合地點|入場口|入口|候車|服務臺|服務台|会場|受付|窓口|[一二三四五六七八九0-9]樓|(?:東|西|南|北|正|側)門|\b(?:location|venue|entrance|platform)\b|[0-9]층)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val deadlineCue = Regex("""截止|期限|到期|時開始|前交|日前|前辦理|開始|締切|時まで|시까지|시작합니다|\b(?:deadline|by|opens?)\b""", RegexOption.IGNORE_CASE)
+    private val directTask = Regex("""^(?:記得|請帶|請攜帶|請備妥|準備物|準備물|please bring|submit|bring|remember)\b|^(?:記得|請帶|請攜帶|請備妥|準備物|出門前|준비물)""", RegexOption.IGNORE_CASE)
+    private val correction = Regex(
+        """改到|改為|更正|撤銷|沒有取消|延期|暫停|不在.{0,12}範圍|未(?:公布|核准|確認)|不(?:提供|包含|適用|代表)|禁止|勿|(?:不是).{1,32}(?:而是|元|時間)|(?:できません|不要ですが|ではなく)|(?:취소|않았습니다|없습니다)|\b(?:not|no longer|only|cancelled|rescheduled)\b""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    fun compactEvidenceDraft(
+        source: CompleteOrganizerSource, fallbackTitle: String, referenceDate: LocalDate,
+    ): OrganizedDoc? {
+        val content = source.lines.mapIndexedNotNull { index, raw ->
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty() || isDecoration(trimmed, source.webDocument) || detachedAd.containsMatchIn(trimmed)) null
+            else index + 1 to raw
+        }
+        if (content.isEmpty()) return OrganizedDoc(OrganizedType.Other, fallbackTitle, emptyList())
+        if (content.size > 8 || content.sumOf { it.second.length } > 900) return null
+        val first = content.first()
+        val hasHeading = content.size >= 2 && first.second.trim().let {
+            it.length in 4..24 && !sentenceSeparator.containsMatchIn(it) &&
+                OrganizerSignals.facts(it, referenceDate).isEmpty() &&
+                !placeCue.containsMatchIn(it) && !directTask.containsMatchIn(it) && !correction.containsMatchIn(it)
+        }
+        val body = if (hasHeading) content.drop(1) else content
+        val groups = linkedMapOf<String, MutableList<OrganizedItem>>()
+        for ((id, text) in body) {
+            val facts = OrganizerSignals.facts(text, referenceDate)
+            val negative = negation.containsMatchIn(text) || correction.containsMatchIn(text)
+            val time = facts.any { it.kind == OrganizerFactKind.Date || it.kind == OrganizerFactKind.Time }
+            val heading = when {
+                negative -> "warning"
+                time && deadlineCue.containsMatchIn(text) -> "time"
+                facts.any { it.kind == OrganizerFactKind.Amount } -> "cost"
+                placeCue.containsMatchIn(text) || facts.any { it.kind == OrganizerFactKind.Address } -> "place"
+                directTask.containsMatchIn(text) -> "key" // A source excerpt must not schedule an action.
+                time -> "time"
+                else -> "key"
+            }
+            // No speculative synthesis on fragmented OCR or ambiguous disconnected labels.
+            if (facts.isEmpty() && !negative && !sentenceSeparator.containsMatchIn(text) &&
+                !placeCue.containsMatchIn(text) && !directTask.containsMatchIn(text)) return null
+            if (text.count(Char::isLetterOrDigit) < 4) return null
+            groups.getOrPut(heading, ::mutableListOf).add(OrganizedItem(text, id, facts, listOf(id)))
+        }
+        return OrganizedDoc(if (source.webDocument) OrganizedType.Article else OrganizedType.Other,
+            if (hasHeading) first.second.trim() else fallbackTitle,
+            groups.map { (heading, items) -> OrganizedSection(heading, items) })
     }
 
     suspend fun run(
