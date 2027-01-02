@@ -589,6 +589,23 @@ def exercise_language_picker(output, shots, prefix):
                                         (title, *LANGUAGE_LABELS)))
 
 
+def capture_setup_motion(output, prefix, activate, destination):
+    previous_scale = ui.shell("settings", "get", "global", "animator_duration_scale").strip()
+    ui.shell("settings", "put", "global", "animator_duration_scale", "4")
+    try:
+        activate()
+        for frame in range(3):
+            (output / f"{prefix}-motion-{frame + 1}.png").write_bytes(
+                ui.adb("exec-out", "screencap", "-p", binary=True))
+            time.sleep(0.06)
+        ui.wait_labels(*destination)
+    finally:
+        if previous_scale in ("", "null"):
+            ui.shell("settings", "delete", "global", "animator_duration_scale")
+        else:
+            ui.shell("settings", "put", "global", "animator_duration_scale", previous_scale)
+
+
 def exercise_first_run(output, shots, *, approve=False):
     prefix = "intro-granted" if approve else "intro"
     def stage(key, title, *required):
@@ -644,21 +661,9 @@ def exercise_first_run(output, shots, *, approve=False):
         shots.append(screenshot_overlay(output, "intro-replay-first-note.png", ("語音筆記", "取消")))
         ui.tap_label("取消")
     else:
-        # Sample the actual route transition from the 8/8 action, not the previous guide step.
-        previous_scale = ui.shell("settings", "get", "global", "animator_duration_scale").strip()
-        ui.shell("settings", "put", "global", "animator_duration_scale", "4")
-        try:
-            ui.tap_label("進入收件匣")
-            for frame in range(3):
-                (output / f"intro-inbox-motion-{frame + 1}.png").write_bytes(
-                    ui.adb("exec-out", "screencap", "-p", binary=True))
-                time.sleep(0.06)
-            ui.wait_labels("收件匣", "收藏集", SETTINGS)
-        finally:
-            if previous_scale in ("", "null"):
-                ui.shell("settings", "delete", "global", "animator_duration_scale")
-            else:
-                ui.shell("settings", "put", "global", "animator_duration_scale", previous_scale)
+        # Sample the route transition from the final action, not an internal guide step.
+        capture_setup_motion(output, "intro-inbox", lambda: ui.tap_label("進入收件匣"),
+                             ("收件匣", "收藏集", SETTINGS))
     ui.wait_labels("收件匣", "收藏集", SETTINGS)
 
 
@@ -1028,10 +1033,9 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
                 exercise_first_run(output, shots)
                 ui.tap_label(SETTINGS)
                 open_about_from_dock()
-                ui.tap_reachable("初始畫面啟動介紹")
-                shots.append(screenshot_overlay(output, "intro-replayed-launch.png", ("開始",)))
-                ui.tap_label("開始")
-                ui.wait_labels("選擇語言")
+                capture_setup_motion(output, "intro-replay", lambda: ui.tap_reachable("初始畫面啟動介紹"),
+                                     ("選擇語言",))
+                shots.append(screenshot_overlay(output, "intro-replayed-guide.png", ("選擇語言",)))
                 exercise_first_run(output, shots, approve=True)
                 ui.tap_label("搜尋")
                 empty = ui.wait_labels("搜尋", "目前沒有可搜尋的項目")

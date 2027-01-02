@@ -54,10 +54,7 @@ class MainActivity : ComponentActivity() {
             persistEnfoldPreferences(introPreferences, current, change(current))
             reloadPreferences()
         },
-        replayIntro = {
-            introVisible = true
-            launchScene = EnfoldLaunchScene.FirstRun
-        },
+        replayIntro = { introVisible = true },
     )
     private var launchScene by mutableStateOf<EnfoldLaunchScene?>(null)
     private var introVisible by mutableStateOf(false)
