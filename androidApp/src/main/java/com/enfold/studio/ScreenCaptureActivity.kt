@@ -275,11 +275,10 @@ private fun ScreenReview(frame: ScreenFrame, model: ScreenReviewModel, microphon
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val proposal = remember(model.note) { model.reminderProposal() }
+    val noticeText = model.reminderNotice?.let { stringResource(it) }
     LaunchedEffect(model.sent) {
         if (model.sent) {
-            model.reminderNotice?.let { notice ->
-                Toast.makeText(context.applicationContext, context.getString(notice), Toast.LENGTH_LONG).show()
-            }
+            noticeText?.let { Toast.makeText(context.applicationContext, it, Toast.LENGTH_LONG).show() }
             outward.animateTo(1f)
             exit()
         }
