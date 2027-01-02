@@ -451,13 +451,10 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel, allowSource: B
                     Text(stringResource(R.string.organizer_key_points), Modifier.semantics { heading() },
                         style = MaterialTheme.typography.titleSmall)
                     SelectionContainer {
-                        Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                            result.evidence.forEach { excerpt ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                                    Text("•", color = colors.primary)
-                                    val formatted = remember(excerpt) { GeneratedChineseText.organizerInput(excerpt) }
-                                    Text(formatted, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                                }
+                        GroupedEvidenceList(result.evidence) { excerpt, shape ->
+                            EvidenceListRow(shape, icon = R.drawable.ic_editorial_document) {
+                                val formatted = remember(excerpt) { GeneratedChineseText.organizerInput(excerpt) }
+                                Text(formatted, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             }
                         }
                     }
@@ -517,6 +514,12 @@ private fun OrganizerImmediateFacts(row: Capture, worker: AutomaticOrganizer) {
         verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
         Text(stringResource(R.string.organized_facts_heading), Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleSmall)
-        facts.forEach { fact -> SelectionContainer { Text(fact.text) } }
+        GroupedEvidenceList(facts) { fact, shape ->
+            EvidenceListRow(shape, icon = R.drawable.ic_editorial_document) {
+                SelectionContainer(Modifier.weight(1f)) {
+                    Text(fact.text, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
     }
 }
