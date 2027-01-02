@@ -1,0 +1,90 @@
+name: Release resilience stress
+
+on:
+  push:
+    branches: [review/release-stress, 'fix/smart-model-*', main]
+    paths:
+      - 'androidApp/**'
+      - 'scripts/capture-release-stress.py'
+      - '.github/workflows/release-stress.yml'
+  pull_request:
+    paths:
+      - 'androidApp/**'
+      - 'scripts/capture-release-stress.py'
+      - '.github/workflows/release-stress.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-resilience:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Compile strict harness and build offline release
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/capture-release-stress.py
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
+          ./gradlew --no-daemon --max-workers=2 \
+            -PenfoldLocalAi=false -PenfoldReAlignedTest=false -PenfoldSpeechTest=false \
+            :androidApp:assembleRelease
+          bash scripts/check-apk.sh androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
+      - name: Sign a temporary emulator copy with a disposable key
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/settings-test-signing.XXXXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          ENFOLD_SETTINGS_TEST_PASS=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+          export ENFOLD_SETTINGS_TEST_PASS
+          keytool -genkeypair -alias disposable-settings-review -keystore "$work/test.p12" \
+            -storetype PKCS12 -storepass:env ENFOLD_SETTINGS_TEST_PASS \
+            -dname 'CN=Disposable Settings Emulator' -keyalg RSA -keysize 2048 -validity 1
+          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$apksigner" sign --ks "$work/test.p12" --ks-key-alias disposable-settings-review \
+            --ks-pass env:ENFOLD_SETTINGS_TEST_PASS --key-pass env:ENFOLD_SETTINGS_TEST_PASS \
+            --v1-signing-enabled false --v4-signing-enabled false \
+            --out "$RUNNER_TEMP/enfold-settings-emulator.apk" \
+            androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
+          "$apksigner" verify --min-sdk-version 26 "$RUNNER_TEMP/enfold-settings-emulator.apk"
+      - name: Enable hardware virtualization
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          test -r /dev/kvm && test -w /dev/kvm
+      - name: Verify offline share bursts, forced restart and original backup
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          cores: 2
+          emulator-boot-timeout: 420
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: >-
+            python3 -B scripts/capture-release-stress.py
+            "$RUNNER_TEMP/enfold-settings-emulator.apk" build/release-stress
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success()
+        with:
+          name: Enfold-release-stress
+          path: build/release-stress/release-stress.json
+          if-no-files-found: error

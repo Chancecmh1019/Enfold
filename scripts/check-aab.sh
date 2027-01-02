@@ -18,6 +18,7 @@ grep -F PAGE_ALIGNMENT_16K <<< "$config"
 manifest=$(mktemp)
 trap 'rm -f -- "$manifest"' EXIT
 java -jar "$tool" dump manifest --bundle="$aab" > "$manifest"
+python3 -B "$root/check-release-security.py" offline "$manifest"
 python3 - "$manifest" "$aab" "$root/../androidApp/src/main/assets/privacy.json" <<'PY'
 from pathlib import Path
 import sys

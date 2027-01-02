@@ -2,11 +2,18 @@
 set -euo pipefail
 apk=${1:?Supply an APK}
 mode=${2:-offline}
+verification=${3:-}
+case "$verification" in ""|--release) ;; *) echo "Unknown verification scope" >&2; exit 2 ;; esac
 case "$mode" in offline|sideload) ;; *) echo "Unknown APK check mode" >&2; exit 2 ;; esac
 tools="${ANDROID_HOME:?Set ANDROID_HOME}/build-tools/36.0.0"
 "$tools/zipalign" -c -P 16 -v 4 "$apk"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+if [[ "$verification" == --release ]]; then
+    root=$(cd "$(dirname "$0")" && pwd)
+    "${ANDROID_HOME}/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" > "$work/release-manifest.xml"
+    python3 -B "$root/check-release-security.py" "$mode" "$work/release-manifest.xml"
+fi
 unzip -q "$apk" -d "$work"
 # Android's 16 KB page-size target applies to 64-bit ABIs. ZIP alignment is
 # still checked above for every uncompressed native library, including 32-bit.

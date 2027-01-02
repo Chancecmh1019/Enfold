@@ -49,7 +49,7 @@ jobs:
           ./gradlew --no-daemon --max-workers=2 -PenfoldSideloadAi=true \
             :androidApp:assembleRelease :androidApp:testDebugUnitTest :androidApp:lintRelease
           apk=androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
-          bash scripts/check-apk.sh "$apk" sideload
+          bash scripts/check-apk.sh "$apk" sideload --release
           bash scripts/check-sideload-profile.sh "$apk"
       - name: Sign only the reviewed main APK
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -76,7 +76,7 @@ jobs:
           printf '%s\n' "$checked"
           signer=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$checked")
           test "$signer" = '31077f1c6556a64a9c8fb70014324252e02cb9b17a9c271f5f7e1a32ee9b3ffa'
-          bash scripts/check-apk.sh "$out" sideload
+          bash scripts/check-apk.sh "$out" sideload --release
           bash scripts/check-sideload-profile.sh "$out"
           (cd build/sideload && sha256sum Enfold-0.0.1-sideload.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
