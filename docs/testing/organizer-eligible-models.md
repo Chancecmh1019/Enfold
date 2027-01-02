@@ -14,3 +14,11 @@ cases are cancellation, order total, mixed-language logistics and UI-only text.
 
 These are tests on the draft branch, not bundled models, a Play manifest change,
 or a new production default. Host performance is not handset performance.
+
+## Expansion after the source audit
+
+The follow-up compares eight newly pinned eligible variants, without rerunning the
+original four jobs. It uses the identical engine, 64 cases, selector grammar, token budget and pressure suite.
+The LFM2.5 2.6B reasoning checkpoint is tested under the same constrained decoding policy,
+using an empty reasoning block before the bounded answer; this does not report its default free-form behavior.
+No China-mainland or Qwen-derived weights are included.

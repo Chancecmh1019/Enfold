@@ -1,0 +1,74 @@
+{
+  "euro-1.7b": {
+    "source": "mradermacher/EuroLLM-1.7B-Instruct-GGUF",
+    "revision": "657570e24c0ecdaa0dee26bb89b2421bf9bf1053",
+    "file": "EuroLLM-1.7B-Instruct.Q4_K_M.gguf",
+    "bytes": 1045157088,
+    "sha256": "1cade17f491ea46a686dbee51fbd52442e0f001f102380c3b9d66b4a77f84093",
+    "format": "chatml",
+    "license": "Apache-2.0"
+  },
+  "lfm2-700m": {
+    "source": "LiquidAI/LFM2-700M-GGUF",
+    "revision": "155d118f8ea4c6b49a72e50d72fcbe316c357271",
+    "file": "LFM2-700M-Q4_K_M.gguf",
+    "bytes": 468624320,
+    "sha256": "684e8406dc13321452b3f6aeca432776e2a6a7e1ad6c23f7887b8fe3efbe2efa",
+    "format": "chatml",
+    "license": "Liquid LFM Open License 1.0"
+  },
+  "lfm2-350m": {
+    "source": "LiquidAI/LFM2-350M-GGUF",
+    "revision": "20801a47ebdccf5f6180f28ee38df7ea298289b1",
+    "file": "LFM2-350M-Q4_K_M.gguf",
+    "bytes": 229309376,
+    "sha256": "a4d000c7064bd3b2e42c6845836286a899a4e79cf1791da1a6797b58d575957d",
+    "format": "chatml",
+    "license": "Liquid LFM Open License 1.0"
+  },
+  "lfm2-1.2b": {
+    "source": "LiquidAI/LFM2-1.2B-GGUF",
+    "revision": "c285126677f9062f6f88d7e52adb847b1b57bd8e",
+    "file": "LFM2-1.2B-Q4_K_M.gguf",
+    "bytes": 730893248,
+    "sha256": "55175400e3f509a9616227afeffd58d87e80b9f628a5d3d54ada884d85221fed",
+    "format": "chatml",
+    "license": "Liquid LFM Open License 1.0"
+  },
+  "granite-dense-1b": {
+    "source": "ibm-granite/granite-4.0-1b-GGUF",
+    "revision": "9d50b2b8f00cac46357c4f4823851987745f9dfe",
+    "file": "granite-4.0-1b-Q4_K_M.gguf",
+    "bytes": 1023645440,
+    "sha256": "22ec0f9cc99a90185312de3c882c84e7bd6789bdd050389844380a01a831d7f1",
+    "format": "granite",
+    "license": "Apache-2.0"
+  },
+  "granite-h-350m": {
+    "source": "ibm-granite/granite-4.0-h-350m-GGUF",
+    "revision": "48f0ccd86fa602befc2ce226d3e171f13bda499d",
+    "file": "granite-4.0-h-350m-Q4_K_M.gguf",
+    "bytes": 222662560,
+    "sha256": "0a8d6a7373602fadfba274a640ba784b86cc6847f1c67f1b0a90fa2ec266b7fb",
+    "format": "granite",
+    "license": "Apache-2.0"
+  },
+  "granite-dense-350m": {
+    "source": "ibm-granite/granite-4.0-350m-GGUF",
+    "revision": "75119b68a6ed20831cffe953629acfad5944ca28",
+    "file": "granite-4.0-350m-Q4_K_M.gguf",
+    "bytes": 236985760,
+    "sha256": "771c588a49607f274a2bba3185733607ebe6f74b996ab90e2d6bee0d98bcec52",
+    "format": "granite",
+    "license": "Apache-2.0"
+  },
+  "lfm25-2.6b-q3km": {
+    "source": "bartowski/LiquidAI_LFM2.5-2.6B-GGUF",
+    "revision": "bfe069afe3f2b419bdd46b27f1ad02aa758345a3",
+    "file": "LiquidAI_LFM2.5-2.6B-Q3_K_M.gguf",
+    "bytes": 1373661472,
+    "sha256": "08dc6cb8cfe80722e20e523564f49d2624265721f7b596d6b9c167001b058ff9",
+    "format": "lfm3",
+    "license": "Liquid LFM Open License 1.0"
+  }
+}
