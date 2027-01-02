@@ -44,7 +44,7 @@ jobs:
             echo "::error::The APK requires hardware features."
             exit 1
           fi
-          bash scripts/check-apk.sh "$apk"
+          bash scripts/check-apk.sh "$apk" offline --release
           mkdir -p build/settings-release-review
           "$sdk/apkanalyzer" manifest print "$apk" > "$RUNNER_TEMP/settings-release-manifest.xml"
           python3 -B scripts/check-settings-release.py "$RUNNER_TEMP/settings-release-manifest.xml" "$apk" \
