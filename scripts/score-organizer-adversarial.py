@@ -23,13 +23,19 @@ for profile, entries in sorted(rows.items()):
     tp = sum(r["correct"] for r in group)
     fp = sum(r["noise"] for r in group)
     duration = sorted(r["elapsed_ms"] for r in group)
+    transfer = [r for r in group if r.get("transfer")]
+    transfer_hit = sum(r["correct"] for r in transfer)
     print(profile, json.dumps({
         "documents": len(group),
+        "transfer_documents": len(transfer),
+        "transfer_precision": round(transfer_hit / max(1, sum(r["correct"] + r["noise"] for r in transfer)), 4),
+        "transfer_recall": round(transfer_hit / max(1, sum(r["expected"] for r in transfer)), 4),
+        "transfer_critical_misses": sum(r.get("critical_misses", 0) for r in transfer),
         "explicit_source_scope": sum(r.get("explicit_source_scope", False) for r in group),
-        "unscoped_precision": round(sum(r["correct"] for r in group if not r.get("explicit_source_scope")) /
-                                    max(sum(r["correct"] + r["noise"] for r in group if not r.get("explicit_source_scope")), 1), 4),
-        "unscoped_recall": round(sum(r["correct"] for r in group if not r.get("explicit_source_scope")) /
-                                 max(sum(r["expected"] for r in group if not r.get("explicit_source_scope")), 1), 4),
+        "unscoped_precision": round(sum(r["correct"] for r in group if not r.get("explicit_source_scope") and not r.get("transfer")) /
+                                    max(sum(r["correct"] + r["noise"] for r in group if not r.get("explicit_source_scope") and not r.get("transfer")), 1), 4),
+        "unscoped_recall": round(sum(r["correct"] for r in group if not r.get("explicit_source_scope") and not r.get("transfer")) /
+                                 max(sum(r["expected"] for r in group if not r.get("explicit_source_scope") and not r.get("transfer")), 1), 4),
         "extractive_routes": sum(r.get("extractive_route", False) for r in group),
         "precision": round(tp / max(tp + fp, 1), 4),
         "recall": round(tp / max(expected, 1), 4),

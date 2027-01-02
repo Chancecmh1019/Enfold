@@ -60,7 +60,8 @@ jobs:
           work="$RUNNER_TEMP/organizer-eval"
           if [[ "$ENFOLD_EVAL_SET" == long ]]; then
             export ENFOLD_EVAL_VARIANTS=6
-            expected=48
+            expected=64
+            export ENFOLD_EVAL_TRANSFER="$PWD/docs/testing/organizer-transfer.json"
           elif [[ "$ENFOLD_EVAL_SET" == holdout ]]; then
             export ENFOLD_EVAL_VARIANTS=4
             expected=96

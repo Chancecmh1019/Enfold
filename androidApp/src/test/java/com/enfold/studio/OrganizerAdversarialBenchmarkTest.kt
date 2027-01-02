@@ -24,6 +24,7 @@ class OrganizerAdversarialBenchmarkTest {
         val headings: List<String?> = emptyList(),
         val critical: Boolean = false,
         val relatedClutter: List<String> = emptyList(),
+        val transferSource: List<String> = emptyList(),
     )
 
     private val fixtures = listOf(
@@ -108,7 +109,11 @@ class OrganizerAdversarialBenchmarkTest {
         val cases = when (suite) { "long" -> longCases; "holdout" -> holdout; else -> fixtures }
         val distractors = if (heldOut) holdoutNoise else noise
         val variants = System.getenv("ENFOLD_EVAL_VARIANTS")?.toInt()?.coerceIn(1, 20) ?: 20
-        for (variant in 0 until variants) for (fixture in cases) {
+        val plan = (0 until variants).flatMap { variant -> cases.map { variant to it } } +
+            if (suite == "long") loadTransferDocuments().map { 0 to it } else emptyList()
+        for ((variant, fixture) in plan) {
+            val transfer = fixture.transferSource.isNotEmpty()
+            val gradeHeadings = heldOut || transfer
             // Permute evidence position without changing gold; long controls produce multiple windows.
             val noiseCount = if (heldOut) listOf(0, 8, 18, 44)[variant % 4] else
                 when (variant) { 0 -> 0; in 1..5 -> 6; in 6..15 -> 15; else -> 42 }
@@ -119,7 +124,7 @@ class OrganizerAdversarialBenchmarkTest {
             } else if (noiseCount == 0 && fixture.facts.isEmpty()) distractors.take(6) else
                 List(noiseCount) { distractors[(it + variant * 7) % distractors.size] }
             val pivot = if (fixture.web) 0 else (variant * 13) % (clutter.size + 1)
-            val source = if (suite == "long" && variant >= 3) {
+            val source = if (transfer) fixture.transferSource else if (suite == "long" && variant >= 3) {
                 if (variant % 2 == 0) listOf("## 現行安排") + fixture.facts + listOf("## 背景補充") + clutter
                 else listOf("## 歷史資料") + clutter + listOf("## 最新通知") + fixture.facts
             } else if (variant % 4 == 0 || fixture.web) {
@@ -131,7 +136,7 @@ class OrganizerAdversarialBenchmarkTest {
                     }
                 }
             }
-            val gold = if (heldOut) fixture.facts.zip(fixture.headings).filter { it.second != null }
+            val gold = if (gradeHeadings) fixture.facts.zip(fixture.headings).filter { it.second != null }
                 .map { it.first }.toSet() else fixture.facts.toSet()
             val expectedHeadings = fixture.facts.zip(fixture.headings).mapNotNull { (line, heading) ->
                 heading?.let { line to it }
@@ -193,15 +198,36 @@ class OrganizerAdversarialBenchmarkTest {
                     .put("expected", gold.size).put("correct", picked.intersect(gold).size)
                     .put("noise", (picked - gold).size).put("prompts", prompts).put("output_tokens", outputTokens)
                     .put("invalid", invalid).put("elapsed_ms", (System.nanoTime() - begin) / 1_000_000)
-                    .put("held_out", heldOut).put("explicit_source_scope", suite == "long" && variant >= 3)
+                    .put("held_out", gradeHeadings).put("transfer", transfer)
+                    .put("explicit_source_scope", !transfer && suite == "long" && variant >= 3)
                     .put("extractive_route", extracted != null).put("wrong_heading", wrong(finalHeadings))
-                    .put("unsupported_time", if (heldOut) unsupportedTime(finalHeadings) else 0)
+                    .put("unsupported_time", if (gradeHeadings) unsupportedTime(finalHeadings) else 0)
                     .put("raw_wrong_heading", wrong(rawHeadings))
-                    .put("raw_unsupported_time", if (heldOut) unsupportedTime(rawHeadings) else 0)
+                    .put("raw_unsupported_time", if (gradeHeadings) unsupportedTime(rawHeadings) else 0)
                     .put("raw_correct", rawHeadings.keys.intersect(gold).size)
                     .put("raw_noise", (rawHeadings.keys - gold).size).put("critical_misses", criticalMisses)
                     .toString() + "\n")
             }
+        }
+    }
+
+    private fun loadTransferDocuments(): List<Fixture> {
+        val raw = org.json.JSONArray(File(checkNotNull(System.getenv("ENFOLD_EVAL_TRANSFER"))).readText())
+        require(raw.length() == 16)
+        return (0 until raw.length()).map { index ->
+            val row = raw.getJSONObject(index)
+            val input = row.getJSONArray("lines")
+            val source = (0 until input.length()).map(input::getString)
+            val annotations = row.getJSONArray("gold")
+            val gold = (0 until annotations.length()).map { i ->
+                val selection = annotations.getJSONObject(i)
+                source[selection.getInt("id") - 1] to selection.getString("h")
+            }
+            require(gold.map { it.first }.distinct().size == gold.size)
+            require(gold.all { (_, heading) -> OrganizedHeading.entries.any { it.token == heading } })
+            Fixture("transfer-" + row.getString("kind"), gold.map { it.first },
+                web = row.optBoolean("web"), photo = row.optBoolean("photo"), headings = gold.map { it.second },
+                critical = row.optBoolean("critical"), transferSource = source)
         }
     }
 
