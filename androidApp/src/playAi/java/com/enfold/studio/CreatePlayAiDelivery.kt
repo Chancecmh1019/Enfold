@@ -44,7 +44,8 @@ private class StorePlayAiDelivery(private val manager: AiPackManager) : PlayAiDe
 
     private fun publish(state: AiPackState) {
         val pack = packs.firstOrNull { it.module == state.name() } ?: return
-        val phase = when (state.status()) {
+        val phase = if (manager.getPackLocation(pack.module) != null) PlayPackPhase.Completed
+        else when (state.status()) {
             AiPackStatus.NOT_INSTALLED -> PlayPackPhase.NotInstalled
             AiPackStatus.PENDING -> PlayPackPhase.Pending
             AiPackStatus.DOWNLOADING -> PlayPackPhase.Downloading

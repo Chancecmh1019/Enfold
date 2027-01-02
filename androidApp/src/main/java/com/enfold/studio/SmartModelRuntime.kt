@@ -59,6 +59,7 @@ internal class SmartModelRuntime private constructor(private val context: Contex
                     val file = play.assetFile(model.packId(), model.asset)
                     if (file == null) {
                         verifiedModel.value = null
+                        lastProblem.value = SmartModelProblem.Integrity
                     } else {
                         try {
                             val stamp = CheckedPack(model, file.absolutePath, file.lastModified(), file.length())

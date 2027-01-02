@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
@@ -58,7 +58,30 @@ jobs:
       - name: Verify release sources
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         run: ./gradlew --no-daemon :androidApp:testDebugUnitTest :androidApp:lintRelease
-      - name: Build signed release APK and AAB
+      - name: Prepare the pinned Play model inputs
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/verify/play-ai-')
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" 'ndk;28.2.13676358' 'cmake;3.22.1'
+          bash scripts/prepare-local-ai.sh --engine-only
+          python3 -B scripts/prepare-play-ai.py --lfm-terms-reviewed
+          bundletool="$RUNNER_TEMP/bundletool-1.18.3.jar"
+          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$bundletool"
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $bundletool" | sha256sum -c
+      - name: Build and validate the unsigned Play AI bundle
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/verify/play-ai-')
+        shell: bash
+        run: |
+          set -euo pipefail
+          unset ENFOLD_RELEASE_STORE_FILE ENFOLD_KEYSTORE_PASSWORD ENFOLD_KEYSTORE_B64
+          ./gradlew --no-daemon --max-workers=2 -PenfoldPlayAi=true \
+            -PenfoldLfmTermsReviewed=true -PenfoldPlayDataSyncReviewed=true \
+            :androidApp:bundleRelease :androidApp:lintRelease
+          bash scripts/check-aab.sh "$RUNNER_TEMP/bundletool-1.18.3.jar" \
+            androidApp/build/outputs/bundle/release/androidApp-release.aab --unsigned-premerge play-ai
+      - name: Sign the verified Play AI bundle
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         shell: bash
         env:
@@ -67,59 +90,31 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$ENFOLD_KEYSTORE_B64" || -z "$ENFOLD_KEYSTORE_PASSWORD" ]]; then
-            echo "::error::Release signing requires ENFOLD_KEYSTORE_B64 and ENFOLD_KEYSTORE_PASSWORD."
+            echo "::error::Release signing requires the configured Enfold keystore."
             exit 1
           fi
           umask 077
           key=$(mktemp "$RUNNER_TEMP/enfold-signing.XXXXXXXX.p12")
           trap 'rm -f -- "$key"' EXIT
-          if ! printf '%s' "$ENFOLD_KEYSTORE_B64" | base64 --decode > "$key"; then
-            echo "::error::The release keystore secret is not valid base64."
-            exit 1
-          fi
+          printf '%s' "$ENFOLD_KEYSTORE_B64" | base64 --decode > "$key"
           unset ENFOLD_KEYSTORE_B64
-          ENFOLD_RELEASE_STORE_FILE="$key" ./gradlew --no-daemon --max-workers=2 -PenfoldPlayWebReading=true :androidApp:assembleRelease :androidApp:bundleRelease
-      - name: Verify release APK signature, permissions and alignment
+          aab=androidApp/build/outputs/bundle/release/androidApp-release.aab
+          jarsigner -keystore "$key" -storetype PKCS12 -storepass:env ENFOLD_KEYSTORE_PASSWORD \
+            -keypass:env ENFOLD_KEYSTORE_PASSWORD -digestalg SHA-256 "$aab" enfold
+      - name: Verify the signed Play AI bundle
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        run: |
-          apk=androidApp/build/outputs/apk/release/androidApp-release.apk
-          tools="$ANDROID_HOME/build-tools/36.0.0"
-          verified=$("$tools/apksigner" verify --verbose --print-certs "$apk")
-          printf '%s\n' "$verified"
-          signer=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$verified")
-          if [[ "$signer" != '31077f1c6556a64a9c8fb70014324252e02cb9b17a9c271f5f7e1a32ee9b3ffa' ]]; then
-            echo "::error::The APK was not signed by the pinned Enfold release certificate."
-            exit 1
-          fi
-          badging=$("$tools/aapt" dump badging "$apk")
-          if grep -q '^application-debuggable' <<< "$badging"; then
-            echo "::error::The release APK is debuggable."
-            exit 1
-          fi
-          stat --printf='Release APK size: %s bytes\n' "$apk"
-          if grep -Eq '^uses-feature:|^uses-implied-feature:' <<< "$badging"; then
-            printf '%s\n' "$badging" | grep -E '^uses-feature:|^uses-implied-feature:'
-            echo "::error::The APK must not require optional device hardware."
-            exit 1
-          fi
-          bash scripts/check-apk.sh "$apk" play-web --release
-      - name: Verify release AAB signature, configuration and device support
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        shell: bash
         run: |
           set -euo pipefail
-          bundletool="$RUNNER_TEMP/bundletool-1.18.3.jar"
-          curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$bundletool"
-          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $bundletool" | sha256sum -c
-          bash scripts/check-aab.sh "$bundletool" androidApp/build/outputs/bundle/release/androidApp-release.aab "" play-web
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-        with:
-          name: Enfold-0.0.1-release
-          path: androidApp/build/outputs/apk/release/androidApp-release.apk
-          if-no-files-found: error
+          aab=androidApp/build/outputs/bundle/release/androidApp-release.aab
+          bash scripts/check-aab.sh "$RUNNER_TEMP/bundletool-1.18.3.jar" "$aab" "" play-ai
+          stat --printf='Play AAB size: %s bytes\n' "$aab"
+          (cd "$(dirname "$aab")" && sha256sum "$(basename "$aab")" > SHA256SUMS.txt)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
           name: Enfold-0.0.1-play-release
-          path: androidApp/build/outputs/bundle/release/androidApp-release.aab
+          path: |
+            androidApp/build/outputs/bundle/release/androidApp-release.aab
+            androidApp/build/outputs/bundle/release/SHA256SUMS.txt
           if-no-files-found: error

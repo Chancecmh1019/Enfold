@@ -1,9 +1,9 @@
-# Opt-in Play AI delivery bundle
+# Play AI release bundle
 
-The ordinary APK, AAB, and preview paths do not use this profile. For an approved
-Play build, use Android App Bundle delivery, not a standalone APK. The existing
-app ID, version, release signing configuration and offline fallback are retained.
-No weights are checked in or downloaded by these commands.
+The main Android release workflow builds this profile as an Android App Bundle.
+Use the separately signed sideload APK outside Google Play. The application ID,
+version, signing certificate and on-device inference engine are shared; only
+the optional text model delivery channel differs. No weights are checked in.
 
 ## Prepare the external inputs
 
@@ -11,8 +11,9 @@ No weights are checked in or downloaded by these commands.
    and the exact checkpoint and redistribution terms in the model catalog. Review
    [the pinned Liquid AI license](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/blob/8ed288026e23958ad9dfa92d53ed773a8eee7125/LICENSE),
    including its commercial-use limitation, before authorizing that variant.
-2. In the four modules listed in `gradle/play-ai-inputs.json`, stage only the
-   pinned payload, `LICENSE.txt` and `NOTICE.txt` under `src/main/assets/`.
+2. Run `python3 -B scripts/prepare-play-ai.py --lfm-terms-reviewed` once the
+   distribution is approved. It stages only the pinned payload, `LICENSE.txt`
+   and `NOTICE.txt` in each module listed in `gradle/play-ai-inputs.json`.
    Use the exact pinned Liquid license for LFM and the repository's canonical
    Apache-2.0 text at
    `androidApp/src/main/assets/licenses/Qwen3.5-0.8B-APACHE-2.0.txt` for the
@@ -60,9 +61,8 @@ anything, change the signing key or approve licensing.
 The pinned AI Delivery library contains no uses-permission declarations in its
 own AAR. Its Play Asset Delivery 2.3.0 dependency adds
 `android.permission.FOREGROUND_SERVICE` and
-`android.permission.FOREGROUND_SERVICE_DATA_SYNC`. This profile is off by
-default and fails closed unless an owner approves that Play-only permission
-and disclosure change. Inspect the actual merged manifest of the signed bundle
+`android.permission.FOREGROUND_SERVICE_DATA_SYNC`. This profile requires an explicit build flag acknowledging the Play-only permission
+and disclosure change. The main release workflow applies this profile. Inspect the actual merged manifest of the signed bundle
 before accepting the profile. Do not suppress these permissions just to make
 an offline APK check pass.
 

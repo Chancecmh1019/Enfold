@@ -72,12 +72,21 @@ private val entries = listOf(
     LicenseEntry("llama", "llama.cpp", R.string.license_models, "MIT",
         documents = listOf("licenses/llama.cpp-MIT.txt"), modelAssets = setOf(realignedAsset, qwenAsset)),
     LicenseEntry("realigned", "ReAligned Qwen3.5", R.string.license_models, "Apache-2.0",
-        documents = listOf("licenses/ReAligned-NOTICE.txt", "licenses/ReAligned-Apache-2.0.txt"),
+        documents = listOf(apache),
+        website = "https://huggingface.co/Lazarus-Ai/ReAligned-Qwen3.5-0.8B-GGUF/tree/79c9a4ab055e2eebcd41b766f938c9dfe9890dcc",
         modelAssets = setOf(realignedAsset)),
     LicenseEntry("qwen", "Qwen3.5", R.string.license_models, "Apache-2.0",
         documents = listOf("licenses/Qwen3.5-0.8B-APACHE-2.0.txt"), modelAssets = setOf(qwenAsset)),
+    LicenseEntry("lfm", "Liquid AI LFM2.5", R.string.license_models, "LFM Open License",
+        documents = listOf("licenses/LFM-Open-License.txt"),
+        website = "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/tree/8ed288026e23958ad9dfa92d53ed773a8eee7125",
+        modelAssets = setOf("LFM2.5-1.2B-Instruct-Q4_K_M.gguf")),
+    LicenseEntry("granite", "IBM Granite 4.0 H 1B", R.string.license_models, "Apache-2.0",
+        documents = listOf(apache),
+        website = "https://huggingface.co/ibm-granite/granite-4.0-h-1b-GGUF/tree/408580999f394d67b425c1e99ae9fe4a540c9672",
+        modelAssets = setOf("granite-4.0-h-1b-Q4_K_M.gguf")),
     LicenseEntry("vosk-model", "Vosk Small Chinese 0.22", R.string.license_models, "Apache-2.0",
-        documents = listOf("licenses/Vosk-model-Apache-2.0.txt"), modelAssets = setOf(speechAsset)),
+        documents = listOf(apache), website = "https://alphacephei.com/vosk/models", modelAssets = setOf(speechAsset)),
 )
 
 private fun Context.hasModelAsset(file: String): Boolean = try {
@@ -98,7 +107,8 @@ internal fun ThirdPartyLicenses(selectedId: String?, select: (String) -> Unit) {
         return
     }
     val available = entries.filter { it.modelAssets.isEmpty() || it.modelAssets.any(packaged::contains) ||
-        (BuildConfig.SIDELOAD_AI_DELIVERY && it.id in setOf("llama", "realigned", "qwen")) }
+        ((BuildConfig.SIDELOAD_AI_DELIVERY || BuildConfig.PLAY_AI_DELIVERY) &&
+            it.id in setOf("llama", "realigned", "lfm", "granite")) }
     val selected = available.firstOrNull { it.id == selectedId }
     if (selected != null) {
         LicenseDocument(selected)

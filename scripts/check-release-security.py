@@ -29,6 +29,13 @@ PRIVATE_PROVIDERS = {
     APP + ".CameraOutputProvider": APP + ".camera-output",
     APP + ".CaptureShareProvider": APP + ".capture-share",
 }
+PLAY_EXTRACTION_SERVICE = "com.google.android.play.core.assetpacks.AssetPackExtractionService"
+PLAY_FOREGROUND_SERVICE = "com.google.android.play.core.assetpacks.ExtractionForegroundService"
+PLAY_SESSION_RECEIVER = "com.google.android.play.core.assetpacks.SessionStateBroadcastReceiver"
+PLAY_EXPORTS = {
+    ("service", PLAY_EXTRACTION_SERVICE): None,
+    ("receiver", PLAY_SESSION_RECEIVER): "android.permission.INSTALL_PACKAGES",
+}
 COMPONENT_TAGS = frozenset(("activity", "activity-alias", "service", "receiver", "provider"))
 
 
@@ -48,14 +55,23 @@ def component_name(name):
     return name if "." in name else APP + "." + name
 
 
+def expected_permissions(mode):
+    extra = set()
+    if mode in ("sideload", "play-web", "play-ai"):
+        extra.add("android.permission.INTERNET")
+    if mode == "play-ai":
+        extra.add("android.permission.FOREGROUND_SERVICE_DATA_SYNC")
+    return COMMON_PERMISSIONS | extra
+
+
 def check_release_security(root, mode):
-    require(mode in ("offline", "sideload", "play-web"), "Unknown release distribution mode")
+    require(mode in ("offline", "sideload", "play-web", "play-ai"), "Unknown release distribution mode")
     require(root.tag == "manifest" and root.get("package") == APP, "Unexpected release package")
     require(attr(root, "versionName") == "0.0.1" and attr(root, "versionCode") == "1",
             "Unexpected release version")
     require(attr(root, "sharedUserId") is None, "Unexpected shared Android user ID")
     actual = {attr(node, "name") for node in root if node.tag.startswith("uses-permission")}
-    expected = COMMON_PERMISSIONS | ({"android.permission.INTERNET"} if mode in ("sideload", "play-web") else set())
+    expected = expected_permissions(mode)
     require(actual == expected, f"Release permission drift: {sorted(str(p) for p in actual ^ expected)}")
 
     app = root.find("application")
@@ -67,6 +83,9 @@ def check_release_security(root, mode):
     require(attr(app, "networkSecurityConfig") is None, "Review new network security configuration")
     require(not root.findall("instrumentation"), "Release must not expose instrumentation")
 
+    allowed_exports = EXPORTED_REQUIRED | EXPORTED_OPTIONAL
+    if mode == "play-ai":
+        allowed_exports |= PLAY_EXPORTS
     nodes = {}
     exports = set()
     for node in app:
@@ -83,14 +102,23 @@ def check_release_security(root, mode):
             require(exposed == "false" or not node.findall("intent-filter"),
                     f"Implicitly exported Android component: {name}")
             continue
-        require(key in EXPORTED_REQUIRED or key in EXPORTED_OPTIONAL,
+        require(key in allowed_exports,
                 f"Unexpected exported Android component: {name}")
-        expected_permission = (EXPORTED_REQUIRED | EXPORTED_OPTIONAL)[key]
+        expected_permission = allowed_exports[key]
         require(attr(node, "permission") == expected_permission,
                 f"Unexpected protection on exported Android component: {name}")
         exports.add(key)
 
     require(EXPORTED_REQUIRED.keys() <= exports, "A required public capture entry is missing")
+    if mode == "play-ai":
+        require(PLAY_EXPORTS.keys() <= exports, "A Play delivery component is missing")
+        extract = nodes[("service", PLAY_EXTRACTION_SERVICE)]
+        require(attr(extract, "enabled") == "false", "Play extraction service must be disabled in the manifest")
+        foreground = nodes.get(("service", PLAY_FOREGROUND_SERVICE))
+        require(foreground is not None and attr(foreground, "enabled") == "false"
+                and attr(foreground, "exported") == "false"
+                and attr(foreground, "foregroundServiceType") in ("dataSync", "0x00000001", "0x1", "1"),
+                "Unexpected Play foreground extraction service configuration")
     alias = nodes[("activity-alias", APP + ".ScreenCaptureShortcut")]
     target = ("activity", component_name(attr(alias, "targetActivity")))
     require(attr(alias, "enabled") == "false" and target == ("activity", APP + ".ScreenCaptureActivity")
@@ -115,7 +143,7 @@ def check_release_security(root, mode):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("offline", "sideload", "play-web"))
+    parser.add_argument("mode", choices=("offline", "sideload", "play-web", "play-ai"))
     parser.add_argument("manifest", type=Path, help="XML emitted by apkanalyzer or bundletool")
     args = parser.parse_args()
     try:

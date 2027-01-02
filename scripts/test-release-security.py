@@ -17,7 +17,7 @@ APP = security.APP
 class ReleaseSecurityTest(unittest.TestCase):
     def manifest(self, mode="offline"):
         root = ET.Element("manifest", {"package": APP, A + "versionName": "0.0.1", A + "versionCode": "1"})
-        for p in security.COMMON_PERMISSIONS | ({"android.permission.INTERNET"} if mode in ("sideload", "play-web") else set()):
+        for p in security.expected_permissions(mode):
             ET.SubElement(root, "uses-permission", {A + "name": p})
         app = ET.SubElement(root, "application", {A + "allowBackup": "false", A + "usesCleartextTraffic": "false"})
         for (tag, name), permission in security.EXPORTED_REQUIRED.items():
@@ -32,15 +32,29 @@ class ReleaseSecurityTest(unittest.TestCase):
         for name, authority in security.PRIVATE_PROVIDERS.items():
             ET.SubElement(app, "provider", {A + "name": name, A + "exported": "false",
                                            A + "authorities": authority, A + "grantUriPermissions": "true"})
+        if mode == "play-ai":
+            ET.SubElement(app, "service", {A + "name": security.PLAY_EXTRACTION_SERVICE,
+                                          A + "exported": "true", A + "enabled": "false"})
+            ET.SubElement(app, "service", {A + "name": security.PLAY_FOREGROUND_SERVICE, A + "exported": "false",
+                                          A + "enabled": "false", A + "foregroundServiceType": "dataSync"})
+            ET.SubElement(app, "receiver", {A + "name": security.PLAY_SESSION_RECEIVER,
+                                           A + "exported": "true", A + "permission": "android.permission.INSTALL_PACKAGES"})
         return root, app
 
     def test_release_profiles(self):
-        for mode in ("offline", "sideload", "play-web"):
+        for mode in ("offline", "sideload", "play-web", "play-ai"):
             with self.subTest(mode=mode):
                 root, app = self.manifest(mode)
                 ET.SubElement(app, "receiver", {A + "name": "androidx.profileinstaller.ProfileInstallReceiver",
                                                A + "exported": "true", A + "permission": "android.permission.DUMP"})
                 self.assertIn(APP + ".ScreenCaptureShortcut", security.check_release_security(root, mode))
+
+    def test_play_service_must_remain_disabled(self):
+        root, app = self.manifest("play-ai")
+        service = next(node for node in app if node.get(A + "name") == security.PLAY_EXTRACTION_SERVICE)
+        service.set(A + "enabled", "true")
+        with self.assertRaisesRegex(ValueError, "must be disabled"):
+            security.check_release_security(root, "play-ai")
 
     def test_offline_permission_drift_rejected(self):
         root, _ = self.manifest("sideload")

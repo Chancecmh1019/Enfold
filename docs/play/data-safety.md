@@ -1,10 +1,9 @@
 # Google Play Data safety worksheet
 
-Scope: the signed Play web-reading Enfold 0.0.1 (1) Play build, package
+Scope: the Play model-delivery Enfold 0.0.1 (1) Play build, package
 `com.enfold.studio`. These are proposed answers, not a submitted declaration.
 See the [release audit](../GOOGLE_PLAY_AUDIT.md). Review all active Play versions
-before answering. The separate sideload build and opt-in Play AI profile are not
-covered by this candidate's answers.
+before answering. The separately distributed APK is not covered by these proposed answers.
 
 | Form topic | Proposed answer / verification |
 | --- | --- |
@@ -54,7 +53,7 @@ The [signed AAB SDK inventory](release-sdk-inventory.md) includes Google
 DataTransport's API, runtime and CCT backend. Their presence is evidence of a
 packaged transport path, not proof that a given device sent data.
 
-The signed Play candidate has Internet permission for webpage reading.
+The Play candidate uses Internet permission for webpage reading and invokes Play model delivery when the user selects a model.
 Assess both direct SDK transport and delegated transport via Google Play services. Before choosing **No data collected**,
 audit the resolved runtime dependencies and check the released artifact on a
 device with Google Play services for delegation and telemetry, including first
@@ -86,9 +85,13 @@ and [User Data policy](https://support.google.com/googleplay/android-developer/a
   allowed redirects. It does not go through an Enfold server. Assess whether
   automatic or manually requested URL transfers qualify for a user-initiated/consent exception;
   do not apply a generic WebView exception to this direct fetcher.
-- **Native speech dependencies:** Vosk and JNA are packaged; speech-model
-  weights are not present in this default AAB. Recording/playback are separate
-  from transcription. If a speech or AI pack is enabled, audit the new signed
-  AAB, pack delivery library, permissions and data flow before filing.
+- **Models:** The Mandarin Vosk model is delivered at installation; ML Kit OCR
+  is bundled. The optional text models are delivered on demand through Google
+  Play. Inference, captured content, and recordings remain on-device. The
+  [Play Asset Delivery disclosure](https://developer.android.com/guide/playcore/asset-delivery#data-safety)
+  documents app version and device metadata collected for delivery and updates,
+  encrypted in transit, not shared onward. Reconcile the exact Play Console
+  declarations with the resolved SDKs and active tracks. The delivery library
+  adds the `dataSync` foreground-service capability for pack extraction.
 - **Android backup:** Application-level Android backup is disabled. User-chosen
   exports may land in a cloud document provider under that provider's terms.

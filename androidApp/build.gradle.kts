@@ -12,7 +12,7 @@ val includeLocalAi = providers.gradleProperty("enfoldLocalAi").orNull == "true"
 val reAlignedPreview = providers.gradleProperty("enfoldReAlignedTest").orNull == "true"
 val includeSideloadAi = providers.gradleProperty("enfoldSideloadAi").orNull == "true"
 val includePlayWebReading = providers.gradleProperty("enfoldPlayWebReading").orNull == "true"
-require(!includePlayWebReading || !includeSideloadAi) { "Select one release network profile." }
+require(!(includePlayWebReading || includePlayAi) || !includeSideloadAi) { "Select one release network profile." }
 val includePlayAi = providers.gradleProperty("enfoldPlayAi").orNull == "true"
 val speechPreview = providers.gradleProperty("enfoldSpeechTest").orNull == "true"
 val perfRevision = providers.gradleProperty("enfoldPerfRevision").orElse("local").get()
@@ -108,7 +108,7 @@ android {
         isMinifyEnabled = false
         matchingFallbacks += listOf("release")
     }
-    if (includePlayWebReading) {
+    if (includePlayWebReading || includePlayAi) {
         buildTypes.getByName("release").buildConfigField("boolean", "PLAY_WEB_READING", "true")
         sourceSets.getByName("release").manifest.srcFile("src/playWebReading/AndroidManifest.xml")
     }
@@ -120,7 +120,8 @@ android {
     }
     if (includeSideloadAi) {
         val speech = file("src/speechPreview/assets/vosk-model-small-cn-0.22.zip")
-        if (speech.exists()) {
+        require(speech.isFile) { "Run scripts/prepare-test-speech.sh for the required sideload speech model." }
+        run {
             require(speech.isFile && !Files.isSymbolicLink(speech.toPath()) && speech.length() == 43_898_754L) {
                 "Run scripts/prepare-test-speech.sh for the pinned Vosk archive."
             }
@@ -146,7 +147,7 @@ android {
         sourceSets.named("test") { kotlin.directories += "src/sideloadAiTest/java" }
         sourceSets.named("release") {
             manifest.srcFile("src/sideloadAi/AndroidManifest.xml")
-            if (speech.isFile) assets.srcDir(speech.parentFile)
+            assets.srcDir(speech.parentFile)
         }
     }
     sourceSets.named("main") {
