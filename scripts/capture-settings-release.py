@@ -847,7 +847,7 @@ def exercise_official_privacy(output):
         ui.wait_labels(about, privacy, licenses)
 
 
-def review(apk, output, collections_only=False, trailing_actions_only=False, privacy_only=False):
+def review(apk, output, collections_only=False, trailing_actions_only=False, privacy_only=False, with_privacy=False):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
     ui.zh_tw()
@@ -996,6 +996,11 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
             exercise_attachment_review(output)
             check_screen_shortcut(output)
     exercise_live_offline_workflows(output, shots)
+    if with_privacy:
+        ui.shell("am", "force-stop", ui.PACKAGE)
+        ui.theme(False)
+        ui.set_font_scale("1.0")
+        exercise_official_privacy(output)
     proof = dict(api=35, displayWidthDp=root, locale="zh-TW", completedRoutes=completed, screenshots=shots,
                  build="unsigned release configuration with disposable emulator signature",
                  scope="Synthetic empty phone; navigation only, not device or store approval")
@@ -1005,15 +1010,16 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
 
 def main():
     flags = sys.argv[3:]
-    if len(sys.argv) < 3 or flags not in ([], ["--collections-only"], ["--trailing-actions-only"], ["--privacy-only"]):
+    if len(sys.argv) < 3 or flags not in ([], ["--collections-only"], ["--trailing-actions-only"], ["--privacy-only"], ["--with-privacy"]):
         raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY "
-                         "[--collections-only|--trailing-actions-only|--privacy-only]")
+                         "[--collections-only|--trailing-actions-only|--privacy-only|--with-privacy]")
     apk = Path(sys.argv[1]).resolve(strict=True)
     output = Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
     try:
         review(apk, output, collections_only="--collections-only" in flags,
-               trailing_actions_only="--trailing-actions-only" in flags, privacy_only="--privacy-only" in flags)
+               trailing_actions_only="--trailing-actions-only" in flags, privacy_only="--privacy-only" in flags,
+               with_privacy="--with-privacy" in flags)
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         try:

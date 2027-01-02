@@ -6,6 +6,7 @@ on:
       - 'androidApp/**'
       - 'scripts/**'
       - '.github/workflows/sideload.yml'
+      - '.github/workflows/settings-release-verification.yml'
       - 'gradle/**'
       - 'settings.gradle.kts'
   workflow_dispatch:

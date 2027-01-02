@@ -123,12 +123,11 @@ jobs:
           emulator-boot-timeout: 420
           emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -camera-back none -camera-front none
           disable-animations: false
-          script: |
-            set -euo pipefail
-            python3 -B scripts/capture-settings-release.py "$RUNNER_TEMP/enfold-settings-emulator.apk" build/settings-release-review ${{ github.ref == 'refs/heads/fix/collection-selection' && '--collections-only' || github.ref == 'refs/heads/fix/trailing-save-actions' && '--trailing-actions-only' || github.ref == 'refs/heads/fix/sync-official-privacy' && '--privacy-only' || '' }}
-            if [[ "$GITHUB_REF" == 'refs/heads/fix/smart-model-release-integration' ]]; then
-              python3 -B scripts/capture-settings-release.py "$RUNNER_TEMP/enfold-settings-emulator.apk" build/settings-release-review --privacy-only
-            fi
+          script: >-
+            python3 -B scripts/capture-settings-release.py
+            "$RUNNER_TEMP/enfold-settings-emulator.apk"
+            build/settings-release-review
+            ${{ github.ref == 'refs/heads/fix/collection-selection' && '--collections-only' || github.ref == 'refs/heads/fix/trailing-save-actions' && '--trailing-actions-only' || github.ref == 'refs/heads/fix/sync-official-privacy' && '--privacy-only' || github.ref == 'refs/heads/fix/smart-model-release-integration' && '--with-privacy' || '' }}
       - name: Remove the emulator-only APK and temporary manifest
         if: always()
         shell: bash
