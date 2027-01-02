@@ -3,6 +3,8 @@ package com.enfold.studio
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
@@ -144,24 +146,19 @@ private fun SectionCards(sections: List<OrganizedSection>, showSource: (Organize
         return
     }
     sections.forEach { section ->
-        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                Text(headingLabel(section.heading), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
-                section.items.forEachIndexed { index, item ->
-                    if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SourceItem(item, showSource)
+        Column(verticalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+            Text(
+                headingLabel(section.heading),
+                Modifier.padding(start = EnfoldDesign.medium).semantics { heading() },
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            GroupedEvidenceList(section.items) { item, shape ->
+                EvidenceListRow(shape, icon = R.drawable.ic_editorial_document, onOpen = { showSource(item) }) {
+                    Text(factText(item), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SourceItem(item: OrganizedItem, showSource: (OrganizedItem) -> Unit) {
-    Surface(onClick = { showSource(item) }, shape = EnfoldDesign.input, modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface) {
-        Text(factText(item), Modifier.heightIn(min = 48.dp).padding(vertical = EnfoldDesign.small),
-            style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -191,23 +188,19 @@ private fun factText(item: OrganizedItem): AnnotatedString {
 
 @Composable
 private fun Checklist(items: List<OrganizedItem>, checked: Set<Int>, onChecked: (Int, Boolean) -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(horizontal = EnfoldDesign.medium)) {
-            items.forEachIndexed { index, item ->
-                val selected = item.sourceLineId in checked
-                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        .toggleable(value = selected, role = Role.Checkbox,
-                            onValueChange = { onChecked(item.sourceLineId, it) })
-                        .padding(vertical = EnfoldDesign.small),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium),
-                ) {
-                    Checkbox(checked = selected, onCheckedChange = null)
-                    Text(factText(item), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
+    GroupedEvidenceList(items) { item, shape ->
+        val completed = item.sourceLineId in checked
+        EvidenceListRow(
+            shape = shape,
+            modifier = Modifier.toggleable(
+                value = completed, role = Role.Checkbox,
+                onValueChange = { onChecked(item.sourceLineId, it) },
+            ),
+            icon = R.drawable.ic_editorial_document,
+            selected = completed,
+        ) {
+            Text(factText(item), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            Checkbox(checked = completed, onCheckedChange = null)
         }
     }
 }
@@ -227,14 +220,19 @@ private fun orderedDates(items: List<OrganizedItem>, referenceDate: LocalDate?):
 @Composable
 private fun Timeline(items: List<OrganizedItem>, referenceDate: LocalDate?, showSource: (OrganizedItem) -> Unit) {
     val ordered = remember(items, referenceDate) { orderedDates(items, referenceDate) }
-    ordered.forEach { item ->
+    GroupedEvidenceList(ordered) { item, shape ->
         val dates = item.facts.filter { it.kind == OrganizerFactKind.Date || it.kind == OrganizerFactKind.Time }
             .filterNot { it.kind == OrganizerFactKind.Time && it.text == item.text }
-        Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.padding(EnfoldDesign.large), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                Text(dates.map(OrganizerFact::text).distinct().joinToString(" / "), Modifier.semantics { heading() },
-                    color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-                SourceItem(item, showSource)
+            .map(OrganizerFact::text).distinct()
+        EvidenceListRow(shape, icon = R.drawable.ic_editorial_document, onOpen = { showSource(item) }) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
+                if (dates.isNotEmpty()) {
+                    Text(
+                        dates.joinToString(" / "), color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                }
+                Text(factText(item), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -420,12 +418,16 @@ private fun EditOrganizedDocument(
         )
         Text(stringResource(R.string.organized_view_type), Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleSmall)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-            OrganizedType.entries.forEach { type ->
-                FilterChip(
-                    selected = draft.type == type, onClick = { draft = draft.copy(type = type) },
-                    label = { Text(stringResource(type.label)) },
-                )
+        GroupedEvidenceList(OrganizedType.entries, modifier = Modifier.selectableGroup()) { type, shape ->
+            val selected = draft.type == type
+            EvidenceListRow(
+                shape = shape,
+                modifier = Modifier.selectable(selected, role = Role.RadioButton,
+                    onClick = { draft = draft.copy(type = type) }),
+                selected = selected,
+            ) {
+                Text(stringResource(type.label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                RadioButton(selected = selected, onClick = null)
             }
         }
         Text(stringResource(R.string.organized_view_edit_scope), style = MaterialTheme.typography.bodySmall)
@@ -433,10 +435,10 @@ private fun EditOrganizedDocument(
             key(from) {
                 Text(headingLabel(section.heading), Modifier.semantics { heading() },
                     style = MaterialTheme.typography.titleSmall)
-                section.items.forEachIndexed { index, item ->
+                GroupedEvidenceList(section.items.withIndex().toList()) { (index, item), shape ->
                     key(item.sourceLineId) {
                         var menu by remember { mutableStateOf(false) }
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        EvidenceListRow(shape, icon = R.drawable.ic_editorial_document) {
                             Text(item.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             Box {
                                 WallIconAction(R.drawable.ic_wall_more, R.string.organized_view_edit_item) { menu = true }
