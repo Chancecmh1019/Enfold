@@ -402,6 +402,8 @@ def evaluate_collections(output, shots):
     ui.tap_label(BACK)
     ui.wait_labels(*names)
 
+    exercise_collection_destinations(output, shots, first, second)
+    overview()
     hold_label(first)
     ui.tap_label(second)
     ui.tap_label("刪除收藏集")
@@ -435,6 +437,70 @@ def evaluate_collections(output, shots):
     ui.wait_labels("尚未建立收藏集")
     if labels(ui.snapshot()).intersection((first, second)):
         raise RuntimeError("A confirmed collection is still present.")
+
+
+def exercise_collection_destinations(output, shots, first, second):
+    fixture = "Collection destination fixture"
+    title = "加入收藏集"
+    ui.tap_label("收件匣")
+    ui.shell("am", "start", "-W", "-n", ui.ACTIVITY, "-a", "android.intent.action.SEND",
+             "-t", "text/plain", "--es", "android.intent.extra.TEXT", fixture)
+    ui.wait_labels("收件匣", fixture)
+
+    def rows():
+        tree = ui.snapshot()
+        records = []
+        for node in ui.find_nodes(tree, ui.PACKAGE):
+            if not node.get("resource-id", "").endswith("collection-destination"):
+                continue
+            named = " ".join(label for child in node.iter("node") for label in ui.labels_of(child))
+            name = next((value for value in (first, second) if value in named), None)
+            rect = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+            if name and len(rect) == 4 and rect[2] > rect[0] and rect[3] > rect[1]:
+                records.append((name, node, rect))
+        return sorted(records, key=lambda entry: entry[2][1]) if len(records) == 2 else None
+
+    def read_sheet(expected_enabled):
+        ui.wait_labels(title)
+        def settled_rows():
+            entries = rows()
+            return entries if entries and {
+                name: row.get("enabled") == "true" for name, row, _ in entries
+            } == expected_enabled else None
+
+        entries = ui.poll("two collection rows with the expected membership states", settled_rows, seconds=30)
+        (_, _, left), (_, _, right) = entries
+        if left[:1] != right[:1] or left[2] != right[2] or left[3] > right[1]:
+            raise RuntimeError("Collection destinations did not use equal full-width rows.")
+        width, _ = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
+        if left[2] - left[0] < width * 0.75:
+            raise RuntimeError("Collection destinations still look like narrow chips.")
+        return {name: row for name, row, _ in entries}
+
+    open_recent_inbox_capture(fixture)
+    ui.tap_reachable("加入收藏")
+    detail = read_sheet({first: True, second: True})
+    if not ui.click_node(detail[first]):
+        raise RuntimeError("The detail collection row was not tappable.")
+    ui.wait_labels("關閉", fixture)
+    ui.tap_label("關閉")
+    ui.wait_labels("收件匣", fixture)
+    hold_label(fixture)
+    ui.wait_labels("已選取 1 筆", title)
+    ui.tap_label(title)
+    batch = read_sheet({first: False, second: True})
+    shots.append(screenshot_overlay(output, "collection-destinations.png", (title,)))
+    if not ui.click_node(batch[second]):
+        raise RuntimeError("The Inbox collection row was not tappable.")
+    ui.wait_labels("收件匣", fixture)
+    hold_label(fixture)
+    ui.wait_labels("已選取 1 筆", title)
+    ui.tap_label(title)
+    read_sheet({first: False, second: False})
+    ui.tap_label("取消")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.wait_labels("收件匣", fixture)
+    ui.tap_label("收藏集")
 
 
 def exercise_detail_layers(output, shots):

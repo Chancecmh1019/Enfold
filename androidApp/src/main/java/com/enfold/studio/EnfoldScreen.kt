@@ -1037,16 +1037,13 @@ internal fun EnfoldScreen(
             }
         }
         addingMembership?.let { captureId ->
-            ScrollDialog(stringResource(R.string.collections), { addingMembership = null }) {
-                if (state.library.collections.isEmpty()) Text(stringResource(R.string.no_collections))
-                state.library.collections.forEach { entry ->
-                    val included = state.library.items.any { it.collectionId == entry.id && it.captureId == captureId }
-                    EnfoldOutlinedButton(
-                        enabled = !included && !state.busy,
-                        onClick = { model.setCollectionItem(entry.id, captureId, true); addingMembership = null },
-                    ) { Text(entry.name) }
-                }
-                EnfoldTextButton(onClick = { addingMembership = null }) { Text(stringResource(R.string.cancel)) }
+            CollectionDestinationPicker(
+                choices = collectionDestinations(state.library.collections, state.library.items, setOf(captureId)),
+                busy = state.busy,
+                dismiss = { addingMembership = null },
+            ) { destination ->
+                model.setCollectionItem(destination.collection.id, captureId, true)
+                addingMembership = null
             }
         }
         val editingCollection = collectionEditor
@@ -1120,25 +1117,14 @@ internal fun EnfoldScreen(
             }
         }
         if (batchCollections && selectingExport) {
-            ScrollDialog(stringResource(R.string.add_to_collection_recovery), { batchCollections = false },
-                allowDismiss = { !state.busy }) {
-                if (state.library.collections.isEmpty()) Text(stringResource(R.string.no_collections))
-                state.library.collections.forEach { group ->
-                    val existing = state.library.items.asSequence().filter { it.collectionId == group.id }
-                        .map { it.captureId }.toSet()
-                    val missing = selectedIds - existing
-                    EnfoldOutlinedButton(enabled = missing.isNotEmpty() && !state.busy,
-                        onClick = {
-                            model.addCollectionItems(group.id, missing) {
-                                batchCollections = false
-                                endSelection()
-                            }
-                        }) {
-                        Text(if (missing.isEmpty()) stringResource(R.string.collection_all_added, group.name) else group.name)
-                    }
-                }
-                EnfoldTextButton(onClick = { batchCollections = false }, enabled = !state.busy) {
-                    Text(stringResource(R.string.cancel))
+            CollectionDestinationPicker(
+                choices = collectionDestinations(state.library.collections, state.library.items, selectedIds),
+                busy = state.busy,
+                dismiss = { batchCollections = false },
+            ) { destination ->
+                model.addCollectionItems(destination.collection.id, destination.missing) {
+                    batchCollections = false
+                    endSelection()
                 }
             }
         }

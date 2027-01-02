@@ -5,6 +5,7 @@
     <string name="collection_add_short">追加</string>
     <string name="add_to_collection_recovery">コレクションに追加</string>
     <string name="collection_all_added">%1$s：追加済み</string>
+    <string name="collection_picker_already_added">追加済み</string>
     <string name="no_items_to_add">追加できる項目はすべてこのコレクションに入っています。</string>
     <string name="hold_to_record">長押しで録音し、指を離すと保存されます。</string>
     <string name="recovery_organize">整理する</string>

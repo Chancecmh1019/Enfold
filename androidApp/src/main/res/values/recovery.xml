@@ -5,6 +5,7 @@
     <string name="collection_add_short">Add</string>
     <string name="add_to_collection_recovery">Add to collection</string>
     <string name="collection_all_added">%1$s: already added</string>
+    <string name="collection_picker_already_added">Already added</string>
     <string name="no_items_to_add">All available items are already in this collection.</string>
     <string name="hold_to_record">Hold to record. Release to save.</string>
     <string name="recovery_organize">Organize</string>
