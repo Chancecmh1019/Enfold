@@ -387,7 +387,10 @@ internal object CoverageOrganizer {
             if (facts.isEmpty() && !negative && !sentenceSeparator.containsMatchIn(text) &&
                 !placeCue.containsMatchIn(text) && !directTask.containsMatchIn(text)) return null
             if (text.count(Char::isLetterOrDigit) < 4) return null
-            groups.getOrPut(heading, ::mutableListOf).add(OrganizedItem(text, id, facts, listOf(id)))
+            val displayed = if (negative) facts.filterNot {
+                it.kind == OrganizerFactKind.Date || it.kind == OrganizerFactKind.Time
+            } else facts
+            groups.getOrPut(heading, ::mutableListOf).add(OrganizedItem(text, id, displayed, listOf(id)))
         }
         return OrganizedDoc(if (source.webDocument) OrganizedType.Article else OrganizedType.Other,
             if (hasHeading) first.second.trim() else fallbackTitle,
@@ -423,13 +426,21 @@ internal object CoverageOrganizer {
                     val facts = if (item.sourceIds.size == 1 && item.text.length <= 1_800) OrganizerSignals.facts(item.text, referenceDate)
                         .take(24) else emptyList()
                     // Do not create an actionable checklist entry from a qualified or negative line.
+                    val constrained = negation.containsMatchIn(item.text) || correction.containsMatchIn(item.text)
                     val heading = when {
-                        section.heading == "todo" && (item.sourceIds.size > 1 || negation.containsMatchIn(item.text)) -> "warning"
-                        source.webDocument || photoText && section.heading in setOf("time", "cost", "contact") ->
+                        section.heading in setOf("time", "todo") && constrained -> "warning"
+                        section.heading == "todo" && item.sourceIds.size > 1 -> "warning"
+                        source.webDocument || section.heading == "time" ||
+                            photoText && section.heading in setOf("cost", "contact") ->
                             webEvidenceHeading(section.heading, item.text, facts, referenceDate)
                         else -> section.heading
                     }
-                    groups.getOrPut(heading, ::mutableListOf).add(item.copy(facts = facts))
+                    // A canceled, negated or changed date stays visible in the exact source
+                    // quote but must not be emitted as an active date/time badge.
+                    val displayed = if (constrained) facts.filterNot {
+                        it.kind == OrganizerFactKind.Date || it.kind == OrganizerFactKind.Time
+                    } else facts
+                    groups.getOrPut(heading, ::mutableListOf).add(item.copy(facts = displayed))
                 }
             }
             report(source.coverage(index + 1))

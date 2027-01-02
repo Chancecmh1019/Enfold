@@ -23,6 +23,7 @@ class OrganizerAdversarialBenchmarkTest {
         val photo: Boolean = false,
         val headings: List<String?> = emptyList(),
         val critical: Boolean = false,
+        val relatedClutter: List<String> = emptyList(),
     )
 
     private val fixtures = listOf(
@@ -65,6 +66,16 @@ class OrganizerAdversarialBenchmarkTest {
         Fixture("empty-app", listOf(), web = false, photo = true, headings = listOf(), critical = false),
         Fixture("empty-web", listOf(), web = true, photo = false, headings = listOf(), critical = false),
     )
+    private val longCases = listOf(
+        Fixture("long-transport", listOf("本案週六的接駁車改從北門出發。", "原訂南門上車已取消。", "首班車 09:20 發車。"), photo = false, headings = listOf("place", "warning", "time"), critical = true, relatedClutter = listOf("週日的路線圖將隨附件發布。", "工作人員搭乘下午 02:20 的車。", "另一場活動也使用南門候車區。")),
+        Fixture("long-school", listOf("本班校外教學同意書須於 2027/02/19 前繳回。", "不能以傳送手機截圖代替紙本簽名。"), photo = false, headings = listOf("time", "warning"), critical = true, relatedClutter = listOf("其他班級的繳回日是二月底，請依各班通知。", "去年曾使用家長簽署的線上表單。", "總務處將另行統計各班份數。")),
+        Fixture("long-receipt", listOf("本次完成轉帳 1,520 元。", "500 元為前次已退回的訂金，不應再列入實支。"), photo = false, headings = listOf("cost", "warning"), critical = true, relatedClutter = listOf("報價單原列 1,780 元，這是調整前的估價。", "供應商也提供較高費用的快遞服務。", "隔壁店家有不同的付款方式。")),
+        Fixture("long-notice", listOf("工程驗收會議改到二館一樓服務臺旁。", "請勿使用一館原會議室。", "2027/03/08 15:00 開始。"), photo = false, headings = listOf("place", "warning", "time"), critical = true, relatedClutter = listOf("二館二樓有另一組同時開會。", "上次主持人從一館會議室連線。", "全館訪客都須先看警衛室公告。")),
+        Fixture("long-news", listOf("文資館北翼暫停對外開放，館方表示新入口將設在西側。", "南翼閱覽區與還書服務不受影響。"), photo = false, headings = listOf("place", "warning"), critical = true, relatedClutter = listOf("上週市集借用了南側廣場。", "另有讀者建議在北翼加開閱讀課。", "過去整修期間也曾暫時關閉北翼。")),
+        Fixture("long-photo", listOf("這幅畫用褪色棉布重製漁船帆面，保留縫線原有的不規則痕跡。", "畫面上的深色帶不是原始海浪，而是布料經海水浸泡留下的鹽分。"), photo = true, headings = listOf("key", "warning"), critical = true, relatedClutter = listOf("入口右側另有一件以木頭為主的作品。", "隔壁展區收藏了同一年代的船身照片。", "布料由協作機構借展，未有販售計畫。")),
+        Fixture("long-jp", listOf("本日の受付は別館の一階に変更されました。", "旧会場では受付を行いません。"), photo = false, headings = listOf("place", "warning"), critical = true, relatedClutter = listOf("別館の二階では前回の資料を展示しています。", "昨年は本館で開催されました。", "ほかの催しでは予約制を採用しています。")),
+        Fixture("long-ko", listOf("이번 교육은 오후 세 시에 시작합니다.", "취소된 오전 일정에는 참석하지 않아도 됩니다."), photo = false, headings = listOf("time", "warning"), critical = true, relatedClutter = listOf("지난달 교육은 오전 아홉 시에 시작했습니다.", "현장 직원은 오후 두 시에 준비를 시작합니다.", "다른 강의실에서도 교육이 열립니다.")),
+    )
     private val holdoutNoise = listOf(
         "活動快訊", "廣告", "上一則", "返回目錄", "熱門文章", "分類", "最新消息",
         "更多資訊", "發佈時間：2027/03/31 22:00", "僅供廣告測試：折扣 900 元",
@@ -92,15 +103,20 @@ class OrganizerAdversarialBenchmarkTest {
         val report = File(checkNotNull(System.getenv("ENFOLD_EVAL_REPORT")))
         report.parentFile.mkdirs()
         report.writeText("")
-        val heldOut = System.getenv("ENFOLD_EVAL_SET") == "holdout"
-        val cases = if (heldOut) holdout else fixtures
+        val suite = System.getenv("ENFOLD_EVAL_SET")
+        val heldOut = suite == "holdout" || suite == "long"
+        val cases = when (suite) { "long" -> longCases; "holdout" -> holdout; else -> fixtures }
         val distractors = if (heldOut) holdoutNoise else noise
         val variants = System.getenv("ENFOLD_EVAL_VARIANTS")?.toInt()?.coerceIn(1, 20) ?: 20
         for (variant in 0 until variants) for (fixture in cases) {
             // Permute evidence position without changing gold; long controls produce multiple windows.
             val noiseCount = if (heldOut) listOf(0, 8, 18, 44)[variant % 4] else
                 when (variant) { 0 -> 0; in 1..5 -> 6; in 6..15 -> 15; else -> 42 }
-            val clutter = if (noiseCount == 0 && fixture.facts.isEmpty()) distractors.take(6) else
+            val clutter = if (fixture.relatedClutter.isNotEmpty()) {
+                val near = List(12) { i -> fixture.relatedClutter[(i + variant) % fixture.relatedClutter.size] }
+                val frame = listOf("附件為過往或其他活動資料，並非本案最新決定。", "以下為同主題背景補充，不是本次通知的要求。")
+                frame + near + List(noiseCount) { distractors[(it + variant * 7) % distractors.size] }
+            } else if (noiseCount == 0 && fixture.facts.isEmpty()) distractors.take(6) else
                 List(noiseCount) { distractors[(it + variant * 7) % distractors.size] }
             val pivot = if (fixture.web) 0 else (variant * 13) % (clutter.size + 1)
             val source = if (variant % 4 == 0 || fixture.web) {

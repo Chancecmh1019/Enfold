@@ -243,6 +243,28 @@ class OrganizerCoverageTest {
         }.isFailure)
     }
 
+    @Test fun canceledDatesAreKeptAsQuotesWithoutAnActiveTimeBadge() = runBlocking {
+        val text = "原訂 2027/02/13 19:30 的場次取消，請勿到場。"
+        val source = CoverageOrganizer.prepare(text)
+        val result = CoverageOrganizer.run(source, "Draft", false, {}) { window ->
+            CoverageOrganizer.readWindow(output(indices = listOf(1), heading = "time"), window, source, locale)
+        }
+        val section = result.sections.single()
+        assertEquals("warning", section.heading)
+        assertEquals(text, section.items.single().text)
+        assertTrue(section.items.single().facts.none { it.kind in setOf(OrganizerFactKind.Date, OrganizerFactKind.Time) })
+    }
+
+    @Test fun unsupportedTimeHeadingFallsBackToKeyWithoutLosingText() = runBlocking {
+        val text = "會場那面牆保留了老屋的木刻。"
+        val source = CoverageOrganizer.prepare(text)
+        val result = CoverageOrganizer.run(source, "Draft", false, {}) { window ->
+            CoverageOrganizer.readWindow(output(indices = listOf(1), heading = "time"), window, source, locale)
+        }
+        assertEquals("key", result.sections.single().heading)
+        assertEquals(text, result.sections.single().items.single().text)
+    }
+
     @Test fun photographedProseDoesNotDisappearWhenTheModelReturnsNoSections() = runBlocking {
         val source = listOf(
             "展區簡介",
