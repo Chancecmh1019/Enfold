@@ -20,4 +20,16 @@ class CollectionDestinationsTest {
         val targets = collectionDestinations(groups, items, setOf("a", "b"))
         assertEquals(listOf(setOf("b"), emptySet<String>()), targets.map(CollectionDestination::missing))
     }
+
+    @Test fun uncheckedAndAlreadyAddedDestinationsAreNotSubmitted() {
+        val third = ManualCollection("three", "Third collection")
+        val choices = collectionDestinations(groups + third,
+            listOf(CollectionItem(first.id, "a"), CollectionItem(third.id, "a"), CollectionItem(third.id, "b")),
+            setOf("a", "b"))
+        assertEquals(mapOf(first.id to setOf("b"), second.id to setOf("a", "b")),
+            stagedCollectionMemberships(choices, setOf(first.id, second.id, third.id)))
+        assertEquals(mapOf(second.id to setOf("a", "b")),
+            stagedCollectionMemberships(choices, setOf(second.id, third.id)))
+        assertEquals(emptyMap<String, Set<String>>(), stagedCollectionMemberships(choices, emptySet()))
+    }
 }

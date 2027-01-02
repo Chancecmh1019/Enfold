@@ -291,6 +291,9 @@ internal class CaptureModel(app: Application) : AndroidViewModel(app) {
     fun addCollectionItems(collectionId: String, ids: Set<String>, onAdded: () -> Unit) =
         action(onSuccess = onAdded) { store.addCollectionItems(collectionId, ids) }
 
+    fun addCollectionDestinations(destinations: Map<String, Set<String>>, onAdded: () -> Unit) =
+        action(onSuccess = onAdded) { store.addCollectionDestinations(destinations) }
+
     suspend fun activeCaptures(): List<Capture> = withContext(Dispatchers.IO) { store.list(false, "") }
 
     fun refresh() = action(allowBusy = false) {}

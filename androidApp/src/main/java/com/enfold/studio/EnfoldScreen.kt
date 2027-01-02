@@ -1041,9 +1041,8 @@ internal fun EnfoldScreen(
                 choices = collectionDestinations(state.library.collections, state.library.items, setOf(captureId)),
                 busy = state.busy,
                 dismiss = { addingMembership = null },
-            ) { destination ->
-                model.setCollectionItem(destination.collection.id, captureId, true)
-                addingMembership = null
+            ) { destinations ->
+                model.addCollectionDestinations(destinations) { addingMembership = null }
             }
         }
         val editingCollection = collectionEditor
@@ -1121,8 +1120,8 @@ internal fun EnfoldScreen(
                 choices = collectionDestinations(state.library.collections, state.library.items, selectedIds),
                 busy = state.busy,
                 dismiss = { batchCollections = false },
-            ) { destination ->
-                model.addCollectionItems(destination.collection.id, destination.missing) {
+            ) { destinations ->
+                model.addCollectionDestinations(destinations) {
                     batchCollections = false
                     endSelection()
                 }

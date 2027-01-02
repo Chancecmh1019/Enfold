@@ -860,6 +860,29 @@ internal class CaptureStore(
         changed()
     }
 
+    /** Add to all requested folders under one lock and one transaction. */
+    suspend fun addCollectionDestinations(destinations: Map<String, Set<String>>) = lock.withLock {
+        val requests = destinations.filterValues { it.isNotEmpty() }
+        if (requests.isEmpty()) return@withLock
+        records.atomically {
+            val collectionIds = records.collections().mapTo(hashSetOf(), ManualCollection::id)
+            require(collectionIds.containsAll(requests.keys))
+            val activeCaptures = requests.values.flatten().toSet().filterTo(hashSetOf()) { id ->
+                records.find(id)?.trashed == false
+            }
+            val existing = records.collectionItems().filterTo(hashSetOf()) { row ->
+                row.collectionId in requests && row.captureId in activeCaptures
+            }
+            requests.forEach { (collection, ids) ->
+                ids.filter { it in activeCaptures }.forEach { id ->
+                    val row = CollectionItem(collection, id)
+                    if (existing.add(row)) records.putCollectionItem(row)
+                }
+            }
+        }
+        changed()
+    }
+
     suspend fun organizedTextLatest(id: String): OrganizerTextRevision? = lock.withLock {
         if (records.find(id)?.allowsOrganization() != true) return@withLock null
         migrateOrganizerHistoryLocked(id)

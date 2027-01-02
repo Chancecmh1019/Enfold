@@ -477,29 +477,60 @@ def exercise_collection_destinations(output, shots, first, second):
             raise RuntimeError("Collection destinations still look like narrow chips.")
         return {name: row for name, row, _ in entries}
 
-    open_recent_inbox_capture(fixture)
-    ui.tap_reachable("加入收藏")
-    detail = read_sheet({first: True, second: True})
-    if not ui.click_node(detail[first]):
-        raise RuntimeError("The detail collection row was not tappable.")
-    ui.wait_labels("關閉", fixture)
-    ui.tap_label("關閉")
-    ui.wait_labels("收件匣", fixture)
+    def confirmation(enabled):
+        def ready():
+            tree = ui.snapshot()
+            return [node for node in ui.matching(tree, ("加入",), ui.PACKAGE)
+                    if (node.get("enabled") == "true") == enabled]
+        return ui.poll(f"Add action enabled: {enabled}", ready, seconds=15)[0]
+
+    def toggle(name, checked):
+        before = ui.poll("collection selection rows", rows, seconds=15)
+        target = next(node for value, node, _ in before if value == name)
+        if target.get("enabled") != "true" or not ui.click_node(target):
+            raise RuntimeError(f"Available destination {name!r} could not be selected.")
+
+        def matches():
+            return any(value == name and (node.get("checked") == "true") == checked
+                       for value, node, _ in (rows() or []))
+        ui.poll(f"Selected state for {name}: {checked}", matches, seconds=15)
+
     hold_label(fixture)
     ui.wait_labels("已選取 1 筆", title)
     ui.tap_label(title)
-    batch = read_sheet({first: False, second: True})
+    read_sheet({first: True, second: True})
+    confirmation(False)
+    toggle(first, True)
+    toggle(second, True)
+    toggle(first, False)
     shots.append(screenshot_overlay(output, "collection-destinations.png", (title,)))
-    if not ui.click_node(batch[second]):
-        raise RuntimeError("The Inbox collection row was not tappable.")
-    ui.wait_labels("收件匣", fixture)
+    if not ui.click_node(confirmation(True)):
+        raise RuntimeError("The staged Inbox destinations could not be confirmed.")
+    ui.wait_labels("收件匣", fixture, "搜尋")
     hold_label(fixture)
     ui.wait_labels("已選取 1 筆", title)
     ui.tap_label(title)
-    read_sheet({first: False, second: False})
+    read_sheet({first: True, second: False})
+    confirmation(False)
+    toggle(first, True)
     ui.tap_label("取消")
     ui.shell("input", "keyevent", "KEYCODE_BACK")
-    ui.wait_labels("收件匣", fixture)
+    ui.wait_labels("收件匣", fixture, "搜尋")
+
+    open_recent_inbox_capture(fixture)
+    ui.tap_reachable("加入收藏")
+    read_sheet({first: True, second: False})
+    confirmation(False)
+    toggle(first, True)
+    if not ui.click_node(confirmation(True)):
+        raise RuntimeError("The staged detail destinations could not be confirmed.")
+    ui.wait_labels("關閉", fixture)
+    ui.tap_reachable("加入收藏")
+    read_sheet({first: False, second: False})
+    confirmation(False)
+    ui.tap_label("取消")
+    ui.tap_label("關閉")
+    ui.wait_labels("收件匣", fixture, "搜尋")
     ui.tap_label("收藏集")
 
 
