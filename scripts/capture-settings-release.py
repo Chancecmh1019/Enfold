@@ -554,7 +554,13 @@ def exercise_collection_destinations(output, shots, first, second):
     confirmation(False)
     toggle(first, True)
     ui.tap_label("取消")
-    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    # A closing modal can still consume Back until its exit transition ends.
+    def inbox_selection_returned():
+        tree = ui.snapshot()
+        shown = labels(tree)
+        return "已選取 1 筆" in shown and fixture in shown and rows() is None
+    ui.poll("Inbox selection after collection picker dismissal", inbox_selection_returned, seconds=30)
+    ui.tap_label("取消")
     ui.wait_labels("收件匣", fixture, "搜尋")
 
     open_recent_inbox_capture(fixture)
