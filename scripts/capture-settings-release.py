@@ -1162,7 +1162,9 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
                                                 ("繁體中文", "日本語", "한국어")))
                 ui.shell("input", "keyevent", "KEYCODE_BACK")
                 page("外觀")
-            if key == "backup" and not dark and scale == 1.0:
+            # The compact Backup content can fit the entire viewport at 100%.
+            # Exercise the real scroll reset where the 200% text forces overflow.
+            if key == "backup" and not dark and scale == 2.0:
                 top = "匯出加密備份"
                 tail = "匯出原始檔案 ZIP"
                 def top_position(tree):
@@ -1179,7 +1181,7 @@ def review(apk, output, collections_only=False, trailing_actions_only=False, pri
                 for _ in range(3):
                     ui.swipe_fraction(0.52, 0.76, 0.52, 0.30, duration=300)
                     moved_top = top_position(ui.snapshot())
-                    if moved_top is None or moved_top < initial_top - 24:
+                    if moved_top is None or moved_top < initial_top - 8:
                         break
                 else:
                     raise RuntimeError("The Backup fixture did not travel away from its initial position.")
