@@ -638,7 +638,27 @@ def exercise_first_run(output, shots, *, approve=False):
     stage("restore", "從備份還原", "下一步")
     ui.tap_label("下一步")
     stage("ready", "收件匣準備好了", "進入收件匣")
-    ui.tap_label("進入收件匣")
+    if approve:
+        ui.tap_label("寫下第一則筆記")
+        ui.wait_labels("語音筆記", "取消")
+        shots.append(screenshot_overlay(output, "intro-replay-first-note.png", ("語音筆記", "取消")))
+        ui.tap_label("取消")
+    else:
+        # Sample the actual route transition from the 8/8 action, not the previous guide step.
+        previous_scale = ui.shell("settings", "get", "global", "animator_duration_scale").strip()
+        ui.shell("settings", "put", "global", "animator_duration_scale", "4")
+        try:
+            ui.tap_label("進入收件匣")
+            for frame in range(3):
+                (output / f"intro-inbox-motion-{frame + 1}.png").write_bytes(
+                    ui.adb("exec-out", "screencap", "-p", binary=True))
+                time.sleep(0.06)
+            ui.wait_labels("收件匣", "收藏集", SETTINGS)
+        finally:
+            if previous_scale in ("", "null"):
+                ui.shell("settings", "delete", "global", "animator_duration_scale")
+            else:
+                ui.shell("settings", "put", "global", "animator_duration_scale", previous_scale)
     ui.wait_labels("收件匣", "收藏集", SETTINGS)
 
 

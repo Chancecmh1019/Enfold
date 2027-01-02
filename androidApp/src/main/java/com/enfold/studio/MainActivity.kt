@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     )
     private var launchScene by mutableStateOf<EnfoldLaunchScene?>(null)
     private var introVisible by mutableStateOf(false)
+    private var firstNoteAfterIntro = false
     private var pendingLanguage by mutableStateOf<EnfoldLanguage?>(null)
     private var appliedLanguage: EnfoldLanguage? = null
     private var pendingWebLink by mutableStateOf<String?>(null)
@@ -76,9 +77,18 @@ class MainActivity : ComponentActivity() {
         if (uri != null) model.inspectBackup(uri)
     }
 
-    private fun finishIntro() {
+    private fun finishIntro(openFirstNote: Boolean = false) {
+        if (!introVisible) return
+        firstNoteAfterIntro = openFirstNote
         introPreferences.edit().putBoolean(INTRO_SEEN, true).apply()
         introVisible = false
+    }
+
+    private fun openRequestedFirstNote() {
+        if (firstNoteAfterIntro) {
+            firstNoteAfterIntro = false
+            model.openDraft()
+        }
     }
 
     private fun showFirstLauncherOpening(): Boolean {
@@ -131,6 +141,7 @@ class MainActivity : ComponentActivity() {
         introPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         captureMenuRequested = savedInstanceState?.getBoolean("captureMenuRequested") ?: false
         pendingWebLink = savedInstanceState?.getString(PENDING_WEB_LINK)
+        firstNoteAfterIntro = savedInstanceState?.getBoolean(FIRST_NOTE_AFTER_INTRO) == true
         pendingPhoto = restoredCameraOutput(this, savedInstanceState?.getString(PENDING_PHOTO))
         val restoredPhotoName = pendingPhoto?.name
         lifecycleScope.launch(Dispatchers.IO) { cleanCameraOutputs(this@MainActivity, restoredPhotoName) }
@@ -184,18 +195,19 @@ class MainActivity : ComponentActivity() {
                     },
                 ) {
                     EnfoldLaunchHandoff(launchScene, restoreFirstLaunch, { launchScene = null }) {
-                        if (introVisible) {
-                            EnfoldIntro(model, onDismiss = ::finishIntro, onFirstNote = {
-                                finishIntro()
-                                model.openDraft()
-                            }, onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
-                        } else {
-                            EnfoldScreen(
-                                model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
-                                onPickAttachment = { uri, source -> openAttachment { contentResolver.fileInput(uri, source) } },
-                                captureMenuRequested = captureMenuRequested,
-                                consumeCaptureMenu = { captureMenuRequested = false },
-                            )
+                        EnfoldSetupHandoff(introVisible, onWorkspaceReady = ::openRequestedFirstNote) { guide ->
+                            if (guide) {
+                                EnfoldIntro(model, onDismiss = { finishIntro() },
+                                    onFirstNote = { finishIntro(openFirstNote = true) },
+                                    onRestore = { welcomeRestore.launch(arrayOf("application/zip", "application/octet-stream")) })
+                            } else {
+                                EnfoldScreen(
+                                    model, fold, onTakePhoto = ::takePhoto, onShare = ::share,
+                                    onPickAttachment = { uri, source -> openAttachment { contentResolver.fileInput(uri, source) } },
+                                    captureMenuRequested = captureMenuRequested,
+                                    consumeCaptureMenu = { captureMenuRequested = false },
+                                )
+                            }
                         }
                     }
                 }
@@ -221,6 +233,7 @@ class MainActivity : ComponentActivity() {
         outState.putString(PENDING_WEB_LINK, pendingWebLink)
         outState.putString(PENDING_PHOTO, pendingPhoto?.name)
         outState.putBoolean(INTRO_VISIBLE, introVisible)
+        outState.putBoolean(FIRST_NOTE_AFTER_INTRO, firstNoteAfterIntro)
         outState.putBoolean(FIRST_LAUNCH_VISIBLE, launchScene == EnfoldLaunchScene.FirstRun)
         appliedLanguage?.let { outState.putString(LANGUAGE_HANDOFF, it.name) }
         super.onSaveInstanceState(outState)
@@ -377,6 +390,7 @@ class MainActivity : ComponentActivity() {
         const val INTRO_SEEN = "intro_seen"
         const val FIRST_LAUNCH_VISIBLE = "first_launch_visible"
         const val LANGUAGE_HANDOFF = "language_handoff"
+        const val FIRST_NOTE_AFTER_INTRO = "first_note_after_intro"
         const val FIRST_LAUNCH_PLAYED = "first_launch_played"
     }
 }
