@@ -12,8 +12,9 @@ the optional text model delivery channel differs. No weights are checked in.
    [the pinned Liquid AI license](https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/blob/8ed288026e23958ad9dfa92d53ed773a8eee7125/LICENSE),
    including its commercial-use limitation, before authorizing that variant.
 2. Run `python3 -B scripts/prepare-play-ai.py --lfm-terms-reviewed` once the
-   distribution is approved. It stages only the pinned payload, `LICENSE.txt`
-   and `NOTICE.txt` in each module listed in `gradle/play-ai-inputs.json`.
+   distribution is approved. It stages only the pinned payload and pack-prefixed `<pack>-LICENSE.txt`
+   and `<pack>-NOTICE.txt` in each module listed in `gradle/play-ai-inputs.json`.
+   Unique paths prevent Bundletool from rejecting different licenses or notices across packs.
    Use the exact pinned Liquid license for LFM and the repository's canonical
    Apache-2.0 text at
    `androidApp/src/main/assets/licenses/Qwen3.5-0.8B-APACHE-2.0.txt` for the

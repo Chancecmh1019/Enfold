@@ -57,7 +57,7 @@ if (includePlayAi) {
         require(legal.all { name ->
             assets.resolve(name as String).let { file -> file.isFile && !Files.isSymbolicLink(file.toPath()) && file.length() in 1..(1L shl 20) }
         }) { "Stage the required upstream legal files for ${entry["pack"]}." }
-        val license = assets.resolve("LICENSE.txt").readBytes()
+        val license = assets.resolve(legal[0] as String).readBytes()
         require(MessageDigest.getInstance("SHA-256").digest(license).joinToString("") { "%02x".format(it) }
             == entry["licenseSha256"]) { "Wrong license text for ${entry["pack"]}." }
         val notice = assets.resolve("NOTICE.txt").readText()

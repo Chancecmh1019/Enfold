@@ -28,11 +28,16 @@ def metadata_errors(entries):
         errors.append("Unexpected, duplicate, or missing pack.")
     if sum(item["bytes"] for item in entries) >= MAX_TOTAL:
         errors.append("Pinned pack payloads exceed the conservative cumulative size limit.")
+    owners = {}
     for item in entries:
         pack = item["pack"]
+        for name in [item["file"], *item["legal"]]:
+            if name in owners:
+                errors.append(f"Duplicate bundle asset {name}: {owners[name]} and {pack}.")
+            owners[name] = pack
         if not 0 < item["bytes"] < MAX_PACK:
             errors.append(f"{pack}: beyond the conservative per-pack payload limit.")
-        if Path(item["file"]).name != item["file"] or len(item["legal"]) != 2 or set(item["legal"]) != {"LICENSE.txt", "NOTICE.txt"}:
+        if Path(item["file"]).name != item["file"] or item["legal"] != [f"{pack}-LICENSE.txt", f"{pack}-NOTICE.txt"]:
             errors.append(f"{pack}: unexpected staged paths.")
         if not all(re.fullmatch(r"[a-f0-9]{64}", item[key]) for key in ("sha256", "licenseSha256")):
             errors.append(f"{pack}: invalid SHA-256 metadata.")
@@ -56,8 +61,8 @@ def payload_errors(item):
         if path.is_symlink() or not path.is_file():
             return [f"{pack}: refusing non-regular or linked input {name}."]
     payload = assets / item["file"]
-    license_file = assets / "LICENSE.txt"
-    notice_file = assets / "NOTICE.txt"
+    license_file = assets / item["legal"][0]
+    notice_file = assets / item["legal"][1]
     if payload.stat().st_size != item["bytes"] or sha256(payload) != item["sha256"]:
         return [f"{pack}: model size or SHA-256 differs."]
     if any(not 0 < path.stat().st_size <= 1 << 20 for path in (license_file, notice_file)):

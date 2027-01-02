@@ -31,7 +31,9 @@ with ZipFile(path) as bundle:
         assert bundle.getinfo(member).file_size == item["bytes"], pack
         with bundle.open(member) as stream:
             assert hashlib.file_digest(stream, "sha256").hexdigest() == item["sha256"], pack
-        assert hashlib.sha256(bundle.read(f"{pack}/assets/LICENSE.txt")).hexdigest() == item["licenseSha256"], pack
+        assert hashlib.sha256(bundle.read(f"{pack}/assets/{item['legal'][0]}")).hexdigest() == item["licenseSha256"], pack
+        notice = bundle.read(f"{pack}/assets/{item['legal'][1]}").decode("utf-8")
+        assert item["source"] in notice and item["revision"] in notice, pack
         pack_manifest = subprocess.check_output(["java", "-jar", tool, "dump", "manifest",
                                                  f"--bundle={path}", f"--module={pack}"])
         delivery = ET.fromstring(pack_manifest).find(f"{DIST}module/{DIST}delivery")

@@ -9,8 +9,8 @@
     "sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
     "licenseSha256": "5188f2b355da20647257a3156db5834c794e5fb5e6d8dc4d4cdbb3180e75b85b",
     "legal": [
-      "LICENSE.txt",
-      "NOTICE.txt"
+      "play_lfm-LICENSE.txt",
+      "play_lfm-NOTICE.txt"
     ]
   },
   {
@@ -23,8 +23,8 @@
     "sha256": "da3d737121a96f3c9a316685212376257a7f167b74380855666dd488d6af3bcb",
     "licenseSha256": "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32",
     "legal": [
-      "LICENSE.txt",
-      "NOTICE.txt"
+      "play_granite-LICENSE.txt",
+      "play_granite-NOTICE.txt"
     ]
   },
   {
@@ -37,8 +37,8 @@
     "sha256": "06d1b6697ce4ed1a6441b085b766abc764c36aaacd71461a9c4faafa5545ffc6",
     "licenseSha256": "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32",
     "legal": [
-      "LICENSE.txt",
-      "NOTICE.txt"
+      "play_realigned-LICENSE.txt",
+      "play_realigned-NOTICE.txt"
     ]
   },
   {
@@ -51,8 +51,8 @@
     "sha256": "3af8b0e7e0f835ae9d414ce5df580237a3cfb08d586c9fbbb0f7ff29ad5b14ba",
     "licenseSha256": "50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32",
     "legal": [
-      "LICENSE.txt",
-      "NOTICE.txt"
+      "play_speech-LICENSE.txt",
+      "play_speech-NOTICE.txt"
     ]
   }
 ]

@@ -44,7 +44,7 @@ def stage(item):
     assets.mkdir(parents=True, exist_ok=True)
     base = (source if pack == "play_speech" else f"https://huggingface.co/{source}/resolve/{revision}")
     fetch(f"{base}/{name}", assets / name, item["bytes"], item["sha256"])
-    license_file = assets / "LICENSE.txt"
+    license_file = assets / item["legal"][0]
     if pack == "play_lfm":
         fetch(f"{base}/LICENSE", license_file, None, item["licenseSha256"])
     else:
@@ -57,9 +57,9 @@ def stage(item):
         "play_speech": "Alpha Cephei Vosk Small Chinese 0.22",
     }
     original = "The upstream model file is distributed without modification."
-    notice = assets / "NOTICE.txt"
+    notice = assets / item["legal"][1]
     notice.unlink(missing_ok=True)
-    notice.write_text(f"{attribution[pack]}\nSource: {source}\nRevision: {revision}\n{original}\nSee LICENSE.txt.\n",
+    notice.write_text(f"{attribution[pack]}\nSource: {source}\nRevision: {revision}\n{original}\nSee {license_file.name}.\n",
                       encoding="utf-8")
     print(f"Staged {pack} ({item['bytes']:,} bytes).", flush=True)
 
