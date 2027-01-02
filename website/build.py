@@ -38,7 +38,7 @@ def make(lang, is_privacy, explicit):
 <header class="shell header"><a class="brand" href="{home}"><img src="/assets/icon.svg" alt="" width="39" height="39">Enfold</a>
 <nav class="headlinks" aria-label="Enfold"><a href="{home}#tour">{esc(t["tours"])}</a><label class="language"><select aria-label="{esc(t["lang"])}">{options}</select></label></nav></header>'''
     footer = f'''<footer class="footer"><div class="shell"><p>{esc(t["footer"])}</p>
-<nav aria-label="Chance Studio"><a href="{privacy}">{esc(t["privacy"])}</a><a href="{support}">{esc(t["support"])}</a></nav></div></footer>'''
+<nav aria-label="WAM Studio"><a href="{privacy}">{esc(t["privacy"])}</a><a href="{support}">{esc(t["support"])}</a></nav></div></footer>'''
     if is_privacy:
         contents = ''.join(f'<a href="#{esc(s["id"])}">{esc(s["title"])}</a>' for s in p["sections"])
         sections = ""
