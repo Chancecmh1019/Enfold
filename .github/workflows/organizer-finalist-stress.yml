@@ -1,8 +1,6 @@
 name: Organizer finalist CPU stress
 on:
-  push:
-    branches: ['verify/organizer-finalists-*']
-  workflow_dispatch:
+  workflow_call:
 permissions:
   contents: read
 jobs:
