@@ -12,6 +12,7 @@ import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -32,6 +33,8 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +46,9 @@ import androidx.lifecycle.viewModelScope
 import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldTheme
 import java.io.File
+import java.text.DateFormat
+import java.time.Clock
+import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -92,8 +98,8 @@ class ScreenCaptureActivity : ComponentActivity() {
             val stagedToken = intent.getStringExtra(EXTRA_STAGED)
             if (stagedToken != null) {
                 val staged = AttachmentReviewHandoff.take(stagedToken)
+                if (staged != null) model.initializeNote(staged.note)
                 ScreenCaptureExchange.complete(model.id, staged ?: ScreenFrame.Failed)
-                if (staged != null) model.note = staged.note
                 return
             }
             // No review chrome or overlay is drawn before the frame is captured.
@@ -138,12 +144,28 @@ internal class ScreenReviewModel(app: Application) : AndroidViewModel(app) {
     private val drafts = VoiceDraftFiles(directory) { }
     val mic = Microphone(app, drafts)
     var requested = false
+    private var importedNote = ""
     var note by mutableStateOf("")
+        private set
     var voice by mutableStateOf<File?>(null)
     var starting by mutableStateOf(false)
     var saving by mutableStateOf(false)
     var sent by mutableStateOf(false)
     var error by mutableStateOf<Int?>(null)
+    var reminderNotice by mutableStateOf<Int?>(null)
+        private set
+
+    fun initializeNote(value: String) {
+        importedNote = value
+        note = value
+    }
+
+    fun editNote(value: String) {
+        if (!saving && !sent && value.length <= MAX_TEXT) note = value
+    }
+
+    fun reminderProposal(clock: Clock = Clock.systemDefaultZone()) =
+        ReminderRequest.fromCaptureNote(note, importedNote, clock)
 
     fun record() {
         if (voice != null || starting || saving) return
@@ -177,15 +199,35 @@ internal class ScreenReviewModel(app: Application) : AndroidViewModel(app) {
         error = null
         val submittedNote = note.trim()
         val submittedVoice = voice
+        val reminder = reminderProposal()
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                reminderNotice = withContext(Dispatchers.IO) {
                     val app = getApplication<Application>()
-                    sharedCaptureStore(app).capture(
+                    val saved = sharedCaptureStore(app).captureAndReturn(
                         listOf(CaptureInput(frame.kind, frame.source, name = frame.name, mime = frame.mime,
                             open = frame.file::inputStream)),
                         companionNote = submittedNote, companionVoice = submittedVoice,
-                    )
+                    ).single()
+                    // Schedule after release of the store lock and only after the attachment commits.
+                    when (reminder) {
+                        CaptureReminderInstruction.None -> null
+                        CaptureReminderInstruction.Unclear -> R.string.reminder_capture_ambiguous
+                        is CaptureReminderInstruction.At -> {
+                            val service = LocalReminders.get(app)
+                            when (val result = service.schedule(saved.id, reminder.dueAt)) {
+                                LocalReminders.SaveResult.Saved -> {
+                                    val state = service.status(saved.id)
+                                    when {
+                                        !state.failed && !state.enabled -> R.string.reminder_pending_off
+                                        !state.failed && !state.allowed -> R.string.reminder_os_disabled
+                                        else -> R.string.reminder_queued
+                                    }
+                                }
+                                else -> reminderScheduleMessage(result)
+                            }
+                        }
+                    }
                 }
                 sent = true
             } catch (cancelled: CancellationException) {
@@ -230,8 +272,13 @@ private fun ScreenReview(frame: ScreenFrame, model: ScreenReviewModel, microphon
         if (status.recording) peaks = (peaks + status.peak).takeLast(48)
     }
     val outward = remember { Animatable(0f) }
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val proposal = remember(model.note) { model.reminderProposal() }
+    val noticeText = model.reminderNotice?.let { stringResource(it) }
     LaunchedEffect(model.sent) {
         if (model.sent) {
+            noticeText?.let { Toast.makeText(context.applicationContext, it, Toast.LENGTH_LONG).show() }
             outward.animateTo(1f)
             exit()
         }
@@ -292,6 +339,23 @@ private fun ScreenReview(frame: ScreenFrame, model: ScreenReviewModel, microphon
             if (status.recording) RecordingWave(peaks, 1f, Modifier.fillMaxWidth().height(30.dp), colors.primary)
             model.error?.let { Text(stringResource(it), color = colors.errorContainer) }
             if (frame is ScreenFrame.Ready) {
+                if (proposal != CaptureReminderInstruction.None) {
+                    val label = when (proposal) {
+                        is CaptureReminderInstruction.At -> stringResource(R.string.reminder_capture_detected,
+                            DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
+                                .format(Date(proposal.dueAt)))
+                        else -> stringResource(R.string.reminder_capture_ambiguous)
+                    }
+                    Surface(shape = EnfoldDesign.card, color = colors.surfaceContainerHigh,
+                        contentColor = colors.onSurface, modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(painterResource(R.drawable.ic_reminder_clock), contentDescription = null,
+                                modifier = Modifier.size(20.dp), tint = colors.primary)
+                            Text(label, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 Surface(shape = EnfoldDesign.pill, color = colors.surfaceContainerHigh,
                     contentColor = colors.onSurface, modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp),
@@ -303,7 +367,7 @@ private fun ScreenReview(frame: ScreenFrame, model: ScreenReviewModel, microphon
                                 stringResource(label))
                         }
                         val hint = stringResource(R.string.screen_capture_note)
-                        BasicTextField(model.note, { if (it.length <= MAX_TEXT) model.note = it },
+                        BasicTextField(model.note, model::editNote,
                             enabled = !model.saving && !model.sent,
                             modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = hint },
                             textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),

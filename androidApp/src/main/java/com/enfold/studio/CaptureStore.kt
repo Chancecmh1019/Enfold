@@ -196,7 +196,13 @@ internal class CaptureStore(
         syncDirectory(assets)
     }
 
-    suspend fun capture(inputs: List<CaptureInput>, companionNote: String = "", companionVoice: File? = null) = lock.withLock {
+    suspend fun capture(inputs: List<CaptureInput>, companionNote: String = "", companionVoice: File? = null) {
+        captureAndReturn(inputs, companionNote, companionVoice)
+    }
+
+    internal suspend fun captureAndReturn(
+        inputs: List<CaptureInput>, companionNote: String = "", companionVoice: File? = null,
+    ): List<Capture> = lock.withLock {
         require(companionNote.length <= MAX_TEXT)
         require(companionNote.isEmpty() && companionVoice == null || inputs.singleOrNull()?.open != null)
         require(inputs.isNotEmpty() && inputs.size <= 64)
@@ -238,6 +244,7 @@ internal class CaptureStore(
             runCatching { stageNewOrganization(staged) }
             records.insert(staged)
             changed()
+            staged
         } catch (e: Exception) {
             runCatching { reclaim() }
             throw e

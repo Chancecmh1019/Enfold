@@ -21,12 +21,20 @@ for permission in manifest.findall("uses-permission"):
     }:
         assert permission.get("{http://schemas.android.com/tools}node") == "remove", permission.attrib
 
-# Receipt and OCR paths never treat user data or generated text as a reminder command.
+# Only manual item controls and a directly authored capture note may create a reminder.
+# Source/OCR/generated text and untouched shared captions must never act as commands.
 kotlin = src / "java/com/enfold/studio"
+assert not any("ReminderRequest.parse(" in path.read_text(encoding="utf-8")
+               for path in kotlin.rglob("*.kt"))
 assert {path.name for path in kotlin.rglob("*.kt")
-        if "ReminderRequest.parse(" in path.read_text(encoding="utf-8")} == {"ReminderUi.kt"}
+        if "ReminderRequest.fromCaptureNote(" in path.read_text(encoding="utf-8")} == {"ScreenCaptureActivity.kt"}
 assert {path.name for path in kotlin.rglob("*.kt")
-        if "service.schedule(row.id, time)" in path.read_text(encoding="utf-8")} == {"ReminderUi.kt"}
+        if "service.schedule(" in path.read_text(encoding="utf-8")} == {"ReminderUi.kt", "ScreenCaptureActivity.kt"}
+review = (kotlin / "ScreenCaptureActivity.kt").read_text(encoding="utf-8")
+assert "ReminderRequest.fromCaptureNote(note, importedNote, clock)" in review
+assert review.index("sharedCaptureStore(app).captureAndReturn(") < review.index("service.schedule(saved.id, reminder.dueAt)")
+reminder_ui = (kotlin / "ReminderUi.kt").read_text(encoding="utf-8")
+assert "OutlinedTextField" not in reminder_ui
 detail = (kotlin / "EnfoldDetail.kt").read_text(encoding="utf-8")
 assert "DetailReminderDialog(row)" in detail and "DetailAction(R.string.reminder_setup_title" in detail
 assert not any(re.search(r"ContactsContract|ContactCaptureDialog|R\.string\.capture_add_contact",

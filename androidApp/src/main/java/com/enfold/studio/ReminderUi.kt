@@ -8,13 +8,20 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -26,9 +33,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.enfold.studio.design.EnfoldDesign
 import com.enfold.studio.design.EnfoldFilledTonalButton
 import com.enfold.studio.design.EnfoldOutlinedButton
 import java.text.DateFormat
@@ -36,7 +51,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
+import java.time.ZoneId
 import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -81,23 +96,54 @@ internal fun ReminderPreferences(compact: Boolean = false) {
     }
 }
 
+internal fun reminderScheduleMessage(result: LocalReminders.SaveResult): Int = when (result) {
+    LocalReminders.SaveResult.Saved -> R.string.reminder_queued
+    LocalReminders.SaveResult.Full -> R.string.reminder_queue_full
+    LocalReminders.SaveResult.Unavailable -> R.string.reminder_invalid
+    LocalReminders.SaveResult.Failed -> R.string.reminder_storage_error
+}
+
+@Composable
+private fun ReminderSummary(title: String, supporting: String?) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = EnfoldDesign.card, color = colors.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(shape = EnfoldDesign.pill, color = colors.primaryContainer,
+                contentColor = colors.onPrimaryContainer) {
+                Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_reminder_clock), contentDescription = null,
+                        modifier = Modifier.size(22.dp))
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                supporting?.let {
+                    Text(it, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DetailReminderDialog(row: Capture, dismiss: () -> Unit) {
     if (row.trashed) return
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val service = remember(context) { LocalReminders.get(context) }
     val change by service.changes.collectAsState()
     var status by remember(row.id) { mutableStateOf<LocalReminders.Status?>(null) }
     LaunchedEffect(row.id, change) { status = withContext(Dispatchers.IO) { service.status(row.id) } }
-    var command by rememberSaveable(row.id) { mutableStateOf("") }
     var pickerPage by rememberSaveable(row.id) { mutableStateOf(0) }
     var pickedDate by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
     var feedback by rememberSaveable(row.id) { mutableStateOf<Int?>(null) }
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
-    fun submit(value: String) {
-        val time = ReminderRequest.parse(value, Clock.systemDefaultZone())
+
+    fun submit(time: Long?) {
+        if (busy) return
         if (time == null) {
             feedback = R.string.reminder_invalid
             return
@@ -105,44 +151,35 @@ internal fun DetailReminderDialog(row: Capture, dismiss: () -> Unit) {
         busy = true
         scope.launch {
             val result = withContext(Dispatchers.IO) { service.schedule(row.id, time) }
-            feedback = when (result) {
-                LocalReminders.SaveResult.Saved -> R.string.reminder_queued
-                LocalReminders.SaveResult.Full -> R.string.reminder_queue_full
-                LocalReminders.SaveResult.Unavailable -> R.string.reminder_invalid
-                LocalReminders.SaveResult.Failed -> R.string.reminder_storage_error
-            }
-            if (result == LocalReminders.SaveResult.Saved) command = ""
+            feedback = reminderScheduleMessage(result)
+            if (result == LocalReminders.SaveResult.Saved) pickerPage = 0
             busy = false
         }
     }
-    val requestField: @Composable () -> Unit = {
-        OutlinedTextField(value = command, onValueChange = { command = it.take(ReminderRequest.MAX_COMMAND_LENGTH + 1); feedback = null },
-            singleLine = true, enabled = !busy, modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.reminder_request)) },
-            supportingText = { Text(stringResource(R.string.reminder_example)) })
-        EnfoldFilledTonalButton(modifier = Modifier.fillMaxWidth(), enabled = !busy && command.isNotBlank(),
-            onClick = { submit(command) }) { Text(stringResource(R.string.reminder_schedule)) }
-    }
+
     val heading = when (pickerPage) {
         1 -> R.string.reminder_choose_date
         2 -> R.string.reminder_choose_time
         else -> R.string.reminder_setup_title
     }
-    ScrollDialog(stringResource(heading), dismiss, allowDismiss = { !busy }) {
+    ScrollDialog(stringResource(heading), dismiss, allowDismiss = { !busy }, centerTitle = true) {
+        val existing = status?.reminder
+        val existingLocal = existing?.let { Instant.ofEpochMilli(it.dueAt).atZone(ZoneId.systemDefault()) }
         when (pickerPage) {
             1 -> {
                 val today = LocalDate.now()
                 val picker = rememberDatePickerState(
-                    initialSelectedDateMillis = (pickedDate?.let(LocalDate::parse) ?: today)
+                    initialSelectedDateMillis = (pickedDate?.let(LocalDate::parse) ?: existingLocal?.toLocalDate() ?: today)
                         .atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
                     yearRange = today.year..today.plusYears(1).year,
                 )
                 DatePicker(state = picker, modifier = Modifier.fillMaxWidth())
+                val date = picker.selectedDateMillis?.let { Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate() }
                 EnfoldFilledTonalButton(modifier = Modifier.fillMaxWidth(),
-                    enabled = picker.selectedDateMillis != null, onClick = {
-                        pickedDate = picker.selectedDateMillis?.let {
-                            Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalDate().toString()
-                        }
+                    enabled = date != null && !date.isBefore(today) && !date.isAfter(today.plusDays(366)),
+                    onClick = {
+                        pickedDate = date?.toString()
+                        feedback = null
                         pickerPage = 2
                     }) { Text(stringResource(R.string.reminder_choose_time)) }
                 EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { pickerPage = 0 }) {
@@ -150,24 +187,43 @@ internal fun DetailReminderDialog(row: Capture, dismiss: () -> Unit) {
                 }
             }
             2 -> {
-                val time = rememberTimePickerState(initialHour = 9, initialMinute = 0, is24Hour = true)
-                TimeInput(state = time)
-                EnfoldFilledTonalButton(modifier = Modifier.fillMaxWidth(), onClick = {
-                    pickedDate?.let {
-                        val local = LocalDate.parse(it).atTime(time.hour, time.minute)
-                        submit(local.format(DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", java.util.Locale.ROOT)))
-                    }
-                    pickerPage = 0
-                }) { Text(stringResource(R.string.reminder_schedule)) }
-                EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { pickerPage = 1 }) {
-                    Text(stringResource(R.string.reminder_choose_date))
+                val time = rememberTimePickerState(initialHour = existingLocal?.hour ?: 9, initialMinute = existingLocal?.minute ?: 0,
+                    is24Hour = android.text.format.DateFormat.is24HourFormat(context))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    TimePicker(state = time)
                 }
+                EnfoldFilledTonalButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
+                    val local = pickedDate?.let(LocalDate::parse)?.atTime(time.hour, time.minute)
+                    submit(local?.let { ReminderRequest.futureLocalTime(it, Clock.systemDefaultZone()) })
+                }) { Text(stringResource(R.string.reminder_schedule)) }
+                EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
+                    feedback = null
+                    pickerPage = 1
+                }) { Text(stringResource(R.string.reminder_choose_date)) }
             }
             else -> {
-                status?.reminder?.let { reminder ->
-                    val whenText = DateFormat.getDateTimeInstance().format(Date(reminder.dueAt))
-                    Text(stringResource(R.string.reminder_when, whenText), style = MaterialTheme.typography.titleSmall)
-                    EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
+                val state = status
+                val supporting = when {
+                    state?.failed == true -> stringResource(R.string.reminder_storage_error)
+                    existing != null && state?.enabled != true -> stringResource(R.string.reminder_pending_off)
+                    existing != null && state?.allowed == false -> stringResource(R.string.reminder_os_disabled)
+                    else -> stringResource(R.string.reminder_approximate)
+                }
+                val summary = existing?.let {
+                    val date = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date(it.dueAt))
+                    stringResource(R.string.reminder_when, date)
+                } ?: stringResource(R.string.reminder_add)
+                ReminderSummary(summary, supporting)
+                val enabled = !busy && state?.failed == false
+                EnfoldFilledTonalButton(modifier = Modifier.fillMaxWidth(), enabled = enabled, onClick = {
+                    submit(System.currentTimeMillis() + 30L * 60_000L)
+                }) { Text(stringResource(R.string.reminder_in_thirty)) }
+                EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = enabled, onClick = {
+                    feedback = null
+                    pickerPage = 1
+                }) { Text(stringResource(R.string.reminder_choose_date)) }
+                if (existing != null) {
+                    EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = enabled, onClick = {
                         busy = true
                         scope.launch {
                             feedback = if (withContext(Dispatchers.IO) { service.cancel(setOf(row.id)) })
@@ -176,20 +232,15 @@ internal fun DetailReminderDialog(row: Capture, dismiss: () -> Unit) {
                         }
                     }) { Text(stringResource(R.string.reminder_remove)) }
                 }
-                Text(stringResource(R.string.reminder_approximate), style = MaterialTheme.typography.bodySmall)
-                EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = {
-                    submit("remind me in 30 minutes")
-                }) { Text(stringResource(R.string.reminder_in_thirty)) }
-                EnfoldOutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !busy, onClick = { pickerPage = 1 }) {
-                    Text(stringResource(R.string.reminder_choose_date))
-                }
-                requestField()
-                feedback?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
-                if (status?.reminder != null && status?.enabled != true) {
-                    Text(stringResource(R.string.reminder_pending_off), style = MaterialTheme.typography.bodyMedium)
-                }
-                ReminderPreferences()
+                Text(stringResource(R.string.reminder_capture_source), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        feedback?.let {
+            Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = MaterialTheme.typography.bodyMedium, color = if (it == R.string.reminder_queued ||
+                    it == R.string.reminder_removed) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.error)
         }
     }
 }

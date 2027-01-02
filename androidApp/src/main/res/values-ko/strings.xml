@@ -244,6 +244,9 @@
     <string name="screen_capture_failed">사용할 수 있는 스크린샷이 없습니다. 보호된 화면은 캡처할 수 없습니다.</string>
     <string name="screen_capture_preview">스크린샷 미리보기</string>
     <string name="screen_capture_note">텍스트 입력</string>
+    <string name="reminder_capture_detected">저장할 때 알림 예약: %1$s</string>
+    <string name="reminder_capture_ambiguous">알림 시간을 확인할 수 없습니다. 메모는 그대로 저장할 수 있습니다.</string>
+    <string name="reminder_capture_source">텍스트로 알림을 예약하려면 첨부 파일의 메모에 ‘2시간 후에 알려 주세요’처럼 입력해 주십시오.</string>
     <string name="screen_capture_save">스크린샷 저장</string>
     <string name="screen_capture_setup">빠른 설정 타일을 추가하거나 기기에서 지원하는 바로가기를 선택해 주십시오. 받은편지함을 열지 않고 현재 화면을 캡처합니다. 캡처할 때마다 Android에서 동의를 요청합니다. 메모와 마이크 권한은 선택 사항입니다.</string>
     <string name="screen_capture_add_tile">빠른 설정에 화면 캡처 추가</string>

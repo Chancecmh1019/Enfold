@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp" android:viewportWidth="100" android:viewportHeight="100">
-    <path android:fillColor="@color/widget_action_surface" android:pathData="M11.97,22.06 Q19.00,8.00 35.65,5.04 L47.35,2.96 Q64.00,0.00 75.10,4.81 L82.90,8.19 Q94.00,13.00 96.22,26.69 L97.78,36.31 Q100.00,50.00 95.56,64.06 L92.44,73.94 Q88.00,88.00 70.98,92.44 L59.02,95.56 Q42.00,100.00 28.31,95.56 L18.69,92.44 Q5.00,88.00 3.15,72.46 L1.85,61.54 Q0.00,46.00 7.03,31.94 Z" />
-</vector>

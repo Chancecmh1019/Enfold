@@ -44,12 +44,17 @@ for suffix, provider, cells, dimensions in WIDGET_PARTS:
     assert field(spec, "previewLayout") == field(spec, "initialLayout") == f"@layout/{base}"
     assert field(spec, "previewImage") == f"@drawable/{base}_preview"
     assert (int(field(spec, "targetCellWidth")), int(field(spec, "targetCellHeight"))) == cells
-    assert (field(spec, "minResizeWidth"), field(spec, "minResizeHeight")) == tuple(f"{x}dp" for x in dimensions)
+    assert (field(spec, "minWidth"), field(spec, "minHeight")) == tuple(f"{x}dp" for x in dimensions)
+    assert (field(spec, "minResizeWidth"), field(spec, "minResizeHeight")) == ("118dp", "60dp")
     assert field(spec, "widgetCategory") == "home_screen"
     assert field(spec, "updatePeriodMillis") == "0"
 
     layout = parse(f"res/layout/{base}.xml")
     assert field(layout, "id") == "@android:id/background"
+    assert field(layout, "padding") == "4dp"
+    assert [len(row) for row in layout] == ([2, 2] if suffix == "_large" else [len(ACTIONS[:4 if suffix else 2])])
+    assert all(4 <= int(field(row[i], "layout_marginStart").removesuffix("dp")) <= 6
+               for row in layout for i in range(1, len(row))), base
     expected = ACTIONS[:4 if suffix else 2]
     controls = {field(e, "id"): e for e in layout.iter("LinearLayout") if ANDROID+"contentDescription" in e.attrib}
     assert len(controls) == len(expected), base
@@ -57,6 +62,16 @@ for suffix, provider, cells, dimensions in WIDGET_PARTS:
         control = controls[f"@+id/{ident}"]
         assert control.attrib["style"] == "@style/CaptureWidgetAction"
         assert field(control, "contentDescription") == f"@string/{description}"
+        surface = field(control, "background").split("/", 1)[1]
+        assert surface.startswith("widget_segment_"), surface
+        shape = parse(f"res/drawable/{surface}.xml").find("./item/shape")
+        assert field(shape.find("solid"), "color") == (
+            "@color/widget_accent_surface" if ident == "widget_new_text" else "@color/widget_action_surface"
+        )
+        corners = {int(field(shape.find("corners"), edge + "Radius").removesuffix("dp"))
+                   for edge in ("topLeft", "topRight", "bottomLeft", "bottomRight")}
+        assert min(corners) <= 10
+        assert max(corners) >= 25 or surface == "widget_segment_middle"
         icon = control.find("ImageView")
         assert icon.attrib["style"] == "@style/CaptureWidgetIcon"
         assert ANDROID + "tint" not in icon.attrib, "RemoteViews icons carry their palette in the vector"
@@ -85,6 +100,11 @@ assert "EnfoldAppLanguages.wrap(context)" not in widget
 assert "LocaleManager::class.java)?.systemLocales" in widget
 assert "EnfoldLanguage.effective(EnfoldLanguage.System" in widget
 assert "removeWidgetPreview(provider, category)" in widget
+assert "putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, captureViews(context, size, interactive = false))" in widget
+assert "requestPinAppWidget(provider, preview, null)" in widget
+assert "RemoteViews(layouts)" in widget and "SizeF(size.widthDp.toFloat(), size.minHeightFrom(fallback).toFloat())" in widget
+assert "onAppWidgetOptionsChanged" in widget and "legacySizedViews(context, newOptions, size)" in widget
+assert "RemoteViews(captureViews(context, landscape), captureViews(context, portrait))" in widget
 for mode in ("", "-night"):
     for sdk in (31, 34):
         colors = {e.attrib["name"]: e.text for e in parse(f"res/values{mode}-v{sdk}/widget_colors.xml")}

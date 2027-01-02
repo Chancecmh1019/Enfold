@@ -172,7 +172,7 @@ def inbox_hit_band(tree, height):
     return (top, bottom) if top < bottom else None
 
 
-def open_recent_inbox_capture(label):
+def open_recent_inbox_capture(label, detail_label=None):
     _, height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
 
     def ready():
@@ -189,7 +189,11 @@ def open_recent_inbox_capture(label):
             if region:
                 _, y1, _, y2 = map(int, region.groups())
                 if top < (y1 + y2) // 2 < bottom and ui.click_node(node):
-                    ui.wait_labels("關閉", label)
+                    if detail_label is None:
+                        ui.wait_labels("關閉", label)
+                    else:
+                        ui.wait_labels("關閉")
+                        ui.tap_reachable(detail_label, tap=False)
                     return
         start = (top + 0.18 * (bottom - top)) / height
         end = (top + 0.88 * (bottom - top)) / height
@@ -703,17 +707,7 @@ def exercise_first_run(output, shots, *, approve=False):
 
 
 def exercise_attachment_review(output):
-    fixture = "enfold-review-note.txt"
-    text = "Attachment review verification specimen."
-    destination = f"/sdcard/Download/{fixture}"
-    with tempfile.TemporaryDirectory() as path:
-        source = Path(path) / fixture
-        source.write_text(text, encoding="utf-8")
-        ui.adb("push", str(source), destination)
-    ui.shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
-             "-d", f"file://{destination}")
-
-    def open_attachment():
+    def open_attachment(fixture, text):
         ui.tap_label("收錄")
         ui.tap_reachable("PDF 與文字檔")
         def choose():
@@ -728,16 +722,53 @@ def exercise_attachment_review(output):
         ui.poll("single text document in the Android picker", choose, seconds=55)
         ui.wait_labels(text, "輸入文字", "儲存擷取項目")
 
-    open_attachment()
+    def push_attachment(fixture, text):
+        destination = f"/sdcard/Download/{fixture}"
+        with tempfile.TemporaryDirectory() as path:
+            source = Path(path) / fixture
+            source.write_text(text, encoding="utf-8")
+            ui.adb("push", str(source), destination)
+        ui.shell("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE",
+                 "-d", f"file://{destination}")
+
+    fixture = "enfold-review-note.txt"
+    text = "Attachment review verification specimen."
+    push_attachment(fixture, text)
+    open_attachment(fixture, text)
     ui.shell("input", "keyevent", "KEYCODE_BACK")
     inbox = ui.wait_labels("收件匣", "收藏集")
     if ui.has_labels(inbox, text):
         raise RuntimeError("Cancel published the attachment.")
-    open_attachment()
+    open_attachment(fixture, text)
     ui.tap_label("儲存擷取項目")
     ui.wait_labels("收件匣", text)
+
+    reminder_file, reminder_text = "enfold-reminder-note.txt", "Attachment reminder verification."
+    push_attachment(reminder_file, reminder_text)
+    open_attachment(reminder_file, reminder_text)
+    ui.tap_label("輸入文字")
+    ui.shell("input", "text", "remind%sme%sin%s2%shours")
+    ui.tap_reachable("儲存時排入提醒：", exact=False, tap=False)
+    ui.tap_reachable("儲存擷取項目")
+    # A card with a companion note uses that note as its Inbox excerpt.
+    # Verify both the untouched attachment body and the note once the item opens.
+    typed_note = "remind me in 2 hours"
+    ui.wait_labels("收件匣", typed_note)
+    open_recent_inbox_capture(typed_note, detail_label=reminder_text)
+    ui.tap_reachable(typed_note, tap=False)
+    ui.tap_reachable("提醒", direction="up")
+    ui.wait_labels("此提醒已儲存，但尚未啟用通知。請開啟提醒後接收。", "取消提醒")
+    if "輸入提醒指令" in labels(ui.snapshot()):
+        raise RuntimeError("Item reminder management still has a second command input.")
+    screenshot_overlay(output, "attachment-note-reminder-saved.png", ("取消提醒",))
+    ui.tap_reachable("取消提醒")
+    ui.wait_labels("已取消提醒。")
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.tap_reachable("關閉")
+    ui.wait_labels("收件匣", "收藏集")
     (output / "attachment-review.txt").write_text(
-        "Single system-picker preview; empty annotation allowed; Cancel did not save; Send did.\n",
+        "Single system-picker preview; empty annotation allowed; Cancel did not save; Send did.\n"
+        "One explicit instruction in the existing note scheduled a reminder for its saved attachment.\n",
         encoding="utf-8",
     )
 
