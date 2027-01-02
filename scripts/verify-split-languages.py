@@ -1,6 +1,7 @@
 """Verify the in-app picker against device-targeted splits, not a universal APK."""
 
 import importlib.util
+import json
 import pathlib
 import sys
 
@@ -37,6 +38,6 @@ ui.wait_labels("모양")
 screens.append(review.screenshot_overlay(output, "settings-korean-offline.png", ("모양",)))
 (output / "result.txt").write_text(
     "Device-targeted English APK splits switched offline to Japanese, Korean, "
-    "Traditional Chinese, back to system language, and from Settings to Korean.\n" + "\n".join(screens) + "\n",
+    "Traditional Chinese, back to system language, and from Settings to Korean.\n" + json.dumps(screens, ensure_ascii=False, indent=2) + "\n",
     encoding="utf-8",
 )
