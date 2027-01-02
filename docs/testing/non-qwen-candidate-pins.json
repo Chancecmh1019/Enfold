@@ -1,0 +1,18 @@
+{
+  "minicpm5-1b": {
+    "source": "openbmb/MiniCPM5-1B-GGUF",
+    "revision": "5385560dd3e232bcc3577fd9442c332cad2facbd",
+    "file": "MiniCPM5-1B-Q4_K_M.gguf",
+    "bytes": 688065920,
+    "sha256": "81b64d05a23b17b34c475f42b3e72fbde62d4b92cc34541f7a8031d0752deafa",
+    "format": "minicpm-chatml"
+  },
+  "minicpm5-2b-iq4xs": {
+    "source": "bartowski/MiniCPM5-2B-GGUF",
+    "revision": "1d5cbbfc0de7b71ac4a5468dcf155a568df87555",
+    "file": "MiniCPM5-2B-IQ4_XS.gguf",
+    "bytes": 1463942368,
+    "sha256": "5fb17322eee91152bd4279cb95577652c2bf5c0cc367318f47a8c3a86b15146d",
+    "format": "minicpm-chatml"
+  }
+}

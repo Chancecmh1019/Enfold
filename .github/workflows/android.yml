@@ -121,5 +121,5 @@ jobs:
 
 
 
-  organizer-political:
-    uses: ./.github/workflows/organizer-political.yml
+  organizer-non-qwen:
+    uses: ./.github/workflows/organizer-non-qwen.yml
