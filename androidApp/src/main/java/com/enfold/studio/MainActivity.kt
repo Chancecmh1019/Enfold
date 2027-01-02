@@ -2,6 +2,7 @@ package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldLaunchHandoff
 import com.enfold.studio.design.EnfoldLaunchScene
+import com.enfold.studio.design.EnfoldSetupHandoff
 import com.enfold.studio.design.EnfoldTheme
 import com.enfold.studio.design.isEnfoldLauncherEntry
 import com.enfold.studio.design.launchMotionEnabled
