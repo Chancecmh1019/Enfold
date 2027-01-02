@@ -174,7 +174,7 @@ internal class AutomaticOrganizer(
     }
 
     private fun OrganizationJob.titleProgress() = CaptureTitleProgress(
-        title = edited?.title ?: draft?.title?.takeIf { status == "done" && it.isNotBlank() },
+        title = edited?.title ?: draft?.title?.takeIf { (status == "done" || status == "running" || status == "queued") && it.isNotBlank() },
         working = status == "queued" || status == "running" || status == "transcribing",
     )
 

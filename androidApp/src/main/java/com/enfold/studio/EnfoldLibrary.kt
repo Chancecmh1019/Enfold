@@ -74,7 +74,9 @@ private fun CollectionCaptureChoice(
     shape: androidx.compose.ui.graphics.Shape, onChange: (Boolean) -> Unit,
 ) {
     val progress = captureTitleProgress(row, model)
-    val title = shownCaptureTitle(row, progress) ?: stringResource(kindLabel(row))
+    val visibleTitle = shownCaptureTitle(row, progress)
+    val titleLoading = showCaptureTitlePlaceholder(visibleTitle, progress)
+    val title = visibleTitle ?: stringResource(kindLabel(row))
     val file = row.asset?.let(model::asset)
     val readableDocument = if (file != null && row.isReadableTextDocument()) EnfoldTextPreview(file) else null
     val excerpt = sequenceOf(row.searchableOcr(), row.text, readableDocument, row.note, row.transcript())
@@ -87,7 +89,7 @@ private fun CollectionCaptureChoice(
     }
     SettingsOverviewRow(
         title, icon, summary = stringResource(R.string.wall_meta, stringResource(kindLabel(row)), wallDate(row.created)),
-        shape = shape, selected = selected, enabled = enabled,
+        shape = shape, selected = selected, enabled = enabled, titleLoading = titleLoading,
         modifier = Modifier.toggleable(selected, enabled = enabled, role = Role.Checkbox, onValueChange = onChange),
         leading = if (thumbnail != null) ({
             EnfoldMediaPreview(thumbnail, row.kind, row.name,

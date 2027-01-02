@@ -72,6 +72,7 @@ internal fun Detail(
     val progress = captureTitleProgress(row, model)
     val visibleTitle = edit?.takeIf(String::isNotBlank) ?: shownCaptureTitle(row, progress)
     val title = edit ?: userCaptureTitle(row.title, row.name, row.text) ?: progress?.title.orEmpty()
+    val titleLoading = showCaptureTitlePlaceholder(visibleTitle, progress)
     var menu by remember { mutableStateOf(false) }
     var reminderOpen by rememberSaveable(row.id) { mutableStateOf(false) }
     var reviewedTableOpen by rememberSaveable(row.id) { mutableStateOf(false) }
@@ -141,10 +142,14 @@ internal fun Detail(
                             if (inSheet) R.string.close else R.string.back,
                             back,
                         )
-                        if (photo != null || visibleTitle == null) Spacer(Modifier.weight(1f))
-                        else Text(visibleTitle, Modifier.weight(1f).padding(horizontal = 12.dp)
-                            .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        when {
+                            photo != null -> Spacer(Modifier.weight(1f))
+                            titleLoading -> CaptureTitlePlaceholder(Modifier.weight(1f).padding(horizontal = 12.dp), 28.dp)
+                            visibleTitle != null -> Text(visibleTitle, Modifier.weight(1f).padding(horizontal = 12.dp)
+                                .semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            else -> Spacer(Modifier.weight(1f))
+                        }
                         Box {
                             WallIconAction(R.drawable.ic_wall_more, R.string.more) { menu = true }
                             val actions = buildList {
@@ -198,6 +203,7 @@ internal fun Detail(
                         val material: @Composable (Modifier) -> Unit = { modifier ->
                             Column(modifier.padding(horizontal = inset), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
                                 if (photo == null) DetailMetadata(row)
+                                else if (titleLoading) CaptureTitlePlaceholder(height = 32.dp)
                                 else if (visibleTitle != null) {
                                     Text(visibleTitle, Modifier.semantics { heading() },
                                         style = MaterialTheme.typography.headlineSmall)

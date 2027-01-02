@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.enfold.studio.R
+import com.enfold.studio.CaptureTitlePlaceholder
 
 /** One navigation destination or action, never an expandable cluster. */
 @Composable
@@ -110,6 +111,7 @@ internal fun SettingsOverviewRow(
     enabled: Boolean = true,
     titleFont: FontFamily? = null,
     destructive: Boolean = false,
+    titleLoading: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     supporting: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -149,7 +151,8 @@ internal fun SettingsOverviewRow(
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny)) {
-                Text(title, fontFamily = titleFont, style = if (featured) MaterialTheme.typography.titleMedium
+                if (titleLoading) CaptureTitlePlaceholder(height = if (featured) 24.dp else 20.dp)
+                else Text(title, fontFamily = titleFont, style = if (featured) MaterialTheme.typography.titleMedium
                     else MaterialTheme.typography.titleSmall)
                 if (summary != null) Text(summary, style = MaterialTheme.typography.bodySmall,
                     color = if (emphasized && enabled) foreground else colors.onSurfaceVariant)
