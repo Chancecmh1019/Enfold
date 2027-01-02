@@ -113,7 +113,45 @@ internal object ReminderRequest {
             return CaptureReminderInstruction.Unclear
         }
         return parse(commands.single(), clock)?.let { CaptureReminderInstruction.At(it) }
+            ?: parseWithPurpose(commands.single(), clock)?.let { CaptureReminderInstruction.At(it) }
             ?: CaptureReminderInstruction.Unclear
+    }
+
+    private val timeLikePurpose = Regex(
+        "[0-9]|今天|明天|後天|下[週周]|星期|週[一二三四五六日天]|" +
+            "[一二三四五六七八九十兩半]+\\s*(?:點|分鐘|小時)|再提醒|延後|改到|或者|或是|還是|" +
+            "\\b(?:am|pm|tomorrow|tonight|yesterday|noon|midnight|in\\s+an?\\s+hour|" +
+            "or|instead|reschedule|postpone|earlier|later)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private fun parseWithPurpose(command: String, clock: Clock): Long? {
+        if (command.length > MAX_COMMAND_LENGTH || command.any(Char::isISOControl)) return null
+        val line = normalize(command)
+        fun acceptsPurpose(raw: String): Boolean {
+            val purpose = raw.trimStart(' ', ',', '、', ':')
+            return purpose.firstOrNull()?.isLetter() == true && !timeLikePurpose.containsMatchIn(purpose)
+        }
+        if (explicitEn.containsMatchIn(line)) {
+            val delimiter = Regex("\\s+to\\s+", RegexOption.IGNORE_CASE).find(line) ?: return null
+            return if (acceptsPurpose(line.substring(delimiter.range.last + 1))) {
+                parse(line.substring(0, delimiter.range.first), clock)
+            } else null
+        }
+        val marker = explicitZh.find(line)
+        if (marker != null) {
+            val timeAndPurpose = line.substring(marker.range.last + 1).trimStart(' ', ':')
+            val time = sequenceOf(dateTime, namedDay, relativeZh).mapNotNull { it.find(timeAndPurpose) }
+                .firstOrNull { it.range.first == 0 } ?: return null
+            return if (acceptsPurpose(timeAndPurpose.substring(time.range.last + 1))) parse(time.value, clock) else null
+        }
+        if (zhOrder.containsMatchIn(line)) {
+            val position = line.indexOf("提醒我")
+            if (position >= 0 && acceptsPurpose(line.substring(position + "提醒我".length))) {
+                return parse(line.substring(0, position), clock)
+            }
+        }
+        return null
     }
 
     fun parse(command: String, clock: Clock): Long? {

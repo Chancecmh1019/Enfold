@@ -16,6 +16,9 @@ class CaptureReminderInstructionTest {
             "今天晚上7：30提醒我" to "2027-01-01T11:30:00Z",
             "大後天19:10提醒我" to "2027-01-04T11:10:00Z",
             "Please remind me in 2 hours." to "2027-01-01T05:00:00Z",
+            "明天下午3點提醒我交作業" to "2027-01-02T07:00:00Z",
+            "請提醒我明天下午3點寄出文件" to "2027-01-02T07:00:00Z",
+            "Remind me in 2 hours to send the document" to "2027-01-01T05:00:00Z",
             "２時間後に通知してください。" to "2027-01-01T05:00:00Z",
             "2시간 후에 알려 주세요." to "2027-01-01T05:00:00Z",
         )
@@ -52,6 +55,9 @@ class CaptureReminderInstructionTest {
             "早上9點提醒我",
             "請提醒我：2027-01-01 08:00",
             "remind me in 367 days",
+            "提醒我明天下午3點或5點交作業",
+            "今天晚上7:30提醒我改到明天晚上",
+            "remind me in 2 hours to send it at 5 pm instead",
         ).forEach { note ->
             assertEquals(note, CaptureReminderInstruction.Unclear, ReminderRequest.fromCaptureNote(note, "", clock))
         }
