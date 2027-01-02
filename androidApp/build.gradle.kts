@@ -245,6 +245,7 @@ tasks.withType<Test>().configureEach {
 }
 
 // Both variants export the same Room schema file. Avoid simultaneous KSP writes/reads.
+val debugSchemaTasks = tasks.matching { it.name == "kspDebugKotlin" }
 tasks.matching { it.name == "kspReleaseKotlin" }.configureEach {
-    mustRunAfter("kspDebugKotlin")
+    mustRunAfter(debugSchemaTasks)
 }
