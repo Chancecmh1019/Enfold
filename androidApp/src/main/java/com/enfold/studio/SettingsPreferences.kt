@@ -42,7 +42,7 @@ internal data class EnfoldPreferences(
     val dynamic: Boolean = true,
     val glass: Boolean = true,
     val secure: Boolean = false,
-    val webReading: Boolean = BuildConfig.SIDELOAD_AI_DELIVERY,
+    val webReading: Boolean = webReadingAvailable,
 ) {
     fun deviceColorsEnabled(sdk: Int): Boolean = dynamic && sdk >= 31
     fun glassAllowed(sdk: Int): Boolean = glass && sdk >= 31
@@ -54,17 +54,17 @@ internal data class EnfoldPreferences(
         const val SECURE = "secure_screen"
         const val WEB_READING = "web_reading"
 
-        /** An explicit choice takes precedence; Play requires opt-in on a fresh install. */
+        /** A saved choice takes precedence over the default for this distribution. */
         fun webReadingEnabled(
             values: Map<String, *>,
             networkBuild: Boolean = webReadingAvailable,
-            defaultOn: Boolean = BuildConfig.SIDELOAD_AI_DELIVERY,
+            defaultOn: Boolean = webReadingAvailable,
         ): Boolean = networkBuild && if (WEB_READING in values) values[WEB_READING] == true else defaultOn
 
         fun decode(
             values: Map<String, *>,
             networkBuild: Boolean = webReadingAvailable,
-            defaultOn: Boolean = BuildConfig.SIDELOAD_AI_DELIVERY,
+            defaultOn: Boolean = webReadingAvailable,
         ): EnfoldPreferences =
             EnfoldPreferences(
                 theme = EnfoldThemeMode.entries.firstOrNull { it.value == values[THEME] } ?: EnfoldThemeMode.System,
@@ -188,6 +188,5 @@ internal fun WebReadingPreference() {
     ToggleLine(R.string.web_reading_enabled, preferences.webReading) { enabled ->
         actions.update { it.copy(webReading = enabled) }
     }
-    Text(stringResource(if (BuildConfig.PLAY_WEB_READING) R.string.web_reading_play_explained
-        else R.string.web_reading_explained), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(R.string.web_reading_explained), style = MaterialTheme.typography.bodySmall)
 }

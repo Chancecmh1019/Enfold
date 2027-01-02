@@ -17,5 +17,4 @@
     <string name="web_reading_retry">Try downloading again</string>
     <string name="web_reading_fetch">Download webpage text</string>
     <string name="web_reading_http_error">The site returned HTTP %1$d. The original link is still saved.</string>
-    <string name="web_reading_play_explained">Off by default in the Google Play release. Enable it to download a reading copy of new public HTTPS links. The URL, including query parameters, and connection information can be sent to the website and allowed HTTPS redirects. Other captures, notes and recordings are not sent. Existing links are not fetched automatically.</string>
 </resources>

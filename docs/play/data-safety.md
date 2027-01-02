@@ -54,7 +54,7 @@ The [signed AAB SDK inventory](release-sdk-inventory.md) includes Google
 DataTransport's API, runtime and CCT backend. Their presence is evidence of a
 packaged transport path, not proof that a given device sent data.
 
-The signed Play candidate has Internet permission for opt-in webpage reading.
+The signed Play candidate has Internet permission for webpage reading.
 Assess both direct SDK transport and delegated transport via Google Play services. Before choosing **No data collected**,
 audit the resolved runtime dependencies and check the released artifact on a
 device with Google Play services for delegation and telemetry, including first
@@ -80,11 +80,11 @@ and [User Data policy](https://support.google.com/googleplay/android-developer/a
   push service receives their contents.
 - **Browser and calendar:** Opening an external link or confirming a calendar
   handoff delegates the requested action to the selected app. There is no server-based calendar service.
-- **Web reading:** Off by default on a fresh Play install. Once the user enables
-  it, saving a standalone link or requesting a reading copy can transmit its URL
+- **Web reading:** On by default where available if no preference was saved. The user
+  can disable it in Settings, and an existing choice is preserved. While enabled, saving a standalone link or requesting a reading copy can transmit its URL
   (including the query) and connection data directly to a public HTTPS site and
   allowed redirects. It does not go through an Enfold server. Assess whether
-  optional URL transfers qualify for the user-initiated/consent exception;
+  automatic or manually requested URL transfers qualify for a user-initiated/consent exception;
   do not apply a generic WebView exception to this direct fetcher.
 - **Native speech dependencies:** Vosk and JNA are packaged; speech-model
   weights are not present in this default AAB. Recording/playback are separate

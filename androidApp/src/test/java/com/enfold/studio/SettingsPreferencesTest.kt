@@ -55,10 +55,12 @@ class SettingsPreferencesTest {
         assertFalse(EnfoldPreferences.decode(mapOf(key to "invalid"), networkBuild = true, defaultOn = true).webReading)
     }
 
-    @Test fun playWebReadingIsOptInAndPreservesExplicitChoices() {
+    @Test fun webReadingPreferencePreservesExplicitChoicesWithEitherDefault() {
         val key = EnfoldPreferences.WEB_READING
         assertFalse(EnfoldPreferences.decode(emptyMap<String, Any>(), networkBuild = true, defaultOn = false).webReading)
         assertTrue(EnfoldPreferences.decode(mapOf(key to true), networkBuild = true, defaultOn = false).webReading)
+        assertTrue(EnfoldPreferences.decode(emptyMap<String, Any>(), networkBuild = true, defaultOn = true).webReading)
+        assertFalse(EnfoldPreferences.decode(mapOf(key to false), networkBuild = true, defaultOn = true).webReading)
         assertFalse(EnfoldPreferences.decode(mapOf(key to false), networkBuild = true, defaultOn = false).webReading)
         assertFalse(EnfoldPreferences.decode(mapOf(key to "true"), networkBuild = true, defaultOn = false).webReading)
     }

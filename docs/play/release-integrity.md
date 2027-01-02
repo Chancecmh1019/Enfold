@@ -1,12 +1,13 @@
 # Release integrity verification
 
-Two authorized distributions exist: the standard Google Play release with opt-in HTTPS webpage reading and the
+Two authorized distributions exist: the standard Google Play release with optional HTTPS webpage reading and the
 separately built model-download sideload APK. Both use the same application ID,
 version and pinned CI signer; they are not parallel installs. Switching variants
 should be verified as an update in a disposable environment, not tested by
 uninstalling on a user's device. The sideload build is allowed to use HTTPS; the
 Play release adds only Internet permission for webpage reading, not model downloads.
-Debug and explicitly offline builds remain offline.
+It defaults to on in network-enabled distributions only when no choice was saved;
+debug and explicitly offline builds remain offline.
 
 ## Automated enforcement
 
