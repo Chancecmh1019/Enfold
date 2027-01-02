@@ -75,16 +75,29 @@ def enter_password(index, value):
 
 
 def click_button(label):
-    def enabled():
-        return [node for node in ui.matching(ui.snapshot(), (label,), ui.PACKAGE)
-                if node.get("clickable") == "true" and node.get("enabled") == "true"]
+    def candidates():
+        tree = ui.snapshot()
+        matching = ui.matching(tree, (label,), ui.PACKAGE)
+        matches = set(matching)
+        controls = [node for node in ui.find_nodes(tree, ui.PACKAGE)
+                    if node.get("clickable") == "true" and node.get("enabled") == "true"
+                    and any(child in matches for child in node.iter("node"))]
+        # Android may expose the button's caption as a child, rather than on its
+        # actionable parent. At most one enabled control is expected in this sheet.
+        return controls if len(controls) == 1 else []
 
-    for _ in range(5):
-        nodes = enabled()
+    for _ in range(4):
+        nodes = candidates()
         if any(ui.click_node(n) for n in nodes):
             return
         ui.swipe_fraction(0.5, 0.76, 0.5, 0.45, duration=260)
-    raise RuntimeError(f"No enabled app button for {label!r}.")
+    # If this exported-release build flattens text and button semantics into
+    # separate peers, tap the lower caption, not the identically named heading.
+    tree = ui.snapshot()
+    labels = [n for n in ui.matching(tree, (label,), ui.PACKAGE)
+              if n.get("enabled") == "true" and n.get("bounds")]
+    if len(labels) != 2 or not ui.click_node(labels[-1]):
+        raise RuntimeError(f"No enabled app button for {label!r}.")
 
 
 def accept_system_save():
@@ -238,9 +251,13 @@ if __name__ == "__main__":
             print("Final window:", [line.strip() for line in ui.shell("dumpsys", "window").splitlines()
                                     if "mCurrentFocus=" in line], flush=True)
             for node in ui.find_nodes(ui.snapshot(), None):
-                if node.get("password") != "true" and any(ui.labels_of(node)):
+                if node.get("password") == "true":
+                    print("Final password field:", node.get("class"), node.get("focused"),
+                          node.get("bounds"), "maskedLength", len(node.get("text", "")), flush=True)
+                elif any(ui.labels_of(node)):
                     print("Final UI:", node.get("package"), node.get("resource-id"),
-                          ui.labels_of(node), node.get("enabled"), flush=True)
+                          ui.labels_of(node), node.get("enabled"), node.get("clickable"),
+                          node.get("bounds"), flush=True)
         except Exception as diagnostic:
             print(f"Window diagnostics unavailable: {diagnostic!r}", flush=True)
         raise
