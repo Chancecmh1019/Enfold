@@ -53,14 +53,14 @@ jobs:
       - name: Compare paired prompts and grade original evidence
         env:
           ENFOLD_EVAL_ENDPOINT: http://127.0.0.1:18327/completion
-          ENFOLD_EVAL_PROFILES: 'current,ledger'
+          ENFOLD_EVAL_PROFILES: 'current,selector'
           ENFOLD_EVAL_SET: ${{ inputs.suite || 'long' }}
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/organizer-eval"
           if [[ "$ENFOLD_EVAL_SET" == long ]]; then
-            export ENFOLD_EVAL_VARIANTS=3
-            expected=24
+            export ENFOLD_EVAL_VARIANTS=6
+            expected=48
           elif [[ "$ENFOLD_EVAL_SET" == holdout ]]; then
             export ENFOLD_EVAL_VARIANTS=4
             expected=96

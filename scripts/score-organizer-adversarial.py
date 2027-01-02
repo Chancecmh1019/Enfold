@@ -25,6 +25,11 @@ for profile, entries in sorted(rows.items()):
     duration = sorted(r["elapsed_ms"] for r in group)
     print(profile, json.dumps({
         "documents": len(group),
+        "explicit_source_scope": sum(r.get("explicit_source_scope", False) for r in group),
+        "unscoped_precision": round(sum(r["correct"] for r in group if not r.get("explicit_source_scope")) /
+                                    max(sum(r["correct"] + r["noise"] for r in group if not r.get("explicit_source_scope")), 1), 4),
+        "unscoped_recall": round(sum(r["correct"] for r in group if not r.get("explicit_source_scope")) /
+                                 max(sum(r["expected"] for r in group if not r.get("explicit_source_scope")), 1), 4),
         "extractive_routes": sum(r.get("extractive_route", False) for r in group),
         "precision": round(tp / max(tp + fp, 1), 4),
         "recall": round(tp / max(expected, 1), 4),
