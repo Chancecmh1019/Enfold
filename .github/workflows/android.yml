@@ -120,4 +120,4 @@ jobs:
           if-no-files-found: error
 
   organizer-eligible-models:
-    uses: ./.github/workflows/organizer-eligible-models.yml
+    uses: ./.github/workflows/organizer-supplemental-models.yml

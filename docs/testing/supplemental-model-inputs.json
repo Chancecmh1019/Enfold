@@ -1,0 +1,119 @@
+{
+  "lfm25-jp": {
+    "source": "LiquidAI/LFM2.5-1.2B-JP-202606-GGUF",
+    "revision": "8c74801fdfe71394c59d3f519b86de305ff49f00",
+    "file": "LFM2.5-1.2B-JP-202606-Q4_K_M.gguf",
+    "bytes": 730894624,
+    "sha256": "23d4d4060cb06463563f6e8644bbbc7d1cb0bfe4cf21d5edf3ccc6f515fd44bb",
+    "format": "chatml",
+    "license": "Liquid LFM Open License 1.0"
+  },
+  "lfm2-extract": {
+    "source": "LiquidAI/LFM2-1.2B-Extract-GGUF",
+    "revision": "db478c6bb16a519cdb3d58eeb3f7a78e6892ba75",
+    "file": "LFM2-1.2B-Extract-Q4_K_M.gguf",
+    "bytes": 730894048,
+    "sha256": "09b60b507ee7d1698b2b4dfce184c75083d7790c7701910ed60afa2801024702",
+    "format": "chatml",
+    "license": "Liquid LFM Open License 1.0"
+  },
+  "sarashina22-1b": {
+    "source": "mradermacher/sarashina2.2-1b-instruct-v0.1-GGUF",
+    "revision": "167b711b035fb04568093b6e5c8899ba695bfcbd",
+    "file": "sarashina2.2-1b-instruct-v0.1.Q4_K_M.gguf",
+    "bytes": 931179872,
+    "sha256": "69ef0de4382ad23cab112045f2f60a1c5ae2404908e73a45ab9e3b646550e52c",
+    "format": "native",
+    "license": "MIT"
+  },
+  "rakuten2-mini": {
+    "source": "mmnga/RakutenAI-2.0-mini-instruct-gguf",
+    "revision": "e51803d3e082d384d2ad5e68c8bbe6bfbafa73c3",
+    "file": "RakutenAI-2.0-mini-instruct-Q4_K_M.gguf",
+    "bytes": 935981984,
+    "sha256": "4ea42db18218198ef1ee4c79360880214467abe94ede68c4870f53e0f06eedb3",
+    "format": "native",
+    "license": "Apache-2.0"
+  },
+  "kanana-2.1b": {
+    "source": "tensorblock/kakaocorp_kanana-1.5-2.1b-instruct-2505-GGUF",
+    "revision": "9f207f792446c835482004b558a9bbdac783ac43",
+    "file": "kanana-1.5-2.1b-instruct-2505-Q3_K_M.gguf",
+    "bytes": 1246236768,
+    "sha256": "1c349b699dc46b886f9f45ee8fe74fc2545ec7019a9486808272ea14ff7f89ec",
+    "format": "native",
+    "license": "Apache-2.0"
+  },
+  "llama32-1b": {
+    "source": "QuantFactory/Llama-3.2-1B-Instruct-GGUF",
+    "revision": "51df414aa8d5f20c5745d9a798567f11516bd4da",
+    "file": "Llama-3.2-1B-Instruct.Q4_K_M.gguf",
+    "bytes": 807694080,
+    "sha256": "f3cdd84d4a33483d749ddbe9cf13433b763ce41352f58b86cc67718325a38885",
+    "format": "native",
+    "license": "Llama 3.2 Community License"
+  },
+  "taiwan-llama32-3b": {
+    "source": "QuantFactory/Llama-3.2-Taiwan-3B-Instruct-GGUF",
+    "revision": "8f49a9acfcfeafc62bf89a7c4b15a024b8968ac1",
+    "file": "Llama-3.2-Taiwan-3B-Instruct.Q2_K.gguf",
+    "bytes": 1493218976,
+    "sha256": "ebc801f2088e735fc048481ed5c8b9bb0c563ea01e902b7057a40f079b1b59dd",
+    "format": "native",
+    "license": "Llama 3.2 Community License"
+  },
+  "apertus-1.5b": {
+    "source": "mradermacher/Apertus-v1.1-1.5B-Instruct-GGUF",
+    "revision": "961813c6c32d5c60c6cc9ad3a391e4298521766b",
+    "file": "Apertus-v1.1-1.5B-Instruct.Q4_K_M.gguf",
+    "bytes": 980773984,
+    "sha256": "45adddbb065e6c6dd6f8e9153ba3b0fa3a376699117b60e064a08cfb8bd940de",
+    "format": "native",
+    "license": "Apache-2.0"
+  },
+  "llmjp-1.8b": {
+    "source": "mmnga/llm-jp-3.1-1.8b-instruct4-gguf",
+    "revision": "c9ae327db592adc41a5ea8a79a9fbf082f14689c",
+    "file": "llm-jp-3.1-1.8b-instruct4-Q4_K_M.gguf",
+    "bytes": 1164239136,
+    "sha256": "e442e3985ba1afd10700e04df2887f81e4c6075f144400d927e7f7d992501632",
+    "format": "native",
+    "license": "Apache-2.0"
+  },
+  "lfm25-350m": {
+    "source": "LiquidAI/LFM2.5-350M-GGUF",
+    "revision": "bb7ee58b243e4cede04187e323e760b04f8a0091",
+    "file": "LFM2.5-350M-Q4_K_M.gguf",
+    "bytes": 229312224,
+    "sha256": "7e6f72643caafc9a68256686638c4d7916f2cec76d1df478d4c3ddcd95a6aed4",
+    "format": "chatml",
+    "license": "Liquid LFM Open License 1.0"
+  },
+  "gemma3-270m": {
+    "source": "bartowski/google_gemma-3-270m-it-GGUF",
+    "revision": "350f7eb1bcb5c313bc3de82a4272d25071153a3f",
+    "file": "google_gemma-3-270m-it-Q4_K_M.gguf",
+    "bytes": 253115168,
+    "sha256": "c866c9f113f2e9aa2225c5997ede437392b8fa844ba5db9e4c77e315ffe20800",
+    "format": "gemma",
+    "license": "Gemma Terms of Use"
+  },
+  "falcon-h1-1.5b": {
+    "source": "mradermacher/Falcon-H1-1.5B-Deep-Instruct-GGUF",
+    "revision": "fb942d70dc997a2312fea89e9d1d55192590aff8",
+    "file": "Falcon-H1-1.5B-Deep-Instruct.Q4_K_M.gguf",
+    "bytes": 938466336,
+    "sha256": "0d64617c142033af9001dc3ad1c4f48ad7c50759563284529c6a94b52769a8c0",
+    "format": "native",
+    "license": "Falcon-LLM License"
+  },
+  "ministral-3b": {
+    "source": "unsloth/Ministral-3-3B-Instruct-2512-GGUF",
+    "revision": "e1e5727238973ca09fa0b126234cde4094764b19",
+    "file": "Ministral-3-3B-Instruct-2512-UD-IQ2_M.gguf",
+    "bytes": 1339888928,
+    "sha256": "0cf28d1da3394c8878b8e1c33cc8f5793f16bfb944c0edfc723803466df7c5a2",
+    "format": "native",
+    "license": "Apache-2.0"
+  }
+}
