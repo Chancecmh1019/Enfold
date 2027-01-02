@@ -16,6 +16,7 @@ namespace {
 constexpr int kContext = 2048;
 constexpr int kLegacyOutput = 128;
 constexpr int kStructuredOutput = 176;
+constexpr int kCoverageOutput = 256;
 using Clock = std::chrono::steady_clock;
 // Numeric telemetry only. Keep the layout in sync with InferenceTiming.
 struct NativeTiming {
@@ -64,11 +65,23 @@ ch ::= [^"\\\x00-\x1f]
 ws ::= [ \t\r\n]{0,8}
 )gbnf";
 
-std::string allowed_indices(int count) {
+// The complete-source parser accepts only app-defined headings and nonblank source IDs.
+constexpr const char *kCoverageGrammar = R"gbnf(
+root ::= "{\"type\":" type ",\"title\":\"" ch{1,24} "\",\"sections\":[" (section ("," section){0,3})? "]}"
+type ::= "\"event\"" | "\"receipt\"" | "\"notice\"" | "\"chat\"" | "\"article\"" | "\"note\"" | "\"other\""
+section ::= "{\"h\":" head ",\"ids\":[" index ("," index){0,5} "]}"
+head ::= "\"time\"" | "\"place\"" | "\"todo\"" | "\"warning\"" | "\"cost\"" | "\"contact\"" | "\"key\"" | "\"other\""
+ch ::= [^"\\\x00-\x1f]
+)gbnf";
+
+std::string allowed_indices(int count, jint mask) {
     std::string result = "index ::= ";
+    bool first = true;
     for (int index = 1; index <= count; ++index) {
-        if (index > 1) result += " | ";
+        if (mask != 0 && !(mask & (1 << (index - 1)))) continue;
+        if (!first) result += " | ";
         result += "\"" + std::to_string(index) + "\"";
+        first = false;
     }
     return result + "\n";
 }
@@ -112,13 +125,14 @@ Java_com_enfold_studio_LocalSummary_nativeBuildInfo(JNIEnv *env, jobject) {
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_com_enfold_studio_LocalSummary_nativeSummarize(
     JNIEnv *env, jobject, jstring path, jbyteArray prompt, jobject cancelled,
-    jint line_count, jboolean structured, jboolean prepend_bos, jobject model_ready, jlong budget_ms, jlongArray timing_out
+    jint line_count, jboolean structured, jboolean prepend_bos, jobject model_ready, jlong budget_ms, jlongArray timing_out, jint coverage_mask
 ) {
     NativeTiming timing(env, timing_out);
     try {
         const jsize size = env->GetArrayLength(prompt);
-        const int output_limit = structured ? kStructuredOutput : kLegacyOutput;
+        const int output_limit = coverage_mask ? kCoverageOutput : structured ? kStructuredOutput : kLegacyOutput;
         if (size == 0 || size > 8000 || line_count < 1 || line_count > (structured ? 24 : 8) || !model_ready) return nullptr;
+        if (coverage_mask && (!structured || coverage_mask < 0 || coverage_mask >> line_count)) return nullptr;
         const jclass cls = env->GetObjectClass(cancelled);
         if (cls == nullptr) return nullptr;
         const jmethodID check = env->GetMethodID(cls, "get", "()Z");
@@ -201,7 +215,8 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(
             llama_sampler_chain_init(llama_sampler_chain_default_params()), llama_sampler_free);
         if (!sampler) return nullptr;
-        const auto grammar_text = std::string(structured ? kStructuredGrammar : kDraftGrammar) + allowed_indices(line_count);
+        const auto grammar_text = std::string(coverage_mask ? kCoverageGrammar : structured ? kStructuredGrammar : kDraftGrammar)
+            + allowed_indices(line_count, coverage_mask);
         auto *grammar = llama_sampler_init_grammar(vocab, grammar_text.c_str(), "root");
         if (!grammar) return nullptr;
         llama_sampler_chain_add(sampler.get(), grammar);
@@ -210,6 +225,7 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
         llama_sampler_chain_add(sampler.get(), greedy);
         std::string output;
         bool inside_string = false;
+        bool complete = false;
         int depth = 0;
         timing.value[10] = 7;
         auto firstToken = Clock::now();
@@ -233,11 +249,18 @@ Java_com_enfold_studio_LocalSummary_nativeSummarize(
                 if (!inside_string && next == '{') ++depth;
                 if (!inside_string && next == '}' && --depth == 0) break;
             }
-            if (!inside_string && depth == 0 && !output.empty() && output.back() == '}') break;
+            if (!inside_string && depth == 0 && !output.empty() && output.back() == '}') {
+                complete = true;
+                break;
+            }
             if (i + 1 < output_limit && batch.run(context.get(), &token, 1, count + i) != 0) {
                 stop();
                 return nullptr;
             }
+        }
+        if (!complete) {
+            timing.value[10] = 10;
+            return nullptr;
         }
         auto *result = env->NewByteArray(output.size());
         if (result != nullptr) env->SetByteArrayRegion(result, 0, output.size(),

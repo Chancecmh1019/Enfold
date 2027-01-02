@@ -2,7 +2,7 @@ name: Settings release verification
 
 on:
   push:
-    branches: [release/settings-cleanup, feat/first-run-guide, feat/smart-models-play, feat/quick-screen-capture, feat/app-language-picker, feat/local-reminders, release/verified-integration, fix/collection-selection, fix/trailing-save-actions]
+    branches: [release/settings-cleanup, feat/first-run-guide, feat/smart-models-play, feat/quick-screen-capture, feat/app-language-picker, feat/local-reminders, release/verified-integration, fix/collection-selection, fix/trailing-save-actions, fix/sync-official-privacy, 'fix/smart-model-*']
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   release-settings-review:
-    if: github.ref == 'refs/heads/release/settings-cleanup' || github.ref == 'refs/heads/feat/first-run-guide' || github.ref == 'refs/heads/feat/smart-models-play' || github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/feat/app-language-picker' || github.ref == 'refs/heads/feat/local-reminders' || github.ref == 'refs/heads/release/verified-integration' || github.ref == 'refs/heads/fix/collection-selection' || github.ref == 'refs/heads/fix/trailing-save-actions'
+    if: github.ref == 'refs/heads/release/settings-cleanup' || github.ref == 'refs/heads/feat/first-run-guide' || github.ref == 'refs/heads/feat/smart-models-play' || github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/feat/app-language-picker' || github.ref == 'refs/heads/feat/local-reminders' || github.ref == 'refs/heads/release/verified-integration' || github.ref == 'refs/heads/fix/collection-selection' || github.ref == 'refs/heads/fix/trailing-save-actions' || github.ref == 'refs/heads/fix/sync-official-privacy' || startsWith(github.ref, 'refs/heads/fix/smart-model-')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -49,13 +49,36 @@ jobs:
           "$sdk/apkanalyzer" manifest print "$apk" > "$RUNNER_TEMP/settings-release-manifest.xml"
           python3 -B scripts/check-settings-release.py "$RUNNER_TEMP/settings-release-manifest.xml" "$apk" \
             "$(git rev-parse HEAD)" > build/settings-release-review/package-verification.json
+      - name: Check out the deployed website policy snapshot
+        if: github.ref == 'refs/heads/fix/smart-model-release-integration'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 2db31590bf564274780b1adcca1a90c1da4a15c3
+          path: official-site-snapshot
+          persist-credentials: false
+          sparse-checkout: |
+            /website/privacy.json
+            /website/dist/en/privacy/index.html
+            /website/dist/zh-TW/privacy/index.html
+            /website/dist/ja/privacy/index.html
+            /website/dist/ko/privacy/index.html
+          sparse-checkout-cone-mode: false
+      - name: Compare bundled policy with all four published website pages
+        if: github.ref == 'refs/heads/fix/smart-model-release-integration'
+        run: |
+          python3 -B scripts/check-privacy-parity.py \
+            --canonical-json official-site-snapshot/website/privacy.json \
+            --site-directory official-site-snapshot/website/dist
       - name: Verify the normal Play bundle without release credentials
-        if: github.ref == 'refs/heads/feat/quick-screen-capture'
+        if: github.ref == 'refs/heads/feat/quick-screen-capture' || github.ref == 'refs/heads/fix/sync-official-privacy' || github.ref == 'refs/heads/fix/smart-model-release-integration'
         shell: bash
         run: |
           set -euo pipefail
           unset ENFOLD_RELEASE_STORE_FILE ENFOLD_KEYSTORE_PASSWORD ENFOLD_KEYSTORE_B64
           ./gradlew --no-daemon --max-workers=2 :androidApp:bundleRelease
+          if [[ "$GITHUB_REF" == 'refs/heads/fix/smart-model-release-integration' ]]; then
+            test -s androidApp/build/outputs/mapping/release/mapping.txt
+          fi
           bundletool="$RUNNER_TEMP/bundletool-1.18.3.jar"
           curl -fsSL --retry 3 https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -o "$bundletool"
           echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $bundletool" | sha256sum -c
@@ -104,7 +127,7 @@ jobs:
             python3 -B scripts/capture-settings-release.py
             "$RUNNER_TEMP/enfold-settings-emulator.apk"
             build/settings-release-review
-            ${{ github.ref == 'refs/heads/fix/collection-selection' && '--collections-only' || github.ref == 'refs/heads/fix/trailing-save-actions' && '--trailing-actions-only' || '' }}
+            ${{ github.ref == 'refs/heads/fix/collection-selection' && '--collections-only' || github.ref == 'refs/heads/fix/trailing-save-actions' && '--trailing-actions-only' || github.ref == 'refs/heads/fix/sync-official-privacy' && '--privacy-only' || github.ref == 'refs/heads/fix/smart-model-release-integration' && '--with-privacy' || '' }}
       - name: Remove the emulator-only APK and temporary manifest
         if: always()
         shell: bash

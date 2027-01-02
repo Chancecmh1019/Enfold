@@ -63,8 +63,8 @@ for name, (color, points, rounding) in silhouettes.items():
     )
 
 themes={
- "drawable-nodpi":("#F3F4F1","#D4E9DF","#A8D7C1","#184B3B"),
- "drawable-night-nodpi":("#1D221F","#27473B","#396352","#D2F0E2"),
+ "drawable-nodpi":("#F3F4F1","#E2E6E2","#A8D7C1","#1B3025"),
+ "drawable-night-nodpi":("#1D221F","#333936","#396352","#E4EFE8"),
 }
 variant_keys = dict(Text="widget_text_short", Camera="widget_camera_short",
                     Photos="widget_photos_short", Files="widget_files_short")
@@ -86,13 +86,17 @@ for folder, (locale, labels, (outer, inner, accent, ink)) in preview_variants.it
         canvas=Image.new("RGBA",(width*scale,height*scale))
         d=ImageDraw.Draw(canvas)
         def box(values): return tuple(round(x*scale) for x in values)
-        d.rounded_rectangle(box((0,0,width-0.34,height-0.34)),radius=20*scale,fill=outer)
+        d.rounded_rectangle(box((0,0,width-0.34,height-0.34)),radius=24*scale,fill=outer)
         gap=4
-        tile_h=(height-gap*(len(matrix)+1))/len(matrix)
+        inset=6
+        tile_h=(height-2*inset-gap*(len(matrix)-1))/len(matrix)
         for i,row in enumerate(matrix):
-            tile_w=(width-gap*(len(row)+1))/len(row)
-            for j,(label,icon) in enumerate(row):
-                x=gap+j*(tile_w+gap); y=gap+i*(tile_h+gap)
+            weights=[1.12 if icon == 0 else 1.0 for _, icon in row]
+            unit=(width-2*inset-gap*(len(row)-1))/sum(weights)
+            x=inset
+            for (label,icon),weight in zip(row,weights):
+                tile_w=unit*weight
+                y=inset+i*(tile_h+gap)
                 if icon == 0 or (icon == 1 and suffix == ""):
                     shape = "widget_folded_note_shape" if icon == 0 else "widget_camera_stone_shape"
                     _, points, rounding = silhouettes[shape]
@@ -104,8 +108,8 @@ for folder, (locale, labels, (outer, inner, accent, ink)) in preview_variants.it
                             outline.append(box((x + px * tile_w, y + py * tile_h)))
                     d.polygon(outline, fill=accent if icon == 0 else inner)
                 else:
-                    d.rounded_rectangle(box((x,y,x+tile_w,y+tile_h)), radius=12*scale, fill=inner)
-                cx=x+tile_w/2; cy=y+tile_h/2-8
+                    d.rounded_rectangle(box((x,y,x+tile_w,y+tile_h)), radius=18*scale, fill=inner)
+                cx=x+tile_w/2; cy=y+tile_h/2-11
                 def line(points): d.line([box((cx+x,cy+y)) for x,y in points],fill=ink,width=2*scale)
                 if icon==0:
                     d.rounded_rectangle(box((cx-8,cy-8,cx+8,cy+8)),radius=2*scale,outline=ink,width=2*scale)
@@ -121,5 +125,6 @@ for folder, (locale, labels, (outer, inner, accent, ink)) in preview_variants.it
                     line(((-6,-8),(2,-8),(7,-3),(7,8),(-6,8),(-6,-8)))
                     line(((2,-8),(2,-3),(7,-3)))
                     for iy in (1,5): line(((-2,iy),(4,iy)))
-                d.text(box((cx,cy+17)),labels[variant_keys[label]],font=font,fill=ink,anchor="mm")
+                d.text(box((cx,cy+22)),labels[variant_keys[label]],font=font,fill=ink,anchor="mm")
+                x += tile_w + gap
         canvas.save(r/folder/f"capture_widget{suffix}_preview.png",optimize=True)

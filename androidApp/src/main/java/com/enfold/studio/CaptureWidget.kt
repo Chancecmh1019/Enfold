@@ -1,5 +1,6 @@
 package com.enfold.studio
 
+import android.app.LocaleManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -7,7 +8,10 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
+import android.os.LocaleList
 import android.widget.RemoteViews
 import java.util.concurrent.atomic.AtomicReference
 
@@ -51,7 +55,7 @@ internal fun requestCaptureWidgetPin(context: Context, size: CaptureWidgetSize =
     val manager = context.getSystemService(AppWidgetManager::class.java) ?: return false
     if (!manager.isRequestPinAppWidgetSupported) return false
     val provider = captureWidgetComponent(context, size)
-    updateCapturePreview(context, manager, provider, size)
+    updateCapturePreviewsForLocale(context, manager)
     return try {
         manager.requestPinAppWidget(provider, null, null)
     } catch (_: IllegalStateException) {
@@ -61,34 +65,33 @@ internal fun requestCaptureWidgetPin(context: Context, size: CaptureWidgetSize =
     }
 }
 
-private fun updateCapturePreview(
-    context: Context, manager: AppWidgetManager, provider: ComponentName, size: CaptureWidgetSize,
-) {
-    if (Build.VERSION.SDK_INT >= 35) {
-        // Launcher may rate limit updates. The identical XML preview remains available.
-        try {
-            manager.setWidgetPreview(provider, AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN,
-                captureViews(context, size, interactive = false))
-        } catch (_: IllegalArgumentException) {
-        } catch (_: SecurityException) {
-        } catch (_: IllegalStateException) {
-        }
-    }
+private fun widgetLanguage(context: Context): java.util.Locale {
+    val system = if (Build.VERSION.SDK_INT >= 33) {
+        context.getSystemService(LocaleManager::class.java)?.systemLocales
+    } else null
+    val locales = system ?: Resources.getSystem().configuration.locales
+    return EnfoldLanguage.effective(EnfoldLanguage.System, List(locales.size()) { locales[it] })
 }
 
 private fun captureViews(context: Context, size: CaptureWidgetSize, interactive: Boolean = true) =
     RemoteViews(context.packageName, size.layout).apply {
-        val labels = EnfoldAppLanguages.wrap(context)
-        fun action(view: Int, label: Int, description: Int, route: String, request: Int) {
-            setTextViewText(view, labels.getText(label))
+        // The launcher is a system surface, not part of the app's locale override.
+        val config = Configuration().apply { setLocales(LocaleList(widgetLanguage(context))) }
+        val labels = context.createConfigurationContext(config)
+        fun action(view: Int, title: Int, label: Int, description: Int, route: String, request: Int) {
+            setTextViewText(title, labels.getText(label))
             setContentDescription(view, labels.getText(description))
             if (interactive) setOnClickPendingIntent(view, captureAction(context, route, request))
         }
-        action(R.id.widget_new_text, R.string.widget_text_short, R.string.shortcut_new_text, ACTION_TEXT_CAPTURE, 1)
-        action(R.id.widget_new_photo, R.string.widget_camera_short, R.string.take_photo, ACTION_PHOTO_CAPTURE, 2)
+        action(R.id.widget_new_text, R.id.widget_new_text_label,
+            R.string.widget_text_short, R.string.shortcut_new_text, ACTION_TEXT_CAPTURE, 1)
+        action(R.id.widget_new_photo, R.id.widget_new_photo_label,
+            R.string.widget_camera_short, R.string.take_photo, ACTION_PHOTO_CAPTURE, 2)
         if (size != CaptureWidgetSize.Small) {
-            action(R.id.widget_choose_photos, R.string.widget_photos_short, R.string.capture_photo, ACTION_CHOOSE_CAPTURE_PHOTO, 3)
-            action(R.id.widget_choose_files, R.string.widget_files_short, R.string.capture_file, ACTION_CHOOSE_CAPTURE_FILE, 4)
+            action(R.id.widget_choose_photos, R.id.widget_choose_photos_label,
+                R.string.widget_photos_short, R.string.capture_photo, ACTION_CHOOSE_CAPTURE_PHOTO, 3)
+            action(R.id.widget_choose_files, R.id.widget_choose_files_label,
+                R.string.widget_files_short, R.string.capture_file, ACTION_CHOOSE_CAPTURE_FILE, 4)
         }
     }
 
@@ -110,21 +113,33 @@ private fun captureWidgetComponent(context: Context, size: CaptureWidgetSize): C
         CaptureWidgetSize.Large -> CaptureWidgetLarge::class.java
     })
 
-private val previewLanguage = AtomicReference<String?>(null)
 private val renderedLanguage = AtomicReference<String?>(null)
 
+@Synchronized
 private fun updateCapturePreviewsForLocale(context: Context, manager: AppWidgetManager) {
     if (Build.VERSION.SDK_INT < 35) return
-    val language = EnfoldAppLanguages.effective(context).toLanguageTag()
-    if (previewLanguage.getAndSet(language) == language) return
+    val language = "system-v2:" + widgetLanguage(context).toLanguageTag()
+    val prefs = context.getSharedPreferences("capture-widget-preview", Context.MODE_PRIVATE)
+    if (prefs.getString("published", null) == language) return
+    val category = AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN
     for (size in CaptureWidgetSize.entries) {
-        updateCapturePreview(context, manager, captureWidgetComponent(context, size), size)
+        val provider = captureWidgetComponent(context, size)
+        // Remove an older per-app-language snapshot before publishing the replacement.
+        // If the host is rate-limiting this app, the XML layout remains available.
+        try {
+            manager.removeWidgetPreview(provider, category)
+            manager.setWidgetPreview(provider, category, captureViews(context, size, interactive = false))
+        } catch (_: IllegalArgumentException) {
+        } catch (_: SecurityException) {
+        } catch (_: IllegalStateException) {
+        }
     }
+    prefs.edit().putString("published", language).apply()
 }
 
 internal fun refreshCaptureWidgetLanguage(context: Context) {
     val manager = context.getSystemService(AppWidgetManager::class.java) ?: return
-    renderedLanguage.set(EnfoldAppLanguages.effective(context).toLanguageTag())
+    renderedLanguage.set(widgetLanguage(context).toLanguageTag())
     for (size in CaptureWidgetSize.entries) {
         val ids = manager.getAppWidgetIds(captureWidgetComponent(context, size))
         if (ids.isNotEmpty()) manager.updateAppWidget(ids, captureViews(context, size))
@@ -133,6 +148,6 @@ internal fun refreshCaptureWidgetLanguage(context: Context) {
 }
 
 internal fun refreshCaptureWidgetsIfNeeded(context: Context) {
-    val currentLanguage = EnfoldAppLanguages.effective(context).toLanguageTag()
+    val currentLanguage = widgetLanguage(context).toLanguageTag()
     if (renderedLanguage.get() != currentLanguage) refreshCaptureWidgetLanguage(context)
 }

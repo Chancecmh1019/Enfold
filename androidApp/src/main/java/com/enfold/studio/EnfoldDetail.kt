@@ -1,6 +1,8 @@
 package com.enfold.studio
 
 import com.enfold.studio.design.EnfoldTextButton
+import com.enfold.studio.roadmap.tables.LiveTableReview
+import com.enfold.studio.roadmap.tables.reviewedTableLanes
 import com.enfold.studio.design.EnfoldButton
 import com.enfold.studio.design.TrailingFormActions
 import com.enfold.studio.design.EnfoldFilledTonalButton
@@ -62,7 +64,6 @@ internal fun Detail(
     sharedPreview: Modifier = Modifier,
     addToCollection: (() -> Unit)? = null,
     inSheet: Boolean = false,
-    initialPrivacy: Boolean = false,
     sourceHits: List<EvidenceHit> = emptyList(),
 ) {
     var edit by rememberSaveable(row.id) { mutableStateOf<String?>(null) }
@@ -70,7 +71,12 @@ internal fun Detail(
     val visibleTitle = edit?.takeIf(String::isNotBlank) ?: shownCaptureTitle(row, progress)
     val title = edit ?: userCaptureTitle(row.title, row.name, row.text) ?: progress?.title.orEmpty()
     var menu by remember { mutableStateOf(false) }
-    var privacyEditor by rememberSaveable(row.id, initialPrivacy) { mutableStateOf(initialPrivacy) }
+    var reminderOpen by rememberSaveable(row.id) { mutableStateOf(false) }
+    var reviewedTableOpen by rememberSaveable(row.id) { mutableStateOf(false) }
+    val tableLanes = remember(row) {
+        if (row.allowsOrganization()) reviewedTableLanes(row) else emptyList()
+    }
+    var privacyEditor by rememberSaveable(row.id) { mutableStateOf(false) }
     if (privacyEditor && !row.trashed) ScrollDialog(stringResource(R.string.privacy_item_title),
         { privacyEditor = false }, allowDismiss = { !state.busy }) {
         ItemPrivacyEditor(row, model, state.busy) { privacyEditor = false }
@@ -108,6 +114,10 @@ internal fun Detail(
     }
 
     MaterialTheme(colorScheme = colors) {
+        if (reminderOpen && !row.trashed) DetailReminderDialog(row) { reminderOpen = false }
+        if (reviewedTableOpen && tableLanes.isNotEmpty()) {
+            LiveTableReview(row, model, tableLanes) { reviewedTableOpen = false }
+        }
         Surface(Modifier.fillMaxSize(), color = colors.background) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                 val split = !short && maxWidth >= DetailDesign.splitWidth && LocalDensity.current.fontScale < 1.55f
@@ -150,6 +160,13 @@ internal fun Detail(
                                     onClick = { menu = false; saveOriginal.launch(row.name ?: "attachment") },
                                 )
                                 if (!row.trashed) {
+                                    if (tableLanes.isNotEmpty()) DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.table_create)) },
+                                        leadingIcon = {
+                                            Icon(painterResource(R.drawable.ic_editorial_document), null)
+                                        },
+                                        enabled = !state.busy, onClick = { menu = false; reviewedTableOpen = true },
+                                    )
                                     DropdownMenuItem(text = { Text(stringResource(R.string.privacy_item_title)) },
                                         enabled = !state.busy, onClick = { menu = false; privacyEditor = true })
                                     if (!row.excluded && row.canRecognize() && row.ocrState != "queued") {
@@ -186,7 +203,6 @@ internal fun Detail(
                                 if (row.allowsOrganization()) {
                                     LocalSummaryPanel(row, model, allowSource = row.kind != "url" ||
                                         web?.let { !it.partial && !it.text.isNullOrBlank() } == true)
-                                    com.enfold.studio.roadmap.tables.LiveTableReview(row, model)
                                 }
                                 if (summaryAllowed) RecoveredEvidencePanel(row)
                                 if (row.voiceAsset != null || row.asset != null && row.mime?.startsWith("audio/") == true) {
@@ -205,7 +221,7 @@ internal fun Detail(
                                     }
                                 } else DetailActions(
                                     row, model, state.busy || !textActions.ready, textActions.hasCopy, textActions.copy, textActions.share,
-                                    addToCollection, imageFirst = photo != null,
+                                    addToCollection, remind = { reminderOpen = true }, imageFirst = photo != null,
                                 )
                                 if (!row.trashed && links.isNotEmpty()) DetailSection {
                                     DetailLabel(stringResource(R.string.detail_web_links))
@@ -269,7 +285,7 @@ internal fun Detail(
             }
         }
         if (viewingPhoto && photo != null) {
-            FullImagePreview(photo, { viewingPhoto = false }) { DetailMetadata(row, showReminder = false) }
+            FullImagePreview(photo, { viewingPhoto = false }) { DetailMetadata(row) }
         }
         if (titleEditor) ScrollDialog(stringResource(R.string.detail_edit_title), { titleEditor = false }) {
             OutlinedTextField(title, { if (it.length <= 255) editTitle(it) }, modifier = Modifier.fillMaxWidth(),
@@ -325,7 +341,7 @@ private fun DetailPreview(
 }
 
 @Composable
-private fun DetailMetadata(row: Capture, showReminder: Boolean = true) {
+private fun DetailMetadata(row: Capture) {
     val source = stringResource(when (row.source) {
         "share" -> R.string.source_share
         "photo" -> R.string.choose_photo
@@ -339,19 +355,15 @@ private fun DetailMetadata(row: Capture, showReminder: Boolean = true) {
     ).format(Date(row.created)) }
     val colors = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = EnfoldDesign.card, color = colors.surfaceContainer) {
-        Box {
-            Column(Modifier.padding(EnfoldDesign.large)
-                .padding(end = if (showReminder && !row.trashed) 40.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                for ((label, value) in listOf(R.string.capture_origin to source, R.string.capture_time to date)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
-                        Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                        Text(value, Modifier.weight(2f), style = MaterialTheme.typography.bodyMedium,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.End)
-                    }
+        Column(Modifier.padding(EnfoldDesign.large),
+            verticalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+            for ((label, value) in listOf(R.string.capture_origin to source, R.string.capture_time to date)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.medium)) {
+                    Text(stringResource(label), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                    Text(value, Modifier.weight(2f), style = MaterialTheme.typography.bodyMedium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 }
             }
-            if (showReminder) ReminderClock(row, Modifier.align(Alignment.TopEnd))
         }
     }
 }
@@ -361,7 +373,7 @@ private data class DetailAction(val label: Int, val dominant: Boolean = false, v
 @Composable
 private fun DetailActions(
     row: Capture, model: CaptureModel, busy: Boolean, hasText: Boolean,
-    copy: () -> Unit, share: () -> Unit, collect: (() -> Unit)?, imageFirst: Boolean = false,
+    copy: () -> Unit, share: () -> Unit, collect: (() -> Unit)?, remind: () -> Unit, imageFirst: Boolean = false,
 ) {
     val queued = row.canRecognize() && row.ocrState == "queued" && !row.trashed
     val recognizable = !row.excluded && row.canRecognize() && !row.trashed
@@ -376,7 +388,7 @@ private fun DetailActions(
     }
     val side = if (primary.label != R.string.m4a_detail_share) DetailAction(R.string.m4a_detail_share, click = share) else null
     val trailing = collect?.let { DetailAction(R.string.m4a_detail_collection, click = it) }
-    val actions = listOfNotNull(primary, side, trailing)
+    val actions = listOfNotNull(primary, side, trailing, DetailAction(R.string.reminder_setup_title, click = remind))
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stack = LocalDensity.current.fontScale >= 1.55f || maxWidth < 300.dp
         if (stack) {
@@ -425,6 +437,7 @@ private fun DetailActionButton(
                 R.string.m4a_detail_copy -> R.drawable.ic_copy
                 R.string.m4a_detail_share -> R.drawable.ic_share_capture
                 R.string.m4a_detail_collection -> R.drawable.ic_nav_collections
+                R.string.reminder_setup_title -> R.drawable.ic_reminder_clock
                 else -> R.drawable.ic_editorial_document
             }), null, Modifier.size(24.dp))
             Text(stringResource(action.label), style = MaterialTheme.typography.labelLarge,

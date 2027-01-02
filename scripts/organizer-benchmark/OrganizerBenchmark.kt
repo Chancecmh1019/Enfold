@@ -14,7 +14,7 @@ object LocalSummary {
     external fun nativeBuildInfo(): String
     external fun nativeSummarize(
         path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int,
-        structured: Boolean, modelReady: Runnable, budgetMs: Long, telemetry: LongArray,
+        structured: Boolean, prependBos: Boolean, modelReady: Runnable, budgetMs: Long, telemetry: LongArray, coverageMask: Int,
     ): ByteArray?
 }
 
@@ -104,7 +104,7 @@ fun main(args: Array<String>) {
                     else RecoveredOrganizer.prompt(legacy!!.excerpts, Locale.TAIWAN)
                     output = LocalSummary.nativeSummarize(
                         File(weights).absolutePath, prompt, AtomicBoolean(false), mapping.size, structured,
-                        Runnable {}, 90_000, timing,
+                        false, Runnable {}, 90_000, timing, 0,
                     )?.decodeToString(throwOnInvalidSequence = false)
                     state = if (output == null) "native_failure" else "invalid"
                     if (output != null) runCatching {

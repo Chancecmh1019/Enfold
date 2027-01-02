@@ -67,6 +67,7 @@
     <string name="ocr_partial">텍스트 일부만 표시됩니다. 인식 결과가 길이 제한에 도달했습니다. 원본은 바뀌지 않았습니다.</string>
     <string name="draft_write_failed">이 기기에 초안을 저장하지 못했습니다.</string>
     <string name="privacy_policy_summary">Enfold가 저장된 콘텐츠와 권한을 처리하는 방식</string>
+    <string name="privacy_policy_official_site">공식 개인정보 처리방침 보기</string>
     <string name="privacy_policy">개인정보 처리방침</string>
     <string name="choose_capture">항목 선택</string>
     <string name="close">닫기</string>

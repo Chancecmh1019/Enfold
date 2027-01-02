@@ -1,45 +1,72 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_surface"
-    android:padding="4dp"
+    android:padding="6dp"
     android:orientation="vertical">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="horizontal">
-        <TextView
+        <LinearLayout
             android:id="@+id/widget_new_text"
+            android:layout_weight="1.12"
             style="@style/CaptureWidgetAction"
             android:background="@drawable/widget_action_accent"
-            android:drawableTop="@drawable/ic_widget_text"
-            android:text="@string/widget_text_short"
-            android:contentDescription="@string/shortcut_new_text" />
-        <TextView
+            android:contentDescription="@string/shortcut_new_text">
+            <ImageView
+                style="@style/CaptureWidgetIcon"
+                android:src="@drawable/ic_capture_widget_text" />
+            <TextView
+                android:id="@+id/widget_new_text_label"
+                style="@style/CaptureWidgetLabel"
+                android:text="@string/widget_text_short"
+                android:textColor="@color/widget_accent_ink" />
+        </LinearLayout>
+        <LinearLayout
             android:id="@+id/widget_new_photo"
             style="@style/CaptureWidgetAction"
             android:background="@drawable/widget_action"
-            android:drawableTop="@drawable/ic_take_photo"
-            android:text="@string/widget_camera_short"
             android:contentDescription="@string/take_photo"
-            android:layout_marginStart="4dp" />
-        <TextView
+            android:layout_marginStart="4dp">
+            <ImageView
+                style="@style/CaptureWidgetIcon"
+                android:src="@drawable/ic_capture_widget_camera" />
+            <TextView
+                android:id="@+id/widget_new_photo_label"
+                style="@style/CaptureWidgetLabel"
+                android:text="@string/widget_camera_short" />
+        </LinearLayout>
+        <LinearLayout
             android:id="@+id/widget_choose_photos"
             style="@style/CaptureWidgetAction"
             android:background="@drawable/widget_action"
-            android:drawableTop="@drawable/ic_photo"
-            android:text="@string/widget_photos_short"
             android:contentDescription="@string/capture_photo"
-            android:layout_marginStart="4dp" />
-        <TextView
+            android:layout_marginStart="4dp">
+            <ImageView
+                style="@style/CaptureWidgetIcon"
+                android:src="@drawable/ic_capture_widget_photos" />
+            <TextView
+                android:id="@+id/widget_choose_photos_label"
+                style="@style/CaptureWidgetLabel"
+                android:text="@string/widget_photos_short" />
+        </LinearLayout>
+        <LinearLayout
             android:id="@+id/widget_choose_files"
             style="@style/CaptureWidgetAction"
             android:background="@drawable/widget_action"
-            android:drawableTop="@drawable/ic_editorial_document"
-            android:text="@string/widget_files_short"
             android:contentDescription="@string/capture_file"
-            android:layout_marginStart="4dp" />
+            android:layout_marginStart="4dp">
+            <ImageView
+                style="@style/CaptureWidgetIcon"
+                android:src="@drawable/ic_capture_widget_files" />
+            <TextView
+                android:id="@+id/widget_choose_files_label"
+                style="@style/CaptureWidgetLabel"
+                android:text="@string/widget_files_short" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

@@ -14,7 +14,6 @@
     <string name="capture_shortcuts_tile_existing">テキストの取り込みタイルはすでにクイック設定にあります。</string>
     <string name="capture_shortcuts_tile_not_added">タイルは追加されませんでした。</string>
     <string name="capture_shortcuts_tile_unavailable">タイルを追加できませんでした。クイック設定を直接編集してください。</string>
-    <string name="capture_shortcuts_launcher">アプリアイコンのショートカット</string>
     <string name="capture_shortcuts_launcher_help">対応するホーム画面では、Enfold のアイコンを長押ししてメモを作成したり写真を撮影したりできます。</string>
     <string name="recognition_queue_counts">認識に失敗：%1$d 件、未認識：%2$d 件</string>
     <string name="storage_local_library">ライブラリの使用容量</string>

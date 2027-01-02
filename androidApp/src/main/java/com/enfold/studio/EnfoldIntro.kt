@@ -126,7 +126,7 @@ internal fun EnfoldIntro(model: CaptureModel, onDismiss: () -> Unit, onFirstNote
                                     IntroSectionDivider()
                                     PrivacyWindowPreferencesControls()
                                 }
-                                IntroStage.Models -> ModelPanel()
+                                IntroStage.Models -> ModelPanel(inOnboarding = true)
                                 IntroStage.Restore -> {
                                     state.importResult?.let {
                                         Text(stringResource(R.string.imported_counts, it.imported, it.skipped))

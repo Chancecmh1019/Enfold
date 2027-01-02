@@ -21,7 +21,6 @@ ROUTES = (
     ("backup", "備份與匯出"),
     ("storage", "儲存空間"),
     ("trash", "垃圾桶"),
-    ("desktop-excerpts", "桌面 MCP"),
     ("capture-ocr", "擷取與辨識"),
     ("shortcuts", "小工具與捷徑"),
     ("appearance", "外觀"),
@@ -52,7 +51,13 @@ def labels(tree):
     return {label for node in ui.find_nodes(tree, ui.PACKAGE) for label in ui.labels_of(node) if label}
 
 
+REMOVED_SETTINGS = ("審閱收藏集規則", "桌面 MCP", "需要核對的項目")
+
+
 def reject_preview(tree):
+    removed = sorted(labels(tree).intersection(REMOVED_SETTINGS))
+    if removed:
+        raise RuntimeError(f"Removed Settings rows are still reachable: {removed!r}")
     found = sorted(labels(tree).intersection(PREVIEW_ONLY))
     if found:
         raise RuntimeError(f"Preview-only controls visible in the release configuration: {found!r}")
@@ -68,12 +73,12 @@ def page(title):
     return tree
 
 
-def find_about_dock_action(tree):
+def find_about_dock_action(tree, about="關於"):
     # The compact design has no About row. Android may expose the dock action
     # as a caption, description, or a non-clickable child of a tappable surface.
     # Require one visible hit region and verify that tapping it opens the sheet.
     regions = {}
-    for node in ui.matching(tree, ("關於",), ui.PACKAGE):
+    for node in ui.matching(tree, (about,), ui.PACKAGE):
         bounds = node.get("bounds", "")
         if node.get("enabled") == "false":
             continue
@@ -86,16 +91,16 @@ def find_about_dock_action(tree):
     return next(iter(regions.values())) if len(regions) == 1 else None
 
 
-def open_about_from_dock():
+def open_about_from_dock(about="關於", policy="隱私政策", licenses="第三方授權"):
     def ready():
-        action = find_about_dock_action(ui.snapshot())
+        action = find_about_dock_action(ui.snapshot(), about)
         # An Element without children is falsey even if it is a valid action.
         return (action,) if action is not None else None
 
     (action,) = ui.poll("Settings dock About action", ready, seconds=20)
     if not ui.click_node(action):
         raise RuntimeError("Could not open About through the compact floating dock.")
-    ui.wait_labels("關於", "隱私政策", "第三方授權")
+    ui.wait_labels(about, policy, licenses)
 
 
 def settings_row_is_exposed(tree, node, height):
@@ -144,6 +149,53 @@ def seek(label):
 def rewind():
     for _ in range(3):
         ui.swipe_fraction(0.52, 0.28, 0.52, 0.85, duration=190)
+
+
+def inbox_hit_band(tree, height):
+    """Get the unobstructed Inbox viewport between the header and dock."""
+    headers, docks = [], []
+    for node in ui.find_nodes(tree, ui.PACKAGE):
+        region = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if not region:
+            continue
+        left, top, right, bottom = map(int, region.groups())
+        if right <= left or bottom <= top:
+            continue
+        tag = node.get("resource-id", "").rsplit("/", 1)[-1]
+        if tag == "primary-header-overlay":
+            headers.append(bottom)
+        if tag.startswith("enfold-chrome-") and top >= 0.75 * height:
+            docks.append(top)
+    if not headers or not docks:
+        return None
+    top, bottom = max(headers), min(docks)
+    return (top, bottom) if top < bottom else None
+
+
+def open_recent_inbox_capture(label):
+    _, height = ui.png_dimensions(ui.adb("exec-out", "screencap", "-p", binary=True))
+
+    def ready():
+        tree = ui.snapshot()
+        band = inbox_hit_band(tree, height)
+        return (tree, band) if band else None
+
+    # A scrolled card can still be in the accessibility tree behind the translucent
+    # header. Click only an exposed center, then confirm the sheet actually opens.
+    for _ in range(6):
+        tree, (top, bottom) = ui.poll("Inbox header and dock bounds", ready)
+        for node in ui.matching(tree, (label,), ui.PACKAGE):
+            region = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+            if region:
+                _, y1, _, y2 = map(int, region.groups())
+                if top < (y1 + y2) // 2 < bottom and ui.click_node(node):
+                    ui.wait_labels("關閉", label)
+                    return
+        start = (top + 0.18 * (bottom - top)) / height
+        end = (top + 0.88 * (bottom - top)) / height
+        ui.swipe_fraction(0.52, start, 0.52, end)
+        time.sleep(0.4)
+    raise RuntimeError(f"No exposed Inbox card for recent capture {label!r}.")
 
 
 def settings_heading_precedes_content(tree, title, height):
@@ -271,7 +323,42 @@ def evaluate_collections(output, shots):
     create(first)
     create(second)
     names = ("收藏集", first, second)
-    before = ui.wait_labels(*names)
+
+    def overview():
+        tree = ui.wait_labels(*names, "選取收藏集", "新增收藏集")
+        if {BACK, "加入收藏集"} & labels(tree):
+            raise RuntimeError("Returning to Collections reopened a folder instead of the directory.")
+        return tree
+
+    def swipe_tab(direction):
+        def active_dock_rect():
+            for node in ui.find_nodes(ui.snapshot(), ui.PACKAGE):
+                tag = node.get("resource-id", "")
+                if tag.endswith(("enfold-chrome-glass", "enfold-chrome-flat")):
+                    rect = tuple(map(int, re.findall(r"\d+", node.get("bounds", ""))))
+                    if len(rect) == 4 and rect[2] > rect[0] and rect[3] > rect[1]:
+                        return rect
+            return None
+
+        left, top, right, bottom = ui.poll("active tab swipe bounds", active_dock_rect, seconds=15)
+        x, y = (left + right) // 2, (top + bottom) // 2
+        target = x + direction * (right - left)
+        ui.shell("input", "swipe", str(x), str(y), str(target), str(y), "330")
+
+    ui.tap_label(first)
+    ui.wait_labels(first, BACK, "加入收藏集")
+    ui.tap_label("收件匣")
+    ui.wait_labels("搜尋", "收件匣")
+    ui.tap_label("收藏集")
+    overview()
+
+    ui.tap_label(second)
+    ui.wait_labels(second, BACK, "加入收藏集")
+    swipe_tab(1)
+    ui.wait_labels(SETTINGS, "備份與匯出")
+    swipe_tab(-1)
+    before = overview()
+    shots.append(screenshot_overlay(output, "collections-directory-after-tab-return.png", names))
     original_cards = [bounds(before, name) for name in (first, second)]
     if any(not position for position in original_cards):
         raise RuntimeError("The synthetic collections have no visible bounds.")
@@ -545,14 +632,14 @@ def check_screen_shortcut(output):
 def exercise_reminder(output, shots):
     fixture = "Header stability fixture"
     ui.tap_label(fixture)
-    ui.tap_reachable("新增提醒")
+    ui.tap_reachable("提醒")
     ui.tap_reachable("30 分鐘後提醒我")
     ui.wait_labels("提醒已儲存在此裝置。", "此提醒已儲存，但尚未啟用通知。請開啟提醒後接收。")
     shots.append(screenshot_overlay(output, "reminder-queued-disabled.png", ("提醒已儲存在此裝置。",)))
     ui.tap_reachable("取消提醒", direction="up")
     ui.wait_labels("已取消提醒。")
     ui.shell("input", "keyevent", "KEYCODE_BACK")
-    ui.wait_labels("關閉", "新增提醒")
+    ui.wait_labels("關閉", "提醒")
     ui.tap_label("關閉")
     ui.wait_labels("收件匣", fixture)
     (output / "reminder-review.txt").write_text(
@@ -561,7 +648,7 @@ def exercise_reminder(output, shots):
     )
 
 def exercise_live_offline_workflows(output, shots):
-    """Drive real restore, rule, reviewed CSV and exact-source controls."""
+    """Drive real restore, reviewed CSV and exact-source controls."""
     ui.shell("am", "force-stop", ui.PACKAGE)
     ui.theme(False)
     ui.set_font_scale("1.0")
@@ -569,7 +656,6 @@ def exercise_live_offline_workflows(output, shots):
     ui.wait_labels("收件匣", "收藏集", SETTINGS)
     ui.prepare_review_fixture(include_live_workflows=True)
     ui.tap_label(SETTINGS)
-    wait_title = "審閱收藏集規則"
     seek("備份與匯出")
     ui.select_review_archive(in_backup=True, wait_all_labels=False)
     ui.tap_reachable("還原")
@@ -580,26 +666,12 @@ def exercise_live_offline_workflows(output, shots):
     ui.shell("input", "keyevent", "KEYCODE_BACK")
     page("備份與匯出")
     back_to_index(on_screen=True)
-    seek(wait_title)
-    page(wait_title)
-    ui.tap_reachable("週六的行李")
-    ui.tap_reachable("選擇收藏集")
-    ui.tap_label(ui.COLLECTION_TITLE)
-    ui.tap_reachable("僅預覽，不套用")
-    ui.tap_reachable("這是預覽，不會套用變更。", tap=False)
-    if ui.matching(ui.snapshot(), ("確認並加入",), ui.PACKAGE):
-        raise RuntimeError("The dry-run proposal exposed an apply control.")
-    shots.append(screenshot_overlay(output, "rule-preview-only.png", ("這是預覽，不會套用變更。",)))
-    ui.tap_reachable("返回選擇項目")
-    ui.tap_reachable("查看建議")
-    ui.tap_reachable("確認並加入")
-    ui.tap_reachable("已加入收藏集。", tap=False)
-    shots.append(screenshot_overlay(output, "rule-confirmed.png", ("已加入收藏集。",)))
-    ui.tap_label("收藏集")
-    ui.tap_reachable(ui.COLLECTION_TITLE)
-    ui.tap_reachable("週六的行李", tap=False)
     ui.tap_label("收件匣")
-    ui.tap_reachable("器材採購測試", direction="up")
+    open_recent_inbox_capture("器材採購測試")
+    ui.tap_reachable("提醒")
+    ui.tap_reachable("選擇日期", tap=False)
+    ui.shell("input", "keyevent", "KEYCODE_BACK")
+    ui.tap_label("更多")
     ui.tap_reachable("審閱表格")
     ui.tap_reachable("開啟審閱")
     ui.tap_reachable("查看來源")
@@ -721,7 +793,61 @@ def exercise_privacy_save(output, shots, scale, fixture, zone):
     ui.wait_labels("收件匣", fixture)
 
 
-def review(apk, output, collections_only=False, trailing_actions_only=False):
+def exercise_official_privacy(output):
+    screens = {
+        "zh-TW": ("收件匣", "收藏集", "設定", "關於", "隱私政策", "第三方授權", "查看官方隱私權政策"),
+        "en": ("Inbox", "Collections", "Settings", "About", "Privacy policy", "Third-party licenses",
+               "View the official Privacy Policy"),
+        "ja": ("受信トレイ", "コレクション", "設定", "アプリについて", "プライバシーポリシー",
+               "サードパーティのライセンス", "公式プライバシーポリシーを開く"),
+        "ko": ("받은편지함", "컬렉션", "설정", "정보", "개인정보 처리방침", "서드파티 라이선스",
+               "공식 개인정보 처리방침 보기"),
+    }
+    source = Path(__file__).resolve().parents[1] / "androidApp/src/main/assets/privacy.json"
+    policies = json.loads(source.read_text(encoding="utf-8"))
+    for locale, (inbox, collections, settings, about, privacy, licenses, official) in screens.items():
+        ui.shell("am", "force-stop", ui.PACKAGE)
+        ui.shell("cmd", "locale", "set-app-locales", ui.PACKAGE, "--user", "0", "--locales", locale)
+        ui.start_app()
+
+        def ready():
+            tree = ui.snapshot()
+            for node in ui.matching(tree, ("略過",), ui.PACKAGE):
+                if ui.click_node(node):
+                    return None
+            return tree if ui.has_labels(tree, inbox, collections, settings) else None
+
+        ui.poll(f"{locale} Inbox with navigation", ready, seconds=70)
+        ui.tap_label(settings)
+        open_about_from_dock(about, privacy, licenses)
+        ui.tap_label(privacy)
+        document = policies[locale]
+        ui.wait_labels(document["title"], document["lead"])
+        (output / f"official-privacy-{locale}.png").write_bytes(ui.adb("exec-out", "screencap", "-p", binary=True))
+
+        # Read every heading, paragraph and link label from the actual native screen.
+        # When text is long, Compose exposes the whole semantic value as it enters the viewport.
+        expected = {document["title"], document["lead"], document["revised"], official}
+        for section in document["sections"]:
+            expected.update([section["title"], *section["paragraphs"], *[pair[0] for pair in section.get("links", [])]])
+        observed = set()
+        for _ in range(21):
+            observed.update(labels(ui.snapshot()))
+            if expected <= observed:
+                break
+            ui.swipe_fraction(0.5, 0.77, 0.5, 0.36)
+        else:
+            raise RuntimeError(f"{locale} policy could not show all text: {sorted(expected - observed)!r}")
+        (output / f"official-privacy-{locale}.json").write_text(
+            json.dumps(dict(locale=locale, verifiedPolicyElements=len(expected), openedFrom="Settings > About",
+                            asset="Bundled offline privacy.json"), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        ui.shell("input", "keyevent", "KEYCODE_BACK")
+        ui.wait_labels(about, privacy, licenses)
+
+
+def review(apk, output, collections_only=False, trailing_actions_only=False, privacy_only=False, with_privacy=False):
     device_guard()
     ui.adb("install", str(apk), timeout=180)
     ui.zh_tw()
@@ -729,6 +855,9 @@ def review(apk, output, collections_only=False, trailing_actions_only=False):
     root = ui.width_dp(ui.config())
     if root is None or not 320 <= root < 600:
         raise RuntimeError(f"Expected a compact AVD, got {root}dp.")
+    if privacy_only:
+        exercise_official_privacy(output)
+        return
     shots = []
     if collections_only or trailing_actions_only:
         ui.theme(False)
@@ -829,6 +958,9 @@ def review(apk, output, collections_only=False, trailing_actions_only=False):
                                                 ("繁體中文", "日本語", "한국어")))
                 ui.shell("input", "keyevent", "KEYCODE_BACK")
                 page("外觀")
+            if key == "privacy-permissions":
+                ui.tap_reachable("保護畫面內容", tap=False)
+                reject_preview(ui.snapshot())
             if key == "shortcuts" and not dark and scale == 1.0:
                 ui.tap_reachable("只提供擷取捷徑，不會顯示收藏庫內容。", tap=False)
                 shots.append(screenshot_overlay(output, "widget-shortcuts.png",
@@ -850,7 +982,9 @@ def review(apk, output, collections_only=False, trailing_actions_only=False):
         ui.tap_label("文字、連結與語音")
         shots.append(screenshot_overlay(output, f"{prefix}-composer.png", ("語音筆記", "取消")))
         ui.tap_label("語音筆記")
-        shots.append(screenshot_overlay(output, f"{prefix}-recording-ready.png", ("開始錄音", "語音筆記")))
+        shots.append(screenshot_overlay(output, f"{prefix}-recording-ready.png", ("開始錄音", "取消")))
+        if "新增筆記" in labels(ui.snapshot()):
+            raise RuntimeError("The text input remained visible under the inline recorder.")
         ui.shell("input", "keyevent", "KEYCODE_BACK")
         ui.wait_labels("語音筆記", "取消")
         ui.tap_label("取消")
@@ -862,6 +996,11 @@ def review(apk, output, collections_only=False, trailing_actions_only=False):
             exercise_attachment_review(output)
             check_screen_shortcut(output)
     exercise_live_offline_workflows(output, shots)
+    if with_privacy:
+        ui.shell("am", "force-stop", ui.PACKAGE)
+        ui.theme(False)
+        ui.set_font_scale("1.0")
+        exercise_official_privacy(output)
     proof = dict(api=35, displayWidthDp=root, locale="zh-TW", completedRoutes=completed, screenshots=shots,
                  build="unsigned release configuration with disposable emulator signature",
                  scope="Synthetic empty phone; navigation only, not device or store approval")
@@ -871,15 +1010,16 @@ def review(apk, output, collections_only=False, trailing_actions_only=False):
 
 def main():
     flags = sys.argv[3:]
-    if len(sys.argv) < 3 or flags not in ([], ["--collections-only"], ["--trailing-actions-only"]):
+    if len(sys.argv) < 3 or flags not in ([], ["--collections-only"], ["--trailing-actions-only"], ["--privacy-only"], ["--with-privacy"]):
         raise SystemExit("Usage: capture-settings-release.py EMULATOR_APK OUTPUT_DIRECTORY "
-                         "[--collections-only|--trailing-actions-only]")
+                         "[--collections-only|--trailing-actions-only|--privacy-only|--with-privacy]")
     apk = Path(sys.argv[1]).resolve(strict=True)
     output = Path(sys.argv[2])
     output.mkdir(parents=True, exist_ok=True)
     try:
         review(apk, output, collections_only="--collections-only" in flags,
-               trailing_actions_only="--trailing-actions-only" in flags)
+               trailing_actions_only="--trailing-actions-only" in flags, privacy_only="--privacy-only" in flags,
+               with_privacy="--with-privacy" in flags)
     except Exception as error:
         (output / "failure.txt").write_text(f"{error!r}\n", encoding="utf-8")
         try:

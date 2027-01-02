@@ -79,6 +79,18 @@ check("PrimaryHeaderLayout(R.string.settings" in settings and "AboutEnfoldSheet(
 settings_index = settings.partition("private enum class SettingsCategory")[2].partition("private enum class AboutPage")[0]
 check("R.string.privacy_policy" not in settings_index and "R.string.third_party_licenses" not in settings_index,
       "Privacy policy and licenses must only be reachable inside About")
+check("LocalRuleReviewPanel(" not in settings and "DesktopAccessSettings(" not in settings
+      and "val category = settingsCategory?.takeUnless { it.isRetired }" in settings
+      and "SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash)" in settings,
+      "Retired Settings pages must have no navigation entry or restored content")
+check("R.string.privacy_affected_items" not in settings and "MemorySettings(" not in settings
+      and "PrivacyWindowPreferencesControls(settingsPage = true)" in settings
+      and "R.string.privacy_item_title" in (SOURCE / "EnfoldDetail.kt").read_text(),
+      "The privacy overview is removed without removing screen protection or per-item privacy")
+navigation = settings.partition("fun navigate(next: Destination)")[2].partition("LaunchedEffect(destination)")[0]
+check(re.search(r"if \(next == Destination\.Collections\) \{\s*//[^\n]+\s*collectionId = null\s*"
+                r"collectionCaptureId = null\s*collectionDetail = false", navigation),
+      "Entering Collections from another tab must clear the folder and its selected item")
 check("LocalInboxHeaderVisible" not in settings and "LocalInboxHeaderVisible" not in (SOURCE / "EditorialHome.kt").read_text(),
       "Opening detail must not hide or resize the underlying inbox header")
 check(re.search(r"val bodyAboveDock = destination == Destination.Trash\s*\n", settings)
@@ -95,6 +107,14 @@ check("CaptureRecognitionSettings(model, state.busy, termsAvailable)" in setting
 capture = (SOURCE / "ReleaseSettingsContent.kt").read_text()
 check("queue.pendingCount" in capture and "else -> queue.pending" in capture,
       "Recognition queue title and rows must use the same snapshot")
+composer = (SOURCE / "design/QuickNoteOverlay.kt").read_text()
+recorder = (SOURCE / "VoicePanel.kt").read_text().partition("internal fun InlineRecording(")[2].partition("internal fun RecordingPreview(")[0]
+check("InlineRecording(model," in composer and composer.count("    Dialog(") == 1 and
+      "ScrollDialog(" not in recorder and "if (state.writing)" in settings,
+      "Recording and editing must share a single capture dialog")
+check(composer.index("outward.animateTo(") < composer.index("model.finishVoiceCapture()") and
+      "translationX = size.width * outward.value" in composer,
+      "Successful recording sends must animate right before closing the composer")
 if ERRORS:
     print("\n".join(ERRORS), file=sys.stderr)
     sys.exit(1)

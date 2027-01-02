@@ -13,7 +13,7 @@
     <string name="smart_model_granite_detail">IBM 的小型指令模型，適合測試文件摘要及結構化文字。三款中檔案最大，在手機上的速度與繁中品質仍待驗證。</string>
     <string name="smart_model_realigned_detail">三款中檔案最小。這是 Qwen 的社群調整版，曾用於 Enfold 預覽測試，並不保證內容中立或忠於原文。</string>
     <string name="smart_model_size_format">模型檔大小：%1$s</string>
-    <string name="smart_model_active">已選擇的裝置端模型</string>
+    <string name="smart_model_active">使用中</string>
     <string name="smart_model_not_selected">尚未選擇整理模型。</string>
     <string name="smart_model_unavailable">這個安裝版本無法下載。</string>
     <string name="smart_model_device">這部裝置無法執行本版本的整理模型。</string>
@@ -38,4 +38,7 @@
     <string name="smart_model_sideload_confirm">將透過目前的網路連線從 Hugging Face 下載約 %1$s。Enfold 會驗證檔案並在裝置上測試，通過後才啟用。</string>
     <string name="smart_model_sideload_error">模型未能下載完成或未通過驗證。請確認網路及剩餘空間後再試。</string>
     <string name="smart_model_sideload_license">查看發布者與授權</string>
+    <string name="smart_model_intro_background">下載時可繼續設定，稍後可在設定查看進度。</string>
+    <string name="smart_model_recheck">重新驗證</string>
+    <string name="smart_model_problem_memory">模型已下載，但目前可用記憶體不足，尚無法驗證。檔案已保留。</string>
 </resources>

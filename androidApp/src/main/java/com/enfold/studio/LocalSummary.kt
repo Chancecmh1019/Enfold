@@ -75,6 +75,13 @@ internal object LocalSummary {
         return memory.totalMem >= (3L shl 30)
     }
 
+    fun hasInferenceMemory(context: Context): Boolean {
+        val memory = ActivityManager.MemoryInfo().also {
+            context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it)
+        }
+        return !memory.lowMemory && memory.availMem >= (1200L shl 20)
+    }
+
     fun supportsSmartModel(context: Context): Boolean =
         Build.SUPPORTED_64_BIT_ABIS.isNotEmpty() && hasEnoughMemory(context) && LocalAiCpu.supported && engine
 
@@ -85,24 +92,25 @@ internal object LocalSummary {
         withContext(Dispatchers.IO) {
             inferenceLane.withLock {
                 if (!supportsSmartModel(context)) return@withLock false
-                val memory = ActivityManager.MemoryInfo().also {
-                    context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it)
-                }
-                if (memory.lowMemory || memory.availMem < (1200L shl 20)) return@withLock false
                 val format = model.promptFormat()
-                val source = listOf("此為內建測試。請在一月十五日下午三點前完成報名。")
-                val prompt = adaptOrganizerPrompt(RecoveredOrganizer.prompt(source, java.util.Locale.TAIWAN), format)
+                val source = CoverageOrganizer.prepare("此為內建測試。請在一月十五日下午三點前完成報名。")
+                val window = source.windows.single()
+                val locale = java.util.Locale.TAIWAN
+                val prompt = adaptOrganizerPrompt(CoverageOrganizer.prompt(window, locale, emptyList()), format)
+                val timing = InferenceTiming()
                 val matches = kotlinx.coroutines.suspendCancellableCoroutine<Boolean> { result ->
                     val cancelled = AtomicBoolean(false)
                     result.invokeOnCancellation { cancelled.set(true) }
                     result.resumeWith(runCatching {
-                        val response = nativeSummarize(file.path, prompt, cancelled, 1, false,
-                            format == OrganizerPromptFormat.Lfm, Runnable { }, 45_000L, InferenceTiming().native) ?: return@runCatching false
-                        val decoded = RecoveredOrganizer.read(response.decodeToString(throwOnInvalidSequence = true),
-                            source, java.util.Locale.TAIWAN)
-                        decoded.title.isNotBlank() && decoded.evidence == source
+                        val response = nativeSummarize(file.path, prompt, cancelled, window.core.size, true,
+                            format == OrganizerPromptFormat.Lfm, Runnable { }, 90_000L, timing.native,
+                            CoverageOrganizer.selectableMask(window)) ?: return@runCatching false
+                        CoverageOrganizer.readWindow(response.decodeToString(throwOnInvalidSequence = true),
+                            window, source, locale)
+                        true
                     })
                 }
+                android.util.Log.i(ENFOLD_PERF_TAG, "Model readiness: valid=$matches native_status=${timing.native[10]}")
                 matches
             }
         }
@@ -186,12 +194,13 @@ internal object LocalSummary {
         timing: InferenceTiming = InferenceTiming(),
         structure: List<OrganizerLine>? = null,
         coverage: Pair<CompleteOrganizerSource, OrganizerWindow>? = null,
+        force: Boolean = false,
         phase: (OrganizerPhase) -> Unit,
     ): OrganizerDraft = withContext(Dispatchers.IO) {
         val start = perfNow()
         suspend fun run(): OrganizerDraft {
             timing.queueMs = perfMs(start)
-            return runInference(context, excerpts, locale, organizerContext, phase, timing, structure, coverage)
+            return runInference(context, excerpts, locale, organizerContext, phase, timing, structure, coverage, force)
         }
         try {
             phase(OrganizerPhase.Preparing)
@@ -227,15 +236,10 @@ internal object LocalSummary {
     private suspend fun runInference(
         context: Context, excerpts: List<String>, locale: Locale,
         organizerContext: OrganizerContext, phase: (OrganizerPhase) -> Unit, timing: InferenceTiming,
-        structure: List<OrganizerLine>?, coverage: Pair<CompleteOrganizerSource, OrganizerWindow>?,
+        structure: List<OrganizerLine>?, coverage: Pair<CompleteOrganizerSource, OrganizerWindow>?, force: Boolean,
     ): OrganizerDraft = withTimeout(150_000L) {
         unavailable(context)?.let { throw OrganizerFailure(it) }
-        val memory = ActivityManager.MemoryInfo().also {
-            context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(it)
-        }
-        if (memory.lowMemory || memory.availMem < (1200L shl 20)) {
-            throw OrganizerFailure(R.string.organizer_memory)
-        }
+        if (!hasInferenceMemory(context)) throw OrganizerFailure(R.string.organizer_memory)
         phase(OrganizerPhase.Reading)
         val installed = if (BuildConfig.PLAY_AI_DELIVERY || BuildConfig.SIDELOAD_AI_DELIVERY) SmartModelRuntime.get(context).installedFile()
             ?: throw OrganizerFailure(R.string.local_ai_not_packaged) else null
@@ -254,7 +258,7 @@ internal object LocalSummary {
             result.resumeWith(runCatching {
                 val started = android.os.SystemClock.elapsedRealtime()
                 val prompt = if (coverage != null)
-                    CoverageOrganizer.prompt(coverage.second, locale, organizerContext.preferences + organizerContext.spellings)
+                    CoverageOrganizer.prompt(coverage.second, locale, organizerContext.preferences + organizerContext.spellings, force)
                     else if (structure == null) RecoveredOrganizer.prompt(excerpts, locale, organizerContext)
                     else StructuredPrompt.build(structure, chineseInstructions = true,
                         preferences = organizerContext.preferences, spellings = organizerContext.spellings,
@@ -263,10 +267,14 @@ internal object LocalSummary {
                 timing.invoked = true
                 val bytes = nativeSummarize(
                     file.path, adaptOrganizerPrompt(prompt, format), cancelled, coverage?.second?.core?.size ?: structure?.size ?: excerpts.size,
-                    coverage != null || structure != null, format == OrganizerPromptFormat.Lfm, Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) }, nativeBudgetMs, timing.native,
+                    coverage != null || structure != null, format == OrganizerPromptFormat.Lfm, Runnable { if (!cancelled.get()) phase(OrganizerPhase.Drafting) },
+                    nativeBudgetMs, timing.native, coverage?.let { CoverageOrganizer.selectableMask(it.second) } ?: 0,
                 ) ?: throw OrganizerFailure(
-                    if (android.os.SystemClock.elapsedRealtime() - started >= nativeBudgetMs)
-                        R.string.organizer_timeout else R.string.organizer_engine_failed,
+                    when {
+                        timing.native[10] == 10L -> R.string.organizer_output_failed
+                        android.os.SystemClock.elapsedRealtime() - started >= nativeBudgetMs -> R.string.organizer_timeout
+                        else -> R.string.organizer_engine_failed
+                    },
                 )
                 runCatching {
                     val output = bytes.decodeToString(throwOnInvalidSequence = true).trim()
@@ -299,7 +307,7 @@ internal object LocalSummary {
 
     private external fun nativeSummarize(
         path: String, prompt: ByteArray, cancelled: AtomicBoolean, lineCount: Int, structured: Boolean,
-        prependBos: Boolean, modelReady: Runnable, budgetMs: Long, telemetry: LongArray,
+        prependBos: Boolean, modelReady: Runnable, budgetMs: Long, telemetry: LongArray, coverageMask: Int,
     ): ByteArray?
 }
 
@@ -483,7 +491,6 @@ internal fun LocalSummaryPanel(row: Capture, model: CaptureModel, allowSource: B
             }
         }
     }
-    OrganizerReminderAction(row)
 }
 
 private fun OrganizedDoc.toMarkdown(labels: Map<String, String>): String {

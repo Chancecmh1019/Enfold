@@ -68,7 +68,4 @@ internal fun CaptureShortcutsSettings(model: CaptureModel) {
         }
         tileResult?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
     }
-    SettingsSection(R.string.capture_shortcuts_launcher, R.drawable.ic_wall_add) {
-        Text(stringResource(R.string.settings_launcher_note), style = MaterialTheme.typography.bodyMedium)
-    }
 }

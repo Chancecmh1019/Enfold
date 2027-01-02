@@ -13,7 +13,7 @@
     <string name="smart_model_granite_detail">A compact IBM instruction model for summarizing documents and producing structured text. The largest file here; mobile speed and Traditional Chinese quality still need validation.</string>
     <string name="smart_model_realigned_detail">The smallest download here. A community adaptation of Qwen for multilingual prompts. Earlier Enfold previews used it; neutrality and faithfulness are not guaranteed.</string>
     <string name="smart_model_size_format">Model file: %1$s</string>
-    <string name="smart_model_active">Selected on-device model</string>
+    <string name="smart_model_active">In use</string>
     <string name="smart_model_not_selected">No organization model is selected.</string>
     <string name="smart_model_unavailable">Unavailable in this installation.</string>
     <string name="smart_model_device">A compatible model runtime is not available on this device.</string>
@@ -38,4 +38,7 @@
     <string name="smart_model_sideload_confirm">Download about %1$s from Hugging Face using your current connection. Enfold verifies the file and tests it locally before enabling it.</string>
     <string name="smart_model_sideload_error">The model download could not finish or pass validation. Check your connection and available space, then try again.</string>
     <string name="smart_model_sideload_license">View the publisher and license</string>
+    <string name="smart_model_intro_background">You may continue setup while the model downloads. Check its status in Settings.</string>
+    <string name="smart_model_recheck">Check again</string>
+    <string name="smart_model_problem_memory">Download complete. There is not enough free memory to check this model yet. The file is still available.</string>
 </resources>

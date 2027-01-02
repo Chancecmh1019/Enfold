@@ -95,13 +95,13 @@ private enum class Destination(val label: Int, val icon: Int) {
 
 private enum class SettingsCategory(val title: Int, val icon: Int, val summary: Int) {
     Backup(R.string.release_backup_and_export, R.drawable.ic_restore, R.string.release_backup_summary),
-    RuleReview(R.string.local_rules_title, R.drawable.ic_nav_collections, R.string.local_rules_summary),
+    RuleReview(0, 0, 0),
     Storage(R.string.storage_heading, R.drawable.ic_settings_disk, R.string.release_storage_summary),
     Trash(R.string.trash, R.drawable.ic_nav_trash, R.string.trash_settings_summary),
     Capture(R.string.release_capture_recognition, R.drawable.ic_settings_scan, R.string.release_capture_summary),
     Shortcuts(R.string.capture_shortcuts_title, R.drawable.ic_capture_tile, R.string.capture_shortcuts_summary),
     Appearance(R.string.release_appearance, R.drawable.ic_settings_appearance, R.string.release_appearance_summary),
-    Desktop(R.string.desktop_access_title, R.drawable.ic_desktop_scope, R.string.desktop_access_summary),
+    Desktop(0, 0, 0),
     Privacy(R.string.release_privacy_permissions, R.drawable.ic_settings_privacy, R.string.release_privacy_summary),
     About(R.string.about_action, R.drawable.ic_enfold_about, R.string.release_about_summary),
     Models(R.string.models, R.drawable.ic_settings_chip, R.string.model_settings_summary),
@@ -109,15 +109,20 @@ private enum class SettingsCategory(val title: Int, val icon: Int, val summary: 
     Diagnostics(R.string.perf_diagnostics, R.drawable.ic_wall_search, R.string.perf_explanation),
 }
 
+// Keep the old enum names for Android task state restored across an update.
+private val SettingsCategory.isRetired: Boolean
+    get() = this == SettingsCategory.RuleReview || this == SettingsCategory.Desktop
+
 private val SettingsCategory.introArt: Int?
     get() = when (this) {
-        SettingsCategory.Backup, SettingsCategory.RuleReview, SettingsCategory.Storage ->
+        SettingsCategory.Backup, SettingsCategory.Storage ->
             R.drawable.settings_peep_library
-        SettingsCategory.Capture, SettingsCategory.Shortcuts, SettingsCategory.Desktop ->
+        SettingsCategory.Capture, SettingsCategory.Shortcuts ->
             R.drawable.settings_peep_capture
         SettingsCategory.Appearance, SettingsCategory.Privacy, SettingsCategory.Models, SettingsCategory.Memory ->
             R.drawable.settings_peep_preferences
-        SettingsCategory.About, SettingsCategory.Diagnostics, SettingsCategory.Trash -> null
+        SettingsCategory.About, SettingsCategory.Diagnostics, SettingsCategory.Trash,
+        SettingsCategory.RuleReview, SettingsCategory.Desktop -> null
     }
 
 private enum class AboutPage(val title: Int) {
@@ -170,10 +175,12 @@ internal fun EnfoldScreen(
         var collectionDetail by rememberSaveable { mutableStateOf(false) }
         var collectionEditor by rememberSaveable { mutableStateOf<String?>(null) }
         var settingsCategory by rememberSaveable { mutableStateOf<SettingsCategory?>(null) }
+        LaunchedEffect(settingsCategory) {
+            if (settingsCategory?.isRetired == true) settingsCategory = null
+        }
         var aboutPage by rememberSaveable { mutableStateOf<AboutPage?>(null) }
         var aboutDockOpen by rememberSaveable { mutableStateOf(false) }
         var selectedLicense by rememberSaveable { mutableStateOf<String?>(null) }
-        var itemPrivacyLaunchId by rememberSaveable { mutableStateOf<String?>(null) }
         var destinationBackwards by rememberSaveable { mutableStateOf(false) }
         var deletingCollectionIds by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
         var selectingCollections by rememberSaveable { mutableStateOf(false) }
@@ -208,15 +215,10 @@ internal fun EnfoldScreen(
         var trashId by rememberSaveable { mutableStateOf<String?>(null) }
         var inboxDetail by rememberSaveable { mutableStateOf(false) }
         var trashDetail by rememberSaveable { mutableStateOf(false) }
-        var voice by rememberSaveable { mutableStateOf(false) }
-        fun openVoice() {
-            model.prepareVoiceCapture()
-            voice = true
-        }
         var adding by rememberSaveable { mutableStateOf(false) }
-        LaunchedEffect(captureMenuRequested, state.writing, voice, state.busy) {
+        LaunchedEffect(captureMenuRequested, state.writing, state.busy) {
             // External invocation opens a picker only; it never starts the camera or microphone.
-            if (captureMenuRequested && !state.writing && !voice && !state.busy) {
+            if (captureMenuRequested && !state.writing && !state.busy) {
                 adding = true
                 consumeCaptureMenu()
             }
@@ -283,12 +285,6 @@ internal fun EnfoldScreen(
                 inCollections -> collectionDetail = false
                 else -> inboxDetail = false
             }
-            if (itemPrivacyLaunchId != null && destination == Destination.Inbox) {
-                itemPrivacyLaunchId = null
-                destinationBackwards = true
-                destination = Destination.Settings
-                settingsCategory = SettingsCategory.Privacy
-            }
         }
         fun select(id: String) {
             if (id != selected) selected?.let { model.flushDetailEdit(it) }
@@ -334,7 +330,6 @@ internal fun EnfoldScreen(
             exportIds = if (id == null) arrayListOf() else arrayListOf(id)
         }
         fun navigate(next: Destination) {
-            if (next != destination) itemPrivacyLaunchId = null
             if (next == destination) {
                 if (next == Destination.Settings) {
                     settingsCategory = null
@@ -358,7 +353,13 @@ internal fun EnfoldScreen(
                 if (destination == Destination.Inbox) closeSearch()
                 if (next == Destination.Trash || destination == Destination.Trash) model.query("")
             }
-            if (next != destination && (inCollections || next == Destination.Collections)) model.query("")
+            if (next == Destination.Collections) {
+                // Re-enter at the collection directory, not at a stale folder or item.
+                collectionId = null
+                collectionCaptureId = null
+                collectionDetail = false
+            }
+            if (inCollections || next == Destination.Collections) model.query("")
             destinationBackwards = next != Destination.Trash &&
                 (destination == Destination.Trash || next.ordinal < destination.ordinal)
             destination = next
@@ -743,7 +744,6 @@ internal fun EnfoldScreen(
                             }
                         },
                         addToCollection = if (!detailRow.trashed) ({ addingMembership = detailRow.id }) else null,
-                        initialPrivacy = detailRow.id == itemPrivacyLaunchId,
                     )
                 }
             } else {
@@ -753,11 +753,12 @@ internal fun EnfoldScreen(
             }
         }
         fun openSettingsCategory(category: SettingsCategory) {
+            if (category.isRetired) return
             if (category == SettingsCategory.Trash) navigate(Destination.Trash)
             else settingsCategory = category
         }
         val settings: @Composable (Boolean, Boolean, Boolean) -> Unit = { short, wideDirectory, rail ->
-            val category = settingsCategory
+            val category = settingsCategory?.takeUnless { it.isRetired }
             val about = aboutPage.takeIf { category == SettingsCategory.About }
             val licenseDetail = selectedLicense.takeIf { about == AboutPage.Licenses }
             val route = "settings/" + (category?.name ?: "index") +
@@ -799,8 +800,7 @@ internal fun EnfoldScreen(
                                 null -> {
                                     val data: @Composable () -> Unit = {
                                         SettingsCategories(R.string.release_group_data, ::openSettingsCategory,
-                                            SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash,
-                                            SettingsCategory.RuleReview, SettingsCategory.Desktop)
+                                            SettingsCategory.Backup, SettingsCategory.Storage, SettingsCategory.Trash)
                                     }
                                     val preferences: @Composable ColumnScope.() -> Unit = {
                                         SettingsCategories(R.string.release_group_capture, ::openSettingsCategory,
@@ -831,8 +831,6 @@ internal fun EnfoldScreen(
                                     exportPlain = { exportPlain(BackupScope.All) },
                                     importBackup = { importer.launch(arrayOf("application/zip", "application/octet-stream")) })
                                 SettingsCategory.Storage -> StoragePanel(model, state.rows, state.busy)
-                                SettingsCategory.RuleReview -> LocalRuleReviewPanel(model, state.library, state.busy)
-                                SettingsCategory.Desktop -> DesktopAccessSettings(model, state)
                                 SettingsCategory.Capture -> CaptureRecognitionSettings(model, state.busy, termsAvailable)
                                 SettingsCategory.Shortcuts -> CaptureShortcutsSettings(model)
                                 SettingsCategory.Appearance -> CompactAppearancePreferences()
@@ -842,13 +840,6 @@ internal fun EnfoldScreen(
                                     }
                                     MicrophoneSettings(model)
                                     PrivacyWindowPreferencesControls(settingsPage = true)
-                                    SettingsSection(R.string.privacy_affected_items, R.drawable.ic_settings_lock) {
-                                        MemorySettings(state.rows, model, state.busy, showHeading = false, openItem = { id ->
-                                            navigate(Destination.Inbox)
-                                            itemPrivacyLaunchId = id
-                                            select(id)
-                                        })
-                                    }
                                 }
                                 SettingsCategory.About -> when (about) {
                                     null -> Unit
@@ -864,7 +855,7 @@ internal fun EnfoldScreen(
                                 }
                                 SettingsCategory.Diagnostics -> if (capabilities.showDiagnostics) PerformanceDiagnostics()
                                 SettingsCategory.Models -> ModelPanel()
-                                SettingsCategory.Trash -> Unit
+                                SettingsCategory.Trash, SettingsCategory.RuleReview, SettingsCategory.Desktop -> Unit
                             }
                         }
                     }
@@ -983,7 +974,6 @@ internal fun EnfoldScreen(
             }
             WallAction(R.string.close, { center = false })
         }
-        if (voice) Recording(model) { voice = false }
         if (adding) {
             key("capture") {
                 ModalBottomSheet(
@@ -1183,8 +1173,9 @@ internal fun EnfoldScreen(
             }
         }
         ImportBackupDialogs(state, model)
-        if (state.writing && !voice) {
+        if (state.writing) {
             QuickNoteOverlay(
+                model = model,
                 value = state.draft,
                 onChange = model::changeDraft,
                 busy = state.busy,
@@ -1195,7 +1186,6 @@ internal fun EnfoldScreen(
                 },
                 onDismiss = model::closeDraft,
                 onSave = model::saveDraft,
-                onVoice = ::openVoice,
             )
         }
         pendingDestroyIds?.let { ids ->

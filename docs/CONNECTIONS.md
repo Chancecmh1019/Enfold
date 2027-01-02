@@ -15,22 +15,14 @@ Do not put keys or credentials in the application, repo or support logs.
 
 ## Desktop MCP
 
-On Android, open **Settings > Data > Desktop MCP**, select a collection, and
-review the exact excerpt projection before saving. The phone rechecks the
-same collection and permissions when the save picker returns; it refuses to
-write changed content. The picker requests local-only destinations; the
-selected document provider still owns the destination. The default export
-is a metadata-only JSON file with no originals or review data. Keep it in
-private local storage and transfer it
-to the trusted desktop yourself. Unencrypted files already exported cannot
-be recalled.
+The Android Settings page for creating desktop excerpt exports has been
+removed. The local desktop tools can still open previously exported
+excerpts. Removing the page does not recall those files or revoke existing
+desktop scopes. Revoke unused scopes and delete the copies separately.
 
-
-Use Python 3.11+ on a trusted local account. Only mark specific captures for
-desktop reading in each item’s privacy settings. Save them in a manual
-collection. Use the metadata-only Enfold desktop excerpt export where available. It
-keeps originals and unrelated metadata on Android. Save it in private local
-storage and never upload it. A legacy plaintext collection ZIP (4–6) is
+Use Python 3.11+ on a trusted local account. Only use previously opted-in
+capture excerpts. Keep them in private local storage and never upload them.
+A legacy plaintext collection ZIP (4–6) is
 still accepted, but carries Android restore data beyond the desktop scope.
 Use the viewer to find its collection ID. Use an access-controlled temporary
 folder. Quit any untrusted process with access.

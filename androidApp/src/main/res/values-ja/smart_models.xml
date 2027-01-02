@@ -13,7 +13,7 @@
     <string name="smart_model_granite_detail">文書の要約や構造化テキストの作成に適した、IBM の小型指示型モデルです。この中ではファイルサイズが最も大きく、モバイルでの速度と繁体字中国語の品質は未検証です。</string>
     <string name="smart_model_realigned_detail">ダウンロード容量が最も少ないモデルです。コミュニティが Qwen を多言語の指示に対応させたもので、過去に Enfold の試用版で使用されました。中立性や原文への忠実さは保証されません。</string>
     <string name="smart_model_size_format">モデルファイル：%1$s</string>
-    <string name="smart_model_active">選択中の端末内モデル</string>
+    <string name="smart_model_active">使用中</string>
     <string name="smart_model_not_selected">整理用モデルが選択されていません。</string>
     <string name="smart_model_unavailable">このアプリでは利用できません。</string>
     <string name="smart_model_device">この端末では、モデルの実行に必要な環境を利用できません。</string>
@@ -38,4 +38,7 @@
     <string name="smart_model_sideload_confirm">現在の接続で Hugging Face から約 %1$s をダウンロードします。Enfold はファイルを検証し、端末でのテストに合格してから有効にします。</string>
     <string name="smart_model_sideload_error">モデルのダウンロードが完了しなかったか、検証に失敗しました。接続と空き容量を確認して、もう一度お試しください。</string>
     <string name="smart_model_sideload_license">公開元とライセンスを表示</string>
+    <string name="smart_model_intro_background">ダウンロード中も設定を続けられます。進捗は設定でご確認ください。</string>
+    <string name="smart_model_recheck">再確認</string>
+    <string name="smart_model_problem_memory">ダウンロードは完了しました。空きメモリが不足しているため、まだ確認できません。ファイルは保持されています。</string>
 </resources>

@@ -45,27 +45,24 @@ internal class LiveTableEditor {
     var pending by mutableStateOf<TableSession?>(null)
 }
 
+internal fun reviewedTableLanes(capture: Capture): List<Lane> {
+    val review = reviewData(capture.review)
+    val voice = capture.voiceSource() != null
+    return listOf(
+        Lane.Original to capture.text,
+        Lane.Ocr to capture.ocrText,
+        Lane.OcrCorrection to capture.ocrCorrection,
+        Lane.Asr to if (voice) review.opt("asr") as? String else null,
+        Lane.TranscriptCorrection to if (voice) review.opt("transcript") as? String else null,
+    ).filter { (_, text) -> !text.isNullOrBlank() && text.length <= 65536 }.map { it.first }
+}
+
 @Composable
-internal fun LiveTableReview(capture: Capture, model: CaptureModel) {
-    val lanes = remember(capture) {
-        val review = reviewData(capture.review)
-        val voice = capture.voiceSource() != null
-        listOf(
-            Lane.Original to capture.text,
-            Lane.Ocr to capture.ocrText,
-            Lane.OcrCorrection to capture.ocrCorrection,
-            Lane.Asr to if (voice) review.opt("asr") as? String else null,
-            Lane.TranscriptCorrection to if (voice) review.opt("transcript") as? String else null,
-        ).filter { (_, text) -> !text.isNullOrBlank() && text.length <= 65536 }.map { it.first }
-    }
+internal fun LiveTableReview(capture: Capture, model: CaptureModel, lanes: List<Lane>, dismiss: () -> Unit) {
     if (lanes.isEmpty()) return
-    var open by rememberSaveable(capture.id) { mutableStateOf(false) }
-    EnfoldTextButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.table_create))
-    }
-    if (open) ReviewedTableSheet(capture, model, lanes) {
+    ReviewedTableSheet(capture, model, lanes) {
         model.closeLiveTableEditor(capture.id)
-        open = false
+        dismiss()
     }
 }
 

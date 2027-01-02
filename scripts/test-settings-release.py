@@ -24,9 +24,9 @@ class GuardTest(unittest.TestCase):
         ET.SubElement(root, "application", {a + "allowBackup": "false"})
         return root
 
-    def fixture(self, extra=None, exclude=None):
+    def fixture(self, extra=None, exclude=None, policy=None):
         entries = {f"lib/{abi}/{lib}" for abi in guard.FAMILIES for lib in guard.NATIVE_LIBS}
-        entries |= {"lib/armeabi/libjnidispatch.so", "assets/privacy.md", "assets/privacy.zh-TW.md",
+        entries |= {"lib/armeabi/libjnidispatch.so", guard.POLICY_ASSET,
                     "assets/licenses/llama.cpp-MIT.txt", guard.OCR_PREFIX + "layout/model.tflite"}
         if extra:
             entries.add(extra)
@@ -35,7 +35,8 @@ class GuardTest(unittest.TestCase):
         data = BytesIO()
         with ZipFile(data, "w") as z:
             for entry in entries:
-                z.writestr(entry, b"fixture")
+                value = (guard.POLICY_SOURCE.read_bytes() if policy is None else policy) if entry == guard.POLICY_ASSET else b"fixture"
+                z.writestr(entry, value)
         return ZipFile(data)
 
     def test_valid_apk_allows_ocr_legal_notices_and_legacy_jna_but_no_model(self):
@@ -55,10 +56,15 @@ class GuardTest(unittest.TestCase):
 
     def test_rejects_missing_required_runtime_or_ocr(self):
         for exclude in ("lib/arm64-v8a/libmlkit_google_ocr_pipeline.so",
-                        guard.OCR_PREFIX + "layout/model.tflite", "assets/privacy.zh-TW.md"):
+                        guard.OCR_PREFIX + "layout/model.tflite", guard.POLICY_ASSET):
             with self.subTest(exclude=exclude), self.fixture(exclude=exclude) as archive:
                 with self.assertRaises(ValueError):
                     guard.check_entries(archive)
+
+    def test_rejects_a_privacy_asset_that_differs_from_the_source(self):
+        with self.fixture(policy=b'{"en": {}}') as archive:
+            with self.assertRaisesRegex(ValueError, "Packaged privacy policy differs"):
+                guard.check_entries(archive)
 
     def test_manifest_permissions_identity_and_hardware(self):
         manifest = self.manifest()
@@ -169,6 +175,36 @@ class CollectionConfirmationAccessibilityTest(unittest.TestCase):
             '<node package="com.enfold.studio" resource-id="collection-delete-confirm" '
             'enabled="true" clickable="true" bounds="[35,30][200,80]"/>'))
         self.assertIsNone(screens.find_collection_delete_confirmation(tree))
+
+
+class InboxCaptureAccessibilityTest(unittest.TestCase):
+    def test_scrolls_past_an_occluded_capture_before_tapping_and_checks_the_detail(self):
+        spec = importlib.util.spec_from_file_location(
+            "settings_screens", Path(__file__).with_name("capture-settings-release.py"))
+        screens = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(screens)
+        tree = ET.fromstring(
+            '<hierarchy>'
+            '<node package="com.enfold.studio" resource-id="com.enfold.studio:id/primary-header-overlay" '
+            'bounds="[0,128][1080,433]"/>'
+            '<node package="com.enfold.studio" resource-id="enfold-chrome-glass" '
+            'bounds="[133,2076][737,2240]"/>'
+            '<node package="com.enfold.studio" text="器材採購測試" bounds="[53,310][500,396]"/>'
+            '</hierarchy>')
+        exposed = ET.fromstring(ET.tostring(tree))
+        exposed[-1].set("bounds", "[53,553][500,633]")
+        self.assertEqual(screens.inbox_hit_band(tree, 2400), (433, 2076))
+        with (patch.object(screens.ui, "snapshot", side_effect=[tree, exposed]),
+              patch.object(screens.ui, "adb", return_value=b"screenshot"),
+              patch.object(screens.ui, "png_dimensions", return_value=(1080, 2400)),
+              patch.object(screens.ui, "swipe_fraction") as swipe,
+              patch.object(screens.ui.time, "sleep"),
+              patch.object(screens.ui, "click_node", return_value=True) as click,
+              patch.object(screens.ui, "wait_labels") as wait_labels):
+            screens.open_recent_inbox_capture("器材採購測試")
+        swipe.assert_called_once()
+        click.assert_called_once_with(exposed[-1])
+        wait_labels.assert_called_once_with("關閉", "器材採購測試")
 
 
 class TrailingSaveAccessibilityTest(unittest.TestCase):

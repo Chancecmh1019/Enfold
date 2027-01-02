@@ -53,7 +53,7 @@ internal class SideloadAiDelivery(
     }
 
     override suspend fun refresh(): Boolean = gate.withLock {
-        val runningPack = synchronized(jobLock) { active?.takeIf { it.second.isActive }?.first }
+        val runningPack = synchronized(jobLock) { active?.takeIf { !it.second.isCompleted }?.first }
         PlayOrganizerPack.entries.forEach { pack ->
             if (runningPack != pack) {
                 if (!runCatching { Files.deleteIfExists(partial(pack).toPath()); true }.getOrDefault(false)) {

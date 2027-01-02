@@ -18,8 +18,6 @@ ROUTES = (
     ("backup", "備份與匯出", "收藏備份"),
     ("storage", "儲存空間", "收藏庫用量"),
     ("trash", "垃圾桶", "垃圾桶是空的。"),
-    ("rules", "審閱收藏集規則", "預覽符合條件的項目"),
-    ("desktop", "桌面 MCP", "請先建立收藏集並加入項目。"),
     ("recognition", "擷取與辨識", "自動辨識新圖片"),
     ("shortcuts", "小工具與捷徑", "只提供擷取捷徑，不會顯示收藏庫內容。"),
     ("appearance", "外觀", "主題"),
@@ -56,6 +54,7 @@ def open_route(title, height):
     """Scroll a target clear of pinned chrome before sending the real tap."""
     for attempt in range(16):
         tree = ui.snapshot()
+        screens.reject_preview(tree)
         for node in ui.matching(tree, (title,), ui.PACKAGE):
             bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
             if not bounds:

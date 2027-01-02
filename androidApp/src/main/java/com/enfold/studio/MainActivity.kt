@@ -319,6 +319,9 @@ class MainActivity : ComponentActivity() {
         }
         model.refresh()
         LocalReminders.get(this).refresh()
+        if (BuildConfig.PLAY_AI_DELIVERY || BuildConfig.SIDELOAD_AI_DELIVERY) {
+            SmartModelRuntime.get(this).onForeground()
+        }
     }
 
     override fun onStop() {

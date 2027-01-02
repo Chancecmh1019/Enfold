@@ -15,12 +15,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-internal enum class SmartModelProblem { Device, Space, Remove, Request, Integrity, Inference }
+internal enum class SmartModelProblem { Device, Space, Remove, Request, Integrity, Memory, Inference }
 
 internal data class VerifiedOrganizerModel(val model: SmartOrganizerModel, val file: File)
 
@@ -38,58 +40,89 @@ internal class SmartModelRuntime private constructor(private val context: Contex
     private val lastProblem = MutableStateFlow<SmartModelProblem?>(null)
     val problem = lastProblem.asStateFlow()
     private var checked: CheckedPack? = null
+    private val retryVerification = MutableStateFlow(0)
+    private val checking = MutableStateFlow<SmartOrganizerModel?>(null)
+    val checkingModel = checking.asStateFlow()
 
     init {
         if (play.available) scope.launch {
             launch { play.refresh() }
-            combine(desired, play.states, working) { model, _, changing -> model.takeUnless { changing } }
-                .collectLatest { model ->
-                    if (model == null) {
+            combine(desired, play.states, working, retryVerification) { model, packs, changing, retry ->
+                // Unrelated transfer updates must not cancel file verification or dry-run inference.
+                model?.takeIf { !changing && packs[it.packId()]?.phase == PlayPackPhase.Completed }
+                    ?.let { it to retry }
+            }.distinctUntilChanged().collectLatest { request ->
+                val model = request?.first
+                if (model == null) {
+                    verifiedModel.value = null
+                } else {
+                    val file = play.assetFile(model.packId(), model.asset)
+                    if (file == null) {
                         verifiedModel.value = null
                     } else {
-                        val file = play.assetFile(model.packId(), model.asset)
-                        if (file == null) {
-                            verifiedModel.value = null
-                        } else {
-                            try {
-                                val stamp = CheckedPack(model, file.absolutePath, file.lastModified(), file.length())
-                                if (stamp != checked) {
-                                    verifiedModel.value = null
-                                    if (!verifyModelBytes(file, model)) {
-                                        lastProblem.value = SmartModelProblem.Integrity
-                                        return@collectLatest
-                                    }
-                                    val workingRuntime = try { LocalSummary.smokeSmartModel(context, model, file) }
-                                    catch (cancelled: CancellationException) { throw cancelled }
-                                    catch (_: Exception) { false }
-                                    catch (_: OutOfMemoryError) { false }
-                                    if (!workingRuntime) {
-                                        lastProblem.value = SmartModelProblem.Inference
-                                        return@collectLatest
-                                    }
-                                    checked = stamp
-                                }
-                                if (desired.value == model && !working.value) {
-                                    verifiedModel.value = VerifiedOrganizerModel(model, file)
-                                    if (lastProblem.value in setOf(SmartModelProblem.Integrity, SmartModelProblem.Inference)) {
-                                        lastProblem.value = null
-                                    }
-                                }
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (_: Exception) {
+                        try {
+                            val stamp = CheckedPack(model, file.absolutePath, file.lastModified(), file.length())
+                            if (stamp != checked) {
                                 verifiedModel.value = null
-                                lastProblem.value = SmartModelProblem.Integrity
+                                checking.value = model
+                                if (!verifyModelBytes(file, model)) {
+                                    lastProblem.value = SmartModelProblem.Integrity
+                                    return@collectLatest
+                                }
+                                if (!LocalSummary.hasInferenceMemory(context)) {
+                                    lastProblem.value = SmartModelProblem.Memory
+                                    return@collectLatest
+                                }
+                                val workingRuntime = try { LocalSummary.smokeSmartModel(context, model, file) }
+                                catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { false }
+                                catch (_: OutOfMemoryError) { false }
+                                if (!workingRuntime) {
+                                    lastProblem.value = SmartModelProblem.Inference
+                                    return@collectLatest
+                                }
+                                checked = stamp
                             }
+                            if (desired.value == model && !working.value) {
+                                verifiedModel.value = VerifiedOrganizerModel(model, file)
+                                if (lastProblem.value in setOf(SmartModelProblem.Integrity, SmartModelProblem.Memory, SmartModelProblem.Inference)) {
+                                    lastProblem.value = null
+                                }
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            verifiedModel.value = null
+                            lastProblem.value = SmartModelProblem.Integrity
+                        } finally {
+                            checking.value = null
                         }
                     }
                 }
+            }
         }
     }
 
     fun installedFile(): VerifiedOrganizerModel? = verifiedModel.value?.takeIf {
         play.available && !working.value && desired.value == it.model &&
             it.file.isFile && it.file.length() == it.model.bytes
+    }
+
+    fun onForeground() {
+        if (!play.available) return
+        scope.launch {
+            play.refresh()
+            if (lastProblem.value == SmartModelProblem.Memory && LocalSummary.hasInferenceMemory(context)) {
+                desired.value?.let(::recheckInstalled)
+            }
+        }
+    }
+
+    fun recheckInstalled(model: SmartOrganizerModel) {
+        if (desired.value != model || checking.value != null ||
+            play.states.value[model.packId()]?.phase != PlayPackPhase.Completed) return
+        lastProblem.value = null
+        retryVerification.update { it + 1 }
     }
 
     fun select(model: SmartOrganizerModel, replaceConfirmed: Boolean) {

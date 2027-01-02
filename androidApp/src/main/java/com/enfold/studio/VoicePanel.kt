@@ -30,7 +30,7 @@ import com.enfold.studio.roadmap.transcripts.Revision
 import com.enfold.studio.roadmap.transcripts.timedQuotes
 
 @Composable
-internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
+internal fun InlineRecording(model: CaptureModel, enabled: Boolean, error: String?) {
     val mic by model.mic.state.collectAsState()
     val phase by model.voiceCapture.collectAsState()
     val draft by model.voiceDraft.collectAsState()
@@ -55,10 +55,8 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
             permission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
-    val latestDismiss by rememberUpdatedState(dismiss)
     LaunchedEffect(phase) {
         when (phase) {
-            VoiceCapturePhase.Saved -> latestDismiss()
             VoiceCapturePhase.Saving, VoiceCapturePhase.Discarding -> previewAction = phase.name
             VoiceCapturePhase.Review -> if (previewAction != null) {
                 previewAction = null
@@ -73,7 +71,10 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
     }
     val working = phase == VoiceCapturePhase.Preparing || phase == VoiceCapturePhase.Starting ||
         phase == VoiceCapturePhase.Saving || phase == VoiceCapturePhase.Discarding
-    val review = draft?.takeIf { phase == VoiceCapturePhase.Review || phase == VoiceCapturePhase.Failed }
+    val review = draft?.takeIf {
+        phase in setOf(VoiceCapturePhase.Review, VoiceCapturePhase.Failed, VoiceCapturePhase.Saving,
+            VoiceCapturePhase.Saved, VoiceCapturePhase.Discarding)
+    }
     val live = mic.recording
     val colors = MaterialTheme.colorScheme
     val heading = stringResource(when {
@@ -85,48 +86,53 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
         review != null -> R.string.voice_preview
         else -> R.string.voice
     })
-    ScrollDialog(heading, dismiss, allowDismiss = { !working && !live }, centerTitle = true) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.small, vertical = EnfoldDesign.tiny),
+        verticalArrangement = Arrangement.spacedBy(EnfoldDesign.tiny),
+    ) {
         val active = review
         if (active != null) {
             RecordingPreview(
                 active,
                 onDiscard = { previewError = false; model.discardVoiceDraft() },
                 onSend = { previewError = false; model.sendVoiceDraft() },
+                enabled = enabled && phase == VoiceCapturePhase.Review,
+                inline = true,
             )
         } else {
             val actionLabel = stringResource(if (live) R.string.voice_finish_recording else R.string.start_audio)
-            val indicator = if (live) colors.errorContainer else colors.surfaceContainerHigh
-            val ink = if (live) colors.onErrorContainer else colors.onSurface
-            Surface(modifier = Modifier.fillMaxWidth(), shape = EnfoldDesign.pill, color = indicator, contentColor = ink) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = EnfoldDesign.small, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
-                    EnfoldTooltip(actionLabel) {
-                        EnfoldFilledTonalIconButton(
-                            onClick = if (live) model::stopVoiceRecording else start,
-                            modifier = Modifier.size(52.dp),
-                            enabled = !working || live,
-                            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = if (live) colors.error else colors.primaryContainer,
-                                contentColor = if (live) colors.onError else colors.onPrimaryContainer,
-                            ),
-                        ) {
-                            Icon(painterResource(if (live) R.drawable.ic_voice_stop else R.drawable.ic_mic), actionLabel)
-                        }
+            val ink = if (live) colors.error else colors.onSurface
+            Row(Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(EnfoldDesign.small)) {
+                EnfoldTooltip(actionLabel) {
+                    EnfoldFilledTonalIconButton(
+                        onClick = if (live) model::stopVoiceRecording else start,
+                        modifier = Modifier.size(52.dp),
+                        enabled = live || (enabled && !working),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = if (live) colors.error else colors.primaryContainer,
+                            contentColor = if (live) colors.onError else colors.onPrimaryContainer,
+                        ),
+                    ) {
+                        Icon(painterResource(if (live) R.drawable.ic_voice_stop else R.drawable.ic_mic), actionLabel)
                     }
-                    if (live) {
-                        RecordingWave(peaks, 1f, Modifier.weight(1f).height(34.dp), ink, alignEnd = true)
-                        Text(recordingTime(mic.ms), style = MaterialTheme.typography.labelLarge)
-                    } else {
-                        Text(if (working) heading else actionLabel, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    }
+                }
+                if (live) {
+                    RecordingWave(peaks, 1f, Modifier.weight(1f).height(34.dp), ink, alignEnd = true)
+                    Text(recordingTime(mic.ms), style = MaterialTheme.typography.labelLarge)
+                } else {
+                    Text(if (working) heading else actionLabel, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
-        if (working && !live) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (working && !live && review == null) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
         if (denied) Text(stringResource(R.string.no_mic), color = colors.error, style = MaterialTheme.typography.bodySmall)
-        if (previewError || phase == VoiceCapturePhase.Failed) {
-            Text(stringResource(if (review != null) R.string.voice_review_failed else R.string.mic_failed),
-                color = colors.error, style = MaterialTheme.typography.bodySmall)
+        if (previewError || phase == VoiceCapturePhase.Failed || (error != null && !working)) {
+            Text(if (previewError || phase == VoiceCapturePhase.Failed) {
+                stringResource(if (review != null) R.string.voice_review_failed else R.string.mic_failed)
+            } else error.orEmpty(), color = colors.error, style = MaterialTheme.typography.bodySmall)
         }
         if (review == null && !working && !live) {
             Text(stringResource(R.string.voice_consent), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
@@ -135,7 +141,10 @@ internal fun Recording(model: CaptureModel, dismiss: () -> Unit) {
 }
 
 @Composable
-internal fun RecordingPreview(file: File, onDiscard: () -> Unit, onSend: (() -> Unit)? = null) {
+internal fun RecordingPreview(
+    file: File, onDiscard: () -> Unit, onSend: (() -> Unit)? = null,
+    enabled: Boolean = true, inline: Boolean = false,
+) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     var player by remember(file) { mutableStateOf<MediaPlayer?>(null) }
@@ -233,17 +242,19 @@ internal fun RecordingPreview(file: File, onDiscard: () -> Unit, onSend: (() -> 
         EnfoldTooltip(discard) {
             EnfoldFilledTonalIconButton(
                 onClick = { release(); onDiscard() },
+                enabled = enabled,
                 modifier = Modifier.size(48.dp),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = colors.errorContainer, contentColor = colors.onErrorContainer),
             ) { Icon(painterResource(R.drawable.ic_nav_trash), discard) }
         }
         Surface(modifier = Modifier.weight(1f), shape = EnfoldDesign.pill,
-            color = colors.surfaceContainerHighest, contentColor = colors.onSurface) {
+            color = if (inline) androidx.compose.ui.graphics.Color.Transparent else colors.surfaceContainerHighest,
+            contentColor = colors.onSurface) {
             Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = EnfoldDesign.small),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 EnfoldTooltip(play) {
-                    EnfoldFilledTonalIconButton(onClick = ::togglePlayback, enabled = player == null || ready,
+                    EnfoldFilledTonalIconButton(onClick = ::togglePlayback, enabled = enabled && (player == null || ready),
                         modifier = Modifier.size(48.dp)) {
                         Icon(painterResource(if (playing) R.drawable.ic_voice_pause else R.drawable.ic_voice_play), play)
                     }
@@ -256,6 +267,7 @@ internal fun RecordingPreview(file: File, onDiscard: () -> Unit, onSend: (() -> 
         if (onSend != null) EnfoldTooltip(send) {
             EnfoldFilledTonalIconButton(
                 onClick = { release(); onSend() },
+                enabled = enabled,
                 modifier = Modifier.size(48.dp),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = colors.primary, contentColor = colors.onPrimary),

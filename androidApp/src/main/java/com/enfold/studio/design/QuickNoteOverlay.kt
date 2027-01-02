@@ -1,17 +1,20 @@
 package com.enfold.studio.design
 
-import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
@@ -24,26 +27,46 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.enfold.studio.CaptureModel
+import com.enfold.studio.InlineRecording
 import com.enfold.studio.R
+import com.enfold.studio.VoiceCapturePhase
 
 /** A scrim and floating composer; editing and persistence belong to the capture model. */
 @Composable
 internal fun QuickNoteOverlay(
+    model: CaptureModel,
     value: String,
     onChange: (String) -> Unit,
     busy: Boolean,
     error: String?,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
-    onVoice: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val hint = stringResource(R.string.quick_note_hint)
     val title = stringResource(R.string.add_text)
     val voiceLabel = stringResource(R.string.voice)
     val saveLabel = stringResource(R.string.save)
+    var voiceMode by rememberSaveable { mutableStateOf(false) }
+    val phase by model.voiceCapture.collectAsState()
+    val sendingVoice = voiceMode && phase == VoiceCapturePhase.Saved
+    val voiceLocked = voiceMode && phase in setOf(VoiceCapturePhase.Preparing, VoiceCapturePhase.Starting,
+        VoiceCapturePhase.Saving, VoiceCapturePhase.Saved, VoiceCapturePhase.Discarding)
+    val canDismiss = !busy && !voiceLocked
+    val outward = remember { Animatable(0f) }
+    LaunchedEffect(sendingVoice) {
+        if (sendingVoice) {
+            if (android.animation.ValueAnimator.areAnimatorsEnabled()) outward.animateTo(1f, ReferenceMotion.reveal())
+            model.finishVoiceCapture()
+        }
+    }
     Dialog(
-        onDismissRequest = { if (!busy) onDismiss() },
+        onDismissRequest = {
+            if (canDismiss) {
+                if (voiceMode) voiceMode = false else onDismiss()
+            }
+        },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
@@ -55,19 +78,27 @@ internal fun QuickNoteOverlay(
         val dim = if (LocalControlGlass.current == GlassTier.Flat || android.os.Build.VERSION.SDK_INT < 31) 0.84f else 0.66f
         val focus = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
-        LaunchedEffect(Unit) {
-            focus.requestFocus()
-            withFrameNanos { }
-            keyboard?.show()
+        LaunchedEffect(voiceMode) {
+            if (!voiceMode) {
+                focus.requestFocus()
+                withFrameNanos { }
+                keyboard?.show()
+            }
         }
         Box(
-            Modifier.fillMaxSize().background(colors.scrim.copy(alpha = dim))
+            Modifier.fillMaxSize().drawBehind {
+                drawRect(colors.scrim, alpha = dim * (1f - outward.value))
+            }
                 .safeDrawingPadding().imePadding(),
             contentAlignment = Alignment.BottomCenter,
         ) {
             Column(
                 Modifier.widthIn(max = 560.dp).fillMaxWidth()
                     .enfoldReveal(Unit, lift = EnfoldDesign.small)
+                    .graphicsLayer {
+                        translationX = size.width * outward.value
+                        alpha = 1f - outward.value
+                    }
                     .padding(horizontal = EnfoldDesign.section)
                     .padding(bottom = EnfoldDesign.large)
                     .verticalScroll(rememberScrollState()).semantics { paneTitle = title },
@@ -79,12 +110,18 @@ internal fun QuickNoteOverlay(
                     color = colors.surfaceContainerHighest,
                     contentColor = colors.onSurface,
                 ) {
-                    Row(
+                    if (voiceMode) {
+                        InlineRecording(model, enabled = !busy && !sendingVoice, error = error)
+                    } else Row(
                         Modifier.heightIn(min = 58.dp).padding(horizontal = EnfoldDesign.small, vertical = EnfoldDesign.tiny),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         EnfoldTooltip(voiceLabel) {
-                            EnfoldIconButton(enabled = !busy, onClick = { keyboard?.hide(); onVoice() }) {
+                            EnfoldIconButton(enabled = !busy, onClick = {
+                                keyboard?.hide()
+                                voiceMode = true
+                                model.prepareVoiceCapture()
+                            }) {
                                 Icon(painterResource(R.drawable.ic_mic), voiceLabel)
                             }
                         }
@@ -118,14 +155,14 @@ internal fun QuickNoteOverlay(
                         }
                     }
                 }
-                if (error != null) {
+                if (error != null && !voiceMode) {
                     Surface(shape = EnfoldDesign.input, color = colors.errorContainer,
                         contentColor = colors.onErrorContainer) {
                         Text(error, Modifier.padding(EnfoldDesign.medium), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 EnfoldFilledTonalButton(
-                    enabled = !busy,
+                    enabled = canDismiss,
                     onClick = onDismiss,
                 ) {
                     Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge)

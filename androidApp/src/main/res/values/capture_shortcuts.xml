@@ -13,7 +13,6 @@
     <string name="capture_shortcuts_tile_existing">Text capture is already in Quick Settings.</string>
     <string name="capture_shortcuts_tile_not_added">The tile was not added.</string>
     <string name="capture_shortcuts_tile_unavailable">Cannot add the tile here. Try editing Quick Settings directly.</string>
-    <string name="capture_shortcuts_launcher">App icon shortcuts</string>
     <string name="capture_shortcuts_launcher_help">On supported launchers, long-press the Enfold icon to write a note or take a photo.</string>
     <string name="recognition_queue_counts">%1$d failed · %2$d not yet recognized</string>
     <string name="storage_local_library">Library storage</string>

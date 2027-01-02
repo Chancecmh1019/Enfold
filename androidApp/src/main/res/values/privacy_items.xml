@@ -1,12 +1,5 @@
 <resources>
     <string name="privacy_item_title">Item privacy</string>
-    <string name="privacy_item_help">Open a capture to manage its privacy. Search the active library by title or filename.</string>
-    <string name="privacy_affected_items">Affected captures</string>
-    <string name="privacy_affected_empty">No private, excluded, expired, or desktop-excerpt permissions to review.</string>
-    <string name="privacy_item_excluded">Excluded from processing</string>
-    <string name="privacy_excerpt_allowed">Desktop excerpt permission saved</string>
-    <string name="privacy_item_expired">Expired</string>
-    <string name="privacy_reload">Reload captures</string>
     <string name="privacy_expiry_help">An expiry date flags an item as out of date. It does not delete or hide the original.</string>
     <string name="privacy_choose_expiry">Choose an expiry date</string>
     <string name="privacy_expiry_value">Expiry date: %1$s</string>
@@ -18,7 +11,6 @@
     <string name="privacy_new_term">New term</string>
     <string name="privacy_add_term">Add term</string>
     <string name="privacy_changed">Privacy settings changed in another view. Close and reopen this editor before saving.</string>
-    <string name="privacy_open_detail">Open item: %1$s</string>
     <string name="privacy_exclude_control">Exclude from text recognition and suggestions. Backups still include this capture.</string>
     <string name="privacy_excerpt_control">Allow the title and up to 240 characters in desktop excerpt exports</string>
     <string name="privacy_pin_control">Allow this item to be referenced during organization</string>

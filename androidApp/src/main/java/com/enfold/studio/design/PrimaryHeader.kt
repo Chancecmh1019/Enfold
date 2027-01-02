@@ -12,9 +12,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.lerp
 import androidx.compose.ui.unit.Dp
@@ -58,10 +60,11 @@ internal fun PrimaryHeaderLayout(
             Modifier.frostedHeader(colors.surfaceContainer)
         }
         Column(
-            Modifier.fillMaxWidth().clip(shape).then(material).pointerInput(Unit) {
-                // Controls handle their own taps. The material must not activate content behind it.
-                detectTapGestures(onTap = {})
-            },
+            Modifier.fillMaxWidth().semantics { testTagsAsResourceId = true }.testTag("primary-header-overlay")
+                .clip(shape).then(material).pointerInput(Unit) {
+                    // Controls handle their own taps. The material must not activate content behind it.
+                    detectTapGestures(onTap = {})
+                },
         ) {
             if (showTitle) Box(
                 Modifier.fillMaxWidth().height(metrics.expanded - travel)

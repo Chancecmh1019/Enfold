@@ -14,7 +14,6 @@
     <string name="capture_shortcuts_tile_existing">빠른 설정에 텍스트 수집 타일이 이미 있습니다.</string>
     <string name="capture_shortcuts_tile_not_added">타일이 추가되지 않았습니다.</string>
     <string name="capture_shortcuts_tile_unavailable">타일을 추가할 수 없습니다. 빠른 설정을 직접 편집해 주십시오.</string>
-    <string name="capture_shortcuts_launcher">앱 아이콘 바로 가기</string>
     <string name="capture_shortcuts_launcher_help">지원되는 홈 화면에서 Enfold 아이콘을 길게 누르면 메모를 작성하거나 사진을 촬영할 수 있습니다.</string>
     <string name="recognition_queue_counts">인식 실패 %1$d개, 미인식 %2$d개</string>
     <string name="storage_local_library">라이브러리 사용량</string>

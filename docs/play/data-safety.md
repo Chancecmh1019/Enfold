@@ -1,14 +1,16 @@
 # Google Play Data safety worksheet
 
-Scope: Enfold M2.1, package `com.enfold.studio`. These are proposed answers and
-release checks, not a submitted declaration. Review the exact artifact and all
-active Play-distributed versions before filing.
+Scope: the default offline Enfold 0.0.1 (1) Play build, package
+`com.enfold.studio`. These are proposed answers, not a submitted declaration.
+See the [release audit](../GOOGLE_PLAY_AUDIT.md). Review all active Play versions
+before answering. The separate sideload build and opt-in Play AI profile are not
+covered by this candidate's answers.
 
 | Form topic | Proposed answer / verification |
 | --- | --- |
 | Accounts | No app account or login; the Play account-deletion answers for apps that create accounts do not apply. |
 | Captures and OCR contents | Notes, links, files, drafts, and OCR inputs and outputs processed and stored on-device are not collected or shared by Enfold. Google's [ML Kit Terms & Privacy](https://developers.google.com/ml-kit/terms) also distinguishes on-device inputs/outputs from SDK metrics. |
-| Explicit export or support | A plain ZIP or password-encrypted backup is written through Android's picker to a user-chosen destination. The user may choose an off-device provider or explicitly share the original of a selected capture with another app. Neither action sends anything to Enfold by default. Apply Play's explicit user-initiated transfer rules to these flows; do not assume this exemption applies to SDK telemetry. A visit to GitHub support is separate from app data collection. |
+| Explicit export or support | A plain ZIP or password-encrypted backup is written through Android's picker to a user-chosen destination. The user may choose an off-device provider or explicitly share the selected original or recognized text with another app. Neither action sends anything to Enfold by default. Apply Play's explicit user-initiated transfer rules to these flows; do not assume this exemption applies to SDK telemetry. A visit to GitHub support is separate from app data collection. |
 | Enfold-operated collection, sharing, ads, or tracking | None implemented. This does not by itself answer the questions about SDK collection or sharing. |
 | Is any data collected? | Review the ML Kit branch below before answering. If any SDK data goes off-device, answer **Yes** for those types, even if Enfold never receives it. |
 | Is any data shared? | No Enfold-operated sharing. The SDK guide states that ML Kit does not transfer the documented metrics onward to third parties. Separately classify any transfer from the app to Google using the Play definition and the applicable terms for this build. Claim a service-provider exemption only if its conditions are met. |
@@ -48,6 +50,10 @@ finish them against the exact form and data flow:
   whether a user can avoid it without relying on network failure. OCR may be
   started automatically after an image or PDF capture.
 
+The [signed AAB SDK inventory](release-sdk-inventory.md) includes Google
+DataTransport's API, runtime and CCT backend. Their presence is evidence of a
+packaged transport path, not proof that a given device sent data.
+
 The permission check establishes that Enfold's own UID cannot directly use
 ordinary Internet sockets; Android permission checks do not establish what a
 separately privileged service can send. Before choosing **No data collected**,
@@ -62,6 +68,23 @@ collection with the final form, and align the privacy policy with the result.
 Official references: [Play Data safety guide](https://support.google.com/googleplay/android-developer/answer/10787469)
 and [User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311).
 
-Review branch delta. RECORD_AUDIO is requested at Start only. Review
-Vosk/JNA native components, audio handling, manual export and Calendar
-handoff before any Play submission. The M2.1 rows above are historical.
+## Additional local permissions and data flows
+
+- **Microphone and screen capture:** Optional recording can be authorized in
+  first-run setup or when the user chooses to record. Android separately asks
+  for consent for each capture session, and the MediaProjection service ends
+  after the frame. Audio and screenshots remain on-device unless the user
+  explicitly shares or exports them. File, photo and system camera selection
+  do not require broad media/storage or camera permission.
+- **Reminders:** Item references and times are held locally. Enfold restores
+  future reminders on boot and posts generic text through Android. No remote
+  push service receives their contents.
+- **Browser and calendar:** Opening an external link or confirming a calendar
+  handoff delegates the requested action to the selected app. The default
+  Play AAB does not fetch webpages or provide a server-based calendar service.
+- **Native speech dependencies:** Vosk and JNA are packaged; speech-model
+  weights are not present in this default AAB. Recording/playback are separate
+  from transcription. If a speech or AI pack is enabled, audit the new signed
+  AAB, pack delivery library, permissions and data flow before filing.
+- **Android backup:** Application-level Android backup is disabled. User-chosen
+  exports may land in a cloud document provider under that provider's terms.
