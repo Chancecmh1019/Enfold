@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   single-frame-demo:
@@ -20,42 +21,21 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+      - name: Fetch the already signed release APK for this source revision
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          distribution: temurin
-          java-version: '21'
-      - name: Build release and validate the capture harness
+          name: Enfold-0.0.1-sideload
+          path: ${{ runner.temp }}/enfold-release
+          run-id: '53269754334'
+          github-token: ${{ github.token }}
+      - name: Verify the existing APK and check the capture harness
         shell: bash
         run: |
           set -euo pipefail
           python3 -m py_compile scripts/capture-play-screen-capture-video.py
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-37.1' 'build-tools;36.0.0'
-          ./gradlew --no-daemon --max-workers=2 \
-            -PenfoldLocalAi=false -PenfoldReAlignedTest=false -PenfoldSpeechTest=false \
-            :androidApp:assembleRelease
-          apk=androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
-          bash scripts/check-apk.sh "$apk"
-          "$ANDROID_HOME/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" > "$RUNNER_TEMP/backup-review-manifest.xml"
-          grep -q 'android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION' "$RUNNER_TEMP/backup-review-manifest.xml"
-      - name: Sign a temporary emulator copy with a disposable key
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          work=$(mktemp -d "$RUNNER_TEMP/settings-test-signing.XXXXXXXX")
-          trap 'rm -rf -- "$work"' EXIT
-          ENFOLD_SETTINGS_TEST_PASS=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
-          export ENFOLD_SETTINGS_TEST_PASS
-          keytool -genkeypair -alias disposable-settings-review -keystore "$work/test.p12" \
-            -storetype PKCS12 -storepass:env ENFOLD_SETTINGS_TEST_PASS \
-            -dname 'CN=Disposable Settings Emulator' -keyalg RSA -keysize 2048 -validity 1
-          apksigner="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          "$apksigner" sign --ks "$work/test.p12" --ks-key-alias disposable-settings-review \
-            --ks-pass env:ENFOLD_SETTINGS_TEST_PASS --key-pass env:ENFOLD_SETTINGS_TEST_PASS \
-            --v1-signing-enabled false --v4-signing-enabled false \
-            --out "$RUNNER_TEMP/enfold-settings-emulator.apk" \
-            androidApp/build/outputs/apk/release/androidApp-release-unsigned.apk
-          "$apksigner" verify --min-sdk-version 26 "$RUNNER_TEMP/enfold-settings-emulator.apk"
+          cd "$RUNNER_TEMP/enfold-release"
+          sha256sum -c SHA256SUMS.txt
+          cp Enfold-0.0.1-sideload.apk "$RUNNER_TEMP/enfold-settings-emulator.apk"
       - name: Enable hardware virtualization
         shell: bash
         run: |

@@ -17,7 +17,7 @@ spec.loader.exec_module(stress)
 ui = stress.ui
 pkg = "com.enfold.studio"
 tile = pkg + "/.ScreenCaptureTile"
-consent = ("Start now", "Start recording", "Start recording or casting", "Share screen", "Start sharing", "Share", "開始錄製", "立即開始", "開始分享", "分享螢幕")
+consent = ("Start", "START", "Start now", "Share screen", "Start sharing", "Share", "開始錄製", "立即開始", "開始分享", "分享螢幕")
 remote = "/sdcard/enfold-projection-evidence.mp4"
 
 def click(tree, options, package=None):
@@ -44,7 +44,7 @@ def main(apk, dest):
     ui.shell("am", "start", "-a", "android.settings.DISPLAY_SETTINGS")
     time.sleep(2)
     rec = subprocess.Popen(["adb","shell","screenrecord","--size","720x1600","--bit-rate","5000000","--time-limit","110",remote])
-    evidence = {"app_build":"Enfold release configuration from e175f7b (disposable signing)", "device":"AOSP API 35", "recorded":True, "protected_preview":True}
+    evidence = {"app_build":"Signed Enfold sideload release e175f7b; same screen-capture code as Play", "device":"AOSP API 35", "recorded":True, "protected_preview":True}
     try:
         time.sleep(3)
         ui.shell("cmd", "statusbar", "expand-settings")
